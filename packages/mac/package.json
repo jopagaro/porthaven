@@ -1,0 +1,13 @@
+{
+  "name": "@lien/mac",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "prepare-www": "node scripts/prepare-www.mjs",
+    "dev": "npm run prepare-www && tauri dev",
+    "build": "npm run prepare-www && tauri build --bundles app"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}
