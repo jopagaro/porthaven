@@ -14,6 +14,7 @@ mkdirSync(www, { recursive: true });
 
 const PAGES = [
   { file: "title.html", title: "Title & Main Menu", entry: true },
+  { file: "ingame.html", title: "In Game" },
   { file: "porthaven-map.html", title: "The City" },
   { file: "desk-ux.html", title: "The Magnate's Desk" },
   { file: "art-direction.html", title: "Art Direction" },

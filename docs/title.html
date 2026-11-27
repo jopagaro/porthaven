@@ -2351,7 +2351,7 @@ function gazetteReady(){const gz=$("#gazette");if(gz.classList.contains("spin"))
 $("#beginBtn").addEventListener("click",e=>{e.stopPropagation();begin();});
 function begin(){const bb=$("#beginBtn");if(bb.disabled){gazetteReady();return;}sfx.clunk();
   if(!UI.cont)store.set("ll.save",{name:CH.name.trim()||"A. Magnate",ink:CH.ink,bg:BGS[CH.bg].id,seats:CH.seats,len:LENGTHS[CH.len].id,vic:VICTORY[CH.vic].id,rules:CH.rules,seed:CH.seed,q:1,year:1,savedAt:Date.now()});
-  $("#night").style.opacity="1";$("#gzLoad").textContent="To your desk…";later(()=>{location.href="desk-ux.html";},420);}
+  $("#night").style.opacity="1";$("#gzLoad").textContent="To the Ring…";later(()=>{location.href="ingame.html";},420);}
 function startContinue(){boardOut();later(()=>toGazette(true),160);}
 function gazetteBack(){if(UI.cont){$("#gzBar").classList.remove("on");$("#gazette").className="paper";$("#dim").className="";$("#logo").classList.remove("gone");toMenu("continue");return;}
   $("#gzBar").classList.remove("on");$("#gazette").className="paper";show("charter");$("#dim").className="on";goBackTo(2);}
