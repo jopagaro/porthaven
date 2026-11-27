@@ -1,0 +1,1450 @@
+<title>Porthaven Art Direction</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&family=DotGothic16&display=swap">
+<style>
+/* Layout concept: one long civil-service dossier lying on a walnut desk; each section is a separate paper object pinned to it. */
+:root{
+  color-scheme: light;
+  --desk:#2e2118; --desk-2:#3a2a1e; --desk-3:#24190f;
+  --paper:#efe6cf; --paper-2:#e4d7b6; --paper-edge:#cdbb92; --onion:#f3eedf;
+  --ink:#2b2a26; --ink-soft:#5a5446;
+  --green:#2f4f3a; --sepia:#6b4a2b; --red:#a3271f; --blue:#2a3f6b;
+  --brass:#b08d3c; --brass-hi:#d8b862;
+  --crt:#0e1a10; --phos:#7cff7a; --phos-dim:#3f9a46; --amber:#ffb347;
+  --f-display:"IM Fell English SC","Cormorant SC",Georgia,serif;
+  --f-fell:"IM Fell English",Georgia,serif;
+  --f-body:"Libre Caslon Text",Georgia,"Times New Roman",serif;
+  --f-type:"Special Elite","Courier Prime","Courier New",monospace;
+  --f-crt:"VT323","IBM Plex Mono",ui-monospace,monospace;
+  --f-dot:"DotGothic16","VT323",ui-monospace,monospace;
+  --f-sign:"Pinyon Script","Snell Roundhand",cursive;
+  --f-pencil:"Reenie Beanie","Bradley Hand",cursive;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--desk);
+  background-image:
+    repeating-linear-gradient(92deg, rgba(0,0,0,.10) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(88deg, rgba(255,220,170,.035) 0 1px, transparent 1px 23px),
+    radial-gradient(120% 80% at 50% 0%, var(--desk-2), var(--desk-3));
+  color:var(--ink); font-family:var(--f-body); font-size:16px; line-height:1.6;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:32px 64px;
+}
+.dossier{max-width:1120px; margin:0 auto; display:flex; flex-direction:column; gap:36px}
+.sheet{
+  background:var(--paper);
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(255,255,255,.35), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(107,74,43,.10), transparent 45%);
+  border:1px solid var(--paper-edge);
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 18px 40px rgba(0,0,0,.45), 0 2px 4px rgba(0,0,0,.3);
+  padding:clamp(20px,4vw,44px);
+  position:relative; min-width:0;
+}
+h1,h2,h3{font-family:var(--f-display); font-weight:400; text-wrap:balance; margin:0; letter-spacing:.02em}
+h1{font-size:clamp(2.2rem,6vw,4.2rem); line-height:1}
+h2{font-size:clamp(1.6rem,3.6vw,2.3rem); line-height:1.1}
+h3{font-size:1.25rem}
+p{margin:0; max-width:68ch}
+.eyebrow{font-family:var(--f-type); font-size:.78rem; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft)}
+.sec-head{display:flex; flex-direction:column; gap:8px; margin-bottom:22px; border-bottom:3px double var(--sepia); padding-bottom:14px}
+.stack{display:flex; flex-direction:column; gap:14px; min-width:0}
+.grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:28px; align-items:start}
+.note{font-size:.92rem; color:var(--ink-soft)}
+.fileno{position:absolute; top:16px; right:20px; font-family:var(--f-type); font-size:.75rem; color:var(--red); letter-spacing:.1em}
+figure{margin:0; min-width:0}
+figcaption{margin-top:8px; font-size:.9rem; color:var(--ink-soft)}
+
+/* Cover */
+.cover{display:grid; grid-template-columns:1fr auto; gap:24px; align-items:end}
+.cover .lede{font-family:var(--f-fell); font-style:italic; font-size:1.2rem; color:var(--ink-soft)}
+.cover-meta{font-family:var(--f-type); font-size:.85rem; display:grid; grid-template-columns:auto auto; gap:2px 14px; border:1px solid var(--ink); padding:10px 14px; background:var(--paper-2)}
+.cover-meta b{font-weight:400; color:var(--ink-soft)}
+@media (max-width:700px){.cover{grid-template-columns:1fr}}
+.stamp{
+  display:inline-block; font-family:var(--f-type); text-transform:uppercase; letter-spacing:.12em;
+  color:var(--red); border:3px solid var(--red); padding:4px 10px; border-radius:4px;
+  transform:rotate(-6deg); opacity:.85; font-size:.95rem;
+  mask-image:radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.65) 61%, #000 75%);
+  -webkit-mask-image:radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.65) 61%, #000 75%);
+}
+
+/* City */
+.city-frame{background:#151310; border:10px solid #3a2a1e; border-image:linear-gradient(135deg,#5a4028,#2a1d12) 1; box-shadow:inset 0 0 0 2px #000}
+#city{display:block; width:100%; aspect-ratio:384/168; image-rendering:pixelated; image-rendering:crisp-edges; cursor:pointer; max-width:100%}
+.city-plaque{display:flex; flex-wrap:wrap; gap:8px 22px; justify-content:space-between; align-items:center; font-family:var(--f-type); font-size:.85rem; padding:10px 12px; background:linear-gradient(#c9a754,#9c7c34); color:#2a1d12; border-top:1px solid #e8cf8a}
+.city-plaque span b{font-weight:400; opacity:.7; margin-right:6px}
+.controls{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:14px; margin-top:16px}
+.ctl{display:flex; flex-direction:column; gap:6px; min-width:0}
+.ctl .lbl{font-family:var(--f-type); font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft)}
+.seg{display:flex; flex-wrap:wrap; gap:4px}
+.seg button, .btn{
+  font-family:var(--f-type); font-size:.85rem; color:var(--ink); background:var(--paper-2);
+  border:1px solid var(--sepia); border-bottom-width:3px; padding:5px 10px; cursor:pointer; border-radius:2px;
+}
+.seg button[aria-pressed="true"]{background:var(--ink); color:var(--paper); border-color:var(--ink)}
+.btn.primary{background:var(--green); color:var(--paper); border-color:#1b2e22}
+.btn:active,.seg button:active{transform:translateY(2px); border-bottom-width:1px}
+button:focus-visible{outline:2px dashed var(--blue); outline-offset:2px}
+.btnrow{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.legend{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px; margin-top:18px}
+.legend div{border-left:3px solid var(--sepia); padding-left:10px; font-size:.88rem}
+.legend b{display:block; font-family:var(--f-display); font-weight:400; font-size:1.05rem}
+
+/* Plat */
+.plat-wrap{overflow-x:auto; background:#e3d8ba; border:1px solid var(--sepia); padding:10px; box-shadow:inset 0 0 30px rgba(107,74,43,.18)}
+#plat{display:block; width:100%; min-width:680px; height:auto}
+
+/* Engraved canvases */
+canvas.engraved{display:block; width:100%; height:auto; max-width:100%; filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+
+/* Deeds */
+.deeds{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:22px}
+.deed{
+  background:var(--onion); border:1px solid var(--sepia); padding:18px 18px 14px; font-family:var(--f-type); font-size:.86rem;
+  box-shadow:3px 5px 0 rgba(0,0,0,.12), 0 10px 18px rgba(0,0,0,.12); position:relative; overflow:hidden;
+  background-image:radial-gradient(circle at 80% 85%, rgba(107,74,43,.08), transparent 50%);
+}
+.deed::before{content:""; position:absolute; inset:6px; border:1px solid rgba(107,74,43,.45); pointer-events:none}
+.deed .band{position:relative; background:#5d6b74; color:var(--paper); text-align:center; padding:12px 8px 10px; margin:-8px -8px 14px; border:2px solid var(--paper); outline:1px solid #5d6b74;
+  background-image:repeating-linear-gradient(35deg, rgba(255,255,255,.10) 0 1px, transparent 1px 4px), repeating-linear-gradient(-35deg, rgba(0,0,0,.10) 0 1px, transparent 1px 5px)}
+.deed .band small{display:block; font-family:var(--f-type); font-size:.68rem; letter-spacing:.2em; opacity:.9}
+.deed .band b{display:block; font-family:var(--f-display); font-weight:400; font-size:1.55rem; letter-spacing:.05em; line-height:1.15}
+.deed table{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; position:relative}
+.deed td{padding:3px 0; border-bottom:1px dotted var(--paper-edge)}
+.deed td:last-child{text-align:right}
+.deed .foot{margin-top:10px; font-size:.72rem; color:var(--ink-soft); display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center}
+.deed .emboss{width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #fbf7ea, #ddd2b6 60%, #cfc3a2); box-shadow:inset -1px -1px 2px rgba(0,0,0,.18), inset 1px 1px 2px rgba(255,255,255,.8); display:grid; place-items:center; font-family:var(--f-display); color:#bfb393; font-size:.9rem}
+.deed svg.corner{position:absolute; width:54px; height:54px; opacity:.55; pointer-events:none}
+.deed svg.corner.tl{top:-14px; left:-14px}
+.deed svg.corner.br{bottom:-14px; right:-14px}
+.deed.mortgaged{filter:saturate(.55) sepia(.15)}
+.deed.mortgaged .mstamp{position:absolute; top:46%; left:50%; transform:translate(-50%,-50%) rotate(-14deg); font-size:.95rem; padding:6px 12px; background:rgba(243,238,223,.9); white-space:nowrap; z-index:2; box-shadow:0 0 0 4px rgba(243,238,223,.6)}
+
+/* Loan statement */
+.statement{position:relative; background:#fbfaf3; padding:0 34px; border-top:2px dashed #b9b5a2; border-bottom:2px dashed #b9b5a2; box-shadow:0 8px 16px rgba(0,0,0,.18); overflow-x:auto}
+.statement::before,.statement::after{content:""; position:absolute; top:0; bottom:0; width:26px;
+  background:radial-gradient(circle at 13px 10px, #cdbb92 4.5px, rgba(0,0,0,.25) 5px, transparent 5.6px) 0 0/26px 20px repeat-y, #f6f4ea}
+.statement::before{left:0; border-right:1px dashed #c8c4b0}
+.statement::after{right:0; border-left:1px dashed #c8c4b0}
+.statement pre{margin:0; padding:20px 4px; min-width:max-content; font-family:var(--f-dot); font-size:12.5px; line-height:20px; color:#34343e;
+  text-shadow:0 0 .6px rgba(30,30,50,.7), .4px 0 0 rgba(30,30,50,.25);
+  background:repeating-linear-gradient(#fbfaf3 0 60px, #dcebd6 60px 120px); background-position:0 20px}
+
+/* Contract */
+.contract-stack{position:relative; padding:0 14px 14px 0}
+.contract-stack::before{content:""; position:absolute; inset:14px 0 0 14px; background:#d3dcef; transform:rotate(1.6deg);
+  background-image:repeating-linear-gradient(transparent 0 20px, rgba(42,63,107,.38) 20px 21px, transparent 21px 27px); box-shadow:2px 4px 8px rgba(0,0,0,.2)}
+.contract{
+  background:var(--onion); padding:28px clamp(18px,4vw,36px); font-family:var(--f-type); font-size:.92rem; line-height:1.7;
+  border:1px solid #d9d0b6; position:relative; box-shadow:2px 3px 6px rgba(0,0,0,.18);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(107,74,43,.06), transparent 30%),
+    repeating-linear-gradient(transparent 0 26px, rgba(42,63,107,.07) 26px 27px);
+  color:#26241f; text-shadow:0 0 .5px rgba(20,18,15,.55);
+}
+.contract h3{font-family:var(--f-type); text-transform:uppercase; letter-spacing:.14em; font-size:1rem; text-align:center}
+.contract ol{padding-left:1.4em; margin:12px 0}
+.contract li{margin-bottom:6px}
+.contract .sigs{display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-top:18px; padding-right:90px}
+.contract .sig{border-top:1px solid var(--ink); padding-top:2px; min-width:160px; font-size:.75rem}
+.contract .sig .hand{font-family:var(--f-sign); font-size:1.9rem; line-height:1; display:block; color:var(--blue); margin-bottom:-4px; text-shadow:none}
+.contract .reg{position:absolute; right:18px; top:12px; transform:rotate(4deg); font-size:.78rem}
+.contract h3{margin-top:30px}
+@media (max-width:560px){.contract .reg{position:static; white-space:nowrap; font-size:.68rem; margin-bottom:6px}.contract h3{margin-top:8px}.contract .sigs{padding-right:0; padding-bottom:90px}}
+.contract .seal{position:absolute; right:10px; bottom:6px; width:104px; height:104px}
+.typed span{position:relative}
+.pencil{font-family:var(--f-pencil); color:var(--red); font-size:1.35rem; line-height:1.1}
+.margin-note{border-left:2px solid var(--red); padding-left:10px; margin-top:12px}
+.crt{
+  background:var(--crt); color:var(--phos); font-family:var(--f-crt); font-size:1.15rem; line-height:1.25;
+  padding:16px 18px; border-radius:14px; position:relative; overflow:hidden; min-width:0;
+  box-shadow:inset 0 0 40px rgba(124,255,122,.12), inset 0 0 0 2px #000, 0 0 0 10px #3b3a33, 0 0 0 12px #1d1c18;
+  text-shadow:0 0 6px rgba(124,255,122,.55);
+}
+.crt::after{content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(rgba(0,0,0,.28) 0 1px, transparent 1px 3px), radial-gradient(120% 100% at 50% 50%, transparent 60%, rgba(0,0,0,.45))}
+.crt pre{margin:0; white-space:pre-wrap; word-break:break-word; font:inherit}
+.crt .dim{color:var(--phos-dim)}
+.crt .amber{color:var(--amber); text-shadow:0 0 6px rgba(255,179,71,.5)}
+
+/* Harbourmaster */
+.scrap{
+  position:relative; background:#d6cba6; font-family:var(--f-type); padding:26px 22px 30px; transform:rotate(-1.4deg); color:#2a2620;
+  clip-path:polygon(0 3%,8% 0,22% 2%,40% 0,61% 3%,78% 0,100% 2%,99% 40%,100% 97%,80% 100%,58% 97%,36% 100%,15% 98%,0 100%,1% 55%);
+  background-image:
+    radial-gradient(circle at 76% 70%, transparent 0 44px, rgba(98,58,22,.32) 45px 47px, rgba(98,58,22,.12) 48px 51px, transparent 52px),
+    radial-gradient(circle at 76% 70%, rgba(98,58,22,.07) 0 44px, transparent 45px),
+    linear-gradient(90deg, transparent calc(50% - 1px), rgba(0,0,0,.10) calc(50% - 1px) 50%, rgba(255,255,255,.35) 50% calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(transparent calc(48% - 1px), rgba(0,0,0,.08) calc(48% - 1px) 48%, rgba(255,255,255,.3) 48% calc(48% + 1px), transparent calc(48% + 1px)),
+    radial-gradient(ellipse at 12% 85%, rgba(40,30,20,.16), transparent 22%),
+    radial-gradient(ellipse at 90% 12%, rgba(40,30,20,.10), transparent 18%),
+    radial-gradient(ellipse at 40% 30%, rgba(255,255,255,.18), transparent 40%);
+  box-shadow:0 6px 0 rgba(0,0,0,.15);
+}
+.scrap p{max-width:none}
+.scrap .scrawl{font-family:var(--f-pencil); color:#7a1d17; font-size:1.6rem; transform:rotate(-4deg); display:inline-block; margin-top:6px}
+.ladder{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:10px; margin-top:16px}
+.rung{border:1px solid var(--ink); background:var(--paper-2); padding:10px; font-size:.84rem; display:flex; flex-direction:column; gap:4px; background-image:radial-gradient(circle at 90% 10%, rgba(255,255,255,.4), transparent 40%)}
+.rung svg{width:56px; height:56px; display:block}
+.rung .n{font-family:var(--f-type); color:var(--red); font-size:.72rem; letter-spacing:.14em}
+.rung b{font-family:var(--f-display); font-weight:400; font-size:1.05rem}
+
+/* Machines */
+.tape-row{display:flex; align-items:center; gap:0; margin-bottom:26px; min-width:0}
+.tape-machine{flex:0 0 auto; width:74px; height:74px; border-radius:50%; position:relative; z-index:1;
+  background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.7), rgba(255,255,255,.08) 30%, transparent 45%), radial-gradient(circle, #6a5a3a 0 30%, #b08d3c 31% 40%, #3a2a1e 41% 62%, #c9a754 63% 70%, #6b4a2b 71%);
+  box-shadow:0 6px 12px rgba(0,0,0,.35)}
+.tape{flex:1 1 auto; min-width:0; overflow:hidden; height:34px; background:#f1e9cf; border-top:1px solid #d8cba8; border-bottom:1px solid #b8a983; box-shadow:0 3px 5px rgba(0,0,0,.18); margin-left:-6px; position:relative}
+.tape::after{content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg, rgba(0,0,0,.18), transparent 8%, transparent 92%, rgba(0,0,0,.12))}
+.tape-track{display:inline-flex; white-space:nowrap; font-family:var(--f-type); font-size:1rem; line-height:34px; color:#2b2a26; animation:tape 48s linear infinite; will-change:transform}
+.tape-track span{padding-right:2.2em}
+.tape-track .up{color:var(--green)} .tape-track .dn{color:var(--red)}
+@keyframes tape{from{transform:translateX(0)} to{transform:translateX(-50%)}}
+.ledger-book{position:relative; background:#f4efdf; border:1px solid #c9bb95; padding:18px 16px 30px 40px; box-shadow:6px 8px 0 #6e2a20, 6px 8px 14px rgba(0,0,0,.35); min-width:0}
+.ledger-book::before{content:""; position:absolute; left:0; top:0; bottom:0; width:34px; background:linear-gradient(90deg, rgba(60,40,20,.42), rgba(60,40,20,.12) 45%, transparent); pointer-events:none}
+.ledger-book::after{content:""; position:absolute; right:38px; bottom:-34px; width:14px; height:60px; background:linear-gradient(#a3271f,#7a1d17); clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%); box-shadow:1px 1px 2px rgba(0,0,0,.3)}
+.ledger-book h3{font-size:1.1rem; color:var(--blue); border-bottom:3px double var(--red); padding-bottom:4px; margin-bottom:6px}
+.ledger-book .blot{position:absolute; right:22px; top:12px; width:58px; height:46px; opacity:.85; transform:rotate(14deg)}
+.ledger-scroll{overflow-x:auto}
+.ledger-scroll table{width:100%; min-width:500px; border-collapse:collapse; font-family:var(--f-type); font-size:.84rem; font-variant-numeric:tabular-nums}
+.ledger-scroll th{font-family:var(--f-display); font-weight:400; font-size:.95rem; text-align:left; border-bottom:2px solid var(--red); padding:6px 8px; color:var(--blue)}
+.ledger-scroll td{padding:4px 8px; border-bottom:1px solid rgba(42,63,107,.28)}
+.ledger-scroll td.num{text-align:right; border-left:3px double rgba(163,39,31,.55)}
+.ledger-scroll .dr{color:var(--red)}
+.ledger-scroll tr.total td{border-top:1px solid var(--ink); border-bottom:3px double var(--ink); font-weight:700}
+.wire{margin-top:30px; max-width:760px; margin-inline:auto; background:#f7f5ec; border-top:2px dashed #b9b5a2; border-bottom:2px dashed #b9b5a2; padding:14px 20px; box-shadow:0 8px 16px rgba(0,0,0,.18); transform:rotate(.6deg)}
+.wire pre{margin:0; font-family:var(--f-dot); font-size:13px; line-height:20px; color:#30303a; white-space:pre-wrap; word-break:break-word; text-shadow:0 0 .6px rgba(30,30,50,.7); min-height:100px}
+.wire .hd{font-family:var(--f-dot); font-size:12px; letter-spacing:.12em; color:#6b6a5e; border-bottom:1px dashed #b9b5a2; padding-bottom:4px; margin-bottom:6px}
+
+/* Palette & type */
+.swatches{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:12px}
+.sw{border:1px solid var(--paper-edge); background:var(--onion); font-family:var(--f-type); font-size:.75rem}
+.sw i{display:block; height:64px; border-bottom:1px solid rgba(0,0,0,.15)}
+.sw div{padding:6px 8px}
+.sw b{display:block; font-weight:400; font-size:.85rem}
+.specimen{display:grid; grid-template-columns:150px 1fr; gap:6px 18px; align-items:baseline; border-top:1px solid var(--paper-edge); padding-top:12px; margin-top:12px}
+.specimen .k{font-family:var(--f-type); font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft)}
+@media (max-width:560px){.specimen{grid-template-columns:1fr}}
+
+/* Desk & device frames */
+.devices{display:grid; grid-template-columns:2.3fr 1fr; gap:26px; align-items:end}
+@media (max-width:820px){.devices{grid-template-columns:1fr}}
+.macwin{border-radius:12px; overflow:hidden; background:#1e1d1b; box-shadow:0 24px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.6); min-width:0}
+.macbar{height:30px; display:flex; align-items:center; gap:8px; padding:0 12px; background:linear-gradient(#ece6d6,#d6cfbd); border-bottom:1px solid #a9a28e; position:relative}
+.macbar i{width:12px; height:12px; border-radius:50%; display:block; box-shadow:inset 0 0 0 .5px rgba(0,0,0,.3)}
+.macbar i:nth-child(1){background:#ff5f57} .macbar i:nth-child(2){background:#febc2e} .macbar i:nth-child(3){background:#28c840}
+.macbar span{position:absolute; left:0; right:0; text-align:center; font-family:var(--f-display); font-size:.95rem; color:#3a3628; pointer-events:none}
+.browserwin{border-radius:10px; overflow:hidden; background:#f3f0e8; box-shadow:0 18px 36px rgba(0,0,0,.4), 0 0 0 1px rgba(0,0,0,.45); min-width:0}
+.brtabs{display:flex; align-items:end; gap:6px; padding:8px 10px 0; background:#d9d4c6}
+.brtabs .dots{display:flex; gap:5px; margin-right:6px; padding-bottom:8px}
+.brtabs .dots i{width:9px; height:9px; border-radius:50%; background:#b7b09c}
+.brtabs .tab{background:#f3f0e8; border-radius:7px 7px 0 0; padding:5px 12px; font-family:var(--f-type); font-size:.72rem; color:#3a3628; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:70%}
+.brurl{padding:6px 10px; background:#f3f0e8; border-bottom:1px solid #cfc8b4}
+.brurl div{background:#fff; border:1px solid #d6d0bf; border-radius:12px; padding:3px 10px; font-family:var(--f-type); font-size:.72rem; color:#5a5446; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#desk,#desk2{display:block; width:100%; height:auto; max-width:100%}
+
+/* Approval */
+.approve-list{display:flex; flex-direction:column}
+.ap{display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; padding:12px 0; border-bottom:1px dotted var(--sepia)}
+.ap p{font-size:.95rem}
+.ap .opts{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
+.ap button{font-family:var(--f-type); text-transform:uppercase; letter-spacing:.1em; font-size:.75rem; background:transparent; border:2px solid var(--ink-soft); color:var(--ink-soft); padding:4px 8px; cursor:pointer; border-radius:3px}
+.ap button[data-v="approved"][aria-pressed="true"]{border-color:var(--green); color:var(--green); transform:rotate(-4deg); background:rgba(47,79,58,.08)}
+.ap button[data-v="revise"][aria-pressed="true"]{border-color:var(--red); color:var(--red); transform:rotate(3deg); background:rgba(163,39,31,.08)}
+@media (max-width:560px){.ap{grid-template-columns:1fr}.ap .opts{justify-content:flex-start}}
+textarea{width:100%; min-height:80px; font-family:var(--f-type); font-size:.9rem; background:var(--onion); border:1px solid var(--sepia); padding:10px; color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+
+<main class="dossier">
+
+  <!-- COVER -->
+  <section class="sheet">
+    <span class="fileno">FORM AD-1 · IN TRIPLICATE</span>
+    <div class="cover">
+      <div class="stack">
+        <span class="eyebrow">Bureau of Deeds · Department of Appearances</span>
+        <h1>Lien &amp; Ledger</h1>
+        <p class="lede">Art direction for the Free City of Porthaven: a living pixel-art harbour city, an engraved paper economy and a civil servant's desk to run it all from.</p>
+        <p>Everything on this page is a working sample of the art style. The street below grows when you click it. Stamp each item <em>approved</em> or <em>revise</em> at the bottom, then paste your verdicts back to me.</p>
+      </div>
+      <div class="stack" style="align-items:flex-end">
+        <span class="stamp">For Approval</span>
+        <div class="cover-meta">
+          <b>Filed</b><span>Q4 · Year 1</span>
+          <b>Platform</b><span>Browser · Mac app</span>
+          <b>Renderer</b><span>Canvas 2D · Tauri</span>
+          <b>Pixel grid</b><span>384 × 168 · 3× scale</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. LIVING CITY -->
+  <section class="sheet" id="city-sec">
+    <span class="fileno">EXHIBIT I</span>
+    <div class="sec-head">
+      <span class="eyebrow">A ward, seen from the harbour promenade</span>
+      <h2>The Living City</h2>
+      <p>Porthaven is a European harbour city: canal houses with stepped and bell gables, plastered tenements with terracotta roofs and iron balconies, stone merchant houses under slate mansards, and Art Deco towers for the boom years. Behind the street lies the sea, with the lighthouse sweeping the bay at night. The street changes with the game: scaffolding while you build, lit windows at night, snow in the fourth quarter, boards on the windows when a ward declines. <strong>Click any lot to build it up a level.</strong></p>
+    </div>
+    <div class="city-frame">
+      <canvas id="city" width="384" height="168" aria-label="Pixel-art street in the Docks ward with the harbour behind. Click a lot to develop it."></canvas>
+      <div class="city-plaque">
+        <span><b>Ward</b>I · The Docks</span>
+        <span><b>Quarter</b><span id="qlabel">Q2 · Year 1</span></span>
+        <span><b>Land index</b><span id="lindex">100</span></span>
+        <span><b>Building as</b><span id="ownname">You (Stamp Red)</span></span>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="ctl"><span class="lbl">Time of day (one turn)</span><div class="seg" data-key="time">
+        <button data-v="day" aria-pressed="true">Morning</button><button data-v="dusk">Dusk</button><button data-v="night">Night</button></div></div>
+      <div class="ctl"><span class="lbl">Season (one quarter)</span><div class="seg" data-key="season">
+        <button data-v="spring">Q1 Spring</button><button data-v="summer" aria-pressed="true">Q2 Summer</button><button data-v="autumn">Q3 Autumn</button><button data-v="winter">Q4 Winter</button></div></div>
+      <div class="ctl"><span class="lbl">State of the ward</span><div class="seg" data-key="cond">
+        <button data-v="normal" aria-pressed="true">Ordinary</button><button data-v="blight">Blighted</button><button data-v="gentry">Gentrified</button><button data-v="strike">On strike</button><button data-v="fire">On fire</button></div></div>
+      <div class="ctl"><span class="lbl">Council bills</span><div class="seg" data-key="power">
+        <button data-v="0" aria-pressed="true">No power station</button><button data-v="1">Power Station Act passed</button></div></div>
+      <div class="ctl"><span class="lbl">Build as</span><div class="seg" data-key="owner">
+        <button data-v="0" aria-pressed="true">You</button><button data-v="1">Mrs. Vell</button><button data-v="2">Baron Ashgrove</button><button data-v="3">"Lucky" Corran</button></div></div>
+      <div class="ctl"><span class="lbl">The calendar</span><div class="btnrow">
+        <button class="btn primary" id="advance">Advance a quarter</button>
+        <button class="btn" id="autoplay">Run 12 quarters</button>
+        <button class="btn" id="reset">Clear to empty lots</button></div></div>
+    </div>
+    <div class="legend">
+      <div><b>Five levels</b>Empty lot, canal houses, tenement, merchant house, Deco tower. Each step spends one quarter under scaffolding.</div>
+      <div><b>Ownership</b>Front doors, awnings, banners and flags carry the owner's ink, so you can read who owns the street at a glance.</div>
+      <div><b>Time</b>Each turn moves the clock: morning, dusk, night. Lit windows show occupied buildings, and the lighthouse sweeps the bay.</div>
+      <div><b>Seasons</b>Spring blossom, summer window boxes, autumn leaves, winter snow and chimney smoke.</div>
+      <div><b>Events</b>Strikes put picket lines on the pavement, fires burn until the brigade arrives, and blight boards up windows.</div>
+      <div><b>The harbour</b>Sailing boats and steamers cross the roads, gulls wheel overhead, and the gasometer, cranes and, once the council passes the bill, power pylons stand on the skyline.</div>
+    </div>
+  </section>
+
+  <!-- 2. PLAT -->
+  <section class="sheet">
+    <span class="fileno">EXHIBIT II</span>
+    <div class="sec-head">
+      <span class="eyebrow">The overview map</span>
+      <h2>The Surveyor's Plat</h2>
+      <p>The strategic view is an engraved survey of the city itself, not a square board. The 40 squares are numbered brass plaques set along the Ring Boulevard, an irregular loop road that follows the terrain around the Old Town. Play runs clockwise from the Customs House on the harbour quay. Tram stops are marked where the trams cross the ring, and each ward is tinted in its printer's ink.</p>
+    </div>
+    <div class="plat-wrap"><svg id="plat" viewBox="0 0 1000 760" role="img" aria-label="Engraved survey map of Porthaven with the 40 squares as numbered markers along the Ring Boulevard"></svg></div>
+  </section>
+
+  <!-- 3. PAPER -->
+  <section class="sheet">
+    <span class="fileno">EXHIBIT III</span>
+    <div class="sec-head">
+      <span class="eyebrow">Money, deeds, shares, bonds and statements</span>
+      <h2>The Paper Economy</h2>
+      <p>Every valuable thing in the game is a printed object. Banknotes, title deeds, share certificates and bonds are engraved with guilloche rosettes generated from the serial number, so no two are identical. Statements from the bank come off a dot-matrix printer.</p>
+    </div>
+    <div class="stack" style="gap:34px">
+      <figure><canvas class="engraved" id="banknote" aria-label="Engraved one hundred florin banknote"></canvas>
+        <figcaption>ƒ100 note of the Exchequer of Porthaven. Every line is generated: the rosettes, the underprint, the Customs House vignette and the lighthouse watermark.</figcaption></figure>
+
+      <div class="deeds">
+        <div class="deed" id="deed1">
+          <svg class="corner tl" viewBox="-40 -40 80 80" aria-hidden="true"></svg>
+          <svg class="corner br" viewBox="-40 -40 80 80" aria-hidden="true"></svg>
+          <div class="band"><small>Title Deed · Ward I · The Docks</small><b>Wharf Row</b><small>Square 1 · Folio 1</small></div>
+          <table>
+            <tr><td>Rent, bare lot</td><td>ƒ4</td></tr>
+            <tr><td>Rent with Ward Charter</td><td>ƒ8</td></tr>
+            <tr><td>With canal houses</td><td>ƒ20</td></tr>
+            <tr><td>With a tenement</td><td>ƒ60</td></tr>
+            <tr><td>With a merchant house</td><td>ƒ180</td></tr>
+            <tr><td>With a tower</td><td>ƒ320</td></tr>
+            <tr><td>Build cost, each level</td><td>ƒ50</td></tr>
+            <tr><td>Mortgage value</td><td>ƒ30</td></tr>
+          </table>
+          <div class="foot"><span>Purchase price ƒ60<br>Reg. No. PH-0001</span><span class="emboss">BD</span></div>
+        </div>
+        <div class="deed mortgaged" id="deed2">
+          <svg class="corner tl" viewBox="-40 -40 80 80" aria-hidden="true"></svg>
+          <svg class="corner br" viewBox="-40 -40 80 80" aria-hidden="true"></svg>
+          <div class="band"><small>Title Deed · Ward I · The Docks</small><b>Chandler's Lane</b><small>Square 3 · Folio 3</small></div>
+          <span class="stamp mstamp">Mortgaged · M.B.P. · ƒ40</span>
+          <table>
+            <tr><td>Rent, bare lot</td><td>ƒ6</td></tr>
+            <tr><td>Rent with Ward Charter</td><td>ƒ12</td></tr>
+            <tr><td>With canal houses</td><td>ƒ30</td></tr>
+            <tr><td>With a tenement</td><td>ƒ90</td></tr>
+            <tr><td>With a merchant house</td><td>ƒ270</td></tr>
+            <tr><td>With a tower</td><td>ƒ480</td></tr>
+            <tr><td>Build cost, each level</td><td>ƒ50</td></tr>
+            <tr><td>Mortgage value</td><td>ƒ40</td></tr>
+          </table>
+          <div class="foot"><span>Earns no rent while mortgaged.<br>Redeem: ƒ40 + interest</span><span class="emboss">BD</span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <figure><canvas class="engraved" id="share" aria-label="Share certificate for ten shares of Porthaven Tramways Company"></canvas>
+          <figcaption>Ten shares of Porthaven Tramways Co. Pledge them as collateral and a red <em>LIEN</em> stamp lands across the face.</figcaption></figure>
+        <figure>
+          <div class="statement"><pre id="statement">MERCHANT BANK OF PORTHAVEN                 STATEMENT OF ACCOUNT
+QUAY STREET 4 · PORTHAVEN                  PRINTED Q1 YR 1  09:41
+------------------------------------------------------------------
+BORROWER   THE MAGNATE, WHARF ROW          A/C  TL-Y1-0112
+FACILITY   TERM LOAN, LEVEL INSTALMENTS    RATING  BBB
+PRINCIPAL  1,000.00   RATE 8.00% P.A. = 2.00% PER QUARTER
+------------------------------------------------------------------
+QTR   OPENING    INTEREST    PAYMENT   PRINCIPAL    CLOSING
+ 1   1,000.00      20.00      262.62     242.62      757.38
+ 2     757.38      15.15      262.62     247.47      509.91
+ 3     509.91      10.20      262.62     252.42      257.49
+ 4     257.49       5.15      262.64     257.49        0.00
+------------------------------------------------------------------
+TOTAL              50.50    1,050.50   1,000.00
+FINAL INSTALMENT +0.02: ROUNDING, HALF-EVEN TO THE CENTIME
+*** INSTALMENTS FALL DUE AT THE CLOSE OF EACH QUARTER ***
+*** A MISSED INSTALMENT INCURS A 5% LATE FEE           ***</pre></div>
+          <figcaption>Loan statement from the Merchant Bank, printed on green-bar tractor-feed paper. The schedule is the real amortisation the engine will compute.</figcaption>
+        </figure>
+      </div>
+
+      <figure><canvas class="engraved" id="bond" aria-label="Porthaven Harbour Improvement Bond for one hundred florins with detachable coupons"></canvas>
+        <figcaption>A ƒ100 Harbour Improvement Bond at 6% a year: ƒ1.50 per quarter, paid when you clip a coupon. Coupon No. 1 has already been cut away and paid. The talon at the end is exchanged for the next sheet of coupons.</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- 4. CONTRACTS -->
+  <section class="sheet">
+    <span class="fileno">EXHIBIT IV</span>
+    <div class="sec-head">
+      <span class="eyebrow">The Notary's typewriter</span>
+      <h2>Contracts, Counsel &amp; the Harbourmaster</h2>
+      <p>You type a deal in plain English, and the AI Notary typesets it as a legal instrument, with a carbon copy for each party and the Bureau's seal. Underneath every document is a strict machine version that the game actually enforces. Counsel's pencil notes point out the traps before you sign.</p>
+    </div>
+    <div class="grid2">
+      <div class="stack">
+        <div class="contract-stack">
+        <div class="contract">
+          <span class="stamp reg">Registered · Bureau of Deeds</span>
+          <h3>Instrument No. Y1-0047<br>Loan Agreement</h3>
+          <p class="typed" style="margin-top:12px">BETWEEN <u>MRS. H. VELL</u> of Crown Terrace (the "Lender") AND <u>THE MAGNATE</u> of Wharf Row (the "Borrower").</p>
+          <ol class="typed">
+            <li>The Lender advances <b>ƒ1,000</b> to the Borrower upon signature.</li>
+            <li>The Borrower repays <b>ƒ280</b> at the close of each quarter for four (4) quarters.</li>
+            <li>For every quarter a payment is late, the Borrower pays a further <b>ƒ50</b> in damages.</li>
+            <li>As security, <b>20 shares of Porthaven Tramways Co.</b> are held in escrow by the Bureau and pass to the Lender upon any default exceeding one quarter.</li>
+          </ol>
+          <div class="sigs">
+            <div class="sig"><span class="hand">H. Vell</span>Lender</div>
+            <div class="sig"><span class="hand">The Magnate</span>Borrower</div>
+          </div>
+          <svg class="seal" viewBox="0 0 120 120" aria-label="Red wax seal of the Bureau of Deeds">
+            <defs>
+              <filter id="waxedge"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+              <radialGradient id="wax" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#d0453a"/><stop offset=".55" stop-color="#9b2219"/><stop offset="1" stop-color="#5e110c"/></radialGradient>
+              <path id="sealring" d="M60 60 m-31 0 a31 31 0 1 1 62 0 a31 31 0 1 1 -62 0"/>
+            </defs>
+            <path d="M44 86 L30 118 L40 112 L46 120 L56 90Z" fill="#2a3f6b"/><path d="M70 90 L80 120 L86 112 L96 118 L80 86Z" fill="#2a3f6b"/>
+            <circle cx="60" cy="60" r="44" fill="url(#wax)" filter="url(#waxedge)"/>
+            <circle cx="60" cy="60" r="36" fill="none" stroke="#6e150f" stroke-width="2.5" opacity=".8"/>
+            <circle cx="60" cy="60" r="35" fill="none" stroke="#e26a5c" stroke-width=".8" opacity=".5" transform="translate(-.8 -.8)"/>
+            <text font-family="Special Elite, monospace" font-size="7.4" fill="#5a100b" letter-spacing="1.2"><textPath href="#sealring">BUREAU OF DEEDS · PORTHAVEN · </textPath></text>
+            <text x="60" y="68" text-anchor="middle" font-family="IM Fell English SC, Georgia, serif" font-size="22" fill="#5e110c">BD</text>
+            <text x="59.2" y="67.2" text-anchor="middle" font-family="IM Fell English SC, Georgia, serif" font-size="22" fill="#e4776a" opacity=".55">BD</text>
+            <ellipse cx="46" cy="38" rx="10" ry="5" fill="#fff" opacity=".18" transform="rotate(-30 46 38)"/>
+          </svg>
+        </div>
+        </div>
+        <div class="margin-note">
+          <p class="pencil">Counsel: Cl. 3 has no ceiling. Four late quarters is ƒ200 on top. Ask for a cap at ƒ100.</p>
+          <p class="pencil">Cl. 4: 20 PTC shares are worth about ƒ1,240. She is over-secured. Offer 15.</p>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="crt"><pre><span class="dim">READY.
+&gt; NOTARY.SHOW Y1-0047 /ENGINE</span>
+{ "id": "Y1-0047",
+  "parties": ["vell", "you"],
+  "clauses": [
+   {"on":"signing",
+    "do":"pay","from":"vell","to":"you","amt":1000},
+   {"on":{"every_quarter":[1,4]},
+    "do":"pay","from":"you","to":"vell","amt":280},
+   {"on":"breach:clause2",
+    "do":"pay","from":"you","to":"vell","amt":50},
+   {"collateral":{"shares":"PTC","qty":20},
+    "release_on":"complete",
+    "seize_on":"breach:clause2>1q"} ] }
+<span class="amber">VALID · ESCROW HELD · 4 TRIGGERS ARMED</span>
+<span class="dim">&gt; _</span></pre></div>
+        <p class="note">The machine view: what the game actually enforces. The AI can only <em>propose</em> this. The engine checks it and carries it out.</p>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:38px">
+      <div class="scrap">
+        <p class="typed">TO THE GENTLEMAN AT WHARF ROW,</p><br>
+        <p class="typed">The Harbourmaster sends his regards. Your ƒ412 was due on Tuesday. It is now Thursday.</p><br>
+        <p class="typed">The boys will call round after dark. Do be home.</p><br>
+        <p style="text-align:right" class="typed">H.</p>
+        <span class="scrawl">pay up</span>
+      </div>
+      <div class="stack">
+        <h3>The Harbourmaster's ladder</h3>
+        <p class="note">The loan shark lends instantly and asks no questions: 25% a quarter, compounding. What happens when you miss payments:</p>
+      </div>
+    </div>
+    <div class="ladder">
+      <div class="rung"><svg viewBox="0 0 56 56" aria-hidden="true"><rect x="7" y="15" width="42" height="28" fill="#1f1d1a"/><path d="M7 15 L28 32 L49 15" stroke="#e4d7b6" stroke-width="2.4" fill="none"/><path d="M10 40 L22 29 M46 40 L34 29" stroke="#e4d7b6" stroke-width="1.2"/><circle cx="28" cy="32" r="5" fill="#a3271f"/><path d="M12 20h6M12 24h4" stroke="#e4d7b6" stroke-width="1"/></svg><span class="n">1st missed payment</span><b>A Friendly Word</b>+10% on the debt. A note in your in-tray.</div>
+      <div class="rung"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M13 24 q0-8 7-8 h18 q8 0 8 8 v10 q0 12-12 12 h-11 q-10 0-10-11z" fill="#1f1d1a"/><path d="M22 17v10 M30 17v10 M38 17v10" stroke="#e4d7b6" stroke-width="1.6"/><path d="M15 33 q10-3 17 2" stroke="#e4d7b6" stroke-width="1.6" fill="none"/><path d="M4 12l6 5M2 26h7M8 40l5-4M50 8l-4 6" stroke="#a3271f" stroke-width="2.2"/></svg><span class="n">2nd missed payment</span><b>The Visit</b>Roughed up. A doctor's bill, and with broken fingers you can't sign or draft contracts for two turns.</div>
+      <div class="rung"><svg viewBox="0 0 56 56" aria-hidden="true"><rect x="8" y="14" width="30" height="22" fill="#1f1d1a"/><path d="M8 14 L38 36 M38 14 L8 36" stroke="#e4d7b6" stroke-width="1.6"/><path d="M38 30 L52 18" stroke="#1f1d1a" stroke-width="4" stroke-linecap="round"/><rect x="6" y="36" width="34" height="4" fill="#1f1d1a"/><circle cx="16" cy="45" r="7" fill="#1f1d1a"/><circle cx="16" cy="45" r="2.2" fill="#e4d7b6"/><circle cx="32" cy="45" r="7" fill="#1f1d1a"/><circle cx="32" cy="45" r="2.2" fill="#e4d7b6"/></svg><span class="n">3rd missed payment</span><b>Repossession</b>They take your most valuable movable asset: shares first, then a deed.</div>
+      <div class="rung"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M8 50 V28 L28 12 L48 28 V50z" fill="#1f1d1a"/><rect x="14" y="34" width="8" height="8" fill="#e4d7b6"/><rect x="31" y="36" width="9" height="14" fill="#e4d7b6"/><path d="M20 26 q2-10 9-17 q1 8 6 10 q3-5 1-11 q10 9 7 22 q-6 8-15 6 q-8-1-8-10z" fill="#a3271f"/><path d="M29 16 q-3 7 1 12" stroke="#e4d7b6" stroke-width="1.4" fill="none"/></svg><span class="n">4th missed payment</span><b>Arson</b>One of your buildings burns down a level. Insurance won't pay if you name names.</div>
+      <div class="rung"><svg viewBox="0 0 56 56" aria-hidden="true"><rect x="2" y="22" width="34" height="5" fill="#1f1d1a"/><path d="M8 27v14 M20 27v14 M32 27v14" stroke="#1f1d1a" stroke-width="3"/><ellipse cx="12" cy="20" rx="2" ry="1.2" fill="#1f1d1a"/><ellipse cx="20" cy="19" rx="2" ry="1.2" fill="#1f1d1a"/><ellipse cx="28" cy="20" rx="2" ry="1.2" fill="#1f1d1a"/><path d="M2 44 q5-4 10 0 t10 0 t10 0 t10 0 t10 0" stroke="#1f1d1a" stroke-width="2" fill="none"/><path d="M2 51 q5-4 10 0 t10 0 t10 0 t10 0 t10 0" stroke="#1f1d1a" stroke-width="1.4" fill="none"/><path d="M40 40 q6-9 12 0z" fill="#1f1d1a"/><rect x="38" y="39" width="16" height="2.5" fill="#1f1d1a"/></svg><span class="n">5th missed payment</span><b>A Long Walk Off the Pier</b>You hide for two turns, and your debt is sold to a rival as a contract.</div>
+    </div>
+    <p class="note" style="margin-top:14px; max-width:none">Why go to him at all? When your credit rating falls, the bank, the bond market and your rivals stop lending. The Harbourmaster never checks, pays out the same turn, and his loans don't appear on your credit file.</p>
+  </section>
+
+  <!-- 5. MACHINES -->
+  <section class="sheet">
+    <span class="fileno">EXHIBIT V</span>
+    <div class="sec-head">
+      <span class="eyebrow">Early computing on the desk</span>
+      <h2>The Bourse Terminal, Ticker &amp; Ledger</h2>
+      <p>Prices chatter out of a brass ticker onto paper tape, live quotes glow on a green-phosphor terminal, news arrives on the Gazette wire printer, and your books live in a bound ledger in red and blue ink. Debts are always written in red.</p>
+    </div>
+    <div class="tape-row" aria-label="Scrolling ticker tape of Bourse prices">
+      <div class="tape-machine"></div>
+      <div class="tape"><div class="tape-track" id="tape"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="crt" aria-live="off">
+        <pre id="ticker"></pre>
+        <canvas id="spark" width="600" height="110" style="width:100%;height:auto;display:block;margin-top:8px"></canvas>
+        <pre class="dim">BASE RATE 4.50%  ·  CYCLE: <span id="cycle">EXPANSION</span></pre>
+      </div>
+      <div class="ledger-book">
+        <svg class="blot" viewBox="0 0 60 48" aria-hidden="true"><path d="M30 6c6 0 7 6 12 6s9 5 7 10-2 8 1 12-4 9-10 7-7 4-13 3-6-6-11-5-10-3-8-8 3-6 0-10 2-9 7-9 9-6 15-6z" fill="#1c2a4a"/><circle cx="52" cy="8" r="2.4" fill="#1c2a4a"/><circle cx="6" cy="40" r="1.8" fill="#1c2a4a"/><circle cx="56" cy="38" r="1.3" fill="#1c2a4a"/><ellipse cx="24" cy="18" rx="5" ry="2.5" fill="#3a4c74" opacity=".6"/></svg>
+        <h3>Folio 1 · Cash Account · Year 1</h3>
+        <div class="ledger-scroll">
+        <table>
+          <thead><tr><th>Quarter</th><th>Particulars</th><th>Folio</th><th>Dr ƒ</th><th>Cr ƒ</th></tr></thead>
+          <tbody>
+            <tr><td>Q1 Y1</td><td>Stipend, Customs House</td><td>C1</td><td class="num"></td><td class="num">230</td></tr>
+            <tr><td>Q1 Y1</td><td>Purchase, Wharf Row</td><td>D1</td><td class="num dr">60</td><td class="num"></td></tr>
+            <tr><td>Q2 Y1</td><td>Loan from H. Vell, Y1-0047</td><td>L3</td><td class="num"></td><td class="num">1,000</td></tr>
+            <tr><td>Q2 Y1</td><td>Canal houses, Wharf Row</td><td>D1</td><td class="num dr">50</td><td class="num"></td></tr>
+            <tr><td>Q2 Y1</td><td>Rent received, Chandler's Lane</td><td>D3</td><td class="num"></td><td class="num">20</td></tr>
+            <tr><td>Q3 Y1</td><td>Repayment to H. Vell</td><td>L3</td><td class="num dr">280</td><td class="num"></td></tr>
+            <tr><td>Q3 Y1</td><td>20 sh. Porthaven Tramways @ 62</td><td>S1</td><td class="num dr">1,240</td><td class="num"></td></tr>
+            <tr><td>Q3 Y1</td><td>Dividend, PTC</td><td>S1</td><td class="num"></td><td class="num">36</td></tr>
+            <tr class="total"><td></td><td>Movement this year</td><td></td><td class="num dr">1,630</td><td class="num">1,286</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+    <div class="wire" aria-live="off">
+      <div class="hd">PORTHAVEN GAZETTE WIRE SERVICE · TELEPRINTER 3 · LINE 12</div>
+      <pre id="wire"></pre>
+    </div>
+  </section>
+
+  <!-- 6. PALETTE & TYPE -->
+  <section class="sheet">
+    <span class="fileno">EXHIBIT VI</span>
+    <div class="sec-head">
+      <span class="eyebrow">Inks and typefaces</span>
+      <h2>Palette &amp; Type</h2>
+      <p>Eleven inks for the interface, eight ward inks and eight player inks. Every colour should look like it could come out of a 1930s print shop.</p>
+    </div>
+    <div class="swatches" id="swatches"></div>
+    <h3 style="margin-top:28px">Ward inks</h3>
+    <div class="swatches" id="wardswatches" style="margin-top:10px"></div>
+    <h3 style="margin-top:28px">Player inks</h3>
+    <div class="swatches" id="playerswatches" style="margin-top:10px"></div>
+    <div style="margin-top:28px">
+      <div class="specimen"><span class="k">Engraved display</span><span style="font-family:var(--f-display);font-size:2rem">Exchequer of Porthaven</span></div>
+      <div class="specimen"><span class="k">Reading text</span><span style="font-family:var(--f-body)">The Council shall sit at the close of each quarter to hear motions tabled by any registered ratepayer.</span></div>
+      <div class="specimen"><span class="k">Typewriter</span><span style="font-family:var(--f-type)">INSTRUMENT No. Y1-0047 · LOAN AGREEMENT</span></div>
+      <div class="specimen"><span class="k">Terminal</span><span style="font-family:var(--f-crt);font-size:1.4rem;color:var(--green)">PTC 62.40 ▲0.85 · FSI 41.10 ▼1.20</span></div>
+      <div class="specimen"><span class="k">Dot matrix</span><span style="font-family:var(--f-dot);font-size:1rem">FINAL INSTALMENT 262.64 DUE Q4 YR 1</span></div>
+      <div class="specimen"><span class="k">Signature</span><span style="font-family:var(--f-sign);font-size:2rem;color:var(--blue)">The Comptroller</span></div>
+      <div class="specimen"><span class="k">Counsel's pencil</span><span class="pencil">Check clause 3: no ceiling!</span></div>
+    </div>
+  </section>
+
+  <!-- 7. DESK -->
+  <section class="sheet">
+    <span class="fileno">EXHIBIT VII</span>
+    <div class="sec-head">
+      <span class="eyebrow">How the screen is laid out</span>
+      <h2>The Desk</h2>
+      <p>In the Mac app and in the browser, the whole game is one desk seen from above, and every function is a physical object on it. The Mac app runs it in a full window. Friends on your network join the same game from any browser.</p>
+    </div>
+    <div class="devices">
+      <figure class="macwin">
+        <div class="macbar"><i></i><i></i><i></i><span>Lien &amp; Ledger</span></div>
+        <canvas id="desk" aria-label="Illustrated top-down view of the magnate's desk with every game function as an object"></canvas>
+      </figure>
+      <figure class="browserwin">
+        <div class="brtabs"><div class="dots"><i></i><i></i><i></i></div><div class="tab">Lien &amp; Ledger · Room HARBOUR</div></div>
+        <div class="brurl"><div>http://porthaven.local:5173/room/HARBOUR</div></div>
+        <canvas id="desk2" aria-label="The same desk in a browser window"></canvas>
+      </figure>
+    </div>
+    <div class="legend">
+      <div><b>Stamp to confirm</b>Every confirm is a rubber stamp: a slight random tilt, ink bleed and a thunk. Keyboard shortcuts stamp too (⏎ to approve, ⌫ to deny).</div>
+      <div><b>Pneumatic tube</b>Offers from rivals arrive in a canister with a whoosh and land in the in-tray.</div>
+      <div><b>Counting money</b>Payments animate as banknotes counted out. Big sums arrive in bundles with a paper band.</div>
+      <div><b>Sound</b>Typewriter clatter and bell, ticker chatter that speeds up with volatility, adding-machine crank, the Council gavel.</div>
+      <div><b>Mac and browser</b>Trackpad pinch zooms the wall map. Scrolling flips ledger pages. ⌘K opens the Notary typewriter from anywhere.</div>
+    </div>
+  </section>
+
+  <!-- 8. APPROVAL -->
+  <section class="sheet">
+    <span class="fileno">EXHIBIT VIII</span>
+    <div class="sec-head">
+      <span class="eyebrow">Your verdicts</span>
+      <h2>Approval Sheet</h2>
+      <p>Stamp each item, add notes, then copy the verdicts and paste them into our chat. Your stamps are kept in this browser only.</p>
+    </div>
+    <div class="approve-list" id="approve"></div>
+    <div class="stack" style="margin-top:16px">
+      <label class="eyebrow" for="notes">Notes for the art department</label>
+      <textarea id="notes" placeholder="e.g. Towers should be taller; I want more neon at night; the plat inks are too dull…"></textarea>
+      <div class="btnrow"><button class="btn primary" id="copy">Copy my verdicts</button><span id="copied" class="note" aria-live="polite"></span></div>
+      <pre id="copyfallback" class="note" hidden style="white-space:pre-wrap; background:var(--onion); padding:10px; border:1px solid var(--sepia)"></pre>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+"use strict";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s);
+function hash(a,b,c,d){let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1274126177)^Math.imul(d|0,2246822519);h=Math.imul(h^(h>>>13),3266489917);h^=h>>>16;return (h>>>0)/4294967296;}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;r=Math.min(255,Math.max(0,Math.round(r*f)));g=Math.min(255,Math.max(0,Math.round(g*f)));b=Math.min(255,Math.max(0,Math.round(b*f)));return "#"+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1);}
+
+/* ================= LIVING CITY ================= */
+const W=384,H=168,GY=132,HOR=86,QY=110;
+const cv=$("#city"), g=cv.getContext("2d");
+const off=document.createElement("canvas"); off.width=W; off.height=H; const o=off.getContext("2d");
+g.imageSmoothingEnabled=false;
+const OWN=[{n:"You (Stamp Red)",c:"#a3271f"},{n:"Mrs. Vell (Carbon Blue)",c:"#2a3f6b"},{n:"Baron Ashgrove (Bottle Green)",c:"#2f4f3a"},{n:'"Lucky" Corran (Brass)',c:"#c09a3c"}];
+const S={time:"day",season:"summer",cond:"normal",power:0,owner:0,q:2,year:1,f:0,
+  lots:Array.from({length:6},()=>({lv:0,own:-1,build:0}))};
+[[1,0],[2,1],[0,-1],[3,2],[4,3],[1,0]].forEach(([lv,own],i)=>{S.lots[i].lv=lv;S.lots[i].own=own;});
+const LX=i=>22+i*58;
+const HT=[24,44,74,96,128];
+const SKY={day:["#a8bfbb","#bccfc6","#d0dccb","#e4e6d0"],dusk:["#3b3450","#77495a","#bd6e58","#e6a76a"],night:["#0b1222","#111a2f","#17223b","#1e2b47"]};
+const FAR={day:"#8fa39b",dusk:"#5d4256",night:"#192137"};
+const SEA={day:["#6b9298","#7ea3a5","#93b4b1"],dusk:["#6f5a6c","#9a6a68","#c08a70"],night:["#0e1828","#132038","#18284a"]};
+const TREE={spring:["#6f8f4a","#86a35a","#e8b4b8"],summer:["#4d6b37","#5f7f42",null],autumn:["#a85d2a","#c88a3a","#d9a441"],winter:[null,null,null]};
+const FAC=["#c8954a","#cf8a72","#86aaa2","#e0d2a8","#9a5b42","#b8704e","#d9b98a","#a9b8a0"];
+const SHUT=["#3d5a48","#2f4a66","#6b2f2a","#4a5a3a","#2f6b6b"];
+const ROOF="#a5502f", ROOF2="#8a3f24", SLATE="#55606a", SLATE2="#434c55", STONE="#e8dcc0";
+const SNOW="#eef0e8";
+let lights=[], parts=[], bgParts=[], tramX=-60;
+const walkers=[
+  {x:30,d:1,sp:.28,k:"gent",coat:"#3a3530"},{x:120,d:-1,sp:.22,k:"lady",coat:"#2f6b6b",hat:"#a3271f"},
+  {x:220,d:1,sp:.3,k:"worker",coat:"#2a3f6b"},{x:300,d:-1,sp:.25,k:"lady",coat:"#7a2f45",hat:"#2b2a26"},
+  {x:340,d:1,sp:.2,k:"gent",coat:"#5a4028"}];
+const dog={x:114,d:-1};
+const boats=[{x:40,y:HOR+9,v:.10,k:"sail"},{x:210,y:HOR+16,v:-.07,k:"steam"},{x:300,y:HOR+5,v:.05,k:"sail"},{x:150,y:HOR+3,v:-.03,k:"sail"}];
+const gulls=[{x:60,y:30,v:.35,p:0},{x:75,y:36,v:.33,p:3},{x:240,y:22,v:-.3,p:1}];
+let ctx=o;
+function R(x,y,w,h,c){if(!c)return;ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+const night=()=>S.time!=="day";
+const snowy=()=>S.season==="winter";
+const facade=(i,j)=>FAC[Math.floor(hash(i,j,11,3)*FAC.length)];
+const shutter=(i,j)=>SHUT[Math.floor(hash(i,j,12,5)*SHUT.length)];
+function win(x,y,w,h,li,fl,col,op={}){
+  const boarded = S.cond==="blight" && hash(li,fl,col,7)<.5;
+  const fr=op.frame||STONE;
+  R(x-1,y-1,w+2,h+2,fr);
+  if(boarded){R(x,y,w,h,"#7a5a3a");R(x,y+Math.floor(h/2),w,1,"#5a4028");R(x,y+1,w,1,"#8a6a48");}
+  else{
+    R(x,y,w,h,"#3e4c56"); R(x,y,1,Math.min(2,h),"#8fa2a4");
+    if(w>=4) R(x+(w>>1),y,1,h,fr); if(h>=5) R(x,y+(h>>1),w,1,fr);
+    if(night() && hash(li,fl,col,S.q)<(S.time==="dusk"?.35:.6)) lights.push([x,y,w,h,hash(li,fl,col,S.q+3)<.15?"#f6e3a0":"#f2c45a",w>=4,h>=5]);
+  }
+  if(op.sh && !boarded){R(x-3,y-1,2,h+2,op.sh);R(x+w+1,y-1,2,h+2,op.sh);R(x-3,y+1,2,1,shade(op.sh,1.3));R(x+w+1,y+1,2,1,shade(op.sh,1.3));}
+  if(op.box){R(x-1,y+h+1,w+2,2,"#6b4a2b");
+    if(snowy()) R(x-1,y+h,w+2,1,SNOW);
+    else if(S.cond!=="blight") for(let k=0;k<w+2;k++) if((k+li)%2===0) R(x-1+k,y+h,1,1,S.season==="autumn"?"#c88a3a":(k%4?"#c8402e":"#e8b04a"));}
+  if(op.bal){R(x-2,y+h+1,w+4,1,"#2b2a26"); R(x-2,y+h-2,w+4,1,"#2b2a26"); for(let k=0;k<w+4;k+=2) R(x-2+k,y+h-2,1,3,"#2b2a26");}
+}
+function snowcap(x,y,w){ if(snowy()) R(x,y-1,w,1,SNOW); }
+function flag(x,y,c){R(x,y,1,11,"#2b2a26");const wv=(S.f>>2)%2;R(x+1,y,6,4,c);R(x+7,y+wv,1,3,c);R(x+1,y+1,6,1,shade(c,1.25));}
+function smoke(x,y,c){ if(!reduced&&parts.length<200) parts.push({x,y,vx:.15,vy:-.25,life:60,c:c||"#c9c4b8",t:"smoke"}); }
+function drawLot(i){
+  const L=S.lots[i], x=LX(i), w=50, oc=L.own>=0?OWN[L.own].c:null, lv=L.lv;
+  R(x-2,GY-1,w+4,1,"#6d6656");
+  if(lv===0){
+    R(x,GY-4,w,4,"#7d6c4e");
+    for(let k=0;k<12;k++) R(x+Math.floor(hash(i,k,1,1)*w),GY-4+Math.floor(hash(i,k,2,1)*3),1,1,"#6a5a40");
+    for(let k=0;k<7;k++) R(x+2+k*7,GY-5,1,1,snowy()?SNOW:"#6f7f45");
+    for(let px=x;px<x+w;px+=4) R(px,GY-10,1,6,"#6b5a42");
+    R(x,GY-9,w,1,"#8a7558"); R(x,GY-6,w,1,"#8a7558");
+    // crates and barrels from the docks
+    R(x+30,GY-10,8,6,"#9a7a4a"); R(x+30,GY-10,8,1,"#b8955a"); R(x+33,GY-10,1,6,"#6b5030");
+    R(x+39,GY-8,5,4,"#8a6a3a"); R(x+39,GY-15,7,5,"#a8845a"); R(x+39,GY-15,7,1,"#c9a56a");
+    R(x+6,GY-9,5,5,"#5a4028"); R(x+6,GY-8,5,1,"#3a2a1e"); R(x+6,GY-6,5,1,"#3a2a1e");
+    R(x+20,GY-19,1,15,"#4b3a2a"); R(x+13,GY-25,15,8,"#e6dcc0"); R(x+13,GY-25,15,1,"#b9ad8c");
+    R(x+15,GY-23,11,1,"#2b2a26"); R(x+15,GY-20,7,1,"#a3271f");
+    snowcap(x+13,GY-25,15); snowcap(x+30,GY-10,8); snowcap(x+39,GY-15,7);
+    if(oc) flag(x+46,GY-27,oc);
+  } else if(lv===1){
+    for(let j=0;j<2;j++){
+      const hx=x+j*26, wall=facade(i,j), sh=shutter(i,j);
+      R(hx,GY-28,24,28,wall);
+      for(let k=0;k<16;k++) R(hx+Math.floor(hash(i,j,k,1)*23),GY-27+Math.floor(hash(i,j,k,2)*26),1,1,shade(wall,.92));
+      if(j===0){
+        for(let s=0;s<4;s++){const gw=24-6*s, yy=GY-31-3*s; R(hx+3*s,yy,gw,3,wall); R(hx+3*s,yy,gw,1,STONE); if(snowy()) R(hx+3*s,yy-1,gw,1,SNOW);}
+        R(hx+11,GY-42,2,2,STONE); R(hx+10,GY-37,4,3,"#3e4c56"); R(hx+10,GY-38,4,1,STONE);
+        R(hx+19,GY-38,2,4,"#7a3a2a"); R(hx+18,GY-39,4,1,"#5a2a1e");
+        if(snowy()) smoke(hx+20,GY-40);
+      } else {
+        const prof=[24,23,22,20,18,16,14,14,12,12,10,8,6];
+        prof.forEach((pw,r)=>{const ox=hx+(24-pw)/2; R(ox,GY-29-r,pw,1,wall); R(ox,GY-29-r,1,1,STONE); R(ox+pw-1,GY-29-r,1,1,STONE);});
+        R(hx+9,GY-42,6,1,STONE); R(hx+11,GY-44,2,2,STONE); if(snowy()) R(hx+9,GY-43,6,1,SNOW);
+        R(hx+11,GY-37,2,3,"#3e4c56"); R(hx+10,GY-38,4,1,STONE);
+        R(hx+3,GY-36,2,5,"#7a3a2a");
+        if(snowy()) smoke(hx+4,GY-38);
+      }
+      R(hx,GY-15,24,1,shade(wall,.82));
+      const doorC = oc || ["#3d5a48","#6b2f2a","#2f4a66"][Math.floor(hash(i,j,3,3)*3)];
+      R(hx+2,GY-13,8,13,STONE); R(hx+3,GY-10,6,10,doorC); R(hx+3,GY-12,6,1,"#3e4c56"); R(hx+3,GY-6,6,1,shade(doorC,.75)); R(hx+8,GY-5,1,1,"#c9a54a");
+      win(hx+14,GY-11,6,6,i,0,j,{sh});
+      win(hx+4,GY-25,5,7,i,1,j*2,{sh,box:true}); win(hx+15,GY-25,5,7,i,1,j*2+1,{sh,box:true});
+    }
+  } else if(lv===2){
+    const wall=facade(i,7), sh=shutter(i,7);
+    R(x+1,GY-58,48,58,wall); R(x+45,GY-58,4,58,shade(wall,.84));
+    for(let k=0;k<30;k++) R(x+1+Math.floor(hash(i,k,5,1)*44),GY-57+Math.floor(hash(i,k,6,1)*44),1,1,shade(wall,S.cond==="blight"?.7:.93));
+    for(let f=1;f<=4;f++){
+      const y0=GY-12-11*f;
+      R(x+1,y0+10,48,1,shade(wall,.86));
+      for(let c=0;c<4;c++) win(x+6+c*11,y0+2,5,7,i,f,c,{sh:f>=3?sh:null, bal:f===1||f===2, box:f===3});
+    }
+    R(x,GY-60,50,2,STONE); R(x,GY-58,50,1,shade(wall,.75));
+    for(let r=0;r<10;r++){R(x+2*r,GY-61-r,50-4*r,1,r%2?ROOF2:ROOF); if(snowy()){R(x+2*r,GY-62-r,2,1,SNOW);R(x+48-2*r,GY-62-r,2,1,SNOW);}}
+    snowcap(x+20,GY-70,10);
+    [16,28].forEach(dx=>{R(x+dx,GY-66,6,6,wall); R(x+dx-1,GY-67,8,1,ROOF2); R(x+dx+1,GY-65,4,3,"#3e4c56"); if(night()&&hash(i,dx,9,S.q)<.5) lights.push([x+dx+1,GY-65,4,3,"#f2c45a"]); snowcap(x+dx-1,GY-67,8);});
+    R(x+38,GY-74,3,7,ROOF2); R(x+37,GY-75,5,1,"#5a2a1e"); if(snowy()) smoke(x+39,GY-76);
+    // shopfront
+    R(x+2,GY-12,46,12,"#3a3530"); for(let k=0;k<3;k++) R(x+4+k*11,GY-10,9,8,"#5f7376"); R(x+37,GY-10,7,10,"#2b2520");
+    if(night()) lights.push([x+4,GY-10,31,8,"#e9b85a"]);
+    const aw=oc||"#6b4a2b"; for(let k=0;k<23;k++) R(x+2+k*2,GY-15,2,3,k%2?aw:"#e6dcc0"); for(let k=0;k<12;k++) R(x+3+k*4,GY-12,2,1,aw);
+    if(oc) flag(x+6,GY-72,oc);
+  } else if(lv===3){
+    const st="#c8bc9f";
+    R(x,GY-80,50,80,st); R(x+46,GY-80,4,80,shade(st,.82));
+    for(let yy=GY-16;yy<GY;yy+=3) R(x,yy,46,1,shade(st,.86));
+    R(x+1,GY-76,2,60,shade(st,1.06)); R(x+43,GY-76,2,60,shade(st,.9));
+    for(let a=0;a<4;a++){const ax=x+3+a*11; R(ax,GY-12,9,12,"#3a3530"); R(ax+1,GY-13,7,1,"#3a3530"); R(ax+2,GY-14,5,1,"#3a3530"); R(ax+1,GY-11,7,7,"#5f7376"); R(ax+4,GY-11,1,7,"#3a3530"); if(night()) lights.push([ax+1,GY-11,7,7,"#e9b85a"]);}
+    for(let f=0;f<6;f++){
+      const y0=GY-16-10*(f+1);
+      R(x,y0+9,46,1,shade(st,.9));
+      for(let c=0;c<5;c++){const wx=x+4+c*9; win(wx,y0+2,5,6,i,f,c,{frame:"#ddd2b6", bal:(f===1&&c===2), box:(f===2)}); R(wx-1,y0,7,1,shade(st,.78)); if(f%2===0) R(wx+1,y0-1,3,1,shade(st,.78));}
+    }
+    R(x-1,GY-82,52,3,"#a99d82"); for(let k=0;k<17;k++) R(x+1+k*3,GY-79,1,1,"#8f846c"); snowcap(x-1,GY-82,52);
+    for(let r=0;r<12;r++){const ind=Math.floor(r*0.7); R(x+1+ind,GY-83-r,48-2*ind,1,r%3?SLATE:SLATE2); if(snowy()&&r%2===0){R(x+1+ind,GY-84-r,1,1,SNOW);R(x+48-ind,GY-84-r,1,1,SNOW);}}
+    snowcap(x+9,GY-94,32);
+    for(let k=0;k<4;k++){const dx=x+6+k*10; R(dx,GY-90,6,6,st); R(dx-1,GY-91,8,1,SLATE2); R(dx+1,GY-88,4,3,"#3e4c56"); if(night()&&hash(i,k,8,S.q)<.55) lights.push([dx+1,GY-88,4,3,"#f2c45a"]); snowcap(dx-1,GY-91,8);}
+    const aw=oc||"#6b4a2b"; for(let k=0;k<22;k++) R(x+2+k*2,GY-17,2,3,k%2?aw:"#e6dcc0");
+    flag(x+25,GY-106,oc||"#6b4a2b");
+  } else {
+    const st="#dcd3b9", dk="#bdb399", gold="#c9a54a";
+    const tiers=[[0,50,0,56],[7,36,56,92],[13,24,92,110],[18,14,110,120]];
+    tiers.forEach(([dx,tw,y0,y1],ti)=>{
+      R(x+dx,GY-y1,tw,y1-y0,st);
+      for(let k=dx+3;k<dx+tw-2;k+=6) R(x+k,GY-y1,1,y1-y0,dk);
+      R(x+dx+tw-3,GY-y1,3,y1-y0,shade(st,.8));
+      R(x+dx-1,GY-y1-1,tw+2,1,ti>=2?gold:"#9a8f76"); snowcap(x+dx-1,GY-y1-1,tw+2);
+      const rows=Math.floor((y1-y0-6)/6), cols=Math.floor((tw-6)/6);
+      for(let f=0;f<rows;f++) for(let c=0;c<cols;c++){ if(ti===0&&f>=rows-2) continue; win(x+dx+4+c*6,GY-y1+3+f*6,2,4,i,f+ti*20,c,{frame:dk}); }
+    });
+    // chevron crown
+    for(let k=0;k<5;k++){R(x+19+k*2,GY-118+(k%2),1,2,gold);}
+    R(x+24,GY-127,2,7,gold); R(x+24,GY-128,2,1,"#7a2c22");
+    const blink = night() && (S.f>>3)%2===0; if(blink){R(x+24,GY-128,2,1,"#ff4a3a"); lights.push([x+24,GY-128,2,1,"#ff6a5a"]);}
+    // clock
+    R(x+22,GY-88,6,6,"#efe6cf"); R(x+21,GY-87,1,4,"#efe6cf"); R(x+28,GY-87,1,4,"#efe6cf"); R(x+24,GY-87,1,3,"#2b2a26"); R(x+25,GY-85,2,1,"#2b2a26");
+    if(night()) lights.push([x+22,GY-88,6,6,"#f6e9b8"]);
+    // entrance
+    R(x+2,GY-12,46,12,"#3a3530"); R(x+18,GY-11,14,11,"#7a5a2a"); R(x+24,GY-11,1,11,gold); R(x+16,GY-14,18,2,gold);
+    for(let k=0;k<5;k++) R(x+19+k*3,GY-16+Math.abs(2-k)%3,1,2,gold);
+    if(night()) lights.push([x+19,GY-10,12,8,"#e9c870"]);
+    if(oc){R(x+3,GY-46,4,22,oc); R(x+43,GY-46,4,22,oc); R(x+3,GY-25,4,1,gold); R(x+43,GY-25,4,1,gold);}
+  }
+  if(L.build>0){
+    const HTb=HT[Math.min(4,lv+1)];
+    for(let px=x-1;px<=x+w;px+=6) R(px,GY-HTb,1,HTb,"#a8884e");
+    for(let yy=GY-HTb;yy<GY;yy+=8) R(x-1,yy,w+2,1,"#7a6038");
+    for(let yy=GY-HTb+2;yy<GY-8;yy+=16) for(let k=0;k<w;k+=12) R(x+k+2,yy,1,6,"#7a6038");
+    if(oc) R(x+2,GY-HTb+4,10,Math.min(20,HTb-8),shade(oc,1.1));
+    for(let k=0;k<w;k+=3) R(x+k,GY-4,2,4,k%6?"#e0a020":"#2b2a26");
+    const wy=GY-Math.floor(HTb/2)-((S.f>>3)%2?0:8); R(x+20,wy-6,2,2,"#e0a020"); R(x+20,wy-4,2,4,"#2a3f6b");
+    if(lv>=1){R(x+44,GY-HTb-18,2,HTb+18,"#b08d3c"); R(x+14,GY-HTb-18,36,2,"#b08d3c"); for(let k=0;k<6;k++) R(x+16+k*6,GY-HTb-17,1,1,"#7a6038"); R(x+20,GY-HTb-16,1,8+((S.f>>2)%4),"#2b2a26"); R(x+18,GY-HTb-8+((S.f>>2)%4),5,3,"#9a7a4a");}
+  }
+}
+function tree(tx){
+  R(tx,GY-9,2,12,"#4b3a2a"); R(tx-1,GY+2,4,1,"#3a2a1e");
+  const [a,b,bl]=TREE[S.season];
+  if(!a){ R(tx-3,GY-13,1,4,"#4b3a2a");R(tx+4,GY-14,1,5,"#4b3a2a");R(tx-2,GY-14,1,1,"#4b3a2a");R(tx+3,GY-15,1,1,"#4b3a2a");R(tx,GY-16,2,4,"#4b3a2a"); R(tx-3,GY-14,1,1,SNOW);R(tx+4,GY-15,1,1,SNOW);R(tx,GY-17,2,1,SNOW);return;}
+  const rows=[4,8,10,12,12,10,8,4]; rows.forEach((rw,r)=>R(tx+1-rw/2,GY-23+r,rw,1,r<3?shade(a,1.08):a));
+  [[-3,-21],[1,-20],[-1,-18],[3,-17],[-4,-17]].forEach(([dx,dy])=>R(tx+dx,GY+dy,2,1,b));
+  if(bl) [[-2,-22],[2,-19],[-4,-19],[4,-21],[0,-17]].forEach(([dx,dy])=>R(tx+dx,GY+dy,1,1,bl));
+  if(S.season==="autumn"&&!reduced&&Math.random()<.05) parts.push({x:tx+Math.random()*8-4,y:GY-18,vx:.3,vy:.25,life:90,c:b,t:"leaf"});
+}
+function lamp(lx){R(lx-1,GY+1,3,2,"#2b2a26");R(lx,GY-20,1,22,"#2b2a26");R(lx-2,GY-20,5,1,"#2b2a26");R(lx-2,GY-21,1,1,"#2b2a26");R(lx+2,GY-21,1,1,"#2b2a26");R(lx-1,GY-25,3,4,"#2b2a26");R(lx,GY-24,1,2,"#cfc8a0");R(lx-1,GY-26,3,1,"#2b2a26");R(lx,GY-27,1,1,"#2b2a26"); if(night()) lights.push(["lamp",lx]);}
+function person(p,st){
+  const x=Math.round(p.x), y=GY-6;
+  if(p.k==="gent"){R(x-1,y-2,5,1,"#1d1c18");R(x,y-3,3,1,"#1d1c18");R(x,y-1,3,2,"#d9bd98");R(x-1,y+1,5,5,p.coat);R(x+1,y+1,1,3,"#e6dcc0");R(x,y+6,3,1,p.coat);R(x+(st?0:1),y+7,1,2,"#2b2a26");R(x+(st?2:1),y+7,1,2,"#2b2a26");}
+  else if(p.k==="lady"){R(x-1,y-2,5,2,p.hat);R(x,y,3,2,"#e0c4a0");R(x,y+2,3,3,p.coat);R(x-1,y+5,5,2,p.coat);R(x+(st?0:1),y+7,1,2,"#2b2a26");R(x+(st?2:1),y+7,1,2,"#2b2a26");}
+  else {R(x-1,y-1,5,1,"#4b3a34");R(x,y-2,3,1,"#4b3a34");R(x,y,3,2,"#d4b08a");R(x-1,y+2,5,4,p.coat);R(x+(st?0:1),y+6,1,3,p.coat);R(x+(st?2:1),y+6,1,3,p.coat);}
+}
+function drawDog(st){const x=Math.round(dog.x),y=GY;R(x,y-3,5,2,"#7a5a3a");const hx=dog.d>0?x+5:x-2;R(hx,y-4,2,2,"#7a5a3a");R(hx+(dog.d>0?1:0),y-5,1,1,"#5a4028");R(x+(st?0:1),y-1,1,2,"#5a4028");R(x+(st?4:3),y-1,1,2,"#5a4028");R(dog.d>0?x-1:x+5,y-4+((S.f>>1)%2),1,1,"#7a5a3a");}
+function drawBack(){
+  ctx=g; const t=S.time, sea=SEA[t], fc=FAR[t];
+  const hill=t==="day"?"#8ea69e":t==="dusk"?"#6a5068":"#151d30";
+  for(let x=0;x<W;x++){const hh=3+Math.round(3*Math.sin(x/37)+2*Math.sin(x/13+1)); R(x,HOR-hh,1,hh,hill);}
+  for(let k=0;k<34;k++){const hx=Math.floor(hash(k,21,1,1)*W); R(hx,HOR-2,2,2,t==="night"?(hash(k,S.q,2,2)<.5?"#c9a85a":hill):shade(hill,1.12));}
+  R(0,HOR,W,8,sea[0]); R(0,HOR+8,W,8,sea[1]); R(0,HOR+16,W,QY-HOR-16,sea[2]);
+  for(let k=0;k<70;k++){const sx=(Math.floor(hash(k,31,1,1)*W)+((S.f*(0.15+hash(k,32,1,1)*0.25))|0))%W; const sy=HOR+2+Math.floor(hash(k,33,1,1)*(QY-HOR-4)); R(sx,sy,2+(k%3),1, t==="night"?"#25385c":shade(sea[1],1.16));}
+  if(t==="night") for(let k=0;k<10;k++) R(56+Math.floor(hash(k,S.f>>3,4,4)*6),HOR+2+k*2,3,1,"#c9c6b0");
+  if(t==="dusk") for(let k=0;k<10;k++) R(328+Math.floor(hash(k,S.f>>3,4,4)*10),HOR+2+k*2,5,1,"#f3b46c");
+  boats.forEach(b=>{ if(!reduced){b.x+=b.v; if(b.x>W+30)b.x=-30; if(b.x<-30)b.x=W+30;} drawBoat(b,t); });
+  // breakwater & lighthouse
+  R(300,QY-8,84,3,t==="night"?"#2a2a36":"#8a8272"); R(300,QY-8,84,1,t==="night"?"#3a3a48":"#a8a090");
+  for(let y=74;y<102;y++){const lw=4+Math.floor((y-74)/10); const red=((y-74)>>2)%2; R(368-(lw>>1),y,lw,1, t==="night"?(red?"#4a1a1a":"#6a6a70"):(red?"#a3271f":"#efe6cf"));}
+  R(363,73,10,1,"#2b2a26"); R(365,69,6,4,night()?"#fff2b0":"#d8d4b8"); R(364,68,8,1,"#2b2a26"); R(366,67,4,1,"#2b2a26"); R(367,66,2,1,"#2b2a26");
+  if(night()){
+    const a=S.f*0.035, c=Math.cos(a), s=Math.sin(a);
+    g.save(); g.fillStyle="#fff1b8";
+    if(Math.abs(c)>0.12){const len=230*Math.abs(c), dir=c>0?1:-1, sp=4+8*Math.abs(s); g.globalAlpha=t==="night"?0.2:0.12; g.beginPath(); g.moveTo(368,71); g.lineTo(368+dir*len,71-sp); g.lineTo(368+dir*len,71+sp); g.closePath(); g.fill();}
+    g.globalAlpha=0.25+0.5*Math.max(0,s); g.beginPath(); g.arc(368,71,3+5*Math.max(0,s),0,7); g.fill(); g.restore();
+  }
+  // harbour cranes
+  const cc=shade(fc,.78);
+  R(330,QY-50,3,50,cc); R(304,QY-50,44,2,cc); for(let q=0;q<10;q++) R(308+q*4,QY-48,1,1,cc); R(314,QY-48,1,14+((S.f>>3)%6),cc); R(312,QY-34+((S.f>>3)%6),5,3,cc);
+  R(284,QY-38,2,38,cc); R(272,QY-38,24,2,cc);
+  // gas holder
+  const gh=shade(fc,.88); R(8,GY-38,36,38,gh); for(let c=0;c<6;c++) R(8+c*7,GY-44,1,44,shade(fc,.7)); R(6,GY-44,40,1,shade(fc,.7)); R(6,GY-28,40,1,shade(fc,.7)); R(6,GY-14,40,1,shade(fc,.7));
+  // old town skyline: gabled houses, church spire, dome
+  let fx=0,k=0; while(fx<W){const fw=7+Math.floor(hash(k,1,1,1)*7), fh=12+Math.floor(hash(k,2,2,2)*12); R(fx,GY-fh,fw,fh,fc); for(let r=0;r<Math.floor(fw/2);r++) R(fx+r,GY-fh-r-1,fw-2*r,1,shade(fc,.9));
+    if(t==="night") for(let wy=GY-fh+3;wy<GY-3;wy+=4) for(let wx=fx+1;wx<fx+fw-1;wx+=3) if(hash(wx,wy,k,S.q)<.16) R(wx,wy,1,1,"#b8954a");
+    fx+=fw; k++;}
+  R(124,GY-44,8,44,fc); for(let r=0;r<16;r++) R(128-Math.floor((16-r)/4),GY-60+r,Math.max(1,Math.floor((16-r)/2)),1,shade(fc,.9)); R(127,GY-63,2,3,shade(fc,.9));
+  R(212,GY-26,22,26,fc); for(let y=-8;y<=0;y++){const ww=Math.floor(Math.sqrt(64-y*y)); R(223-ww,GY-26+y,ww*2,1,shade(fc,.92));} R(222,GY-37,2,3,shade(fc,.92));
+  if(t==="night"){R(127,GY-36,2,2,"#d9b860");R(219,GY-20,2,2,"#c9a85a");R(226,GY-20,2,2,"#c9a85a");}
+  if(S.power){ R(158,GY-34,26,34,shade(fc,.8)); R(162,GY-62,4,28,shade(fc,.7)); R(173,GY-56,4,22,shade(fc,.7));
+    if(!reduced&&S.f%5===0&&bgParts.length<120){bgParts.push({x:163,y:GY-64,vx:.2,vy:-.3,life:80,c:night()?"#4a5068":"#bfbcae"});bgParts.push({x:174,y:GY-58,vx:.2,vy:-.3,life:80,c:night()?"#4a5068":"#bfbcae"});}
+    [100,262].forEach(px=>{for(let y=0;y<52;y++){const hw=Math.floor((52-y)/7); R(px-hw,GY-52+y,1,1,cc); R(px+hw,GY-52+y,1,1,cc);} R(px-6,GY-46,13,1,cc); R(px-4,GY-38,9,1,cc);});
+    for(let x=0;x<W;x++){const a=x<100? (100-x)/100 : x<262? ((x-100)/162) : (x-262)/122; const sag=Math.sin(Math.min(1,a)*Math.PI)*6; R(x,GY-46+sag*(x<100||x>262?0.6:1),1,1,shade(cc,.8));}
+  }
+  bgParts=bgParts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vx*=1.01;p.life--; R(p.x,p.y,2,2,p.c); return p.life>0;});
+  if(t!=="night") gulls.forEach(gu=>{ if(!reduced){gu.x+=gu.v; if(gu.x>W+8)gu.x=-8; if(gu.x<-8)gu.x=W+8;} const x=Math.round(gu.x), y=Math.round(gu.y+Math.sin((S.f+gu.p*10)/12)*2), up=((S.f>>2)+gu.p)%2; const c=t==="day"?"#3a3a38":"#2a2028"; R(x,y+up,1,1,c);R(x+1,y,1,1,c);R(x+2,y+1,1,1,c);R(x+3,y,1,1,c);R(x+4,y+up,1,1,c);});
+}
+function drawBoat(b,t){
+  const x=Math.round(b.x), y=b.y, dim=t==="night";
+  if(b.k==="sail"){R(x,y,10,2,dim?"#1d1c18":"#3a2a1e"); R(x+1,y+2,8,1,dim?"#151410":"#2b2016"); R(x+5,y-9,1,9,"#2b2a26");
+    for(let r=0;r<7;r++) R(x+6,y-9+r,1+Math.floor(r*0.7),1,dim?"#7a7a82":"#efe9d8"); for(let r=0;r<5;r++) R(x+4-Math.floor(r*0.5),y-6+r,1+Math.floor(r*0.5),1,dim?"#6a6a72":"#e2dcc8");
+    if(dim) R(x+5,y-10,1,1,"#ffd27a");}
+  else {R(x,y,22,3,dim?"#151410":"#2b2a26"); R(x+1,y+3,20,1,"#1d1c18"); R(x+5,y-3,10,3,dim?"#6a6a70":"#e6dcc0"); R(x+9,y-8,3,5,"#a3271f"); R(x+9,y-9,3,1,"#1d1c18");
+    if(dim) for(let k=0;k<4;k++) R(x+3+k*5,y+1,1,1,"#ffd27a");
+    if(!reduced&&S.f%7===0&&bgParts.length<120) bgParts.push({x:x+10,y:y-10,vx:-b.v*0.6+.05,vy:-.15,life:50,c:dim?"#3a4058":"#a8a8a0"});}
+}
+function drawSky(){
+  ctx=g; const b=SKY[S.time], bh=HOR/4;
+  for(let i=0;i<4;i++) R(0,i*bh,W,bh+1,b[i]);
+  for(let i=1;i<4;i++){const y0=Math.round(i*bh); for(let x=0;x<W;x+=2){R(x,y0-1,1,1,b[i]); R(x+1,y0,1,1,b[i-1]);}}
+  if(S.time==="day"){ circle(312,22,8,"#efe4bc"); }
+  else if(S.time==="dusk"){ circle(334,80,14,"#f3b46c"); }
+  else { circle(58,20,7,"#e8e4cf"); circle(61,18,6,b[0]); for(let k=0;k<80;k++){const sx=Math.floor(hash(k,4,4,4)*W), sy=Math.floor(hash(k,5,4,4)*70); R(sx,sy,1,1, hash(k,S.f>>4,1,1)<.9?"#cfd4e8":"#6a7290");} }
+  if(S.time!=="night"){
+    const cc=S.time==="day"?"#eef0e4":"#e9b39a", cs=S.time==="day"?"#d4dccd":"#c78a7a";
+    [[30,18,.05],[170,32,.035],[290,12,.045]].forEach(([bx,cy,v],n)=>{const cx=Math.round((bx+(reduced?0:S.f*v))%(W+60))-30; R(cx,cy,26,3,cc); R(cx+4,cy-2,15,2,cc); R(cx+9,cy-4,8,2,cc); R(cx+2,cy+3,22,1,cs);});
+  }
+}
+function circle(cx,cy,r,c){for(let y=-r;y<=r;y++){const w=Math.floor(Math.sqrt(r*r-y*y)); R(cx-w,cy+y,w*2+1,1,c);}}
+function drawFront(){
+  ctx=o; o.clearRect(0,0,W,H); lights=[];
+  for(let i=0;i<6;i++) drawLot(i);
+  R(0,GY,W,4,snowy()?"#d9dcd4":"#a8a08c"); R(0,GY+4,W,1,"#6d6656");
+  for(let x=0;x<W;x+=6) R(x+((x/6)%2?3:0),GY+2,1,1,snowy()?"#c4c8c0":"#958c78");
+  for(let x=0;x<W;x+=8) R(x,GY,1,2,snowy()?"#c4c8c0":"#958c78");
+  const treesAt = S.cond==="gentry" ? [14,74,132,190,248,306,364] : [76,250];
+  if(S.cond!=="blight") treesAt.forEach(tree);
+  [48,164,280].forEach(lamp);
+  if(S.cond==="gentry"){
+    [34,92,150,208].forEach(px=>{R(px,GY-4,6,4,"#6b4a2b");R(px+1,GY-6,4,2,TREE[S.season][0]||"#6b5a42");});
+    [100,216].forEach(px=>{R(px,GY-11,9,2,"#a3271f");R(px+1,GY-12,7,1,"#e6dcc0");R(px+4,GY-9,1,8,"#2b2a26");R(px+2,GY-3,5,1,"#2b2a26");R(px+2,GY-2,1,2,"#2b2a26");R(px+6,GY-2,1,2,"#2b2a26");});
+  }
+  if(S.cond==="blight") for(let k=0;k<30;k++) R(Math.floor(hash(k,5,5,5)*W),GY+Math.floor(hash(k,6,6,6)*4),1,1,["#e6dcc0","#5a4028","#8a8a7a"][k%3]);
+  [24,200,372].forEach(px=>{R(px,GY-46,2,50,"#3a2a1e");R(px-5,GY-46,12,1,"#3a2a1e");R(px-4,GY-45,1,1,"#efe6cf");R(px+5,GY-45,1,1,"#efe6cf");});
+  for(let x=0;x<W;x++){R(x,GY-45+Math.round(Math.sin(x/176*Math.PI)*2),1,1,"rgba(43,42,38,.7)");}
+  const st=(S.f>>2)%2;
+  walkers.forEach(p=>{ if(!reduced){p.x+=p.d*p.sp; if(p.x>W+5)p.x=-5; if(p.x<-5)p.x=W+5;} person(p,st);});
+  if(!reduced){dog.x=walkers[1].x-6*walkers[1].d+Math.sin(S.f/9)*2; dog.d=walkers[1].d;} drawDog(st);
+  if(S.cond==="strike"){
+    R(120,GY-20,1,18,"#4b3a2a"); R(172,GY-20,1,18,"#4b3a2a"); R(121,GY-20,51,5,"#a3271f"); for(let k=0;k<8;k++) R(126+k*6,GY-18,3,1,"#efe6cf");
+    for(let k3=0;k3<8;k3++){const px=112+k3*10+Math.sin((S.f+k3*9)/14)*4; person({x:px,k:"worker",coat:"#4b3a34"},st); if(k3%2){R(px+1,GY-15,1,8,"#4b3a2a"); R(px-1,GY-18,6,4,"#e6dcc0"); R(px,GY-17,4,1,"#a3271f");}}
+  }
+  R(0,GY+5,W,20,"#4a4640");
+  for(let row=0;row<10;row++) for(let x=(row%2)*2;x<W;x+=4) R(x,GY+6+row*2,3,1,(x+row)%3?"#524d46":"#57524a");
+  R(0,GY+14,W,1,"#9a917f"); R(0,GY+19,W,1,"#9a917f"); R(0,GY+15,W,1,"#3a3630"); R(0,GY+20,W,1,"#3a3630");
+  if(snowy()) for(let x=0;x<W;x+=3) if(hash(x,1,9,9)<.4) R(x,GY+5+Math.floor(hash(x,2,9,9)*3),2,1,"#c9ccc4");
+  if(!reduced) tramX+=1.1; if(tramX>W+60) tramX=-70;
+  const tx=Math.round(tramX), ty=GY+3;
+  R(tx+6,ty-3,38,1,"#4b3a34"); R(tx+2,ty-2,48,1,"#5a4a40");
+  R(tx,ty-1,52,7,"#e6dcc0"); R(tx,ty+6,52,7,"#7f2e24"); R(tx,ty+6,52,1,"#c9a54a"); R(tx,ty+12,52,1,"#5a2018");
+  for(let k=0;k<7;k++){R(tx+3+k*6,ty,4,4,"#3f4d55"); R(tx+3+k*6,ty,1,1,"#8fa2a4"); if(night()) lights.push([tx+3+k*6,ty,4,4,"#f2d27a"]);}
+  R(tx+45,ty,5,6,"#2b2520"); R(tx+46,ty-2,5,2,"#1d1c18"); R(tx+48,ty-2,1,2,"#ffb347");
+  R(tx+51,ty+8,1,2,night()?"#fff2b0":"#d8cfb0"); if(night()) lights.push([tx+51,ty+8,2,2,"#fff2b0"]);
+  R(tx+22,ty+8,6,3,"#c9a54a"); R(tx+24,ty+9,2,1,"#7f2e24");
+  R(tx+4,ty+13,9,2,"#1d1c18"); R(tx+39,ty+13,9,2,"#1d1c18"); R(tx+6,ty+14,1,1,"#6a6a6a"); R(tx+41,ty+14,1,1,"#6a6a6a"); R(tx+51,ty+11,2,1,"#2b2a26");
+  for(let s=0;s<44;s++) R(tx+12-Math.floor(s*.45),ty-3-s,1,1,"#2b2a26");
+  R(0,GY-45,W,1,"#2b2a26");
+  // quay edge
+  R(0,GY+25,W,2,snowy()?"#f2f3ee":"#8a8272"); R(0,GY+27,W,6,"#6e675a");
+  for(let x=0;x<W;x+=12) R(x+((x/12)%2?6:0),GY+27,1,6,"#5e584c"); R(0,GY+30,W,1,"#5e584c");
+  for(let bx=10;bx<W;bx+=64){R(bx,GY+22,3,4,"#2b2a26");R(bx-1,GY+22,5,1,"#3a3630");}
+  const sea=SEA[S.time]; R(0,GY+33,W,H-GY-33,sea[1]);
+  for(let k=0;k<30;k++) R((Math.floor(hash(k,41,1,1)*W)+((S.f*.3)|0))%W,GY+34+Math.floor(hash(k,42,1,1)*(H-GY-35)),3,1,shade(sea[1],1.2));
+}
+function render(){
+  S.f++;
+  drawSky(); drawBack(); drawFront();
+  if(S.time!=="day"){ o.globalCompositeOperation="source-atop"; o.fillStyle=S.time==="night"?"rgba(14,22,52,.62)":"rgba(110,48,62,.30)"; o.fillRect(0,0,W,H); o.globalCompositeOperation="source-over"; }
+  g.drawImage(off,0,0); ctx=g;
+  lights.forEach(l=>{ if(l[0]==="lamp"){const lx=l[1]; R(lx-1,GY-25,3,4,"#ffd27a"); g.globalAlpha=.16; for(let r=0;r<20;r++) R(lx-2-r*.45,GY-21+r,5+r*.9,1,"#ffd27a"); g.globalAlpha=1; }
+    else { R(l[0],l[1],l[2],l[3],l[4]); if(l[5]) R(l[0]+(l[2]>>1),l[1],1,l[3],"#6a5432"); if(l[6]) R(l[0],l[1]+(l[3]>>1),l[2],1,"#6a5432"); } });
+  if(S.cond==="fire"){ let fi=0; S.lots.forEach((L,i)=>{if(L.lv>S.lots[fi].lv)fi=i;}); const fx=LX(fi), top=HT[S.lots[fi].lv];
+    for(let k=0;k<28;k++){const px=fx+4+Math.floor(hash(k,S.f>>1,2,2)*42), py=GY-top+Math.floor(hash(k,S.f>>1,3,3)*Math.min(top,40)); R(px,py-2,2,3,hash(k,S.f,1,1)<.5?"#ff8a2a":"#ffd040");}
+    if(!reduced&&parts.length<200) parts.push({x:fx+10+Math.random()*30,y:GY-top,vx:.2+Math.random()*.2,vy:-.5,life:70,c:"#5a5450",t:"smoke"});
+  }
+  if(snowy()&&!reduced&&parts.length<220&&S.f%2===0) parts.push({x:Math.random()*W,y:-2,vx:-.15,vy:.45+Math.random()*.3,life:400,c:"#ffffff",t:"snow"});
+  parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.life--; if(p.t==="smoke"){p.vx*=1.01;} if(p.t==="snow"&&p.y>GY+30)return false; R(p.x,p.y,p.t==="smoke"?2:1,p.t==="smoke"?2:1,p.c); return p.life>0&&p.y>-10;});
+}
+function updatePlaque(){
+  $("#qlabel").textContent=`Q${S.q} · Year ${S.year}`;
+  const idx=100+S.lots.reduce((a,L)=>a+L.lv*14,0)+(S.cond==="gentry"?25:0)-(S.cond==="blight"?35:0)-(S.cond==="fire"?15:0)+(S.power?10:0);
+  $("#lindex").textContent=idx;
+  $("#ownname").textContent=OWN[S.owner].n;
+}
+function setSeg(key,v){document.querySelectorAll(`.seg[data-key="${key}"] button`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v))));}
+document.querySelectorAll(".seg").forEach(seg=>seg.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b)return; const key=seg.dataset.key; let v=b.dataset.v; if(key==="power"||key==="owner") v=+v; S[key]=v; if(key==="season") S.q=["spring","summer","autumn","winter"].indexOf(v)+1; setSeg(key,v); updatePlaque(); if(reduced) render();}));
+cv.addEventListener("click",e=>{const r=cv.getBoundingClientRect(); const lx=(e.clientX-r.left)/r.width*W; for(let i=0;i<6;i++){ if(lx>=LX(i)-4&&lx<=LX(i)+54){const L=S.lots[i]; if(L.build>0){L.build=0;L.lv=Math.min(4,L.lv+1);} else if(L.lv>=4){L.lv=0;L.own=-1;} else {L.build=1;} L.own=L.lv===0&&L.build===0?-1:S.owner; if(L.build) L.own=S.owner; updatePlaque(); if(reduced) render(); break;}}});
+function advance(){
+  S.lots.forEach(L=>{ if(L.build>0){L.build=0; L.lv=Math.min(4,L.lv+1);} });
+  const cands=S.lots.map((L,i)=>i).filter(i=>S.lots[i].lv<4&&!S.lots[i].build);
+  for(let n=0;n<1+Math.floor(Math.random()*2)&&cands.length;n++){const i=cands.splice(Math.floor(Math.random()*cands.length),1)[0]; const L=S.lots[i]; L.build=1; if(L.own<0) L.own=Math.floor(Math.random()*4);}
+  S.q++; if(S.q>4){S.q=1;S.year++;}
+  S.season=["spring","summer","autumn","winter"][S.q-1]; setSeg("season",S.season);
+  const times=["day","dusk","night"]; S.time=times[(times.indexOf(S.time)+1)%3]; setSeg("time",S.time);
+  updatePlaque(); if(reduced) render();
+}
+$("#advance").addEventListener("click",advance);
+let auto=null;
+$("#autoplay").addEventListener("click",()=>{ if(auto){clearInterval(auto);auto=null;$("#autoplay").textContent="Run 12 quarters";return;} let n=0; $("#autoplay").textContent="Stop the clock"; auto=setInterval(()=>{advance(); if(++n>=12){clearInterval(auto);auto=null;$("#autoplay").textContent="Run 12 quarters";}},900);});
+$("#reset").addEventListener("click",()=>{S.lots.forEach(L=>{L.lv=0;L.own=-1;L.build=0;}); S.q=1;S.year=1; S.season="spring"; setSeg("season","spring"); updatePlaque(); if(reduced) render();});
+updatePlaque();
+let last=0; function loop(t){ if(t-last>83){render(); last=t;} requestAnimationFrame(loop); }
+if(reduced) render(); else requestAnimationFrame(loop);
+
+/* ================= SURVEYOR'S PLAT (city survey map) ================= */
+const WARDS=[
+ {n:"The Docks",c:"#5d6b74"},{n:"Tannery Hill",c:"#8a5a3c"},{n:"Old Market",c:"#6b7a3c"},{n:"Foundry Quarter",c:"#4a4a52"},
+ {n:"Canal District",c:"#3c6b6b"},{n:"University Heights",c:"#5a4a7a"},{n:"Embassy Row",c:"#7a3c4a"},{n:"Crown Heights",c:"#9a7a2c"}];
+const ROMAN=["I","II","III","IV","V","VI","VII","VIII"];
+const SQ=["Customs House","Wharf Row|0","Gazette","Chandler's Lane|0","Assessor's Office","Harbour Tramway","Tanner's Yard|1","Ministry Memo","Hide Street|1","Lime Kiln Road|1",
+"Debtors' Gaol","Corn Exchange|2","Waterworks","Fishmonger's Row|2","Guildhall Lane|2","Market Tramway","Bellows Street|3","Gazette","Anvil Row|3","Smelter's Way|3",
+"The Bourse","Lock Street|4","Ministry Memo","Barge Walk|4","Gas & Light Co.","Canal Tramway","Scholar's Gate|5","Observatory Rise|5","Telephone Exchange","Lyceum Crescent|5",
+"Court of Chancery","Consulate Square|6","Legation Walk|6","Gazette","Ambassador's Mile|6","Heights Tramway","Ministry Memo","Crown Terrace|7","Luxury Levy","Sovereign Parade|7"];
+const svgNS="http://www.w3.org/2000/svg", plat=$("#plat");
+function el(t,a,p=plat){const e=document.createElementNS(svgNS,t); for(const k in a) e.setAttribute(k,a[k]); p.appendChild(e); return e;}
+function txt(p,x,y,s,a){const t=el("text",Object.assign({x,y},a),p); t.textContent=s; return t;}
+const INK="#2b2a26", PAPERC="#ece2c6", WATER="#dfe2d2";
+const defs=el("defs",{});
+const hp=el("pattern",{id:"hatch",width:"4",height:"4",patternUnits:"userSpaceOnUse",patternTransform:"rotate(40)"},defs); el("line",{x1:0,y1:0,x2:0,y2:4,stroke:INK,"stroke-width":".7",opacity:".55"},hp);
+const hp2=el("pattern",{id:"hatchfine",width:"3",height:"3",patternUnits:"userSpaceOnUse",patternTransform:"rotate(-40)"},defs); el("line",{x1:0,y1:0,x2:0,y2:3,stroke:INK,"stroke-width":".4",opacity:".45"},hp2);
+const wp=el("pattern",{id:"water",width:"16",height:"5",patternUnits:"userSpaceOnUse"},defs); el("path",{d:"M0 2.5 Q4 0 8 2.5 T16 2.5",fill:"none",stroke:"#2a3f6b","stroke-width":".55",opacity:".5"},wp);
+WARDS.forEach((w,i)=>{const p=el("pattern",{id:"wh"+i,width:"5",height:"5",patternUnits:"userSpaceOnUse",patternTransform:`rotate(${30+i*17})`},defs); el("line",{x1:0,y1:0,x2:0,y2:5,stroke:w.c,"stroke-width":"1.1",opacity:".7"},p);});
+el("rect",{x:0,y:0,width:1000,height:760,fill:PAPERC});
+// coastline & sea
+const coast=[[0,612],[60,604],[130,600],[170,590],[205,594],[250,600],[300,596],[360,592],[405,590],[425,568],[470,566],[530,564],[600,566],[668,566],[690,584],[730,598],[780,596],[830,578],[872,548],[905,512],[940,482],[972,466],[1000,456]];
+function coastY(x){for(let i=0;i<coast.length-1;i++){const [x0,y0]=coast[i],[x1,y1]=coast[i+1]; if(x>=x0&&x<=x1) return y0+(y1-y0)*(x-x0)/(x1-x0);} return 600;}
+const coastD="M"+coast.map(p=>p.join(" ")).join(" L");
+el("path",{d:coastD+" L1000 760 L0 760 Z",fill:WATER});
+el("path",{d:coastD+" L1000 760 L0 760 Z",fill:"url(#water)"});
+[8,18,30].forEach((dy,k)=>el("path",{d:"M"+coast.map(([x,y])=>`${x} ${y+dy+(x>840?dy*.6:0)}`).join(" L"),fill:"none",stroke:"#2a3f6b","stroke-width":".5","stroke-dasharray":k?"2 3":"none",opacity:".55"}));
+el("path",{d:coastD,fill:"none",stroke:INK,"stroke-width":"1.6"});
+// cliff hachures SE
+for(let x=835;x<1000;x+=5){const y=coastY(x); el("line",{x1:x,y1:y,x2:x-4,y2:y-9-(hash(x,1,1,1)*5),stroke:INK,"stroke-width":".7"});}
+// hills: contours NE
+[[730,52,[22,40,60,82,104]],[790,250,[14,28,44]]].forEach(([cx,cy,rs])=>rs.forEach((r,k)=>{let d=""; for(let a=0;a<=64;a++){const t=a/64*Math.PI*2; const rr=r*(1+.12*Math.sin(3*t+k)+.06*Math.sin(5*t+cx)); const x=cx+rr*1.35*Math.cos(t), y=cy+rr*.8*Math.sin(t); d+=(a?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);} el("path",{d:d+"Z",fill:"none",stroke:"#6b4a2b","stroke-width":".6",opacity:".7"});}));
+// river SW and the Grand Canal
+const river="M253 598 C240 560 205 520 170 490 S90 430 0 418";
+el("path",{d:river,fill:"none",stroke:INK,"stroke-width":"13"}); el("path",{d:river,fill:"none",stroke:WATER,"stroke-width":"11"}); el("path",{d:river,fill:"none",stroke:"#2a3f6b","stroke-width":".5","stroke-dasharray":"3 4"});
+const canal="M455 567 C450 520 420 470 395 420 S345 300 336 220 S325 90 318 0";
+el("path",{d:canal,fill:"none",stroke:INK,"stroke-width":"9"}); el("path",{d:canal,fill:"none",stroke:WATER,"stroke-width":"7"}); el("path",{d:canal,fill:"none",stroke:"#2a3f6b","stroke-width":".5","stroke-dasharray":"3 4"});
+// railway to the Foundry
+const rail="M0 205 C60 210 100 222 140 232"; el("path",{d:rail,fill:"none",stroke:INK,"stroke-width":"1.2"});
+for(let k=0;k<14;k++){const t=k/13; const x=t*140, y=205+t*27; el("line",{x1:x-1.5,y1:y-3,x2:x+1.5,y2:y+3,stroke:INK,"stroke-width":".8"});}
+[0,6,12].forEach(dy=>el("line",{x1:30,y1:180+dy,x2:100,y2:192+dy,stroke:INK,"stroke-width":".6"}));
+// Ring Boulevard (Catmull-Rom through waypoints)
+const sides=[[[700,545],[600,548],[520,552],[430,548],[340,540],[250,548],[150,540]],[[150,540],[120,450],[135,360],[120,270],[150,190],[175,140]],[[175,140],[270,115],[380,125],[480,105],[580,118],[680,100],[770,115],[840,130]],[[840,130],[882,220],[860,310],[888,400],[852,480],[780,530],[700,545]]];
+const WP=[], corner=[]; sides.forEach(sd=>{corner.push(WP.length); sd.slice(0,-1).forEach(p=>WP.push(p));});
+const nW=WP.length, SM=[], cornerSm=[];
+function cr(p0,p1,p2,p3,t){const t2=t*t,t3=t2*t; return [0,1].map(k=>.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3));}
+for(let i=0;i<nW;i++){ if(corner.includes(i)) cornerSm.push(SM.length); const p0=WP[(i-1+nW)%nW],p1=WP[i],p2=WP[(i+1)%nW],p3=WP[(i+2)%nW]; for(let k=0;k<14;k++) SM.push(cr(p0,p1,p2,p3,k/14)); }
+const ringD="M"+SM.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" L")+"Z";
+function inRing(x,y){let c=false; for(let i=0,j=SM.length-1;i<SM.length;j=i++){const [xi,yi]=SM[i],[xj,yj]=SM[j]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c;} return c;}
+function distRing(x,y){let m=1e9; for(const [a,b] of SM){const d=(a-x)**2+(b-y)**2; if(d<m)m=d;} return Math.sqrt(m);}
+const pos=[];
+for(let s=0;s<4;s++){const a=cornerSm[s], b=s<3?cornerSm[s+1]:SM.length; const seg=[]; for(let i=a;i<=b;i++) seg.push(SM[i%SM.length]); const L=[0]; for(let i=1;i<seg.length;i++) L.push(L[i-1]+Math.hypot(seg[i][0]-seg[i-1][0],seg[i][1]-seg[i-1][1])); const tot=L[L.length-1];
+  for(let j=0;j<10;j++){const target=tot*j/10; let i=1; while(i<L.length-1&&L[i]<target) i++; const f=(target-L[i-1])/Math.max(1e-6,L[i]-L[i-1]); pos[s*10+j]=[seg[i-1][0]+(seg[i][0]-seg[i-1][0])*f, seg[i-1][1]+(seg[i][1]-seg[i-1][1])*f];}}
+const CEN=[500,330];
+// ward tints (merged circles)
+WARDS.forEach((w,wi)=>{const gW=el("g",{opacity:".26"}); const gH=el("g",{opacity:".9"});
+  SQ.forEach((s,i)=>{const [,wd]=s.split("|"); if(+wd===wi&&wd!==undefined){const [x,y]=pos[i]; el("circle",{cx:x,cy:y,r:38,fill:w.c},gW); el("circle",{cx:x,cy:y,r:38,fill:`url(#wh${wi})`},gH);}});});
+// town blocks
+const blocks=el("g",{});
+for(let by=60;by<600;by+=29) for(let bx=20;bx<990;bx+=40){
+  const jx=bx+(Math.floor(by/29)%2)*12, x=jx+hash(bx,by,1,1)*4, y=by+hash(bx,by,2,2)*3, w=30, h=20;
+  const cx=x+w/2, cy=y+h/2;
+  if(cy>coastY(cx)-14) continue;
+  const inside=inRing(cx,cy), dr=distRing(cx,cy);
+  if(dr<20) continue;
+  if(!inside && dr>70) continue;
+  if(Math.abs(cx-500)<62&&Math.abs(cy-322)<46) continue;
+  if(Math.abs(cx-(410-(cy-420)*.32))<22 && cy<575) continue;
+  if(cy>440&&cy<600&&Math.abs(cx-(170+(500-cy)*1.1))<26) continue;
+  if(cx<240&&cy>150&&cy<250&&cx>20) {}
+  const civic=hash(bx,by,3,3)<.08;
+  el("rect",{x:x.toFixed(1),y:y.toFixed(1),width:w,height:h,fill:civic?"#cdbd94":"url(#hatch)",stroke:INK,"stroke-width":".55",transform:`rotate(${(-6+hash(bx,by,4,4)*8).toFixed(1)} ${cx} ${cy})`},blocks);
+}
+// radial streets
+[[500,322,500,120],[500,322,170,440],[500,322,820,420],[500,322,520,552],[500,322,860,240]].forEach(([a,b,c,d])=>{el("line",{x1:a,y1:b,x2:c,y2:d,stroke:PAPERC,"stroke-width":"6"}); el("line",{x1:a,y1:b,x2:c,y2:d,stroke:INK,"stroke-width":".5","stroke-dasharray":"1 0"});});
+// ring road
+el("path",{d:ringD,fill:"none",stroke:INK,"stroke-width":"9"});
+el("path",{d:ringD,fill:"none",stroke:"#f1e9d2","stroke-width":"7"});
+el("path",{d:ringD,fill:"none",stroke:"#7a2c22","stroke-width":".8","stroke-dasharray":"5 3"});
+// harbour quays & breakwater
+[470,530,590].forEach(x=>{el("rect",{x,y:566,width:16,height:46,fill:PAPERC,stroke:INK,"stroke-width":"1"}); el("path",{d:`M${x+20} 588 l14 0 l3 3 l-3 3 l-14 0z`,fill:INK});});
+el("rect",{x:650,y:566,width:60,height:22,fill:"url(#hatchfine)",stroke:INK,"stroke-width":".8"});
+const bw="M700 602 Q760 660 878 640"; el("path",{d:bw,fill:"none",stroke:INK,"stroke-width":"8"}); el("path",{d:bw,fill:"none",stroke:"#d8ccaa","stroke-width":"5.6"});
+el("circle",{cx:878,cy:640,r:5.5,fill:INK}); for(let k=0;k<8;k++){const a=k/8*Math.PI*2; el("line",{x1:878+Math.cos(a)*8,y1:640+Math.sin(a)*8,x2:878+Math.cos(a)*15,y2:640+Math.sin(a)*15,stroke:INK,"stroke-width":".9"});}
+txt(plat,878,664,"Lighthouse",{"text-anchor":"middle","font-family":"IM Fell English, Georgia, serif","font-style":"italic","font-size":10,fill:INK});
+// landmarks
+const LM=el("g",{});
+function lmRect(x,y,w,h,cols){el("rect",{x,y,width:w,height:h,fill:"#d9cba6",stroke:INK,"stroke-width":"1"},LM); for(let k=1;k<cols;k++) el("line",{x1:x+k*w/cols,y1:y+2,x2:x+k*w/cols,y2:y+h-2,stroke:INK,"stroke-width":".7"},LM);}
+lmRect(470,300,60,30,8); el("rect",{x:494,y:286,width:12,height:14,fill:INK},LM); el("circle",{cx:500,cy:292,r:3.6,fill:PAPERC},LM);
+el("circle",{cx:500,cy:350,r:8,fill:WATER,stroke:INK,"stroke-width":"1"},LM); el("circle",{cx:500,cy:350,r:2,fill:INK},LM);
+txt(LM,500,378,"Town Hall & Fountain",{"text-anchor":"middle","font-family":"IM Fell English, Georgia, serif","font-style":"italic","font-size":10,fill:INK});
+lmRect(686,572,36,14,6);
+{const cx=108,cy=575; let d=""; for(let k=0;k<10;k++){const r=k%2?11:20, a=k/10*Math.PI*2-Math.PI/2; d+=(k?"L":"M")+(cx+r*Math.cos(a)).toFixed(1)+" "+(cy+r*Math.sin(a)).toFixed(1);} el("path",{d:d+"Z",fill:"url(#hatch)",stroke:INK,"stroke-width":"1.2"},LM); el("rect",{x:cx-5,y:cy-5,width:10,height:10,fill:INK},LM);}
+lmRect(196,154,42,20,6);
+el("rect",{x:790,y:160,width:30,height:22,fill:"#d9cba6",stroke:INK,"stroke-width":"1"},LM); el("path",{d:"M792 160 a13 9 0 0 1 26 0",fill:"url(#hatch)",stroke:INK,"stroke-width":"1"},LM);
+el("circle",{cx:164,cy:452,r:7,fill:"#d9cba6",stroke:INK},LM); el("path",{d:"M159 452h10M164 447v10",stroke:INK,"stroke-width":"1"},LM);
+el("circle",{cx:452,cy:150,r:11,fill:"none",stroke:INK,"stroke-width":"1.2"},LM); for(let k=0;k<12;k++){const a=k/12*Math.PI*2; el("line",{x1:452,y1:150,x2:452+Math.cos(a)*11,y2:150+Math.sin(a)*11,stroke:INK,"stroke-width":".5"},LM);}
+el("circle",{cx:640,cy:150,r:9,fill:"#d9cba6",stroke:INK},LM); el("path",{d:"M631 150 a9 9 0 0 1 18 0",fill:"url(#hatch)"},LM);
+el("circle",{cx:705,cy:168,r:6,fill:INK},LM); el("line",{x1:705,y1:168,x2:716,y2:160,stroke:INK,"stroke-width":"1.6"},LM);
+el("rect",{x:150,y:396,width:44,height:30,fill:"none",stroke:INK,"stroke-width":"1","stroke-dasharray":"2 2"},LM); for(let k=0;k<6;k++) el("circle",{cx:157+k*6,cy:411,r:1.2,fill:INK},LM);
+[[168,220],[180,236],[160,248]].forEach(([x,y])=>{el("circle",{cx:x,cy:y,r:3.4,fill:INK},LM); el("path",{d:`M${x} ${y-4} q4 -8 0 -14 q-4 -6 2 -12`,fill:"none",stroke:INK,"stroke-width":".6",opacity:".6"},LM);});
+for(let k=0;k<9;k++) el("rect",{x:236+(k%3)*8,y:510+Math.floor(k/3)*8,width:6,height:6,fill:"none",stroke:INK,"stroke-width":".7"},LM);
+[[822,175],[818,222],[826,306]].forEach(([x,y])=>{el("line",{x1:x,y1:y,x2:x,y2:y-12,stroke:INK,"stroke-width":".8"},LM); el("path",{d:`M${x} ${y-12} h8 l-2 3 l2 3 h-8z`,fill:"#7a3c4a"},LM);});
+[[860,445],[880,470],[842,500],[868,505]].forEach(([x,y])=>{el("rect",{x:x-5,y:y-4,width:10,height:8,fill:"#d9cba6",stroke:INK,"stroke-width":".8"},LM); el("circle",{cx:x+9,cy:y+5,r:3,fill:"url(#hatchfine)",stroke:INK,"stroke-width":".4"},LM);});
+el("rect",{x:38,y:62,width:62,height:34,fill:"none",stroke:INK,"stroke-width":"1","stroke-dasharray":"4 3"},LM); el("circle",{cx:56,cy:72,r:4,fill:"none",stroke:INK,"stroke-dasharray":"2 2"},LM); el("circle",{cx:72,cy:72,r:4,fill:"none",stroke:INK,"stroke-dasharray":"2 2"},LM);
+txt(LM,69,110,"Power Station (proposed)",{"text-anchor":"middle","font-family":"IM Fell English, Georgia, serif","font-style":"italic","font-size":9.5,fill:INK});
+// water and place labels
+const lab=(x,y,s,sz,extra={})=>txt(plat,x,y,s,Object.assign({"text-anchor":"middle","font-family":"IM Fell English, Georgia, serif","font-style":"italic","font-size":sz,fill:"#2a3f6b"},extra));
+lab(420,668,"Porthaven Roads",20,{"letter-spacing":"3"});
+lab(560,606,"Inner Harbour",11);
+lab(372,330,"Grand Canal",11,{transform:"rotate(-74 372 330)"});
+lab(110,440,"River Tann",11,{transform:"rotate(20 110 440)"});
+lab(560,238,"OLD TOWN",13,{fill:INK,"font-style":"normal","letter-spacing":"5","font-family":"IM Fell English SC, Georgia, serif"});
+// ward district names
+WARDS.forEach((w,wi)=>{let sx=0,sy=0,n=0; SQ.forEach((s,i)=>{const [,wd]=s.split("|"); if(wd!==undefined&&+wd===wi){sx+=pos[i][0];sy+=pos[i][1];n++;}}); sx/=n; sy/=n; const dx=CEN[0]-sx, dy=CEN[1]-sy, d=Math.hypot(dx,dy); const off2=Math.abs(dx/d)>.7?82:58; const lx=sx+dx/d*off2, ly=sy+dy/d*off2;
+  txt(plat,lx,ly,w.n.toUpperCase(),{"text-anchor":"middle","font-family":"IM Fell English SC, Georgia, serif","font-size":11.5,"letter-spacing":"2.2",fill:w.c,stroke:PAPERC,"stroke-width":"3","paint-order":"stroke"}); });
+// markers
+const MK=el("g",{});
+SQ.forEach((s,i)=>{const [name,wd]=s.split("|"); const [x,y]=pos[i]; const isCorner=i%10===0, isTram=/Tramway/.test(name), isCard=/Gazette|Memo/.test(name), isUtil=/Water|Gas|Telephone/.test(name); const ward=wd!==undefined?WARDS[+wd]:null;
+  if(isTram){el("rect",{x:x-8,y:y-8,width:16,height:16,fill:"#7a2c22",stroke:INK,"stroke-width":"1",transform:`rotate(45 ${x} ${y})`},MK); txt(MK,x,y+3.2,String(i),{"text-anchor":"middle","font-family":"Special Elite, monospace","font-size":8.5,fill:"#f1e9d2"});}
+  else { const r=isCorner?13:isCard?7.5:9.5; el("circle",{cx:x,cy:y,r:r+1.6,fill:ward?ward.c:INK},MK); el("circle",{cx:x,cy:y,r,fill:isCard?"#cfc6ae":"#c9a54a",stroke:INK,"stroke-width":".9"},MK); if(isCorner) el("circle",{cx:x,cy:y,r:r-3,fill:"none",stroke:INK,"stroke-width":".6"},MK); if(isUtil) el("circle",{cx:x,cy:y,r:r-2.4,fill:"none",stroke:INK,"stroke-width":".6","stroke-dasharray":"1.5 1.2"},MK);
+    txt(MK,x,y+(isCorner?3.6:3),String(i),{"text-anchor":"middle","font-family":"Special Elite, monospace","font-size":isCorner?10:isCard?7:8.5,fill:INK}); }
+  const side=Math.floor(i/10); const dx=x-CEN[0], dy=y-CEN[1], d=Math.hypot(dx,dy), nx=dx/d, ny=dy/d;
+  const lx=x+nx*(isCorner?20:16), ly=y+ny*(isCorner?20:16)+3;
+  const a={"font-family":isCorner?"IM Fell English SC, Georgia, serif":"IM Fell English, Georgia, serif","font-size":isCorner?12:8.6,fill:INK,stroke:PAPERC,"stroke-width":"2.6","paint-order":"stroke"};
+  if(side===0&&!isCorner){a["text-anchor"]="start"; a.transform=`rotate(38 ${lx} ${ly})`;}
+  else if(side===2&&!isCorner){a["text-anchor"]="start"; a.transform=`rotate(-38 ${lx} ${ly})`;}
+  else a["text-anchor"]= nx>0.3?"start": nx<-0.3?"end":"middle";
+  txt(MK,lx,ly,name,a);
+});
+// cartouche (bottom left, on the sea)
+const CT=el("g",{});
+el("rect",{x:26,y:626,width:270,height:116,fill:PAPERC,stroke:INK,"stroke-width":"1.4"},CT);
+el("rect",{x:32,y:632,width:258,height:104,fill:"none",stroke:INK,"stroke-width":".6"},CT);
+[[26,626,1,1],[296,626,-1,1],[26,742,1,-1],[296,742,-1,-1]].forEach(([x,y,sx,sy])=>el("path",{d:`M${x} ${y} m${8*sx} 0 c${10*sx} 0 ${14*sx} ${6*sy} ${8*sx} ${12*sy} c${-4*sx} ${4*sy} ${-10*sx} ${0} ${-8*sx} ${-5*sy}`,fill:"none",stroke:INK,"stroke-width":"1"},CT));
+el("path",{d:"M60 644 C110 630 210 630 262 644",fill:"none",stroke:"#6b4a2b","stroke-width":".8"},CT);
+txt(CT,161,666,"The Free City of Porthaven",{"text-anchor":"middle","font-family":"IM Fell English SC, Georgia, serif","font-size":19,fill:INK});
+txt(CT,161,684,"Survey of the Eight Wards and the Ring Boulevard",{"text-anchor":"middle","font-family":"IM Fell English, Georgia, serif","font-style":"italic","font-size":10.5,fill:INK});
+txt(CT,161,698,"BUREAU OF DEEDS · YEAR 1 · SHEET 1 OF 1",{"text-anchor":"middle","font-family":"Special Elite, monospace","font-size":7.2,fill:"#6b4a2b","letter-spacing":"1.4"});
+for(let k=0;k<5;k++) el("rect",{x:76+k*34,y:710,width:34,height:5,fill:k%2?PAPERC:INK,stroke:INK,"stroke-width":".6"},CT);
+["0","100","200","300","400","500 M."].forEach((s,k)=>txt(CT,76+k*34,726,s,{"text-anchor":"middle","font-family":"Special Elite, monospace","font-size":7,fill:INK}));
+// legend (bottom right)
+const LG=el("g",{});
+el("rect",{x:700,y:672,width:276,height:72,fill:PAPERC,stroke:INK,"stroke-width":"1"},LG);
+el("circle",{cx:716,cy:688,r:6.5,fill:"#c9a54a",stroke:INK,"stroke-width":".8"},LG); txt(LG,728,691,"Street (ward ink ring)",{"font-family":"IM Fell English, serif","font-size":9.5,fill:INK});
+el("rect",{x:710,y:700,width:11,height:11,fill:"#7a2c22",stroke:INK,transform:"rotate(45 715.5 705.5)"},LG); txt(LG,728,709,"Tram stop",{"font-family":"IM Fell English, serif","font-size":9.5,fill:INK});
+el("circle",{cx:716,cy:724,r:5,fill:"#cfc6ae",stroke:INK,"stroke-width":".8"},LG); txt(LG,728,727,"Gazette kiosk · Ministry post",{"font-family":"IM Fell English, serif","font-size":9.5,fill:INK});
+el("line",{x1:848,y1:686,x2:876,y2:686,stroke:"#7a2c22","stroke-width":"1","stroke-dasharray":"5 3"},LG); txt(LG,882,689,"Tramline",{"font-family":"IM Fell English, serif","font-size":9.5,fill:INK});
+WARDS.forEach((w,i)=>{el("rect",{x:848+(i%4)*30,y:700+Math.floor(i/4)*20,width:12,height:9,fill:w.c,stroke:INK,"stroke-width":".4"},LG); txt(LG,862+(i%4)*30,708+Math.floor(i/4)*20,ROMAN[i],{"font-family":"IM Fell English SC, serif","font-size":8,fill:INK});});
+// compass rose
+const cp=el("g",{transform:"translate(560 700)"});
+el("circle",{r:26,fill:"none",stroke:INK,"stroke-width":".6"},cp); el("circle",{r:22,fill:"none",stroke:INK,"stroke-width":".4"},cp);
+for(let k=0;k<32;k++){const a=k/32*Math.PI*2; el("line",{x1:Math.cos(a)*22,y1:Math.sin(a)*22,x2:Math.cos(a)*(k%4?24:26),y2:Math.sin(a)*(k%4?24:26),stroke:INK,"stroke-width":".5"},cp);}
+el("polygon",{points:"0,-34 5,0 0,34 -5,0",fill:INK},cp); el("polygon",{points:"-34,0 0,5 34,0 0,-5",fill:"#6b4a2b"},cp); el("polygon",{points:"0,-34 5,0 0,0",fill:PAPERC},cp);
+txt(cp,0,-38,"N",{"text-anchor":"middle","font-family":"IM Fell English SC, serif","font-size":12,fill:INK});
+// frame with microtext
+el("rect",{x:3,y:3,width:994,height:754,fill:"none",stroke:INK,"stroke-width":"2.4"});
+el("rect",{x:9,y:9,width:982,height:742,fill:"none",stroke:INK,"stroke-width":".6"});
+const micro="BUREAU OF DEEDS · FREE CITY OF PORTHAVEN · SURVEY OF THE EIGHT WARDS · ".repeat(8);
+txt(plat,14,7.5,micro,{"font-family":"Special Elite, monospace","font-size":4.6,fill:INK,opacity:".7"});
+txt(plat,14,756,micro,{"font-family":"Special Elite, monospace","font-size":4.6,fill:INK,opacity:".7"});
+
+/* ================= ENGRAVED PAPER ================= */
+function hiDPI(c,w,h){const dpr=Math.min(2,window.devicePixelRatio||1); c.width=w*dpr; c.height=h*dpr; const x=c.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); return x;}
+function rosette(x,cx,cy,R0,r0,d0,col,lw,turns,rot=0){x.save();x.translate(cx,cy);x.rotate(rot);x.beginPath();for(let t=0;t<=Math.PI*2*turns;t+=0.01){const px=(R0+r0)*Math.cos(t)-d0*Math.cos((R0+r0)/r0*t), py=(R0+r0)*Math.sin(t)-d0*Math.sin((R0+r0)/r0*t); t?x.lineTo(px,py):x.moveTo(px,py);} x.strokeStyle=col; x.lineWidth=lw; x.stroke(); x.restore();}
+function wave(x,x0,y0,w,amp,per,col,n,gap,lw=.5){x.strokeStyle=col;x.lineWidth=lw;for(let k=0;k<n;k++){x.beginPath();for(let t=0;t<=w;t+=1.5){const y=y0+k*gap+Math.sin((t/per)*Math.PI*2+k*.5)*amp; t?x.lineTo(x0+t,y):x.moveTo(x0+t,y);}x.stroke();}}
+function arcText(x,text,cx,cy,r,a0,a1,font,col){x.save();x.font=font;x.fillStyle=col;x.textAlign="center";const n=text.length;for(let i=0;i<n;i++){const a=a0+(a1-a0)*(i+.5)/n;x.save();x.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));x.rotate(a+Math.PI/2);x.fillText(text[i],0,0);x.restore();}x.restore();}
+function circText(x,text,cx,cy,r,font,col){arcText(x,text,cx,cy,r,-Math.PI/2,Math.PI*1.5,font,col);}
+function lighthouseVignette(x,cx,cy,rx,ry,ink){
+  x.save(); x.beginPath(); x.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); x.clip();
+  for(let y=cy-ry;y<cy+ry;y+=2.1){x.strokeStyle=ink; x.globalAlpha=.25+.2*Math.sin((y-cy)/18); x.lineWidth=.55; x.beginPath(); x.moveTo(cx-rx,y); x.lineTo(cx+rx,y); x.stroke();}
+  x.globalAlpha=1;
+  const sea=cy+ry*.25;
+  x.fillStyle="#efe8d0"; x.fillRect(cx-rx,sea,rx*2,ry);
+  for(let y=sea+3;y<cy+ry;y+=3){x.strokeStyle=ink; x.lineWidth=.6; x.beginPath(); for(let t=-rx;t<=rx;t+=2){const yy=y+Math.sin((t+y*3)/7)*1.1; t===-rx?x.moveTo(cx+t,yy):x.lineTo(cx+t,yy);} x.stroke();}
+  x.fillStyle="#efe8d0"; x.beginPath(); x.moveTo(cx+rx*.15,sea); x.quadraticCurveTo(cx+rx*.4,sea-6,cx+rx*.9,sea-4); x.lineTo(cx+rx,sea); x.closePath(); x.fill(); x.strokeStyle=ink; x.lineWidth=.8; x.stroke();
+  const lx=cx+rx*.55, top=cy-ry*.62; x.beginPath(); x.moveTo(lx-9,sea-4); x.lineTo(lx-5,top); x.lineTo(lx+5,top); x.lineTo(lx+9,sea-4); x.closePath(); x.fillStyle="#efe8d0"; x.fill(); x.stroke();
+  for(let k=0;k<5;k++){const yy=top+8+k*((sea-top-10)/5); x.fillStyle=k%2?"#efe8d0":ink; x.globalAlpha=k%2?1:.65; x.fillRect(lx-6-k*.6,yy,12+k*1.2,4); x.globalAlpha=1;}
+  x.strokeRect(lx-6,top-10,12,10); x.beginPath(); x.moveTo(lx-8,top-10); x.lineTo(lx,top-17); x.lineTo(lx+8,top-10); x.stroke();
+  for(let k=0;k<7;k++){x.beginPath(); x.moveTo(lx,top-5); x.lineTo(lx-30-k*14,top-24+k*7); x.globalAlpha=.35; x.stroke(); x.globalAlpha=1;}
+  const sx=cx-rx*.45, sy=sea+ry*.25; x.beginPath(); x.moveTo(sx-24,sy); x.lineTo(sx+26,sy); x.lineTo(sx+20,sy+7); x.lineTo(sx-20,sy+7); x.closePath(); x.fillStyle=ink; x.fill();
+  x.fillRect(sx-6,sy-10,12,10); x.fillRect(sx-2,sy-18,5,8);
+  x.beginPath(); for(let k=0;k<6;k++) x.lineTo(sx+k*6-10+Math.sin(k)*3, sy-22-k*5); x.lineWidth=2.5; x.globalAlpha=.4; x.stroke(); x.globalAlpha=1; x.lineWidth=.8;
+  x.restore();
+  x.strokeStyle=ink; x.lineWidth=1.2; x.beginPath(); x.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); x.stroke(); x.lineWidth=.5; x.beginPath(); x.ellipse(cx,cy,rx+5,ry+5,0,0,Math.PI*2); x.stroke();
+}
+function drawBanknote(){
+  const c=$("#banknote"), W2=900,H2=420, x=hiDPI(c,W2,H2);
+  x.fillStyle="#e6e0c4"; x.fillRect(0,0,W2,H2);
+  const grd=x.createLinearGradient(0,0,W2,0); grd.addColorStop(0,"rgba(190,205,170,.55)"); grd.addColorStop(.5,"rgba(240,230,200,.7)"); grd.addColorStop(1,"rgba(205,185,160,.55)"); x.fillStyle=grd; x.fillRect(0,0,W2,H2);
+  wave(x,0,14,W2,6,90,"rgba(47,79,58,.30)",60,7);
+  x.fillStyle="rgba(232,226,198,.84)"; x.fillRect(26,26,W2-52,H2-52);
+  wave(x,30,34,W2-60,2.5,40,"rgba(47,79,58,.35)",4,2.5,.4); wave(x,30,H2-44,W2-60,2.5,40,"rgba(47,79,58,.35)",4,2.5,.4);
+  x.strokeStyle="#2f4f3a"; x.lineWidth=2; x.strokeRect(18,18,W2-36,H2-36); x.lineWidth=.8; x.strokeRect(26,26,W2-52,H2-52);
+  x.font="6px 'Libre Caslon Text', serif"; x.fillStyle="#2f4f3a"; const micro="ONE HUNDRED FLORINS · EXCHEQUER OF PORTHAVEN · ".repeat(14);
+  x.save(); x.beginPath(); x.rect(26,0,W2-52,H2); x.clip(); x.fillText(micro,30,24); x.fillText(micro,30,H2-19); x.restore();
+  // watermark (lighthouse ghost)
+  x.save(); x.globalAlpha=.10; x.fillStyle="#6b6a5a"; x.beginPath(); x.ellipse(790,200,52,70,0,0,Math.PI*2); x.fill(); x.globalAlpha=.16; x.fillStyle="#fffbe8"; x.beginPath(); x.moveTo(780,250); x.lineTo(784,170); x.lineTo(796,170); x.lineTo(800,250); x.fill(); x.fillRect(783,158,14,12); x.restore();
+  rosette(x,150,210,70,-27,52,"#2f4f3a",.45,27); rosette(x,150,210,54,-18,30,"#6b4a2b",.4,9,.2); rosette(x,150,210,30,-11,16,"#2f4f3a",.4,11);
+  x.fillStyle="#2f4f3a"; x.font="64px 'IM Fell English SC', serif"; x.textAlign="center"; x.fillText("100",150,232);
+  x.save(); x.beginPath(); x.ellipse(560,198,150,118,0,0,Math.PI*2); x.clip();
+  for(let y=80;y<320;y+=2.2){x.strokeStyle=`rgba(47,79,58,${.25+.25*Math.sin(y/30)})`; x.lineWidth=.6; x.beginPath(); x.moveTo(400,y); x.lineTo(720,y); x.stroke();}
+  x.fillStyle="#e6e0c4"; x.fillRect(450,150,220,120);
+  x.strokeStyle="#2f4f3a"; x.lineWidth=.7;
+  x.beginPath(); x.moveTo(440,150); x.lineTo(560,96); x.lineTo(680,150); x.closePath(); x.fillStyle="#e6e0c4"; x.fill(); x.stroke();
+  for(let k=0;k<16;k++){x.beginPath(); const yy=104+k*3; const half=(yy-96)/54*120; x.moveTo(560-half+6,yy); x.lineTo(560+half-6,yy); x.stroke();}
+  x.beginPath(); x.arc(560,128,9,0,Math.PI*2); x.fillStyle="#e6e0c4"; x.fill(); x.stroke(); x.beginPath(); x.moveTo(560,128); x.lineTo(560,121); x.moveTo(560,128); x.lineTo(565,130); x.stroke();
+  for(let c2=0;c2<6;c2++){const cx=468+c2*37; x.strokeRect(cx,156,16,104); for(let k=0;k<6;k++){x.beginPath();x.moveTo(cx+2+k*2.4,158);x.lineTo(cx+2+k*2.4,258);x.stroke();}}
+  for(let k=0;k<4;k++) x.strokeRect(436-k*6,262+k*8,248+k*12,8);
+  x.beginPath(); x.moveTo(440,150); x.lineTo(680,150); x.lineWidth=2; x.stroke(); x.restore();
+  x.strokeStyle="#2f4f3a"; x.lineWidth=1.2; x.beginPath(); x.ellipse(560,198,150,118,0,0,Math.PI*2); x.stroke(); x.lineWidth=.5; x.beginPath(); x.ellipse(560,198,156,124,0,0,Math.PI*2); x.stroke();
+  x.fillStyle="#2b2a26"; x.textAlign="center"; x.font="30px 'IM Fell English SC', serif"; x.fillText("Exchequer of Porthaven",560,58);
+  x.font="italic 15px 'IM Fell English', serif"; x.fillText("Promises to pay the bearer on demand",560,350);
+  x.font="26px 'IM Fell English SC', serif"; x.fillText("One Hundred Florins",560,382);
+  x.fillStyle="#2f4f3a"; x.font="22px 'IM Fell English SC', serif"; x.textAlign="right"; x.fillText("100",W2-40,58); x.textAlign="left"; x.fillText("100",40,H2-40);
+  x.fillStyle="#a3271f"; x.font="20px 'Special Elite', monospace"; x.textAlign="left"; x.fillText("PH 0041937",60,72); x.textAlign="right"; x.fillText("PH 0041937",W2-60,H2-50);
+  x.fillStyle="#2a3f6b"; x.font="30px 'Pinyon Script', cursive"; x.textAlign="center"; x.fillText("A. Verhoeven",790,318);
+  x.fillStyle="#2b2a26"; x.font="9px 'Special Elite', monospace"; x.fillText("COMPTROLLER OF THE EXCHEQUER",790,334);
+  x.strokeStyle="#2b2a26"; x.lineWidth=.6; x.beginPath(); x.moveTo(720,322); x.lineTo(860,322); x.stroke();
+  rosette(x,800,110,30,-11,19,"#a3271f",.5,11); x.fillStyle="#a3271f"; x.font="15px 'IM Fell English SC', serif"; x.fillText("ƒ",800,116);
+}
+function drawShare(){
+  const c=$("#share"), W2=640,H2=460, x=hiDPI(c,W2,H2), ink="#5a3a22";
+  x.fillStyle="#efe6cf"; x.fillRect(0,0,W2,H2);
+  const grd=x.createRadialGradient(W2/2,H2/2,40,W2/2,H2/2,380); grd.addColorStop(0,"rgba(255,250,232,.8)"); grd.addColorStop(1,"rgba(196,170,120,.35)"); x.fillStyle=grd; x.fillRect(0,0,W2,H2);
+  x.globalAlpha=.18; rosette(x,W2/2,H2/2+20,170,-61,120,ink,.35,61); x.globalAlpha=1;
+  x.strokeStyle=ink; x.lineWidth=1.6; x.strokeRect(12,12,W2-24,H2-24); x.lineWidth=.5; x.strokeRect(17,17,W2-34,H2-34);
+  for(let k=0;k<24;k++){rosette(x,34+k*24.8,32,7,-2.6,5.5,ink,.35,13/5); rosette(x,34+k*24.8,H2-32,7,-2.6,5.5,ink,.35,13/5);}
+  for(let k=1;k<17;k++){rosette(x,32,32+k*23.5,7,-2.6,5.5,ink,.35,13/5); rosette(x,W2-32,32+k*23.5,7,-2.6,5.5,ink,.35,13/5);}
+  [[48,48],[W2-48,48],[48,H2-48],[W2-48,H2-48]].forEach(([cx,cy])=>{x.fillStyle="#efe6cf"; x.beginPath(); x.arc(cx,cy,24,0,7); x.fill(); rosette(x,cx,cy,18,-7,13,ink,.4,7); x.fillStyle=ink; x.font="15px 'IM Fell English SC', serif"; x.textAlign="center"; x.fillText("10",cx,cy+5);});
+  x.lineWidth=1.2; x.strokeRect(46,46,W2-92,H2-92); x.lineWidth=.5; x.strokeRect(51,51,W2-102,H2-102);
+  arcText(x,"PORTHAVEN TRAMWAYS COMPANY",W2/2,430,335,-Math.PI*0.665,-Math.PI*0.335,"22px 'IM Fell English SC', serif","#2b2a26");
+  x.fillStyle="#2b2a26"; x.textAlign="center"; x.font="8.5px 'Special Elite', monospace"; x.fillText("INCORPORATED UNDER THE COMPANIES ORDINANCE OF THE FREE CITY",W2/2,242);
+  x.save(); x.beginPath(); x.ellipse(W2/2,172,120,50,0,0,Math.PI*2); x.clip();
+  for(let y=120;y<224;y+=2){x.strokeStyle=ink; x.globalAlpha=.3; x.lineWidth=.5; x.beginPath(); x.moveTo(W2/2-120,y); x.lineTo(W2/2+120,y); x.stroke();}
+  x.globalAlpha=1; x.fillStyle="#efe6cf";
+  for(let k=0;k<7;k++){const bx=W2/2-120+k*36, bh=28+(k*13)%22; x.fillRect(bx,188-bh,30,bh); x.strokeStyle=ink; x.lineWidth=.5; x.strokeRect(bx,188-bh,30,bh); for(let v=bx+3;v<bx+30;v+=3){x.beginPath(); x.moveTo(v,188-bh+2); x.lineTo(v,188); x.globalAlpha=.4; x.stroke(); x.globalAlpha=1;} x.beginPath(); x.moveTo(bx,188-bh); x.lineTo(bx+15,188-bh-8); x.lineTo(bx+30,188-bh); x.fill(); x.stroke();}
+  x.fillStyle="#efe6cf"; x.fillRect(W2/2-120,188,240,40);
+  for(let y=192;y<222;y+=3){x.beginPath(); x.moveTo(W2/2-120,y); x.lineTo(W2/2+120,y); x.globalAlpha=.25; x.stroke(); x.globalAlpha=1;}
+  x.translate(W2/2,186); x.strokeStyle="#2b2a26"; x.lineWidth=.8; x.fillStyle="#efe6cf";
+  x.fillRect(-60,-22,120,30); x.strokeRect(-60,-22,120,30); x.strokeRect(-56,-26,112,4);
+  for(let k=0;k<7;k++) x.strokeRect(-54+k*15.5,-18,11,10);
+  for(let k=0;k<14;k++){x.beginPath();x.moveTo(-60,-4+k*.9);x.lineTo(60,-4+k*.9);x.globalAlpha=.6;x.stroke();x.globalAlpha=1;}
+  x.beginPath(); x.moveTo(20,-26); x.lineTo(-6,-52); x.stroke(); x.beginPath(); x.moveTo(-130,-52); x.lineTo(130,-52); x.stroke();
+  x.beginPath(); x.arc(-36,12,5,0,7); x.stroke(); x.beginPath(); x.arc(36,12,5,0,7); x.stroke(); x.beginPath(); x.moveTo(-130,18); x.lineTo(130,18); x.stroke(); x.beginPath(); x.moveTo(-130,21); x.lineTo(130,21); x.stroke();
+  x.restore();
+  x.strokeStyle=ink; x.lineWidth=1.1; x.beginPath(); x.ellipse(W2/2,172,120,50,0,0,Math.PI*2); x.stroke(); x.lineWidth=.5; x.beginPath(); x.ellipse(W2/2,172,125,55,0,0,Math.PI*2); x.stroke();
+  x.fillStyle="#2b2a26"; x.font="italic 13px 'IM Fell English', serif"; x.fillText("This is to certify that the bearer is the registered holder of",W2/2,264);
+  x.fillStyle="#efe6cf"; x.strokeStyle=ink; x.lineWidth=1; x.beginPath(); x.moveTo(W2/2-170,274); x.lineTo(W2/2+170,274); x.lineTo(W2/2+158,290); x.lineTo(W2/2+170,306); x.lineTo(W2/2-170,306); x.lineTo(W2/2-158,290); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle="#2b2a26"; x.font="25px 'IM Fell English SC', serif"; x.fillText("Ten Ordinary Shares",W2/2,299);
+  x.font="italic 12px 'IM Fell English', serif"; x.fillText("of ƒ50 each, fully paid, in the above-named Company, subject to its Articles.",W2/2,326);
+  x.fillStyle="#a3271f"; x.font="13px 'Special Elite', monospace"; x.textAlign="left"; x.fillText("No. 00217",64,80); x.textAlign="right"; x.fillText("PTC · 10 SH.",W2-64,80);
+  const sx=W2/2, sy=364; x.fillStyle="#efe6cf"; x.beginPath(); x.arc(sx,sy,25,0,7); x.fill(); rosette(x,sx,sy,15,-5.5,10,"#b08d3c",.6,11); circText(x,"COMMON SEAL · PORTHAVEN TRAMWAYS · ",sx,sy,21,"5px 'Special Elite', monospace","#6b4a2b");
+  x.fillStyle="#2a3f6b"; x.textAlign="center"; x.font="24px 'Pinyon Script', cursive"; x.fillText("E. Marsh",150,368); x.fillText("C. Oldenburg",W2-150,368);
+  x.fillStyle="#2b2a26"; x.font="8.5px 'Special Elite', monospace"; x.fillText("SECRETARY",150,388); x.fillText("CHAIRMAN",W2-150,388);
+  x.strokeStyle="#2b2a26"; x.lineWidth=.5; x.beginPath(); x.moveTo(90,376); x.lineTo(210,376); x.moveTo(W2-210,376); x.lineTo(W2-90,376); x.stroke();
+  x.font="7.5px 'Special Elite', monospace"; x.fillText("TRANSFERABLE ONLY ON THE BOOKS OF THE COMPANY AT THE BOURSE OF PORTHAVEN",W2/2,H2-58);
+}
+function drawBond(){
+  const c=$("#bond"), W2=980,H2=720, x=hiDPI(c,W2,H2), ink="#23485a", sep="#6b4a2b", CH=520;
+  x.fillStyle="#ebe4cc"; x.fillRect(0,0,W2,CH);
+  const grd=x.createLinearGradient(0,0,0,CH); grd.addColorStop(0,"rgba(200,220,215,.45)"); grd.addColorStop(1,"rgba(230,215,180,.45)"); x.fillStyle=grd; x.fillRect(0,0,W2,CH);
+  x.save(); x.globalAlpha=.10; x.strokeStyle=ink; x.lineWidth=.5; for(let k=-CH;k<W2;k+=6){x.beginPath(); x.moveTo(k,0); x.lineTo(k+CH,CH); x.stroke(); x.beginPath(); x.moveTo(k+CH,0); x.lineTo(k,CH); x.stroke();} x.restore();
+  x.strokeStyle=ink; x.lineWidth=2; x.strokeRect(10,10,W2-20,CH-20); x.lineWidth=.6; x.strokeRect(16,16,W2-32,CH-32);
+  wave(x,20,22,W2-40,3,30,"rgba(35,72,90,.55)",5,2.4,.45); wave(x,20,CH-34,W2-40,3,30,"rgba(35,72,90,.55)",5,2.4,.45);
+  x.save(); x.translate(22,22); x.rotate(Math.PI/2); wave(x,14,-6,CH-72,3,30,"rgba(35,72,90,.55)",5,2.4,.45); x.restore();
+  x.save(); x.translate(W2-34,22); x.rotate(Math.PI/2); wave(x,14,-6,CH-72,3,30,"rgba(35,72,90,.55)",5,2.4,.45); x.restore();
+  x.lineWidth=1; x.strokeRect(40,40,W2-80,CH-80);
+  x.fillStyle="#2b2a26"; x.textAlign="center"; x.font="34px 'IM Fell English SC', serif"; x.fillText("Free City of Porthaven",W2/2,90);
+  x.font="italic 17px 'IM Fell English', serif"; x.fillText("Harbour Improvement Loan of Year 1",W2/2,116);
+  x.fillStyle=ink; x.font="24px 'IM Fell English SC', serif"; x.save(); x.letterSpacing="6px"; x.fillText("SIX PER CENT. BOND",W2/2,150); x.restore();
+  lighthouseVignette(x,250,282,165,92,ink);
+  rosette(x,740,282,82,-31,58,ink,.45,31); rosette(x,740,282,58,-21,34,sep,.4,21,.3); x.fillStyle="#ebe4cc"; x.beginPath(); x.arc(740,282,40,0,7); x.fill(); rosette(x,740,282,30,-11,22,ink,.4,11);
+  x.fillStyle="#ebe4cc"; x.beginPath(); x.arc(740,282,26,0,7); x.fill(); x.fillStyle=ink; x.font="30px 'IM Fell English SC', serif"; x.fillText("ƒ100",740,292);
+  x.fillStyle="#2b2a26"; x.font="italic 14px 'IM Fell English', serif";
+  ["The Free City of Porthaven acknowledges itself indebted to the bearer in the sum of One Hundred Florins,",
+   "with interest at six per cent per annum, ƒ1.50 payable each quarter on surrender of the annexed coupons.",
+   "The principal is repayable at par at the close of Year 4, charged upon the revenues of the Harbour Board."].forEach((l,k)=>x.fillText(l,W2/2,410+k*19));
+  x.fillStyle="#a3271f"; x.font="18px 'Special Elite', monospace"; x.textAlign="left"; x.fillText("HIB 00384",60,72); x.textAlign="right"; x.fillText("HIB 00384",W2-60,72);
+  x.fillStyle="#2a3f6b"; x.textAlign="center"; x.font="26px 'Pinyon Script', cursive"; x.fillText("J. van Ostade",220,486); x.fillText("A. Verhoeven",W2-220,486);
+  x.fillStyle="#2b2a26"; x.font="8.5px 'Special Elite', monospace"; x.fillText("MAYOR OF PORTHAVEN",220,500); x.fillText("COMPTROLLER OF THE EXCHEQUER",W2-220,500);
+  x.strokeStyle="#2b2a26"; x.lineWidth=.5; x.beginPath(); x.moveTo(150,490); x.lineTo(290,490); x.moveTo(W2-290,490); x.lineTo(W2-150,490); x.stroke();
+  x.fillStyle="#ebe4cc"; x.beginPath(); x.arc(W2/2,478,26,0,7); x.fill(); rosette(x,W2/2,478,19,-7,13,"#a3271f",.55,7); circText(x,"HARBOUR BOARD · PORTHAVEN · ",W2/2,478,23,"5.5px 'Special Elite', monospace","#a3271f");
+  // coupon sheet
+  const cy0=CH+10, cw=(W2-20)/8, chh=H2-cy0-10;
+  x.fillStyle="#ebe4cc"; x.fillRect(10,cy0,W2-20,chh);
+  x.save(); x.globalAlpha=.08; x.strokeStyle=ink; for(let k=0;k<W2;k+=5){x.beginPath(); x.moveTo(k,cy0); x.lineTo(k+chh,cy0+chh); x.stroke();} x.restore();
+  x.strokeStyle="#8a8270"; x.setLineDash([3,4]); x.lineWidth=1; x.beginPath(); x.moveTo(10,CH+5); x.lineTo(W2-10,CH+5); x.stroke();
+  for(let k=1;k<8;k++){x.beginPath(); x.moveTo(10+k*cw,cy0); x.lineTo(10+k*cw,cy0+chh); x.stroke();} x.setLineDash([]);
+  const due=["Q1 · Yr 1","Q2 · Yr 1","Q3 · Yr 1","Q4 · Yr 1","Q1 · Yr 2","Q2 · Yr 2","Q3 · Yr 2"];
+  for(let k=0;k<8;k++){const bx=10+k*cw;
+    x.strokeStyle=ink; x.lineWidth=.8; x.strokeRect(bx+8,cy0+8,cw-16,chh-16); x.lineWidth=.4; x.strokeRect(bx+11,cy0+11,cw-22,chh-22);
+    x.fillStyle=ink; x.textAlign="center";
+    if(k<7){ rosette(x,bx+cw/2,cy0+44,16,-6,11,ink,.4,6); x.fillStyle="#ebe4cc"; x.beginPath(); x.arc(bx+cw/2,cy0+44,9,0,7); x.fill(); x.fillStyle=ink; x.font="12px 'IM Fell English SC', serif"; x.fillText(String(k+1),bx+cw/2,cy0+48);
+      x.font="10px 'IM Fell English SC', serif"; x.fillText("Coupon",bx+cw/2,cy0+80); x.font="18px 'IM Fell English SC', serif"; x.fillText("ƒ1·50",bx+cw/2,cy0+102);
+      x.font="7.5px 'Special Elite', monospace"; x.fillStyle="#2b2a26"; x.fillText("DUE "+due[k].toUpperCase(),bx+cw/2,cy0+120); x.fillStyle="#a3271f"; x.fillText("HIB 00384",bx+cw/2,cy0+136);
+      x.fillStyle="#2b2a26"; x.font="6.5px 'Special Elite', monospace"; x.fillText("HARBOUR LOAN YR 1",bx+cw/2,cy0+152);
+    } else { x.font="16px 'IM Fell English SC', serif"; x.fillText("Talon",bx+cw/2,cy0+58); x.font="italic 10px 'IM Fell English', serif"; x.fillStyle="#2b2a26"; ["Exchange for","a new sheet of","coupons 8 to 16"].forEach((l,j)=>x.fillText(l,bx+cw/2,cy0+86+j*14)); x.fillStyle="#a3271f"; x.font="7.5px 'Special Elite', monospace"; x.fillText("HIB 00384",bx+cw/2,cy0+148);}
+  }
+  // clip coupon No. 1
+  x.save(); x.globalCompositeOperation="destination-out"; x.beginPath(); const bx=10, by=cy0-3;
+  x.moveTo(bx-2,by); for(let t=0;t<=cw;t+=6) x.lineTo(bx+t,by+(t/6%2?3:0)); for(let t=0;t<=chh+6;t+=6) x.lineTo(bx+cw+(t/6%2?-3:1),by+t); x.lineTo(bx-2,by+chh+8); x.closePath(); x.fill(); x.restore();
+  x.fillStyle="#a3271f"; x.font="22px 'Reenie Beanie', cursive"; x.textAlign="center"; x.save(); x.translate(10+cw/2,cy0+chh/2); x.rotate(-.25); x.fillText("paid Q1",0,0); x.restore();
+}
+
+/* deed corners */
+function rosPath(Rr,rr,dd,turns,sc){let d=""; for(let t=0;t<=Math.PI*2*turns+.01;t+=.03){const x=((Rr+rr)*Math.cos(t)-dd*Math.cos((Rr+rr)/rr*t))*sc, y=((Rr+rr)*Math.sin(t)-dd*Math.sin((Rr+rr)/rr*t))*sc; d+=(d?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);} return d;}
+document.querySelectorAll(".deed svg.corner").forEach((s,i)=>{const p=document.createElementNS(svgNS,"path"); p.setAttribute("d",rosPath(24,-9,17,9,1)); p.setAttribute("fill","none"); p.setAttribute("stroke",i%2?"#6b4a2b":"#5d6b74"); p.setAttribute("stroke-width",".45"); s.appendChild(p);});
+
+/* uneven typewriter baselines */
+function typewriterize(root){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+  let n=0;
+  nodes.forEach(t=>{ if(!t.nodeValue.trim()) return; const frag=document.createDocumentFragment();
+    t.nodeValue.split(/(\s+)/).forEach(part=>{ if(!part) return; if(/^\s+$/.test(part)){frag.appendChild(document.createTextNode(part));return;}
+      const word=document.createElement("span"); word.style.whiteSpace="nowrap";
+      for(const ch of part){const s=document.createElement("span"); n++; s.textContent=ch; const dy=(hash(n,3,7,1)-.5)*1.3; const op=.72+hash(n,5,2,9)*.28; s.style.top=dy.toFixed(2)+"px"; s.style.opacity=op.toFixed(2); word.appendChild(s);}
+      frag.appendChild(word);});
+    t.parentNode.replaceChild(frag,t);});
+}
+document.querySelectorAll(".typed").forEach(typewriterize);
+
+/* ================= DESK ================= */
+function drawDesk(){
+  const c=$("#desk"), DW=1200, DH=820, x=hiDPI(c,DW,DH);
+  const wg=x.createLinearGradient(0,0,DW,DH); wg.addColorStop(0,"#553925"); wg.addColorStop(1,"#3a2618"); x.fillStyle=wg; x.fillRect(0,0,DW,DH);
+  for(let k=0;k<130;k++){ x.strokeStyle=`rgba(${k%3?25:110},${k%3?12:70},${k%3?6:35},${0.07+0.07*hash(k,1,1,1)})`; x.lineWidth=1+hash(k,2,2,2)*2.2; x.beginPath(); const y0=k*6.4+hash(k,3,3,3)*4; for(let xx=0;xx<=DW;xx+=20){const yy=y0+Math.sin(xx/190+k)*3+Math.sin(xx/41+k*1.7)*1.3; xx?x.lineTo(xx,yy):x.moveTo(xx,yy);} x.stroke(); }
+  [[180,690],[1010,250]].forEach(([kx,ky])=>{for(let r=4;r<30;r+=4){x.strokeStyle="rgba(30,15,6,.18)"; x.lineWidth=1; x.beginPath(); x.ellipse(kx,ky,r*2.2,r*.7,0,0,7); x.stroke();}});
+  const sh=(b=18,oy=8)=>{x.shadowColor="rgba(0,0,0,.5)"; x.shadowBlur=b; x.shadowOffsetY=oy; x.shadowOffsetX=3;}, ns=()=>{x.shadowColor="transparent"; x.shadowBlur=0; x.shadowOffsetX=0; x.shadowOffsetY=0;};
+  const rr=(X,Y,w,h,r)=>{x.beginPath(); x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);};
+  // wall map
+  sh(20,10); x.fillStyle="#b08d3c"; x.fillRect(330,14,520,180); ns();
+  const fg=x.createLinearGradient(330,14,330,194); fg.addColorStop(0,"#d8b862"); fg.addColorStop(1,"#8a6a2a"); x.fillStyle=fg; x.fillRect(330,14,520,180);
+  x.fillStyle="#e9dfc3"; x.fillRect(342,26,496,156);
+  x.fillStyle="#dfe2d2"; x.beginPath(); x.moveTo(342,150); x.bezierCurveTo(450,140,520,170,560,150); x.bezierCurveTo(640,132,740,148,838,120); x.lineTo(838,182); x.lineTo(342,182); x.closePath(); x.fill();
+  x.strokeStyle="rgba(42,63,107,.5)"; x.lineWidth=.6; for(let y=156;y<182;y+=4){x.beginPath(); x.moveTo(342,y); x.lineTo(838,y); x.stroke();}
+  x.strokeStyle="#2b2a26"; x.lineWidth=1; x.beginPath(); x.moveTo(342,150); x.bezierCurveTo(450,140,520,170,560,150); x.bezierCurveTo(640,132,740,148,838,120); x.stroke();
+  x.strokeStyle="#2b2a26"; x.lineWidth=4; x.beginPath(); x.ellipse(590,92,170,52,0,0,7); x.stroke(); x.strokeStyle="#efe6cf"; x.lineWidth=2.4; x.stroke();
+  WARDS.forEach((w,i)=>{const a=Math.PI*.95+i/8*Math.PI*2*0.93; const px=590+Math.cos(a)*170, py=92+Math.sin(a)*52; x.fillStyle=w.c; x.globalAlpha=.55; x.beginPath(); x.arc(px,py,20,0,7); x.fill(); x.globalAlpha=1;});
+  for(let k=0;k<40;k++){const a=Math.PI*.5+k/40*Math.PI*2; const px=590+Math.cos(a)*170, py=92+Math.sin(a)*52; x.fillStyle=k%10===0?"#2b2a26":"#c9a54a"; x.beginPath(); x.arc(px,py,k%10===0?3.6:2.4,0,7); x.fill();}
+  x.fillStyle="#2b2a26"; x.font="15px 'IM Fell English SC', serif"; x.textAlign="center"; x.fillText("Porthaven",590,96);
+  [[460,110,"#a3271f"],[700,70,"#2a3f6b"],[620,128,"#2f4f3a"]].forEach(([px,py,col])=>{x.fillStyle=col; x.beginPath(); x.arc(px,py,5,0,7); x.fill(); x.fillStyle="rgba(255,255,255,.6)"; x.beginPath(); x.arc(px-1.5,py-1.5,1.6,0,7); x.fill();});
+  // pneumatic tube
+  sh(10,4); x.fillStyle="#b08d3c"; x.beginPath(); x.arc(898,56,26,0,7); x.fill(); ns(); x.fillStyle="#1d1611"; x.beginPath(); x.arc(898,56,16,0,7); x.fill(); x.strokeStyle="#e0c070"; x.lineWidth=1.5; x.beginPath(); x.arc(898,56,22,-2.4,-0.6); x.stroke();
+  sh(8,4); x.fillStyle="#8a6a3a"; rr(870,94,60,18,9); x.fill(); ns(); x.fillStyle="#c9a54a"; x.fillRect(880,94,6,18); x.fillRect(914,94,6,18);
+  // in-tray
+  sh(); x.fillStyle="#6e4a28"; rr(950,24,226,206,6); x.fill(); ns(); x.fillStyle="#4a3018"; rr(962,36,202,182,4); x.fill();
+  [["#d9b878",-.04,"OFFER · VELL"],["#e0c48a",.03,"SUMMONS"],["#d2b070",-.015,"COUNCIL AGENDA"]].forEach(([col,rot,lab],k)=>{x.save(); x.translate(1063,128+k*8); x.rotate(rot); sh(6,3); x.fillStyle=col; x.fillRect(-92,-74,184,150); ns(); x.fillStyle=shade(col,.92); x.fillRect(-92+k*50,-86,60,14); x.fillStyle="#2b2a26"; x.font="10px 'Special Elite', monospace"; x.textAlign="left"; x.fillText(lab,-88+k*50,-75); x.restore();});
+  x.save(); x.translate(1120,190); x.rotate(.2); x.fillStyle="#a3271f"; x.fillRect(-26,-9,52,18); x.fillStyle="#efe6cf"; x.font="10px 'Special Elite', monospace"; x.textAlign="center"; x.fillText("URGENT",0,4); x.restore();
+  // lamp base + shade
+  sh(); const lb=x.createRadialGradient(118,128,6,128,138,58); lb.addColorStop(0,"#f3d98a"); lb.addColorStop(.5,"#b08d3c"); lb.addColorStop(1,"#6a521e"); x.fillStyle=lb; x.beginPath(); x.arc(128,138,52,0,7); x.fill(); ns();
+  x.strokeStyle="#8a6a2a"; x.lineWidth=10; x.lineCap="round"; x.beginPath(); x.moveTo(128,138); x.lineTo(210,214); x.stroke(); x.lineCap="butt";
+  x.save(); x.translate(232,236); x.rotate(.72); sh(16,8); const lsg=x.createLinearGradient(0,-32,0,32); lsg.addColorStop(0,"#4f9a72"); lsg.addColorStop(.45,"#1f5a3c"); lsg.addColorStop(1,"#123824"); x.fillStyle=lsg; rr(-110,-32,220,64,30); x.fill(); ns(); x.strokeStyle="rgba(255,255,255,.35)"; x.lineWidth=3; x.beginPath(); x.moveTo(-90,-18); x.lineTo(80,-18); x.stroke(); x.strokeStyle="#c9a54a"; x.lineWidth=2; rr(-110,-32,220,64,30); x.stroke(); x.restore();
+  // blotter
+  sh(22,10); x.fillStyle="#24402f"; x.fillRect(340,232,520,380); ns();
+  const bg=x.createRadialGradient(560,400,30,600,420,360); bg.addColorStop(0,"#3a6a4c"); bg.addColorStop(1,"#21402e"); x.fillStyle=bg; x.fillRect(346,238,508,368);
+  for(let k=0;k<900;k++){x.fillStyle=`rgba(0,0,0,${.05*hash(k,1,2,3)})`; x.fillRect(346+hash(k,4,4,4)*508,238+hash(k,5,5,5)*368,2,2);}
+  [[340,232,1,1],[860,232,-1,1],[340,612,1,-1],[860,612,-1,-1]].forEach(([cx,cy,sx,sy])=>{x.fillStyle="#5a3a22"; x.beginPath(); x.moveTo(cx,cy); x.lineTo(cx+70*sx,cy); x.lineTo(cx,cy+70*sy); x.closePath(); x.fill(); x.strokeStyle="#c9a54a"; x.lineWidth=1; x.beginPath(); x.moveTo(cx+64*sx,cy+3*sy); x.lineTo(cx+3*sx,cy+64*sy); x.stroke();});
+  // contract on blotter
+  x.save(); x.translate(500,410); x.rotate(-.06); sh(10,5); x.fillStyle="#f3eedf"; x.fillRect(-110,-150,220,290); ns();
+  x.fillStyle="#2b2a26"; x.font="10px 'Special Elite', monospace"; x.textAlign="center"; x.fillText("LOAN AGREEMENT Y1-0047",0,-122);
+  for(let k=0;k<15;k++){x.fillStyle="rgba(43,42,38,.55)"; x.fillRect(-90,-102+k*12,140+((k*37)%40),2);}
+  x.fillStyle="#2a3f6b"; x.font="20px 'Pinyon Script', cursive"; x.fillText("H. Vell",-50,112);
+  x.strokeStyle="#a3271f"; x.lineWidth=3; x.globalAlpha=.8; x.strokeRect(20,60,78,26); x.fillStyle="#a3271f"; x.font="11px 'Special Elite', monospace"; x.fillText("APPROVED",59,78); x.globalAlpha=1;
+  x.fillStyle="#9b2219"; x.beginPath(); x.arc(70,116,14,0,7); x.fill(); x.restore();
+  // banknotes fanned
+  [[-.25,0],[-.1,8],[.06,16]].forEach(([rot,o2])=>{x.save(); x.translate(720+o2,330+o2); x.rotate(rot); sh(6,3); x.fillStyle="#d9dcc0"; x.fillRect(-80,-36,160,72); ns(); x.strokeStyle="#2f4f3a"; x.lineWidth=1; x.strokeRect(-76,-32,152,64); rosette(x,-46,0,18,-7,13,"#2f4f3a",.4,7); x.beginPath(); x.ellipse(24,0,30,22,0,0,7); x.stroke(); x.fillStyle="#2f4f3a"; x.font="13px 'IM Fell English SC', serif"; x.textAlign="center"; x.fillText("100",54,-18); x.restore();});
+  // deed card
+  x.save(); x.translate(752,500); x.rotate(.08); sh(6,3); x.fillStyle="#f3eedf"; x.fillRect(-68,-52,136,104); ns(); x.fillStyle="#5d6b74"; x.fillRect(-62,-46,124,24); x.fillStyle="#efe6cf"; x.font="12px 'IM Fell English SC', serif"; x.textAlign="center"; x.fillText("Wharf Row",0,-29); for(let k=0;k<5;k++){x.fillStyle="rgba(43,42,38,.45)"; x.fillRect(-56,-12+k*11,112,1.5);} x.restore();
+  // fountain pen
+  x.save(); x.translate(640,575); x.rotate(-.35); sh(5,3); x.fillStyle="#1d1c18"; rr(-80,-6,140,12,6); x.fill(); ns(); x.fillStyle="#c9a54a"; x.fillRect(20,-6,6,12); x.fillRect(-50,-6,3,12); x.fillStyle="#d8b862"; x.beginPath(); x.moveTo(60,-5); x.lineTo(84,0); x.lineTo(60,5); x.fill(); x.restore();
+  // ledger book
+  sh(); x.fillStyle="#6e2a20"; rr(30,280,290,350,6); x.fill(); ns();
+  [[40,"#f1ead3"],[178,"#f1ead3"]].forEach(([px,col],k)=>{const pg=x.createLinearGradient(px,0,px+134,0); if(k){pg.addColorStop(0,"#cfc3a0"); pg.addColorStop(.12,col); pg.addColorStop(1,col);} else {pg.addColorStop(0,col); pg.addColorStop(.88,col); pg.addColorStop(1,"#cfc3a0");} x.fillStyle=pg; x.fillRect(px,290,134,330);
+    for(let y=314;y<610;y+=12){x.strokeStyle="rgba(42,63,107,.3)"; x.lineWidth=.8; x.beginPath(); x.moveTo(px+6,y); x.lineTo(px+128,y); x.stroke();}
+    x.strokeStyle="rgba(163,39,31,.6)"; x.lineWidth=1; x.beginPath(); x.moveTo(px+90,300); x.lineTo(px+90,612); x.moveTo(px+93,300); x.lineTo(px+93,612); x.stroke();
+    for(let r=0;r<22;r++){const y=310+r*12; x.fillStyle=hash(r,k,1,1)<.25?"rgba(163,39,31,.75)":"rgba(43,42,38,.6)"; x.fillRect(px+8,y-5,30+hash(r,k,2,2)*44,1.6); x.fillRect(px+98,y-5,18+hash(r,k,3,3)*12,1.6);}
+  });
+  x.fillStyle="#2b2a26"; x.font="12px 'IM Fell English SC', serif"; x.textAlign="center"; x.fillText("Cash Account",107,306); x.fillText("Deeds & Shares",245,306);
+  x.fillStyle="#a3271f"; x.beginPath(); x.moveTo(170,620); x.lineTo(182,620); x.lineTo(182,668); x.lineTo(176,660); x.lineTo(170,668); x.closePath(); x.fill();
+  // coffee
+  sh(10,5); x.fillStyle="#e9e2cf"; x.beginPath(); x.arc(270,712,44,0,7); x.fill(); ns(); x.strokeStyle="rgba(0,0,0,.1)"; x.lineWidth=2; x.beginPath(); x.arc(270,712,36,0,7); x.stroke();
+  sh(6,3); x.fillStyle="#f3eee2"; x.beginPath(); x.arc(270,712,28,0,7); x.fill(); ns(); x.fillStyle="#3a2414"; x.beginPath(); x.arc(270,712,22,0,7); x.fill(); x.fillStyle="rgba(255,240,210,.35)"; x.beginPath(); x.ellipse(263,705,8,4,-.5,0,7); x.fill();
+  x.strokeStyle="#f3eee2"; x.lineWidth=7; x.beginPath(); x.arc(305,712,10,-1.2,1.2); x.stroke();
+  x.strokeStyle="rgba(80,45,20,.35)"; x.lineWidth=3; x.beginPath(); x.arc(332,640,30,0.3,5.8); x.stroke();
+  // telephone
+  sh(); x.fillStyle="#141310"; rr(46,660,180,140,40); x.fill(); ns(); x.fillStyle="#26241f"; rr(56,668,160,120,34); x.fill();
+  x.fillStyle="#0d0c0a"; x.beginPath(); x.arc(136,742,40,0,7); x.fill(); x.fillStyle="#e9e2cf"; x.beginPath(); x.arc(136,742,16,0,7); x.fill(); x.fillStyle="#2b2a26"; x.font="8px 'Special Elite', monospace"; x.textAlign="center"; x.fillText("PH-4417",136,745);
+  for(let k=0;k<10;k++){const a=-Math.PI*.35+k/10*Math.PI*1.55; x.fillStyle="#3a3832"; x.beginPath(); x.arc(136+Math.cos(a)*29,742+Math.sin(a)*29,6,0,7); x.fill(); x.fillStyle="#d8d0b8"; x.font="7px 'Special Elite', monospace"; x.fillText(String((k+1)%10),136+Math.cos(a)*29,745+Math.sin(a)*29);}
+  x.save(); x.translate(136,676); sh(10,5); x.fillStyle="#141310"; rr(-82,-16,164,32,16); x.fill(); x.beginPath(); x.arc(-70,0,22,0,7); x.fill(); x.beginPath(); x.arc(70,0,22,0,7); x.fill(); ns(); x.strokeStyle="rgba(255,255,255,.15)"; x.lineWidth=2; x.beginPath(); x.moveTo(-60,-12); x.lineTo(60,-12); x.stroke(); x.restore();
+  x.strokeStyle="#141310"; x.lineWidth=3; x.beginPath(); for(let t=0;t<=1;t+=.02){const px=226+t*70, py=760+t*40+Math.sin(t*40)*6; t?x.lineTo(px,py):x.moveTo(px,py);} x.stroke();
+  // typewriter
+  x.save(); x.translate(610,712); sh(24,12);
+  x.fillStyle="#f6f1e2"; x.fillRect(-110,-118,220,70); ns();
+  for(let k=0;k<5;k++){x.fillStyle="rgba(43,42,38,.6)"; x.fillRect(-96,-108+k*11,150-((k*29)%60),2);}
+  sh(24,12); const tg=x.createLinearGradient(0,-60,0,100); tg.addColorStop(0,"#3a403a"); tg.addColorStop(1,"#1d201d"); x.fillStyle=tg; rr(-170,-48,340,150,20); x.fill(); ns();
+  x.fillStyle="#141514"; rr(-196,-66,392,26,12); x.fill(); x.fillStyle="#2b2e2b"; x.fillRect(-180,-60,360,8);
+  x.fillStyle="#c9a54a"; x.beginPath(); x.arc(-200,-53,11,0,7); x.fill(); x.beginPath(); x.arc(200,-53,11,0,7); x.fill();
+  const rows=[11,11,10,9]; rows.forEach((n,r)=>{for(let k=0;k<n;k++){const kx=-128+k*25.5+r*8, ky=-14+r*24; x.fillStyle="#0d0e0d"; x.beginPath(); x.arc(kx,ky+1.5,10,0,7); x.fill(); x.fillStyle="#e9e2cf"; x.beginPath(); x.arc(kx,ky,8.6,0,7); x.fill(); x.strokeStyle="#9a927a"; x.lineWidth=1; x.stroke();}});
+  x.fillStyle="#e9e2cf"; rr(-80,82,160,12,6); x.fill();
+  x.fillStyle="#c9a54a"; rr(-34,-40,68,12,3); x.fill(); x.fillStyle="#2b2a26"; x.font="8px 'Special Elite', monospace"; x.textAlign="center"; x.fillText("NOTARY Mk II",0,-31);
+  x.restore();
+  // inkwell
+  sh(8,4); x.fillStyle="#2a3550"; x.beginPath(); x.arc(902,600,24,0,7); x.fill(); ns(); x.fillStyle="#0d1020"; x.beginPath(); x.arc(902,600,11,0,7); x.fill(); x.fillStyle="rgba(255,255,255,.35)"; x.beginPath(); x.arc(894,592,5,0,7); x.fill();
+  x.save(); x.translate(930,640); x.rotate(.9); x.fillStyle="#6b4a2b"; x.fillRect(-46,-3,80,6); x.fillStyle="#c9a54a"; x.beginPath(); x.moveTo(34,-3); x.lineTo(46,0); x.lineTo(34,3); x.fill(); x.restore();
+  // ticker machine under glass dome
+  sh(); x.fillStyle="#3a2a1e"; x.beginPath(); x.arc(1058,388,86,0,7); x.fill(); ns();
+  x.fillStyle="#b08d3c"; x.beginPath(); x.arc(1058,388,76,0,7); x.fill();
+  for(let k=0;k<3;k++){const gx=1030+k*28, gy=380+(k%2)*16; x.fillStyle="#7a6028"; x.beginPath(); x.arc(gx,gy,15,0,7); x.fill(); x.strokeStyle="#d8b862"; x.lineWidth=2; for(let t=0;t<10;t++){const a=t/10*Math.PI*2; x.beginPath(); x.moveTo(gx+Math.cos(a)*12,gy+Math.sin(a)*12); x.lineTo(gx+Math.cos(a)*17,gy+Math.sin(a)*17); x.stroke();} x.fillStyle="#2b2a26"; x.beginPath(); x.arc(gx,gy,3,0,7); x.fill();}
+  x.fillStyle="#f1e9cf"; x.fillRect(1010,420,96,14);
+  const dg=x.createRadialGradient(1032,356,4,1058,388,80); dg.addColorStop(0,"rgba(255,255,255,.55)"); dg.addColorStop(.35,"rgba(220,235,240,.12)"); dg.addColorStop(1,"rgba(180,200,210,.28)"); x.fillStyle=dg; x.beginPath(); x.arc(1058,388,76,0,7); x.fill();
+  x.strokeStyle="rgba(255,255,255,.6)"; x.lineWidth=3; x.beginPath(); x.arc(1058,388,62,-2.6,-1.6); x.stroke();
+  x.strokeStyle="#e8dfc6"; x.lineWidth=13; x.beginPath(); x.moveTo(1106,427); x.bezierCurveTo(1150,440,1170,470,1140,500); x.bezierCurveTo(1110,520,1180,530,1200,520); x.stroke();
+  x.fillStyle="#2b2a26"; x.font="8px 'Special Elite', monospace"; x.save(); x.translate(1122,430); x.rotate(.25); x.fillText("PTC 62.4 ▲ FSI 41.1",0,3); x.restore();
+  // CRT terminal
+  sh(); x.fillStyle="#cfc6aa"; rr(940,540,240,176,14); x.fill(); ns(); x.fillStyle="#b8af93"; rr(950,700,220,10,4); x.fill();
+  x.fillStyle="#0e1a10"; rr(958,556,204,128,12); x.fill();
+  x.fillStyle="#7cff7a"; x.font="15px 'VT323', monospace"; x.textAlign="left"; ["PTC  62.40 ▲0.85","PWW  48.20 ▲0.10","FSI  41.10 ▼1.20","MBP  88.00 ▲0.40","BASE RATE 4.50%"].forEach((l,k)=>{x.globalAlpha=k===4?.6:1; x.fillText(l,972,580+k*20);}); x.globalAlpha=1;
+  x.fillStyle="rgba(124,255,122,.08)"; x.fillRect(958,556,204,128); for(let y=556;y<684;y+=3){x.fillStyle="rgba(0,0,0,.25)"; x.fillRect(958,y,204,1);}
+  // stamp rack
+  sh(); x.fillStyle="#5a3a22"; rr(888,744,292,70,8); x.fill(); ns(); x.fillStyle="#46301c"; rr(896,752,276,54,6); x.fill();
+  [["#a3271f","APPROVED"],["#2b2a26","DENIED"],["#2a3f6b","PAID"],["#7a2c22","LIEN"]].forEach(([col,lab],k)=>{const sx=930+k*66; sh(6,4); const sg=x.createRadialGradient(sx-6,770,2,sx,776,20); sg.addColorStop(0,shade(col,1.6)); sg.addColorStop(1,col); x.fillStyle=sg; x.beginPath(); x.arc(sx,776,18,0,7); x.fill(); ns(); x.fillStyle="rgba(255,255,255,.3)"; x.beginPath(); x.arc(sx-6,770,5,0,7); x.fill(); x.fillStyle="#efe6cf"; x.font="8px 'Special Elite', monospace"; x.textAlign="center"; x.fillText(lab,sx,804);});
+  // lamp light pool and vignette
+  x.save(); x.globalCompositeOperation="screen"; const lp=x.createRadialGradient(420,380,20,420,380,520); lp.addColorStop(0,"rgba(255,214,140,.30)"); lp.addColorStop(.5,"rgba(255,200,120,.10)"); lp.addColorStop(1,"rgba(255,200,120,0)"); x.fillStyle=lp; x.fillRect(0,0,DW,DH); x.restore();
+  const vg=x.createRadialGradient(DW/2,DH/2,DH*.35,DW/2,DH/2,DW*.75); vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,.45)"); x.fillStyle=vg; x.fillRect(0,0,DW,DH);
+  // typed tags
+  function tag(tx,ty,ax,ay,label,rot){x.strokeStyle="rgba(239,230,207,.85)"; x.lineWidth=1.2; x.beginPath(); x.moveTo(ax,ay); x.quadraticCurveTo((ax+tx)/2,(ay+ty)/2+16,tx,ty); x.stroke();
+    x.save(); x.translate(tx,ty); x.rotate(rot||0); x.font="13px 'Special Elite', monospace"; const w=x.measureText(label).width+26; sh(6,3); x.fillStyle="#efe6cf"; x.beginPath(); x.moveTo(-6,-12); x.lineTo(w,-12); x.lineTo(w,12); x.lineTo(-6,12); x.lineTo(-14,0); x.closePath(); x.fill(); ns(); x.fillStyle="#3a2a1e"; x.beginPath(); x.arc(-4,0,3,0,7); x.fill(); x.fillStyle="#2b2a26"; x.textAlign="left"; x.fillText(label,6,4.5); x.restore();}
+  tag(352,218,500,190,"WALL MAP · the city board",-.02);
+  tag(24,36,100,96,"LAMP · day & night",.03);
+  tag(40,262,100,286,"LEDGER · your books",-.03);
+  tag(236,798,190,760,"TELEPHONE · negotiate",.02);
+  tag(762,640,720,690,"NOTARY · draft deals",-.02);
+  tag(870,258,1000,220,"IN-TRAY · offers, summons",.03);
+  tag(918,128,898,80,"PNEUMATIC TUBE · deliveries",0);
+  tag(900,300,1000,340,"BOURSE TICKER · live prices",-.02);
+  tag(960,530,1060,560,"TERMINAL · markets & bonds",.02);
+  tag(900,732,960,760,"STAMPS · confirm actions",-.02);
+  tag(590,222,650,252,"BLOTTER · the deal at hand",.02);
+  tag(228,650,262,672,"COFFEE · pause",.04);
+  // browser copy
+  const c2=$("#desk2"), x2=hiDPI(c2,600,410); x2.drawImage(c,0,0,c.width,c.height,0,0,600,410);
+}
+
+/* ================= TICKER / TAPE / WIRE ================= */
+const STK=[["PTC",62.4],["PWW",48.2],["GLC",37.9],["FSI",41.1],["HSL",29.6],["MBP",88.0],["PGZ",12.7],["CHR",104.5]].map(([t,p])=>({t,p,prev:p,hist:[p]}));
+const CYC=["EXPANSION","BOOM","OVERHEATING","CONTRACTION","BUST","RECOVERY"]; let ci=0, tick=0;
+function drawTicker(){
+  $("#ticker").textContent=STK.map(s=>{const ch=s.p-s.prev, up=ch>=0; return `${s.t}  ${s.p.toFixed(2).padStart(7)}  ${up?"▲":"▼"}${Math.abs(ch).toFixed(2).padStart(5)}`;}).join("\n");
+  const sc=$("#spark"), x=sc.getContext("2d"); x.clearRect(0,0,600,110); const h=STK[0].hist; const mn=Math.min(...h), mx=Math.max(...h);
+  x.strokeStyle="#3f9a46"; x.lineWidth=1; for(let gy2=22;gy2<110;gy2+=22){x.beginPath();x.moveTo(0,gy2);x.lineTo(600,gy2);x.globalAlpha=.25;x.stroke();x.globalAlpha=1;}
+  x.strokeStyle="#7cff7a"; x.lineWidth=2; x.beginPath(); h.forEach((v,i)=>{const px=i/(Math.max(1,h.length-1))*580+10, py=100-(v-mn)/Math.max(.01,mx-mn)*72; i?x.lineTo(px,py):x.moveTo(px,py);}); x.stroke();
+  x.fillStyle="#3f9a46"; x.font="18px VT323, monospace"; x.fillText("PTC · LAST 40 TICKS",10,16);
+}
+function tapeHTML(){return STK.map(s=>{const up=s.p>=s.prev; return `<span>${s.t} ${s.p.toFixed(2)} <b class="${up?"up":"dn"}">${up?"▲":"▼"}${Math.abs(s.p-s.prev).toFixed(2)}</b></span>`;}).join("")+"<span>BASE 4.50</span><span>HIB 6% YR4 97.25</span>";}
+function buildTape(){const h=tapeHTML(); $("#tape").innerHTML=h+h;}
+function stepMarket(){ tick++; STK.forEach(s=>{s.prev=s.p; s.p=Math.max(1,s.p*(1+(Math.random()-.49)*.02)); s.hist.push(s.p); if(s.hist.length>40)s.hist.shift();}); if(tick%25===0){ci=(ci+1)%CYC.length; $("#cycle").textContent=CYC[ci];} drawTicker(); }
+drawTicker(); buildTape(); if(!reduced) setInterval(stepMarket,900);
+$("#tape").addEventListener("animationiteration",buildTape);
+const WIRE=["14:02 EXCHEQUER HOLDS BASE RATE AT 4.50 PCT. MINUTES NOTE 'FIRMNESS IN LAND VALUES'.","14:09 FOUNDRY QUARTER: SMELTERS' UNION VOTES TO STRIKE FROM MONDAY. FSI SHARES EASE.","14:17 COUNCIL TO HEAR TRAMWAY EXTENSION BILL AT CLOSE OF QUARTER. PTC FIRM.","14:31 HARBOUR BOARD OFFERS 6 PCT IMPROVEMENT BONDS AT PAR. LISTS CLOSE FRIDAY.","14:40 FIRE AT CHANDLER'S LANE CONTAINED. BRIGADE PRAISED; INSURERS SILENT."];
+let wi=0, wc=0, wireBuf=[];
+function wireTick(){const line=WIRE[wi]; wc++; const cur=line.slice(0,wc); $("#wire").textContent=[...wireBuf,cur+(wc<line.length?"█":"")].join("\n"); if(wc>=line.length){wireBuf.push(line); if(wireBuf.length>3) wireBuf.shift(); wi=(wi+1)%WIRE.length; wc=0;}}
+if(reduced){$("#wire").textContent=WIRE.slice(0,4).join("\n");} else setInterval(wireTick,45);
+
+/* ================= SWATCHES ================= */
+const INKS=[["Paper","#efe6cf","Every surface"],["Ink","#2b2a26","Body text"],["Intaglio Green","#2f4f3a","Banknotes, Bourse"],["Intaglio Sepia","#6b4a2b","Deeds, borders"],["Stamp Red","#a3271f","Debts, warnings, stamps"],["Carbon Blue","#2a3f6b","Signatures, carbon copies"],["Brass","#b08d3c","Seals, hardware"],["Phosphor","#7cff7a","Terminal text"],["CRT Glass","#0e1a10","Terminal screen"],["Desk Walnut","#3a2a1e","The desk"],["Onionskin","#f3eedf","Contracts"]];
+const PLAYERS=[["Stamp Red","#a3271f"],["Carbon Blue","#2a3f6b"],["Bottle Green","#2f4f3a"],["Brass","#c09a3c"],["Violet Ink","#5a3f7a"],["Harbour Teal","#2f6b6b"],["Claret","#7a2f45"],["Graphite","#4a4a52"]];
+$("#swatches").innerHTML=INKS.map(([n,h,u])=>`<div class="sw"><i style="background:${h}"></i><div><b>${n}</b>${h}<br>${u}</div></div>`).join("");
+$("#wardswatches").innerHTML=WARDS.map((w,i)=>`<div class="sw"><i style="background:${w.c}"></i><div><b>${ROMAN[i]}. ${w.n}</b>${w.c}</div></div>`).join("");
+$("#playerswatches").innerHTML=PLAYERS.map(([n,h],i)=>`<div class="sw"><i style="background:${h}"></i><div><b>Seat ${i+1} · ${n}</b>${h}</div></div>`).join("");
+
+/* ================= APPROVAL ================= */
+const ITEMS=[["city","The living pixel-art harbour street: European gables, five levels, scaffolding, day and night, seasons, events"],["plat","The engraved survey map of Porthaven with the 40 squares along the Ring Boulevard"],["isomap","Isometric city map (separate page)"],["wardinks","Muted printer's inks for the eight wards and eight players"],["paper","Engraved banknote, deeds (including the mortgaged state) and share certificate"],["bond","Harbour Improvement Bond with detachable coupons"],["statement","Dot-matrix loan statement on green-bar paper"],["contract","Typewritten contracts with carbon copy, wax seal, counsel's notes and a machine view"],["shark","The Harbourmaster's note and five-step ladder"],["crt","Ticker tape, Bourse terminal, Gazette wire and the bound ledger"],["type","Typefaces: engraved display, Caslon text, typewriter, terminal, dot matrix, script"],["desk","The illustrated desk in a Mac window and a browser window"]];
+let verdicts={}; try{verdicts=JSON.parse(localStorage.getItem("ad-verdicts")||"{}");}catch(e){}
+const ap=$("#approve");
+ap.innerHTML=ITEMS.map(([k,t])=>`<div class="ap"><p>${t}</p><div class="opts"><button data-k="${k}" data-v="approved" aria-pressed="${verdicts[k]==="approved"}">Approved</button><button data-k="${k}" data-v="revise" aria-pressed="${verdicts[k]==="revise"}">Revise</button></div></div>`).join("");
+ap.addEventListener("click",e=>{const b=e.target.closest("button"); if(!b)return; const k=b.dataset.k; verdicts[k]=verdicts[k]===b.dataset.v?undefined:b.dataset.v; ap.querySelectorAll(`button[data-k="${k}"]`).forEach(x=>x.setAttribute("aria-pressed",String(verdicts[k]===x.dataset.v))); try{localStorage.setItem("ad-verdicts",JSON.stringify(verdicts));}catch(e){} });
+try{$("#notes").value=localStorage.getItem("ad-notes")||"";}catch(e){}
+$("#notes").addEventListener("input",e=>{try{localStorage.setItem("ad-notes",e.target.value);}catch(_){}});
+$("#copy").addEventListener("click",()=>{
+  const txt="ART DIRECTION VERDICTS\n"+ITEMS.map(([k,t])=>`- ${t}: ${(verdicts[k]||"no stamp").toUpperCase()}`).join("\n")+(($("#notes").value.trim())?`\n\nNotes: ${$("#notes").value.trim()}`:"");
+  const fb=()=>{const p=$("#copyfallback"); p.textContent=txt; p.hidden=false; $("#copied").textContent="Couldn't copy automatically. Select the text below instead.";};
+  try{ navigator.clipboard.writeText(txt).then(()=>{$("#copied").textContent="Copied. Paste it into our chat.";},fb);}catch(e){fb();}
+});
+
+/* draw engraved canvases now and again once the fonts arrive */
+function drawPaper(){ drawBanknote(); drawShare(); drawBond(); drawDesk(); }
+drawPaper();
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(drawPaper);
+})();
+</script>

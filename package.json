@@ -1,0 +1,11 @@
+{
+  "name": "lien-and-ledger",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lien & Ledger: a game of property, paper and peril in the Free City of Porthaven",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
