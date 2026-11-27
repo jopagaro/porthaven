@@ -1,0 +1,550 @@
+{
+  "version": 1,
+  "title": "Memoranda from the Clerk",
+  "speaker": {
+    "name": "Mr. A. Pemberton",
+    "role": "Clerk to the Bureau of Deeds",
+    "signature": "A. Pemberton"
+  },
+  "almanac": "content/ALMANAC.md",
+  "rules": {
+    "fireOnce": "Each memo shows the first time a player meets its trigger, then is filed in the Almanac's Clerk's Notes. Solo: once per player profile. Hot-seat: once per seat. Online: once per account.",
+    "nothingLocked": "Memos introduce a system when the player goes near it. They never gate, unlock or block anything.",
+    "presentation": "A short typed memo pinned to the frame, never a modal. The game does not wait for it. One memo at a time: when several fire together, show the lowest priority number first and queue the rest for the player's next desk phase.",
+    "priorities": "1 = the player must act soon (money trouble); 2 = something has just happened to the player; 3 = an introduction to a system the player has opened or come near.",
+    "toggles": "A memo with 'requires' fires only when those table rules are on (harbourmaster, bribery, instantVictories).",
+    "wordLimit": 60,
+    "vars": "A {name} token in a memo's text is filled from game state; the memo's 'vars' field says what goes there.",
+    "almanacRef": "An anchor id in ALMANAC.md (an <a id> element). The memo's 'Read more' link opens the Almanac at that anchor.",
+    "events": "Engine event types that are likely to detect the trigger. Hints for the wiring code, not a contract: the 'when' field is authoritative."
+  },
+  "memos": [
+    {
+      "id": "memo-game-start",
+      "trigger": "game_start",
+      "title": "Welcome to the Bureau",
+      "text": "Good morning. You have ƒ2,000 and a charter, and nothing else; neither has anyone. Every office in the city is open to you from today. The brass button at the foot of the screen is always the next step. Press it, and I shall pin a note whenever something new crosses your desk.",
+      "almanacRef": "how-to-play",
+      "when": "The player's first desk phase of a new game, before the first roll.",
+      "events": ["core/gameStarted", "core/turnStarted"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-doubles",
+      "trigger": "first_doubles",
+      "title": "Doubles",
+      "text": "Doubles: once your square is settled, you roll again. A third pair in a row, mind, and the Assessor calls it irregular accounting and sends you to the Debtors' Gaol. I have never understood the arithmetic of it, but there it is.",
+      "almanacRef": "htp-turn",
+      "when": "The player rolls doubles for the first time.",
+      "events": ["core/diceRolled"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-stipend",
+      "trigger": "first_pass_customs_house",
+      "title": "The Stipend",
+      "text": "The Customs House pays every magnate a stipend of {stipend} each time they pass it. It is the one income in Porthaven that asks nothing of you in return. Do not mistake it for a living.",
+      "almanacRef": "money-stipend",
+      "when": "The player is paid the Customs House stipend for the first time.",
+      "events": ["core/stipendPaid"],
+      "vars": { "stipend": "the table's stipend in florins, e.g. ƒ230 at six seats (ALMANAC money-stipend)" },
+      "priority": 2
+    },
+    {
+      "id": "memo-first-land-unowned",
+      "trigger": "first_land_unowned",
+      "title": "An Unclaimed Street",
+      "text": "No one owns this square. Stamp BUY to take it at list price, or send it to auction, where bidding opens at half price and anyone may bid, yourself included. The card shows how many of the ward's streets you would then hold. Hold them all and you may build.",
+      "almanacRef": "htp-buying",
+      "when": "The player lands on an unowned street, tram line or utility for the first time and the deed card is shown.",
+      "events": ["property/offered"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-auction",
+      "trigger": "first_auction",
+      "title": "Going, Going",
+      "text": "An auction. Bids rise by ƒ10 at least, and there is no reserve. Bid what the street is worth to you, not what it is worth to the room. A street that completes your ward is worth a great deal more to you than its price.",
+      "almanacRef": "htp-auction",
+      "when": "The first English auction the player can bid in opens (their own declined square or a rival's).",
+      "events": ["property/auctionOpened"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-purchase",
+      "trigger": "first_purchase",
+      "title": "Your First Deed",
+      "text": "Your first deed. A single street earns little; a whole ward earns a great deal. Own every street in it and you hold the Ward Charter, which doubles rent on empty lots and lets you build. The Estate chapter of your Book shows how near you are.",
+      "almanacRef": "build-charter",
+      "when": "The player acquires their first deed, by purchase or auction.",
+      "events": ["property/bought", "property/auctionWon"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-rent-due",
+      "trigger": "first_rent_due",
+      "title": "Rent Is Due",
+      "text": "You owe rent. The invoice shows its working: the printed rent, adjusted for the economy, the ward's land values, the owner's policy and the local crime. Press PAY. Should you ever be unable to cover it, the same place offers ways to raise the funds.",
+      "almanacRef": "rent-formula",
+      "when": "The player first owes rent (street, tram fare or utility fee) to another magnate.",
+      "events": ["core/pendingAdded", "property/rentPaid"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-card",
+      "trigger": "first_card_square",
+      "title": "The Two Decks",
+      "text": "Gazette cards are public news, and move the whole city. Ministry Memos are policy, and usually addressed to you personally: rates, audits, subsidies, the occasional clerical error. Read the card; its effect is shown before it is filed.",
+      "almanacRef": "events-cards",
+      "when": "The player lands on a Gazette or Ministry Memo square for the first time.",
+      "events": ["events/cardDrawn"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-assessor",
+      "trigger": "first_assessor",
+      "title": "The Assessor's Office",
+      "text": "Income tax: ƒ150, or 8% of your net worth, chosen before the Assessor does his sums. While you are worth less than ƒ1,875, the 8% is the smaller; above it, the flat ƒ150. Choose 8% while hiding handshake money and an audit adds a quarter again.",
+      "almanacRef": "board-taxes",
+      "when": "The player lands on the Assessor's Office (square 4) for the first time, before choosing.",
+      "events": ["core/landed", "events/assessorChoice"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-ward-charter",
+      "trigger": "first_ward_charter",
+      "title": "A Ward Charter",
+      "text": "You hold every street in this ward. Its empty lots now pay double, you may set its rent policy, and you may build, a level at a time, keeping each street within one level of its neighbours. Scaffolding stands for a turn; the new rent starts from your next one.",
+      "almanacRef": "build-charter",
+      "when": "The player first completes a Ward Charter.",
+      "events": ["property/charterChanged"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-build",
+      "trigger": "first_build",
+      "title": "Scaffolding",
+      "text": "Scaffolding is up, and the new level collects rent from your next turn. Every level in a ward costs the same, and the third, the Block, is where rent turns from a nuisance into a ruin for your rivals. Keep the ward even as you climb.",
+      "almanacRef": "build-scaffold",
+      "when": "The player starts construction for the first time.",
+      "events": ["property/constructionStarted"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-zoning-cap",
+      "trigger": "first_zoning_cap",
+      "title": "The Zoning Cap",
+      "text": "This ward allows no higher building without a Zoning Variance from the Council, and a Tower always needs one. Table the motion from City Hall in your Book for ƒ50, then find the votes. Developers favour variances; Reformers and Populists do not.",
+      "almanacRef": "build-zoning",
+      "when": "The player first reaches a ward's zoning cap, or first tries to build past it.",
+      "events": ["property/constructionCompleted"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-quarter-end",
+      "trigger": "first_quarter_end",
+      "title": "Quarter's End",
+      "text": "The quarter has closed. Interest and land tax are charged, dividends paid, the Council has sat, and the Gazette has printed it all. Read the edition: it is the best summary you will get, and its last line usually hints at where the economy is heading.",
+      "almanacRef": "htp-quarter",
+      "when": "The first quarter-end Gazette edition of the game is shown.",
+      "events": ["core/quarterEnded", "events/gazetteEdition"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-mortgage",
+      "trigger": "first_mortgage_considered",
+      "title": "Mortgaging a Deed",
+      "text": "A mortgage gives you half a deed's list price at once, at the base rate plus 2%, interest only. Repay the principal whenever you like and the deed is yours again. Meanwhile it cannot be built on, and earns no rent or half rent, as your table decided.",
+      "almanacRef": "loans-mortgage",
+      "when": "The player first opens a deed's mortgage option, or first mortgages a deed, whichever comes first.",
+      "events": ["property/mortgaged", "banking/mortgage"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-bank-loan",
+      "trigger": "first_bank_loan_offer",
+      "title": "The Merchant Bank",
+      "text": "The Merchant Bank lends against your deeds at the base rate plus your rating's spread, fixed, repaid in equal quarterly instalments. Its money takes a turn to arrive, so ask before you are desperate, not after. Its statements reach your Post a turn before each payment.",
+      "almanacRef": "loans-term",
+      "when": "The player first opens the loans page in the Book (Money), or first receives a Merchant Bank loan offer.",
+      "events": ["banking/loanOpened"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-missed-payment",
+      "trigger": "first_missed_payment",
+      "title": "A Missed Payment",
+      "text": "You have missed a payment. There is a 5% late fee, the arrears carry extra interest, Reputation has fallen 3, and the mark stays on your file for eight quarters. Clear the arrears at your next desk phase if you can. A second miss on a secured loan means foreclosure.",
+      "almanacRef": "loans-missed",
+      "when": "The player misses a scheduled payment on any loan or mortgage for the first time.",
+      "events": ["banking/paymentMissed"],
+      "priority": 1
+    },
+    {
+      "id": "memo-first-shortfall",
+      "trigger": "first_shortfall",
+      "title": "A Shortfall",
+      "text": "Your cash is below zero. You have one desk phase of grace. The rescue sheet ranks your three best ways out: sell shares or buildings, mortgage a deed, borrow, or accept a rescue. Still short at its end, and a Receiver is appointed. He is not a sentimental man.",
+      "almanacRef": "loans-shortfall",
+      "when": "The player first enters the shortfall procedure at Close of Business.",
+      "events": ["banking/shortfall"],
+      "priority": 1
+    },
+    {
+      "id": "memo-credit-watch",
+      "trigger": "credit_watch",
+      "title": "A Negative Outlook",
+      "text": "Your rating now carries a negative outlook: you are within three points of a downgrade. Paying down debt, raising your income or simply missing no payments will hold it. A downgrade makes every new loan dearer and, at B, closes the bond market to you.",
+      "almanacRef": "money-rating",
+      "when": "A negative outlook first appears beside the player's rating.",
+      "events": ["banking/outlookChanged"],
+      "priority": 1
+    },
+    {
+      "id": "memo-first-downgrade",
+      "trigger": "first_downgrade",
+      "title": "Downgraded",
+      "text": "Your rating has fallen. New borrowing costs more and the bank will lend less. At B, rivals refuse unsecured deals and the bond market closes; at CCC, the bank may call in what you owe. An upgrade needs two good quarter-ends in a row.",
+      "almanacRef": "money-rating",
+      "when": "The player's credit rating falls by at least one grade for the first time.",
+      "events": ["banking/ratingChanged"],
+      "priority": 1
+    },
+    {
+      "id": "memo-harbourmaster-matchbook",
+      "trigger": "first_harbourmaster_near",
+      "title": "A Matchbook",
+      "text": "Someone has left a matchbook on your desk with a telephone number inside. The Harbourmaster lends at once, checks nothing and reports nothing, at 25% a quarter. That is 144% a year. I mention him only because you will hear of him elsewhere, and should hear the arithmetic first.",
+      "almanacRef": "harbourmaster",
+      "when": "The first of: the player is rated B or below, the player is in shortfall, or the player opens the Harbourmaster page.",
+      "events": ["banking/ratingChanged", "banking/shortfall"],
+      "priority": 2,
+      "requires": ["harbourmaster"]
+    },
+    {
+      "id": "memo-first-harbourmaster-loan",
+      "trigger": "first_harbourmaster_loan",
+      "title": "His Terms",
+      "text": "You have borrowed from the Harbourmaster. A quarter's interest is added at every quarter-end, and the whole sum falls due at the end of next quarter. You may roll over by paying the interest, at a higher rate each time. Write his date in your diary now, in ink.",
+      "almanacRef": "hm-terms",
+      "when": "The player takes their first Harbourmaster loan.",
+      "events": ["banking/hmLoan"],
+      "priority": 1,
+      "requires": ["harbourmaster"]
+    },
+    {
+      "id": "memo-first-harbourmaster-rung",
+      "trigger": "first_harbourmaster_rung",
+      "title": "A Friendly Word",
+      "text": "A typed note from Mr. H., and 10% added to what you owe. Each turn it stays unpaid, the next rung is worse: a visit, repossession, a fire. Paying in full stops the climb at once. Bodyguards and the police chief can slow it, for a price.",
+      "almanacRef": "hm-ladder",
+      "when": "The player's Harbourmaster debt first reaches rung 1 of the escalation ladder.",
+      "events": ["banking/hmRung"],
+      "priority": 1,
+      "requires": ["harbourmaster"]
+    },
+    {
+      "id": "memo-first-smuggling-offer",
+      "trigger": "first_smuggling_offer",
+      "title": "A Crate on the Quay",
+      "text": "The Harbourmaster has a crate to move. Seven times in ten it pays ƒ150 to ƒ400. Twice in ten Customs seizes it: a ƒ200 fine and a scandal. Once in ten you go to Gaol. And every job leaves a favour he may one day call in.",
+      "almanacRef": "hm-sidejobs",
+      "when": "The player is first offered a smuggling run on a Docks street.",
+      "events": ["banking/smuggling"],
+      "priority": 2,
+      "requires": ["harbourmaster"]
+    },
+    {
+      "id": "memo-first-bourse-open",
+      "trigger": "first_time_opening_bourse",
+      "title": "The Bourse",
+      "text": "Eight companies, five hundred shares apiece, open to you every turn. From your desk you pay 1% commission and a 1% spread, and a large order moves the price against you. Land on the Bourse square and the floor is yours for the turn: no commission, no spread, and a private tip.",
+      "almanacRef": "bourse-trading",
+      "when": "The player opens the Bourse door (or the Book's Market chapter) for the first time.",
+      "events": [],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-bourse-floor",
+      "trigger": "first_land_bourse",
+      "title": "The Floor Privilege",
+      "text": "You are on the Bourse floor. This turn you trade with no commission and no spread, and you have drawn a Market Tip. If you have been saving a large order for the right day, this is the right day.",
+      "almanacRef": "bourse-floor",
+      "when": "The player lands on the Bourse (square 20) for the first time.",
+      "events": ["core/landed", "bourse/drawTip"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-market-tip",
+      "trigger": "first_market_tip",
+      "title": "A Word in Your Ear",
+      "text": "A Market Tip, and nobody else has seen it. Seven in ten are true; the rest are planted. Trade on it if you like, but more than fifty shares on a true tip within the turn may draw the Bourse Commission's attention.",
+      "almanacRef": "bourse-tips",
+      "when": "The player receives their first Market Tip, from the Bourse square or a card.",
+      "events": ["bourse/tip", "events/tipReceived"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-large-order",
+      "trigger": "first_large_order",
+      "title": "Market Impact",
+      "text": "That is a large order. The jobber raises his price as he fills it, so your average is above the quote, and much of the rise will fade within a few rolls. Selling straight back would lose money. Large orders are cheaper spread over several turns, or placed on the floor.",
+      "almanacRef": "bourse-impact",
+      "when": "The player first previews or places an order for 5% or more of a company (25 shares of 500).",
+      "events": ["bourse/trade"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-dividend",
+      "trigger": "first_dividend",
+      "title": "A Dividend",
+      "text": "A dividend has arrived. Each company pays part of its quarter's profit to whoever holds its shares on the day. Hold more than half a company and you set the payout yourself, though paying nothing while others hold shares will cost you Reputation.",
+      "almanacRef": "bourse-dividends",
+      "when": "The player is paid a dividend for the first time.",
+      "events": ["bourse/dividend"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-margin-call",
+      "trigger": "first_margin_call",
+      "title": "Margin Call",
+      "text": "Your broker is on the line: your margin equity has fallen below 30%. Deposit cash or sell during your next desk phase. Do neither and he will sell enough to restore 50% himself, at the bid, and he will not wait for a better price.",
+      "almanacRef": "bourse-margin",
+      "when": "The player receives their first margin call.",
+      "events": ["bourse/marginCall", "banking/marginCall"],
+      "priority": 1
+    },
+    {
+      "id": "memo-first-short",
+      "trigger": "first_short",
+      "title": "Selling Short",
+      "text": "You have sold borrowed shares. You hold 150% of their value as collateral and pay 1.5% a quarter for the loan, plus any dividends. If the price rises, so does your loss, with no ceiling. In a takeover the shares may be recalled at the worst moment.",
+      "almanacRef": "bourse-short",
+      "when": "The player opens their first short position.",
+      "events": ["bourse/shortOpened"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-bonds",
+      "trigger": "first_time_opening_bonds",
+      "title": "Bonds",
+      "text": "A bond pays a fixed coupon every quarter and ƒ100 at the end. When rates rise, bond prices fall; when rates fall, they rise. City bonds are the safest paper in Porthaven. Rated BB or better, you may issue your own, and the public will always take what players do not.",
+      "almanacRef": "bonds-what",
+      "when": "The player first opens the bonds page in the Bourse or the Book's Market chapter.",
+      "events": [],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-ipo-eligible",
+      "trigger": "first_ipo_eligible",
+      "title": "Floating Your Ward",
+      "text": "With a full charter and Reputation of 40 or more, you may float this ward on the Bourse. Sell under half and you keep control and the dividends; sell more and you take the cash, and a rival may take your company. The fee is ƒ200 and 5% of what you raise.",
+      "almanacRef": "bourse-ipo",
+      "when": "The player first meets every IPO requirement (a full Ward Charter, Reputation 40 or more, no default in four quarters).",
+      "events": ["property/charterChanged"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-tender-offer",
+      "trigger": "first_tender_offer",
+      "title": "A Tender Offer",
+      "text": "Someone has bid for a company you hold, at least 10% above market and open for a quarter. Tender your shares and take the premium, or hold out for more. If you control the company, you may defend it: a poison pill, a white knight or an injunction.",
+      "almanacRef": "bourse-takeover",
+      "when": "A tender offer is first announced for a company in which the player holds shares.",
+      "events": ["bourse/tenderOffer"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-notary",
+      "trigger": "first_time_opening_deals",
+      "title": "The Notary",
+      "text": "Type a deal in plain words and the Notary will draft it. Before you sign, read its counsel's opinion: it is very good at finding the clause with no end date. Register a contract and the Bureau enforces it. Shake hands, and only your Reputation does.",
+      "almanacRef": "contracts-notary",
+      "when": "The player first opens the Book's Deals chapter or a rival's 'Propose a deal'.",
+      "events": [],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-offer-received",
+      "trigger": "first_contract_offer_received",
+      "title": "An Offer by Post",
+      "text": "A rival proposes a deal. Read every clause, the dates and the collateral especially; the Notary's opinion is at the foot of the page. Accept, counter or decline with a single stamp. Once a registered contract is signed, it will be carried out to the letter.",
+      "almanacRef": "contracts-registered",
+      "when": "The player first receives a contract proposal in Post.",
+      "events": ["contracts/proposed"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-handshake",
+      "trigger": "first_handshake",
+      "title": "A Handshake",
+      "text": "A handshake deal is free and private, and nobody will enforce it. Break one and you lose 10 Reputation, and the other party may go to the papers. If money changes hands, an audit will find it, so declare it or expect a fine.",
+      "almanacRef": "contracts-handshake",
+      "when": "The player first proposes or accepts a handshake (unregistered) deal.",
+      "events": ["contracts/signed"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-breach",
+      "trigger": "first_breach",
+      "title": "A Breach",
+      "text": "A contract of yours has been broken. Where the record shows the breach, any collateral or penalty applies at once, and you may sue for the rest: ƒ100 for an exact claim, decided at the quarter's end. Vaguer promises cost ƒ200 and a judge's opinion.",
+      "almanacRef": "court-filing",
+      "when": "A breach is first detected on a contract the player is party to (either side).",
+      "events": ["contracts/breach"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-summons",
+      "trigger": "first_summons",
+      "title": "A Summons",
+      "text": "You are being sued, and a lien now sits on the disputed asset until judgment. You may hire counsel, counter-sue or offer to settle. Mind the rule: if they refuse your offer and then win less than it, they pay your legal fees.",
+      "almanacRef": "court-settle",
+      "when": "A suit is first filed against the player.",
+      "events": ["contracts/suitFiled"],
+      "priority": 1
+    },
+    {
+      "id": "memo-first-court-square",
+      "trigger": "first_land_court",
+      "title": "The Court of Chancery",
+      "text": "The court's business is decided by a die. One or two, an audit; three or four, a summons from a rival with a grievance; five, jury duty and ƒ50; six, a clerk's favour moves your case up the queue. Tidy books are the only defence against the first.",
+      "almanacRef": "court-square",
+      "when": "The player lands on the Court of Chancery (square 30) for the first time.",
+      "events": ["contracts/courtSquare"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-council",
+      "trigger": "first_time_opening_council",
+      "title": "The Council Sits",
+      "text": "Thirteen councillors vote at every quarter's end, on zoning, land tax, tariffs, rent control and public works. Each has a temperament and an opinion of you. You may table one motion a quarter for ƒ50, and lobby for the rest. The agenda is printed a turn ahead.",
+      "almanacRef": "council-motions",
+      "when": "The first of: the player opens the Book's City Hall chapter, or the first council sitting begins.",
+      "events": ["politics/motionTabled"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-motion-against",
+      "trigger": "first_motion_affecting_you",
+      "title": "A Motion on the Agenda",
+      "text": "A motion on this sitting's agenda touches your holdings. You have until the sitting to lobby against it, and each councillor weighs your view by their opinion of you. The shares of any utility concerned have already moved on the odds.",
+      "almanacRef": "council-vote",
+      "when": "A rival's or event motion that affects the player's wards, utilities or person first appears on the agenda.",
+      "events": ["politics/motionTabled", "politics/tableEventMotion"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-bribe",
+      "trigger": "first_bribe_considered",
+      "title": "An Envelope",
+      "text": "A bribe buys a vote point for every ƒ50, double with a Corrupt councillor. It also adds 5 to your scandal, or 15 with a Reformer, who may report you on the spot. The Gazette has a long memory and a large circulation.",
+      "almanacRef": "council-bribery",
+      "when": "The player first opens the bribe option on a councillor.",
+      "events": [],
+      "priority": 3,
+      "requires": ["bribery"]
+    },
+    {
+      "id": "memo-scandal-visible",
+      "trigger": "scandal_visible",
+      "title": "In the Papers",
+      "text": "The Gazette has printed your story. Your scandal is now public, and your Reputation has fallen 5. At 50 an investigation is tabled; at 75 the Assessor audits you; at 100 comes indictment. It fades by 2 a quarter. Keep your envelopes in the drawer.",
+      "almanacRef": "council-scandal",
+      "when": "The player's scandal first reaches 25.",
+      "events": ["politics/scandalThreshold"],
+      "priority": 1
+    },
+    {
+      "id": "memo-first-utility",
+      "trigger": "first_utility_purchase",
+      "title": "A Franchise",
+      "text": "You hold a utility franchise: 20% of the network's usage revenue every quarter, and a fee from every visitor. Pay its upkeep. Each skipped quarter raises the chance of an outage, and an outage brings a class action. The Council sets the tariff, so cultivate it.",
+      "almanacRef": "util-income",
+      "when": "The player acquires their first utility franchise.",
+      "events": ["property/bought", "property/auctionWon"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-outage",
+      "trigger": "first_outage",
+      "title": "The Lights Go Out",
+      "text": "An outage. Rents across the city fall 30% for a round, the mood sours and the operating company's shares drop. The franchise holder faces a tenants' class action. If it is yours, pay the upkeep next quarter; outages are long remembered at renewal time.",
+      "almanacRef": "util-upkeep",
+      "when": "The first utility outage of the game.",
+      "events": ["politics/outage"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-rent-policy",
+      "trigger": "first_rent_policy",
+      "title": "Rent Policy",
+      "text": "You may set this ward's rents anywhere from Benevolent to Gouging. Gouging earns half as much again; it also sours the city and invites strikes, above all in a Boom, when tenants feel owed their share. Fair rents carry little risk in ordinary times.",
+      "almanacRef": "rent-policy",
+      "when": "The player first opens a chartered ward's rent policy control.",
+      "events": ["property/rentPolicySet"],
+      "priority": 3
+    },
+    {
+      "id": "memo-first-strike",
+      "trigger": "first_strike_event",
+      "title": "Pickets in the Street",
+      "text": "Tenants have struck, and the ward pays no rent for one or two rounds. You may concede (Fair rents for a year, the strike ends at once), hire strikebreakers (ƒ150, an even chance, and a scandal), or wait. Click the picket line to see the street.",
+      "almanacRef": "events-strikes",
+      "when": "The first strike in a ward where the player owns property, or the first strike in the city if the player owns none.",
+      "events": ["events/strikeStarted"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-gaol",
+      "trigger": "first_gaol",
+      "title": "The Debtors' Gaol",
+      "text": "You are in Gaol. You may still trade through your lawyer, pay your loans and collect your rents, but you may not build, lobby or bid. Pay the ƒ100 bail before rolling to walk out, or try for doubles on your next three turns.",
+      "almanacRef": "events-gaol",
+      "when": "The player is sent to the Debtors' Gaol for the first time (not just visiting).",
+      "events": ["events/gaolEntered"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-disaster",
+      "trigger": "first_disaster",
+      "title": "Smoke Over the City",
+      "text": "Disaster has struck, and buildings have been lost. Fire and Casualty cover pays 80% of a rebuild; Rent Guarantee pays half of lost rent. Both are cheap beside the price of a Tower. Click the smoke on the map to see the street.",
+      "almanacRef": "events-insurance",
+      "when": "The first disaster of the game (fire, flood, explosion, derailment or riot).",
+      "events": ["events/disaster", "politics/riot"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-rate-move",
+      "trigger": "first_base_rate_move",
+      "title": "The Weather Turns",
+      "text": "The Exchequer has moved the base rate. It moves half a point at most each quarter, towards wherever the economy is heading, so its direction is the plainest sign you will get of a turn in the cycle. Every floating loan you hold has just changed price.",
+      "almanacRef": "money-cycle",
+      "when": "The base rate changes for the first time in the game.",
+      "events": ["macro/baseRateSet"],
+      "priority": 2
+    },
+    {
+      "id": "memo-first-rival-bankrupt",
+      "trigger": "first_rival_bankrupt",
+      "title": "A Rival Falls",
+      "text": "A magnate has been declared bankrupt. His assets go to sealed auctions, where the highest bidder pays the second-highest bid. Bargains are to be had, but bid only with cash you can spare. The game ends when one of you is left standing, and not before.",
+      "almanacRef": "win-bankrupt",
+      "when": "The first magnate other than the player is declared bankrupt.",
+      "events": ["core/seatBankrupt", "banking/bankrupt"],
+      "priority": 2
+    },
+    {
+      "id": "memo-rival-near-victory",
+      "trigger": "rival_near_instant_victory",
+      "title": "Within Reach",
+      "text": "A rival is close to an outright win. Mayor needs seven councillors at +30 for two quarter-ends running; Monopolist needs three charters, a utility and control of two companies. Neither is announced. Study their dossier and spoil the set.",
+      "almanacRef": "win-instant",
+      "when": "A rival first comes within one step of an enabled instant victory (6 councillors at +30, or one item short of Monopolist).",
+      "events": [],
+      "priority": 1,
+      "requires": ["instantVictories"]
+    }
+  ]
+}

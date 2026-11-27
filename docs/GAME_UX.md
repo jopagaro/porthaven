@@ -19,8 +19,9 @@ prototypes don't feel like a game. A game:
    step. It glows, and everything else is quiet.
 4. **answers every action.** Every click gets motion, sound and a visible
    consequence within 100 ms.
-5. **reveals complexity gradually.** Systems unlock as you need them. Nobody
-   reads a manual first.
+5. **is simple to look at, deep underneath.** Everything is available from turn one
+   (it's a competitive game, so nothing is time-locked). Depth lives one layer down,
+   organised so you find it when you want it. Nobody reads a manual first.
 
 Every rule below follows from these five.
 
@@ -141,8 +142,8 @@ out-tray before the next appears. The progress shows as three tabs: I · II · I
    - each AI rival as a dossier card with a portrait, a one-line personality and a
      difficulty dial
 3. **Form III, The Charter:**
-   - game length (Sprint / Term / Dynasty)
-   - the victory condition
+   - optional instant victories (Mayor, Monopolist); the game is otherwise played
+     to the last magnate standing, with no time limit
    - rule toggles as switch levers: the Harbourmaster, bribery, the mortgage rule,
      the Clean City preset
    - the seed
@@ -255,25 +256,17 @@ motion swaps them for fades and keeps the sounds and numbers.
   - council results
   - a cartoon
   - one hint about the cycle
-- **Session length:** a Sprint game runs 45–60 minutes. **Autosave** happens at every
+- **Session length:** games run to the end, so they can span several sittings. **Autosave** happens at every
   turn, and the main menu's Continue resumes exactly.
 
 ## 7. Onboarding: progressive disclosure
 - **The Clerk** (Mr. Pemberton, an elderly civil servant) is your mentor. He speaks in
   short typed memos pinned to the frame, never walls of text. Each memo shows once and
   then lives in the Almanac.
-- **Systems unlock on a schedule** (when the "Guided" setting is on):
-
-  | When | What unlocks |
-  |---|---|
-  | Q1 | land, rent, building |
-  | Q2 | mortgages and bank loans |
-  | Q3 | the Bourse |
-  | Year 2 | the Council, contracts, the Harbourmaster |
-  | Year 3 | bonds, shorting, IPOs |
-
-  Locked binders show a brass padlock with "Opens Q3" on the spine. "Full charter"
-  starts with everything open.
+- **Nothing is locked.** Every system is open from turn one; everyone starts with
+  ƒ2,000 cash and nothing else. Simplicity comes from the calm screen (INGAME_UI §2)
+  and the summary-first Book, not from gates. The Clerk introduces each system the
+  first time you go near it.
 - **The first game** is scripted lightly: a guaranteed early purchase, a first rent
   payment, and a small loan offer from MBP. That teaches the loop in about 10 minutes.
 

@@ -80,7 +80,9 @@ The pixel city stays exactly as beautiful, but it gets a **board layer** that or
   1. **The Book** (key B): everything you own and owe.
   2. **Post** (key P, with an unread count): offers, notices, summons. It only
      glows when something needs you.
-  3. **The Bourse** (key T): markets. It unlocks in Q3 on Guided games.
+  3. **The Bourse** (key T): markets. Open from turn one. Trading from here pays
+     commission; landing on the Bourse square gives the floor privilege (no
+     commission or spread, plus a Market Tip).
 
 That's the whole default screen: two plates, the rival chips, one action, the
 ribbon and three doors.
@@ -91,19 +93,19 @@ large leather-bound ledger with five tabbed chapters. Each chapter has a **summa
 page first** (big numbers, plain sentences, one or two suggested actions), with detail
 pages behind it. Summary first, detail on request, always.
 
-| Chapter | Summary page shows | Detail pages | Unlocks |
+| Chapter | Summary page shows | Detail pages | |
 |---|---|---|---|
-| **I. Estate** | your board holdings as mini plinths; rent you could collect; "best next build" | Deeds (build / mortgage / redeem / sell), Construction queue, Insurance | start |
-| **II. Money** | cash; **"Next quarter: you owe ƒ267, you'll probably collect ƒ180"** (the cash-flow forecast as one sentence + a bar); credit grade with what it unlocks | Loans and schedules, Credit file, Mortgages, the Harbourmaster (hidden until rated B or below, or when asked) | start (loans from Q2) |
-| **III. Market** | your shares and bonds, today's movers, one-line market mood | Order slip, Company files, Bonds, Margin/short; a **"Open the Terminal"** button for power users | Q3 |
-| **IV. Deals** | open offers to and from you, active contracts with the next obligation | Draft a contract (the Notary), Contract archive, Disputes and court | Year 2 (simple trades from start) |
-| **V. City Hall** | the next council sitting, motions that affect you, your influence by ward | Council, Utilities and rate cases, Scandal and reputation, Rivals' dossiers, the Gazette archive | Year 2 |
+| **I. Estate** | your board holdings as mini plinths; rent you could collect; "best next build" | Deeds (build / mortgage / redeem / sell), Construction queue, Insurance | |
+| **II. Money** | cash; **"Next quarter: you owe ƒ267, you'll probably collect ƒ180"** (the cash-flow forecast as one sentence + a bar); credit grade with what it unlocks | Loans and schedules, Credit file, Mortgages, the Harbourmaster (hidden until rated B or below, or when asked) | |
+| **III. Market** | your shares and bonds, today's movers, one-line market mood | Order slip, Company files, Bonds, Margin/short; a **"Open the Terminal"** button for power users | |
+| **IV. Deals** | open offers to and from you, active contracts with the next obligation | Draft a contract (the Notary), Contract archive, Disputes and court | |
+| **V. City Hall** | the next council sitting, motions that affect you, your influence by ward | Council, Utilities and rate cases, Scandal and reputation, Rivals' dossiers, the Gazette archive | |
 
 **Rules for every chapter:**
 - At most **three big numbers** on a summary page.
 - Every number can show its working (hover or Alt).
 - Every action has a **preview line** before you commit: "Mortgage Wharf Row → +ƒ30 now, −ƒ0.75 per quarter, no rent while mortgaged."
-- Locked chapters show a padlock with the quarter they open (Guided games). "Full charter" games open everything.
+- **Nothing is ever locked.** All five chapters are open from turn one. Early in a game they're simply quiet: you start with ƒ2,000 and nothing else, so most pages say "Nothing here yet" with one suggestion.
 
 ## 4. Moments: the only interruptions
 The game interrupts only for decisions it can't continue without. Each is a **single
@@ -118,6 +120,40 @@ card over the city**, with the relevant lot highlighted behind it:
 | Gazette / Memo card | the card flips over, its effect is shown, then it dismisses |
 | Council vote you're party to | the chamber scene, short |
 | Quarter end | the Gazette edition: a 30-second read |
+
+### 4.1 Events live on the map, and you can click into them
+Every city event appears **where it happens**, as a small animated marker over the
+ward:
+
+| Event | Marker |
+|---|---|
+| Tenant strike | a picket sign |
+| Fire or arson | smoke and flame |
+| Utility outage | a dark bulb |
+| Blight | boarded windows |
+| Construction | a crane |
+| Riot | a crowd |
+| Typhoid scare | a red cross |
+| Harbourmaster visit | a raincoat silhouette |
+
+It also gets a one-line entry in the Gazette ticker.
+
+**Clicking an event marker (or the event's line in Post or the Gazette) zooms into
+that ward's 2D side-on street view**, the hand-drawn street from
+`art-direction.html` Exhibit I and `porthaven-map.html`'s street mode, **with the
+event playing out**:
+- the picket line marching
+- the building burning until the brigade arrives
+- the windows dark during an outage
+- the scaffolding and hoist working
+
+A paper caption card explains what's happening and how it affects you ("Tenants'
+strike in Tannery Hill: no rent from your 2 lots here for 1 round"), with any
+relevant action (e.g. *Negotiate with the union*, *Pay for repairs*). **← Back to the
+city** (or Esc, or zooming out) returns you to the board.
+
+The street view shares the city's state: season, time of day, owners, levels and
+active events.
 
 ## 5. Rivals and multiplayer on the screen
 - During other players' turns the camera follows them (skippable). You can open your
@@ -140,34 +176,12 @@ card over the city**, with the relevant lot highlighted behind it:
 - **Animation hierarchy:** the city moves slowly and always, the UI moves only when
   you or the game does something, and money always moves visibly.
 
-## 7. Character backgrounds: why, and how they work with friends
-**Why they exist:**
-1. **Identity and replayability.** Each game you're a different kind of magnate (the
-   banker, the barrister, the union man), so the same board plays differently. It's
-   the same reason strategy games give leaders unique abilities.
-2. **Your "min–max" request.** Players who love optimising get a build to plan.
-
-**How they stay fair with friends:**
-- **Equal budgets:** everyone gets the same 10 points. A background plus perks minus
-  vices must fit inside it, so no build is "more" than another, only *different*.
-- **Every perk has counter-play,** and everything is public:
-  - Backgrounds, perks and vices are shown on each player's chip and dossier, so
-    friends can plan against them. *(The Barrister is good in court, so don't sue
-    them; out-bid them instead.)*
-  - Only the optional *secret objectives* are hidden.
-- **Balanced by simulation:** each background must have a win rate within ±3
-  percentage points of average across 10,000 simulated games. Any that's too strong
-  gets a cost increase.
-- **Setup modes:**
-
-  | Mode | How it works |
-  |---|---|
-  | **Classic** | No backgrounds; everyone starts identical. Recommended for a first game with friends. |
-  | **Open Draft** | Players pick in turn order. Each background can be taken once, and the last picker gets +1 point as compensation. |
-  | **Dealt** | Each player is dealt 3 background cards and keeps 1. |
-  | **Handicap** | Newer players get extra points, an easy way to even out a mixed-skill table. |
-
----
+## 7. Character backgrounds: solo only
+Backgrounds, perks and vices exist **only in single-player games** against AI, where
+they add variety, and they double as the AI rivals' personalities. **In multiplayer
+everyone is identical:** ƒ2,000 cash, nothing else, no background. That keeps games
+between friends purely about play. The Charter Office hides Form I's background
+section when friends are seated.
 
 ## 8. How we perfect it, section by section
 Each section gets its own mock, review and approval loop. The order:

@@ -1,0 +1,266 @@
+/**
+ * The bourse's Docket entries. `bourseDocket` lists available actions (each with a
+ * label, a cost and an effect line) and a few unavailable ones with the reason;
+ * `availableActions` keeps only the ones that apply without error.
+ */
+import { detExp } from "../../math/det";
+import { roundHalfEven, formatFlorins, type Cents } from "../../math/money";
+import { WARDS } from "../../core/board";
+import type { DocketItem } from "../../core/module";
+import { bondsOf, sharesOf } from "../../core/tables";
+import type { Action, GameState, SeatId, Ticker } from "../../core/types";
+import { BOND_FACE, INITIAL_MARGIN, OPENING_BELL_CAP, PERMANENT_SHARE, RUMOUR_COST, RUMOUR_COST_PGZ, SHORT_COLLATERAL, UNLOCK } from "./params";
+import { bourseOf, mustCompany, quote, refCents } from "./market";
+import { bankingLive, bankingPledged, politicsMarginBan } from "./integration";
+import {
+  absorbAllowed,
+  controllerOf,
+  defenderOf,
+  isMunicipal,
+  lendable,
+  marginPos,
+  marketOpen,
+  onFloor,
+  ownDesk,
+  pgzControlledBy,
+  pledged,
+  shortCollateral,
+  shortPos,
+  shortQty,
+} from "./ops";
+import { openingBellOpen } from "./trading";
+import { activeOffer, bondIssueCheck, freeShares, ipoEligibility, minOfferPrice, sharesToControl } from "./corporate";
+import { bondFair, dealerTotal } from "./bonds";
+import { issueTerms } from "./bonds";
+
+export interface BourseDocketItem extends DocketItem {
+  available: boolean;
+  /** Why the action is unavailable (when available is false). */
+  reason?: string;
+}
+
+const f = (c: number) => formatFlorins(roundHalfEven(c), true);
+const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
+
+function cash(state: Readonly<GameState>, seat: SeatId): Cents {
+  return state.ledger.cash[seat] ?? 0;
+}
+
+function item(action: Action, label: string, group: string, cost: Cents | undefined, hint: string): BourseDocketItem {
+  const it: BourseDocketItem = { action, label, group, hint, available: true };
+  if (cost !== undefined) it.cost = cost;
+  return it;
+}
+
+function blocked(action: Action, label: string, group: string, reason: string): BourseDocketItem {
+  return { action, label, group, hint: reason, available: false, reason };
+}
+
+const WARD_TICKERS = ["DOC", "TAN", "MKT", "FDY", "CNL", "UNI", "EMB", "CRH"];
+
+export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDocketItem[] {
+  const b = bourseOf(state);
+  if (!b?.companies || !marketOpen(state)) return [];
+  const seatState = state.seats.find((s) => s.id === seat);
+  if (!seatState || seatState.status !== "active") return [];
+  const out: BourseDocketItem[] = [];
+  const floor = onFloor(state, seat);
+  const myCash = cash(state, seat);
+  const q = state.clock.quarter;
+  const bell = openingBellOpen(state, seat);
+
+  for (const t of b.order) {
+    const c = b.companies[t]!;
+    if (isMunicipal(state, t)) continue;
+    const ref = refCents(c);
+    // Opening bell: buy at the listing price, up to ƒ500.
+    if (bell) {
+      const left = OPENING_BELL_CAP - (b.openingBell[seat] ?? 0);
+      const n = Math.min(Math.floor(left / c.listingPriceCents), Math.floor(myCash / c.listingPriceCents), sharesOf(state as GameState, "ECONOMY", t));
+      if (n > 0)
+        out.push(
+          item({ type: "bourse/openingBell", seat, ticker: t, qty: n }, `Opening bell: buy ${n} ${t} at ${f(c.listingPriceCents)}`, "Bourse", n * c.listingPriceCents, "Listing price, no impact or commission (ƒ500 per seat before your first roll)."),
+        );
+    }
+    // Buys.
+    for (const n of [5, 25]) {
+      if (sharesOf(state as GameState, "ECONOMY", t) < n) continue;
+      const fl = quote(state, t, n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, n) });
+      const cost = -fl.cashDelta;
+      const a: Action = { type: "bourse/buy", seat, ticker: t, qty: n };
+      const label = `Buy ${n} ${t} @ ${f(fl.avgPrice)}`;
+      const hint = `Impact ${pct(fl.logImpact)} (25% permanent); ${floor ? "floor privilege: no spread or commission" : `spread 1% + commission ${f(fl.commission)}`}.`;
+      if (cost <= myCash) out.push(item(a, label, "Bourse", cost, hint));
+      else if (n === 5) out.push(blocked(a, label, "Bourse", `needs ${f(cost)}`));
+    }
+    // Margin buy of 10 shares, borrowing up to half.
+    if (q >= UNLOCK.margin && !bankingLive(state) && !politicsMarginBan(state, seat) && sharesOf(state as GameState, "ECONOMY", t) >= 10) {
+      const fl = quote(state, t, 10, { onFloor: floor, absorb: absorbAllowed(state, seat, t, 10) });
+      const cost = -fl.cashDelta;
+      const pos = marginPos(state, seat, t);
+      const refAfter = ref * detExp(PERMANENT_SHARE * fl.logImpact);
+      const limit = INITIAL_MARGIN * refAfter * (pledged(pos) + 10) - (pos?.principal ?? 0);
+      const borrow = Math.floor(Math.min(cost / 2, limit * 0.999));
+      if (borrow > 0 && cost - borrow <= myCash)
+        out.push(
+          item({ type: "bourse/buy", seat, ticker: t, qty: 10, borrow }, `Buy 10 ${t} on margin (borrow ${f(borrow)})`, "Bourse", cost - borrow, `Margin loan at base + 3%; called below 30% equity, force-sold back to 50%.`),
+        );
+    }
+    // Sells.
+    const held = sharesOf(state as GameState, seat, t);
+    const sellable = held - bankingPledged(state, seat, t);
+    if (sellable > 0) {
+      for (const n of sellable > 5 ? [5, sellable] : [sellable]) {
+        const fl = quote(state, t, -n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, -n) });
+        out.push(item({ type: "bourse/sell", seat, ticker: t, qty: n }, `Sell ${n === held ? "all " : ""}${n} ${t} @ ${f(fl.avgPrice)}`, "Bourse", undefined, `Receive ${f(fl.cashDelta)} (impact ${pct(fl.logImpact)}).`));
+      }
+    }
+    const mp = marginPos(state, seat, t);
+    if (mp && mp.principal > 0 && myCash > 0) {
+      const amt = Math.min(mp.principal, myCash);
+      out.push(item({ type: "bourse/repayMargin", seat, ticker: t, cents: amt }, `Repay ${f(amt)} of the ${t} margin loan`, "Bourse", amt, `Loan ${f(mp.principal)} on ${pledged(mp)} pledged shares.`));
+    }
+    // Shorts.
+    const sp = shortPos(state, seat, t);
+    if (sp) {
+      const n = shortQty(sp);
+      const fl = quote(state, t, n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, n) });
+      const cost = -fl.cashDelta;
+      if (cost <= myCash + shortCollateral(sp))
+        out.push(item({ type: "bourse/cover", seat, ticker: t, qty: n }, `Cover the ${n}-share ${t} short`, "Bourse", Math.max(0, cost - shortCollateral(sp)), `Buy back at ${f(fl.avgPrice)}; collateral ${f(shortCollateral(sp))} is released.`));
+    }
+    {
+      const n = 10;
+      const a: Action = { type: "bourse/short", seat, ticker: t, qty: n };
+      const label = `Short ${n} ${t}`;
+      if (q < UNLOCK.shorts) {
+        if (t === b.order[0]) out.push(blocked(a, label, "Bourse", `short selling unlocks in quarter ${UNLOCK.shorts}`));
+      } else if (politicsMarginBan(state, seat)) {
+        if (t === b.order[0]) out.push(blocked(a, label, "Bourse", "short selling is suspended while your scandal is 75 or more"));
+      } else if (lendable(state, t) >= n) {
+        const fl = quote(state, t, -n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, -n) });
+        const refAfter = ref * detExp(PERMANENT_SHARE * fl.logImpact);
+        const need = SHORT_COLLATERAL * refAfter * (shortQty(sp) + n) - shortCollateral(sp);
+        const netCost = Math.max(0, need) - fl.cashDelta;
+        if (netCost + 100 <= myCash)
+          out.push(item(a, label, "Bourse", Math.max(0, roundHalfEven(netCost)), `Borrowed from MBP; 150% collateral in escrow, fee 1.5% a quarter, you pay the dividends.`));
+      }
+    }
+    // Rumours.
+    const rc = pgzControlledBy(state, seat) ? RUMOUR_COST_PGZ : RUMOUR_COST;
+    if (myCash >= rc && (t === "PGZ" || held > 0 || sp))
+      for (const d of [1, -1] as const)
+        out.push(item({ type: "bourse/rumour", seat, ticker: t, direction: d }, `Plant a ${d > 0 ? "bullish" : "bearish"} rumour about ${t}`, "Bourse", rc, "Believed ~70% of the time (crowd drift ~8%); scandal +3; raises Commission odds."));
+    // Payout policy (controlling holder).
+    if (controllerOf(state, t) === seat)
+      for (const bp of [0, 4000, 10000])
+        if (bp !== c.payoutBp)
+          out.push(item({ type: "bourse/setPayout", seat, ticker: t, payoutBp: bp }, `Set ${t} payout to ${bp / 100}%`, "Bourse", undefined, bp === 0 ? "Paying nothing while others hold costs Reputation −2 a quarter." : "Dividends are paid at quarter-end."));
+    // Takeovers.
+    if (ownDesk(state, seat)) {
+      const need = sharesToControl(state, seat, t);
+      const a0: Action = { type: "bourse/tenderOffer", seat, ticker: t, priceCents: 1, qty: Math.max(1, need) };
+      if (q < UNLOCK.takeovers) {
+        if (t === b.order[0]) out.push(blocked(a0, `Tender offer for ${t}`, "Takeovers", `takeovers unlock in quarter ${UNLOCK.takeovers}`));
+      } else if (need > 0) {
+        const off = activeOffer(state, t);
+        let price = minOfferPrice(state, t);
+        if (off) price = Math.max(price, Math.ceil(off.priceCents * 1.05 - 1e-9));
+        const escrow = price * need;
+        const others = state.shares.outstanding[t]! - sharesOf(state as GameState, seat, t);
+        if (need <= others && escrow <= myCash)
+          out.push(item({ type: "bourse/tenderOffer", seat, ticker: t, priceCents: price, qty: need }, `Bid ${f(price)} for ${need} ${t} (control)`, "Takeovers", escrow, "Escrowed; open one quarter; holders tender at ≥ their valuation."));
+      }
+    }
+  }
+
+  // Offers in play: tender, or defend.
+  for (const o of Object.values(b.offers)) {
+    if (o.bidder !== seat) {
+      const free = freeShares(state, seat, o.ticker);
+      if (free > 0 && o.tenders[seat] !== free)
+        out.push(item({ type: "bourse/tender", seat, offer: o.id, qty: free }, `Tender ${free} ${o.ticker} at ${f(o.priceCents)}`, "Takeovers", undefined, "Paid at the offer's close if the bidder passes 50%."));
+      if (o.tenders[seat] !== undefined)
+        out.push(item({ type: "bourse/withdrawTender", seat, offer: o.id }, `Withdraw your ${o.ticker} tender`, "Takeovers", undefined, "Tenders are irrevocable only once the offer closes."));
+    }
+    if (ownDesk(state, seat) && defenderOf(state, o.ticker, o.bidder) === seat) {
+      const c = mustCompany(state, o.ticker);
+      if (!c.pillUsed)
+        out.push(item({ type: "bourse/poisonPill", seat, ticker: o.ticker }, `Poison pill: issue 100 ${o.ticker} to holders`, "Takeovers", undefined, "Dilutes the bidder; once per company."));
+      if (!o.injunctionUsed && myCash >= 10000)
+        out.push(item({ type: "bourse/injunction", seat, offer: o.id }, `Seek an injunction against the ${o.ticker} bid`, "Takeovers", 10000, "Delays the offer one quarter."));
+      if (!o.whiteKnightInvited)
+        out.push(item({ type: "bourse/inviteWhiteKnight", seat, offer: o.id }, `Invite a white knight for ${o.ticker}`, "Takeovers", undefined, "Counter-bids must beat the offer by 5%."));
+    }
+  }
+  for (const [t, last] of Object.entries(b.lastOfferPrice)) {
+    if (last.bidder !== seat || !ownDesk(state, seat) || !b.companies[t] || b.companies[t]!.municipalised) continue;
+    const n = state.shares.outstanding[t]!;
+    const mine = sharesOf(state as GameState, seat, t);
+    if (mine * 10000 >= 9000 * n && mine < n) {
+      // Buy-ins of shorts are forced first; require enough cash with a margin for those.
+      const cost = (n - mine) * last.priceCents;
+      if (cost * 1.5 + 10000 <= myCash)
+        out.push(item({ type: "bourse/squeezeOut", seat, ticker: t }, `Squeeze out the last ${n - mine} ${t}`, "Takeovers", cost, "Compulsory purchase at the offer price."));
+    }
+  }
+
+  // IPO your ward.
+  if (ownDesk(state, seat)) {
+    for (const w of WARDS) {
+      const chk = ipoEligibility(state, seat, w.id);
+      const ticker = WARD_TICKERS[w.id - 1]!;
+      if (!chk.ok) continue;
+      if (state.shares.outstanding[ticker] !== undefined || Object.prototype.hasOwnProperty.call(state.ledger.cash, ticker)) continue;
+      if (myCash < 20000) continue;
+      out.push(item({ type: "bourse/ipo", seat, ward: w.id, ticker, floatBp: 4900 }, `IPO ${w.name} as ${ticker} (float 49%)`, "Bourse", 20000, "V = 0.8 × assessed + 8 × average rent; ƒ200 filing + 5% underwriting to MBP."));
+    }
+  }
+
+  // Bonds.
+  for (const bond of Object.values(state.bonds.issues)) {
+    if (bond.module !== "bourse" || bond.status === "matured") continue;
+    const avail = bondsOf(state as GameState, "ECONOMY", bond.id);
+    if (bond.status === "active" && avail >= 10 && bond.issuer !== seat) {
+      const cost = dealerTotal(state, bond.id, 1, 10);
+      const fair = bondFair(state, bond.id);
+      if (cost <= myCash)
+        out.push(item({ type: "bourse/buyBond", seat, bond: bond.id, units: 10 }, `Buy 10 ${bond.issuer} ${(bond.couponBp / 100).toFixed(2)}% bonds (Q${bond.maturityQuarter})`, "Bonds", cost, `Yield ${(fair.yieldBp / 100).toFixed(2)}%; clean ${f(fair.clean)} + accrued ${f(fair.accrued)} per ƒ100.`));
+    }
+    const mine = bondsOf(state as GameState, seat, bond.id);
+    if (mine > 0) {
+      const cashIn = dealerTotal(state, bond.id, -1, mine);
+      out.push(item({ type: "bourse/sellBond", seat, bond: bond.id, units: mine }, `Sell ${mine} ${bond.id} bonds`, "Bonds", undefined, `Receive ${f(cashIn)} at the dealer's bid.`));
+    }
+  }
+  if (ownDesk(state, seat)) {
+    const n = 8;
+    const chk = bondIssueCheck(state, seat, seat, 1, n);
+    const a: Action = { type: "bourse/issueBond", seat, units: 1, quarters: n };
+    if (!chk.ok) out.push(blocked(a, "Issue 8-quarter bonds", "Bonds", chk.reason));
+    else {
+      const units = Math.min(20, Math.floor(chk.capFace / BOND_FACE));
+      if (units > 0) {
+        const t = issueTerms(state, seat, n, units);
+        const fee = t.fee;
+        if (fee <= myCash + t.gross)
+          out.push(item({ type: "bourse/issueBond", seat, units, quarters: n }, `Issue ${units} × ƒ100 bonds, 8 quarters at ${(t.couponBp / 100).toFixed(2)}%`, "Bonds", undefined, `Raise ${f(t.proceeds)} after the 2% fee; coupons ${f(units * (BOND_FACE * t.couponBp) / 40000)} a quarter.`));
+      }
+    }
+    for (const t of b.order as Ticker[]) {
+      if (controllerOf(state, t) !== seat) continue;
+      const chk2 = bondIssueCheck(state, seat, t, 1, n);
+      if (!chk2.ok) continue;
+      const units = Math.min(20, Math.floor(chk2.capFace / BOND_FACE));
+      if (units > 0)
+        out.push(item({ type: "bourse/issueBond", seat, units, quarters: n, issuer: t }, `Issue ${units} ${t} corporate bonds (8 quarters)`, "Bonds", undefined, "Proceeds go to the company."));
+    }
+  }
+  return out;
+}
+
+export function availableBourseActions(state: Readonly<GameState>, seat: SeatId): DocketItem[] {
+  return bourseDocket(state, seat)
+    .filter((i) => i.available)
+    .map(({ available: _a, reason: _r, ...rest }) => rest);
+}

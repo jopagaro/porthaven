@@ -365,18 +365,27 @@ input{font:inherit}
 .budget .ct{font-family:var(--f-type); font-size:17px; white-space:nowrap}
 .budget .ct b{font-weight:400; font-size:26px; color:var(--green)}
 .budget .ct.over b{color:var(--red)}
+.sec-l .solo{margin-left:auto; font-family:var(--f-fell); font-style:italic; text-transform:none; letter-spacing:0; font-size:17px; color:var(--ink-soft)}
+.equal{flex:1; display:flex; align-items:center; justify-content:center; padding:6px 0}
+.equal .card{position:relative; width:860px; padding:34px 56px 32px; text-align:center; background:#fbf6e6;
+  box-shadow:0 0 0 1px rgba(107,74,43,.5), inset 0 0 0 7px #fbf6e6, inset 0 0 0 8px rgba(107,74,43,.42), inset 0 0 0 11px #fbf6e6, inset 0 0 0 12px rgba(107,74,43,.22), 3px 6px 14px rgba(0,0,0,.14)}
+.equal svg{width:300px; height:158px; display:block; margin:0 auto 14px}
+.equal .eng{margin:0; font-family:var(--f-display); font-weight:400; font-size:40px; line-height:1.16; color:var(--ink); text-shadow:0 1px 0 rgba(255,255,255,.75), 0 -1px 0 rgba(107,74,43,.18)}
+.equal .rule{display:flex; align-items:center; justify-content:center; gap:14px; margin:18px auto 14px; color:var(--sepia); font-family:var(--f-display); font-size:20px}
+.equal .rule i{display:block; width:150px; height:1px; background:linear-gradient(90deg,transparent,rgba(107,74,43,.6),transparent)}
+.equal .fine{margin:0; font-family:var(--f-type); font-size:16px; color:var(--ink-soft); letter-spacing:.03em; line-height:1.55}
 
 /* Form II */
 .chairs{display:flex; gap:12px; align-items:flex-end}
-.chair{position:relative; width:100px; height:140px; border:0; background:none; padding:0; cursor:pointer; outline:none; transition:transform .16s var(--ease-out)}
-.chair svg{width:100%; height:112px; display:block}
+.chair{position:relative; width:100px; height:126px; border:0; background:none; padding:0; cursor:pointer; outline:none; transition:transform .16s var(--ease-out)}
+.chair svg{width:100%; height:100px; display:block}
 .chair span{display:block; font-family:var(--f-type); font-size:14px; color:var(--ink-soft); text-align:center; letter-spacing:.08em; margin-top:4px}
 .chair:hover{transform:translateY(-3px)}
 .chair.empty svg{opacity:.32}
 .chair:focus-visible{box-shadow:0 0 0 2px var(--blue); border-radius:4px}
 .chair.you{cursor:default}
 .seatnote{flex:1; min-width:0; font-family:var(--f-fell); font-style:italic; font-size:21px; line-height:1.3; color:var(--ink-soft); margin-left:22px; align-self:center}
-.dossiers{display:grid; grid-template-columns:repeat(4,1fr); gap:30px 14px}
+.dossiers{display:grid; grid-template-columns:repeat(4,1fr); gap:28px 14px}
 .dos{position:relative; height:192px; padding:16px 14px 10px; background:var(--manila); display:flex; flex-direction:column; gap:6px;
   background-image:radial-gradient(circle at 80% 10%, rgba(255,255,255,.3), transparent 40%), repeating-linear-gradient(0deg, rgba(107,74,43,.05) 0 1px, transparent 1px 3px);
   box-shadow:0 0 0 1px rgba(107,74,43,.5), 2px 4px 8px rgba(0,0,0,.18); transition:opacity .2s, transform .2s var(--ease-out)}
@@ -401,41 +410,49 @@ input{font:inherit}
 .dos .dl b{display:block; font-family:var(--f-display); font-weight:400; font-size:20px; color:var(--ink); letter-spacing:0}
 .swap{display:flex; gap:4px}
 .swap .brass{height:32px; padding:0 10px; font-size:16px}
+.seatcol{display:flex; flex-direction:column; gap:4px}
+.kinds{display:flex; gap:12px}
+.kinds>*{flex:0 0 100px; display:flex; justify-content:center; align-items:center; height:30px}
+.kinds .ph{font-family:var(--f-type); font-size:13px; letter-spacing:.12em; color:var(--ink-faint)}
+.brass.kind{height:28px; min-width:86px; padding:0 10px; gap:6px; font-size:16px; box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 2px 0 #2a1c08, 0 4px 6px rgba(0,0,0,.35)}
+.brass.kind .dot{width:9px; height:9px; border-radius:50%; background:#2a1c08; box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
+.brass.kind[aria-checked="true"] .dot{background:var(--red); box-shadow:0 0 0 1px #3d0d09, 0 0 4px rgba(163,39,31,.6)}
+.dos.friend{background-color:#efe7cf}
+.dos .who{font-family:var(--f-type); font-size:14px; letter-spacing:.1em; color:var(--green)}
+.dos .who b{display:block; font-family:var(--f-display); font-weight:400; font-size:19px; letter-spacing:0; color:var(--ink)}
 
 /* Form III */
-.lens{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
-.lenc{position:relative; display:flex; gap:16px; align-items:center; height:104px; padding:10px 18px; border:0; background:var(--onion); cursor:pointer; text-align:left; outline:none; box-shadow:0 0 0 1px rgba(107,74,43,.45), 2px 3px 0 rgba(0,0,0,.08); transition:transform .16s var(--ease-out), box-shadow .16s}
-.lenc .q{font-family:var(--f-display); font-size:56px; line-height:1; color:var(--sepia); width:72px; text-align:center}
-.lenc b{display:block; font-family:var(--f-display); font-weight:400; font-size:28px}
-.lenc span{font-family:var(--f-type); font-size:15px; color:var(--ink-soft)}
-.lenc:hover{transform:translateY(-3px)}
-.lenc[aria-checked="true"]{background:#fbf6e6; box-shadow:0 0 0 2px var(--red), 3px 6px 12px rgba(0,0,0,.2); transform:translateY(-3px)}
-.lenc:focus-visible{box-shadow:0 0 0 2px var(--paper), 0 0 0 4px var(--blue)}
-.vics{display:grid; grid-template-columns:1fr 1fr; gap:6px 30px}
-.vic{display:grid; grid-template-columns:30px 1fr; gap:12px; align-items:start; padding:8px 8px; border:0; background:transparent; cursor:pointer; text-align:left; outline:none; border-bottom:1px dotted rgba(107,74,43,.5)}
-.vic .rad{width:24px; height:24px; border-radius:50%; border:2px solid var(--ink); margin-top:3px; position:relative; background:var(--onion)}
-.vic[aria-checked="true"] .rad::after{content:""; position:absolute; inset:3px; border-radius:50%; background:var(--blue)}
-.vic b{display:block; font-family:var(--f-display); font-weight:400; font-size:23px}
-.vic span{font-family:var(--f-body); font-size:15px; color:var(--ink-soft); line-height:1.35}
-.vic:hover{background:rgba(107,74,43,.06)}
-.vic:focus-visible{box-shadow:0 0 0 2px var(--blue)}
-.levers{display:grid; grid-template-columns:repeat(4,1fr); gap:16px}
-.lever{position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; padding:0; border:0; background:none; cursor:pointer; outline:none}
+.vplaque{position:relative; display:grid; grid-template-columns:118px 1fr auto; gap:22px; align-items:center; padding:10px 26px 10px 18px; background:#fbf6e6;
+  box-shadow:0 0 0 1px rgba(107,74,43,.5), inset 0 0 0 5px #fbf6e6, inset 0 0 0 6px rgba(107,74,43,.32), 2px 3px 0 rgba(0,0,0,.06)}
+.vplaque svg{width:118px; height:96px; display:block}
+.vplaque b{display:block; font-family:var(--f-display); font-weight:400; font-size:31px; line-height:1.05; text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.vplaque p{margin:5px 0 0; font-family:var(--f-fell); font-style:italic; font-size:19px; line-height:1.3; color:var(--ink-soft)}
+.vplaque .force{font-family:var(--f-type); font-size:14px; letter-spacing:.14em; line-height:1.35; text-align:center; color:var(--green); border:2px solid var(--green); padding:5px 12px 4px; border-radius:3px; transform:rotate(-3deg); opacity:.85;
+  -webkit-mask-image:radial-gradient(circle at 30% 40%, #000 55%, rgba(0,0,0,.6) 62%, #000 78%); mask-image:radial-gradient(circle at 30% 40%, #000 55%, rgba(0,0,0,.6) 62%, #000 78%)}
+.bank{display:grid; grid-template-columns:2fr 4fr}
+.bank .grp{display:flex; flex-direction:column; gap:12px; padding:0 0 0 20px; min-width:0}
+.bank .grp:first-child{padding:0 20px 0 0; border-right:3px double rgba(107,74,43,.45)}
+.bank .cap{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-family:var(--f-type); font-size:14px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft); border-bottom:1px solid rgba(107,74,43,.35); padding-bottom:5px}
+.bank .cap span{font-family:var(--f-fell); font-style:italic; text-transform:none; letter-spacing:0; font-size:16px}
+.levers{display:grid; grid-template-columns:repeat(var(--n,4),1fr); gap:14px}
+.lever{position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:0; border:0; background:none; cursor:pointer; outline:none}
 .lever .plate{position:relative; width:100%; height:150px; border-radius:6px; background:linear-gradient(180deg,#3a2a1e,#221710); box-shadow:inset 0 0 0 2px #110b06, inset 0 0 0 4px rgba(217,184,102,.25), 0 6px 10px rgba(0,0,0,.3)}
 .lever svg{position:absolute; left:50%; top:10px; width:120px; height:130px; margin-left:-60px; overflow:visible}
 .lever .arm{transition:transform .22s cubic-bezier(.3,1.5,.5,1); transform-origin:60px 65px}
 .lever[aria-checked="false"] .arm{transform:rotate(180deg)}
 .lever .on-l,.lever .off-l{font-family:var(--f-type); font-size:14px; letter-spacing:.12em; fill:rgba(217,184,102,.55)}
 .lever[aria-checked="true"] .on-l,.lever[aria-checked="false"] .off-l{fill:#f3dc96}
-.lever .name{font-family:var(--f-display); font-size:22px; color:var(--ink); line-height:1}
-.lever .st{font-family:var(--f-type); font-size:14px; color:var(--ink-soft); letter-spacing:.06em; min-height:1.2em}
+.lever .name{display:flex; align-items:center; justify-content:center; min-height:2em; text-align:center; font-family:var(--f-display); font-size:21px; color:var(--ink); line-height:1}
+.lever .st{font-family:var(--f-type); font-size:14px; color:var(--ink-soft); letter-spacing:.06em; min-height:1.2em; white-space:nowrap}
 .lever[aria-checked="true"] .st{color:var(--green)}
 .lever:focus-visible .plate{box-shadow:inset 0 0 0 2px #110b06, 0 0 0 3px var(--paper), 0 0 0 6px var(--blue)}
 .lever:hover .plate{filter:brightness(1.12)}
 .lever[aria-disabled="true"]{cursor:not-allowed}
 .lever[aria-disabled="true"] .plate{filter:saturate(.4) brightness(.7)}
-.lever .lock{position:absolute; right:10px; top:8px; font-family:var(--f-type); font-size:13px; color:#ffb347; display:none}
-.lever[aria-disabled="true"] .lock{display:block}
+.lever[aria-disabled="true"] .st{color:var(--sepia)}
+.lnote{display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:baseline; min-height:56px; padding:9px 16px; background:rgba(107,74,43,.06); border-left:4px solid var(--sepia); font-family:var(--f-body); font-size:17px; line-height:1.4; color:var(--ink)}
+.lnote b{font-family:var(--f-display); font-weight:400; font-size:21px; white-space:nowrap}
+#form2{gap:22px}
 .seedrow{display:flex; align-items:center; gap:18px}
 .seedrow input{width:260px; border:0; border-bottom:2px solid var(--ink); background:transparent; font-family:var(--f-type); font-size:32px; letter-spacing:.2em; padding:2px 4px 4px; color:var(--blue); outline:none; caret-color:var(--red); user-select:text; -webkit-user-select:text}
 .seedrow input:focus{border-bottom-color:var(--red)}
@@ -1961,14 +1978,15 @@ function inkBottle(c,pat){const n=++porN;const pt={stripes:`<path d="M0 0 L12 12
   <path d="M25 16 H41 V24 C54 27 60 35 60 47 V80 C60 86 56 89 50 89 H16 C10 89 6 86 6 80 V47 C6 35 12 27 25 24Z" fill="url(#ig${n})"/>
   <path d="M13 38 C14 33 18 30 22 29" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" fill="none" stroke-linecap="round"/>
   <rect x="13" y="50" width="40" height="28" fill="#f1e8d0" stroke="#2a1f16" stroke-width=".8"/><rect x="16" y="53" width="34" height="22" fill="url(#ip${n})"/><rect x="16" y="53" width="34" height="22" fill="none" stroke="#2a1f16" stroke-width=".5"/></svg>`;}
-function chairSVG(occ,ink,you){const w="#5a3a22",d="#24160c";return `<svg viewBox="0 0 112 122" aria-hidden="true">
+function chairSVG(occ,ink,you,friend){const w="#5a3a22",d="#24160c";return `<svg viewBox="0 0 112 122" aria-hidden="true">
   <path d="M30 72 C24 16 88 16 82 72" fill="none" stroke="${d}" stroke-width="7" stroke-linecap="round"/><path d="M30 72 C24 16 88 16 82 72" fill="none" stroke="${w}" stroke-width="4.4" stroke-linecap="round"/>
   <path d="M40 70 C38 36 74 36 72 70" fill="none" stroke="${d}" stroke-width="4.5"/><path d="M40 70 C38 36 74 36 72 70" fill="none" stroke="${w}" stroke-width="2.6"/>
   <path d="M34 80 L27 118 M78 80 L85 118 M46 84 L43 120 M66 84 L69 120" stroke="${d}" stroke-width="5" stroke-linecap="round"/><path d="M34 80 L27 118 M78 80 L85 118 M46 84 L43 120 M66 84 L69 120" stroke="${w}" stroke-width="2.8" stroke-linecap="round"/>
   <ellipse cx="56" cy="103" rx="25" ry="5" fill="none" stroke="${d}" stroke-width="4"/><ellipse cx="56" cy="103" rx="25" ry="5" fill="none" stroke="${w}" stroke-width="2"/>
   <ellipse cx="56" cy="77" rx="33" ry="9.5" fill="${w}" stroke="${d}" stroke-width="2"/>
   ${occ?`<ellipse cx="56" cy="74.5" rx="28" ry="7" fill="${ink}" stroke="${d}" stroke-width="1.2"/><path d="M34 74 Q56 70 78 74" stroke="#fff" stroke-opacity=".25" stroke-width="1.5" fill="none"/>
-  <g transform="translate(${you?44:58} 46)"><ellipse cx="12" cy="24" rx="16" ry="3.6" fill="#16110c"/><path d="M2.5 24 L4 4 L20 4 L21.5 24Z" fill="#1d1a17"/><rect x="2.8" y="18" width="18.4" height="3.6" fill="${ink}"/><path d="M6 6 L5.6 17" stroke="#fff" stroke-opacity=".3"/></g>`:""}
+  <g transform="translate(${you?44:58} 46)">${friend?`<path d="M-3 24.4 Q-2 20.6 3 21 Q12 22.2 21 21 Q26 20.6 27 24.4 Q12 27.6 -3 24.4Z" fill="#16110c"/><path d="M3 22 Q2.6 8 12 7.6 Q21.4 8 21 22Z" fill="#1d1a17"/><path d="M3.1 17.6 Q12 18.6 20.9 17.6 L20.9 21.2 Q12 22.2 3.1 21.2Z" fill="${ink}"/><path d="M7.4 11 Q5.8 14 6 17" fill="none" stroke="#fff" stroke-opacity=".3"/>`
+    :`<ellipse cx="12" cy="24" rx="16" ry="3.6" fill="#16110c"/><path d="M2.5 24 L4 4 L20 4 L21.5 24Z" fill="#1d1a17"/><rect x="2.8" y="18" width="18.4" height="3.6" fill="${ink}"/><path d="M6 6 L5.6 17" stroke="#fff" stroke-opacity=".3"/>`}</g>`:""}
   </svg>`;}
 function dialSVG(v){const ang=-135+v*90;let t="";for(let i=0;i<4;i++){const a=(-135+i*90-90)*Math.PI/180;t+=`<path d="M${32+Math.cos(a)*25} ${32+Math.sin(a)*25} L${32+Math.cos(a)*30} ${32+Math.sin(a)*30}" stroke="#2a1f16" stroke-width="2"/>`;}
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${t}<circle cx="32" cy="32" r="22" fill="#1d1712"/><g class="knob" style="transform:rotate(${ang}deg)"><circle cx="32" cy="32" r="19" fill="url(#brassKnob)" stroke="#3d2b0e" stroke-width="1"/>
@@ -1983,6 +2001,42 @@ function leverSVG(){return `<svg viewBox="0 0 120 130" aria-hidden="true">
   <g class="arm"><path d="M60 65 L60 22" stroke="#2a1c0a" stroke-width="10" stroke-linecap="round"/><path d="M60 65 L60 22" stroke="#c9a24e" stroke-width="7" stroke-linecap="round"/><path d="M58.4 62 L58.4 24" stroke="#f6e2a0" stroke-width="1.6" stroke-linecap="round"/>
   <circle cx="60" cy="18" r="12" fill="url(#bake)" stroke="#000" stroke-width=".8"/><ellipse cx="56" cy="13.5" rx="4.4" ry="2.8" fill="#fff" opacity=".3"/></g>
   <circle cx="60" cy="65" r="11" fill="url(#brassKnob)" stroke="#3d2b0e" stroke-width="1.2"/><circle cx="60" cy="65" r="3.5" fill="#3d2b0e"/></svg>`;}
+// Engraved vignettes for the Charter forms: ink line-work on paper, never brass (only brass is pressable).
+// A laurel wreath (two branches meeting at a red bow) around a top hat resting on a closed ledger.
+function laurelSVG(){const ink="#4a3520",cx=64,cy=50,R=38,Ry=40,rad=Math.PI/180,P=a=>[cx+R*Math.cos(a*rad),cy+Ry*Math.sin(a*rad)];
+  const leaf=(x,y,ang,L)=>`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(0)})"><path d="M0 0 C${(L*.3).toFixed(1)} ${(-L*.34).toFixed(1)} ${(L*.74).toFixed(1)} ${(-L*.3).toFixed(1)} ${L.toFixed(1)} 0 C${(L*.74).toFixed(1)} ${(L*.3).toFixed(1)} ${(L*.3).toFixed(1)} ${(L*.34).toFixed(1)} 0 0Z" fill="#efe3c2" stroke="${ink}" stroke-width=".8"/>`
+    +`<path d="M0 0 C${(L*.3).toFixed(1)} ${(L*.34).toFixed(1)} ${(L*.74).toFixed(1)} ${(L*.3).toFixed(1)} ${L.toFixed(1)} 0Z" fill="${ink}" opacity=".22"/><path d="M1 0 L${(L*.86).toFixed(1)} 0" stroke="${ink}" stroke-width=".5"/></g>`;
+  const [x0,y0]=P(100),[x1,y1]=P(252);let b=`<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${Ry} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${ink}" stroke-width="1.3" stroke-linecap="round"/>`;
+  for(let i=0;i<8;i++){const a=110+i*19,L=12.4-i*.6,ang=Math.atan2(Math.cos(a*rad),-Math.sin(a*rad))/rad;const [px,py]=P(a),[qx,qy]=P(a+9);
+    b+=leaf(px,py,ang-40,L)+leaf(qx,qy,ang+38,L*.92);if(i===2||i===5){const [bx,by]=P(a+5);b+=`<circle cx="${(bx+Math.cos(a*rad)*-4).toFixed(1)}" cy="${(by+Math.sin(a*rad)*-4).toFixed(1)}" r="1.5" fill="${ink}"/>`;}}
+  {const ang=Math.atan2(Math.cos(252*rad),-Math.sin(252*rad))/rad;b+=leaf(x1,y1,ang,8.6);}
+  return `<svg viewBox="0 0 128 104" aria-hidden="true"><g>${b}</g><g transform="translate(128 0) scale(-1 1)">${b}</g>
+  <path d="M46 63 H82 L83 71 H45Z" fill="#efe3c2" stroke="${ink}" stroke-width=".9"/><path d="M47 66 H81 M47 68.4 H81" stroke="${ink}" stroke-width=".4"/><path d="M45 63 H49 V71 H45Z" fill="${ink}" opacity=".55"/>
+  <path d="M40.5 59.5 Q44 63.6 64 64 Q84 63.6 87.5 59.5 Q83 56.4 76.5 57 L51.5 57 Q45 56.4 40.5 59.5Z" fill="#1d1a17"/>
+  <path d="M51.2 57.4 Q50.2 41 52.6 26 L75.4 26 Q77.8 41 76.8 57.4Z" fill="#26231f"/><ellipse cx="64" cy="26" rx="11.4" ry="2.4" fill="#4a453d" stroke="#1d1a17" stroke-width=".6"/>
+  <path d="M51.4 50.6 H76.6 L76.8 55.4 H51.2Z" fill="#a3271f"/><path d="M56 29 Q55.2 39 55.6 49" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M70 30 V49 M72.4 30 V49 M74.6 31 V49" stroke="#000" stroke-opacity=".35" stroke-width=".6"/>
+  <g fill="#a3271f" stroke="#5a120d" stroke-width=".7" stroke-linejoin="round"><path d="M62.6 89.6 L55.6 100.6 L58.6 100 L59.6 103 L65.6 91Z"/><path d="M65.4 89.6 L72.4 100.6 L69.4 100 L68.4 103 L62.4 91Z"/>
+  <path d="M64 89.6 C58 82.6 51.6 85.4 53.4 89.6 C55 93.4 60.6 92 64 89.6Z"/><path d="M64 89.6 C70 82.6 76.4 85.4 74.6 89.6 C73 93.4 67.4 92 64 89.6Z"/><ellipse cx="64" cy="89.6" rx="2.6" ry="2.2"/></g></svg>`;}
+// A level balance: the same stack of florins resting in each pan.
+function scalesSVG(){const ink="#4a3520",jit=[0,.9,-.6,.5,-.3];
+  const pan=cx=>{let c=`<path d="M${cx} 41 L${cx-25} 98 M${cx} 41 L${cx+25} 98" stroke="${ink}" stroke-width="1" stroke-dasharray="2.2 1.3"/><path d="M${cx} 37 V42" stroke="${ink}" stroke-width="1.6"/>
+    <path d="M${cx-27} 98 Q${cx} 121 ${cx+27} 98Z" fill="#e6d6a6" stroke="${ink}" stroke-width="1.2"/><path d="M${cx-20} 103 Q${cx} 114 ${cx+20} 103 M${cx-13} 108.5 Q${cx} 114 ${cx+13} 108.5" fill="none" stroke="${ink}" stroke-width=".5" opacity=".6"/>
+    <ellipse cx="${cx}" cy="98" rx="27" ry="4" fill="#efe3c2" stroke="${ink}" stroke-width="1"/>`;
+    for(let i=0;i<5;i++){const x=cx+jit[i],y=98-i*3.5,t=y-3;let mill="";for(let m=-10;m<=10;m+=3.4)mill+=`M${(x+m).toFixed(1)} ${(t+1.4).toFixed(1)} V${(y+1.6).toFixed(1)} `;
+      c+=`<path d="M${(x-13).toFixed(1)} ${t} V${y} A13 3.2 0 0 0 ${(x+13).toFixed(1)} ${y} V${t}Z" fill="#cdb672" stroke="${ink}" stroke-width=".8"/><path d="${mill}" stroke="${ink}" stroke-width=".45" opacity=".7"/>
+      <ellipse cx="${x.toFixed(1)}" cy="${t}" rx="13" ry="3.2" fill="#ecdca4" stroke="${ink}" stroke-width=".8"/>`;}
+    return c+`<text x="${cx}" y="138" text-anchor="middle" font-family="IM Fell English SC, Georgia, serif" font-size="17" fill="${ink}">ƒ2,000</text>`;};
+  return `<svg viewBox="0 0 300 158" aria-hidden="true"><g stroke-linejoin="round">
+  <path d="M104 150 H196 V156 H104Z M118 142 H182 L188 150 H112Z" fill="#efe3c2" stroke="${ink}" stroke-width="1.1"/><path d="M116 153 H184" stroke="${ink}" stroke-width=".5"/>
+  <path d="M126 142 Q140 136 145 128 H155 Q160 136 174 142Z" fill="#efe3c2" stroke="${ink}" stroke-width="1.1"/>
+  <rect x="146" y="40" width="8" height="88" fill="#efe3c2" stroke="${ink}" stroke-width="1.1"/><path d="M151.6 44 V125" stroke="${ink}" stroke-width=".6" opacity=".7"/>
+  <rect x="142" y="76" width="16" height="5" rx="1" fill="#efe3c2" stroke="${ink}" stroke-width="1"/><rect x="142" y="122" width="16" height="6" rx="1" fill="#efe3c2" stroke="${ink}" stroke-width="1"/>
+  <path d="M48 33.6 Q150 26 252 33.6 L252 37.4 Q150 31 48 37.4Z" fill="#efe3c2" stroke="${ink}" stroke-width="1.1"/><path d="M60 34.2 Q150 28.6 240 34.2" fill="none" stroke="${ink}" stroke-width=".45"/>
+  <circle cx="48" cy="35.5" r="3.4" fill="#efe3c2" stroke="${ink}" stroke-width="1"/><circle cx="252" cy="35.5" r="3.4" fill="#efe3c2" stroke="${ink}" stroke-width="1"/>
+  <path d="M143 27 H157 L153 40 H147Z" fill="#efe3c2" stroke="${ink}" stroke-width="1.1"/><circle cx="150" cy="31" r="1.6" fill="${ink}"/>
+  <path d="M150 27 V17" stroke="${ink}" stroke-width="1.4"/><circle cx="150" cy="13" r="4.6" fill="#efe3c2" stroke="${ink}" stroke-width="1.1"/><path d="M150 8.4 V3" stroke="${ink}" stroke-width="1.2" stroke-linecap="round"/>
+  ${pan(48)}${pan(252)}</g></svg>`;}
 function stampSVG(kind,spent,n){const col=kind==="vice"?"#a3271f":"#2f4f3a";let perf="";for(let x=2;x<=34;x+=4){perf+=`<circle cx="${x}" cy="1.4" r="1.5"/><circle cx="${x}" cy="40.6" r="1.5"/>`;}for(let y=5;y<=38;y+=4){perf+=`<circle cx="1.4" cy="${y}" r="1.5"/><circle cx="32.6" cy="${y}" r="1.5"/>`;}
   return `<svg viewBox="0 0 34 42" aria-hidden="true" class="${spent?"spent":""}"><rect x="0" y="0" width="34" height="42" fill="#f6eed6"/><rect x="3.5" y="3.5" width="27" height="35" fill="none" stroke="${col}" stroke-width="1.4"/>
   <rect x="6" y="6" width="22" height="22" fill="${col}" opacity=".16"/><path d="M17 9 L19 25 L15 25Z M14 12 h6 M12 25 h10" stroke="${col}" stroke-width=".9" fill="${col}" opacity=".85"/>
@@ -2036,14 +2090,27 @@ const RIVALS=[
   {n:"Dmitri Sol",line:"Litigator. Writes tricky contracts and sues often.",p:{hair:"slick",beard:"goatee",tie:"bow"}},
   {n:"Widow Marchetti",line:"Utility collector. Files a rate case every single year.",p:{f:1,hat:"veil",pearls:1}}];
 const DIFF=["Clerk","Broker","Magnate","Tycoon"];
-const LENGTHS=[{id:"sprint",n:"Sprint",q:8,d:"8 quarters · 45 to 60 minutes"},{id:"term",n:"Term",q:16,d:"16 quarters · about two hours"},{id:"dynasty",n:"Dynasty",q:40,d:"40 quarters, or to the last survivor"}];
-const VICTORY=[{id:"networth",n:"Net Worth",d:"Richest at the final bell: cash, deeds, shares and receivables, less every debt."},{id:"solvent",n:"Last Solvent Magnate",d:"Play on until every rival is in the Debtors' Gaol."},
-  {id:"mayor",n:"Mayor of Porthaven",d:"Hold 7 of the 13 council seats for two quarters running."},{id:"monopolist",n:"Monopolist",d:"Three Ward Charters, a utility and control of two listed companies."}];
-const RULES=[{id:"harbour",n:"The Harbourmaster",on:"Loan shark open",off:"Harbour closed"},{id:"bribery",n:"Bribery",on:"Envelopes allowed",off:"Clean hands only"},
-  {id:"mortgage",n:"Mortgage Rule",on:"Strict: no rent",off:"Lenient: half rent"},{id:"clean",n:"Clean City",on:"Preset on",off:"Preset off"}];
-const CH={step:0,name:"",ink:0,bg:1,perks:new Set(),vices:new Set(),seats:6,rivals:[0,1,2,3,4,5,6],diff:[1,1,2,1,1,2,1],len:0,vic:0,rules:{harbour:true,bribery:true,mortgage:true,clean:false},seed:String(10000+Math.floor(Math.random()*89999))};
+// No game length: the charter runs to the last magnate standing (GAME_DESIGN 16.1, 16.2).
+const START_CASH=2000;
+const WINS=[{id:"mayor",n:"Mayor of Porthaven",on:"Wins at once",off:"Not in play",d:"Hold 7 of the 13 council seats at +30 or better for two quarters running and the game ends at once."},
+  {id:"monopolist",n:"Monopolist",on:"Wins at once",off:"Not in play",d:"Hold three Ward Charters, a utility and a majority stake in two listed companies, and the game ends at once."}];
+const RULES=[{id:"harbour",n:"The Harbourmaster",on:"Loan shark open",off:"Harbour closed",d:"A loan shark on the quays who lends to anyone, and pays for side jobs on the docks."},
+  {id:"bribery",n:"Bribery",on:"Envelopes allowed",off:"Clean hands only",d:"Envelopes win councillors faster than favours, until the Gazette finds out."},
+  {id:"mortgage",n:"Mortgage Rule",on:"Strict: no rent",off:"Lenient: half rent",d:"Strict: a mortgaged street collects no rent. Lenient: it still collects half."},
+  {id:"clean",n:"Clean City",on:"Preset on",off:"Preset off",d:"No loan shark, no envelopes and no vices. A gentler city for a first game."}];
+const CH={step:0,name:"",ink:0,bg:1,perks:new Set(),vices:new Set(),seats:6,rivals:[0,1,2,3,4,5,6],diff:[1,1,2,1,1,2,1],friends:[false,false,false,false,false,false,false],
+  wins:{mayor:true,monopolist:true},rules:{harbour:true,bribery:true,mortgage:true,clean:false},seed:String(10000+Math.floor(Math.random()*89999))};
 const spent=()=>BGS[CH.bg].c+[...CH.perks].reduce((a,id)=>a+PERKS.find(p=>p.id===id).c,0);
 const pool=()=>10+[...CH.vices].reduce((a,id)=>a+VICES.find(v=>v.id===id).c,0);
+// Chair k (k = 0..6) is the seat to your left numbered k+2. Solo means every occupied chair holds an AI rival.
+const friendCount=()=>CH.friends.slice(0,CH.seats-1).filter(Boolean).length;
+const aiCount=()=>CH.seats-1-friendCount();
+const isSolo=()=>friendCount()===0;
+// Everyone opens with the same purse; only a solo Background or perk adds to it (GAME_DESIGN 5, 16.3).
+function purse(){if(!isSolo())return START_CASH;return START_CASH+(BGS[CH.bg].id==="old"?1000:0)+(CH.perks.has("florins")?250:0);}
+const fmtF=n=>"ƒ"+n.toLocaleString("en-GB");
+function winsOn(){return WINS.filter(w=>CH.wins[w.id]);}
+function victoryLine(){const w=winsOn();return w.length?"Last standing · "+w.map(x=>x.id==="mayor"?"Mayor":"Monopolist").join(", "):"Last standing only";}
 function rivalInks(){const out=[];let k=0;for(let i=1;i<CH.seats;i++){while(k===CH.ink)k++;out.push(INKS[k%8]);k++;}return out;}
 
 /* ---------- 6. screens ---------- */
@@ -2211,23 +2278,33 @@ function form0(){return formShell(0,"The Magnate","Particulars of the applicant,
     <div class="namefield"><label class="sec-l" for="nameInput"><b>1.</b> Name of applicant</label><div class="line"><input id="nameInput" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Type your name" value="${esc(CH.name)}"></div><span class="sig">As it will appear on every deed and in the Gazette.</span></div>
     <div class="inks"><span class="sec-l"><b>2.</b> Ink of record</span><div class="inkrow" role="radiogroup" aria-label="Ink of record" data-group="ink">${INKS.map((k,i)=>`<button type="button" class="inkb" role="radio" id="ink-${i}" aria-checked="${i===CH.ink}" aria-label="${k.n}, ${k.pat}" title="${k.n}">${inkBottle(k.c,k.pat)}</button>`).join("")}</div><div class="inkname" id="inkName"></div></div>
   </div>
-  <div><div class="sec-l" style="margin-bottom:8px"><b>3.</b> Background <span style="text-transform:none;letter-spacing:.04em">· choose one</span></div>
+  ${isSolo()?`<div><div class="sec-l" style="margin-bottom:8px"><b>3.</b> Background <span style="text-transform:none;letter-spacing:.04em">· choose one</span><span class="solo">for solo games against AI rivals</span></div>
     <div class="bgs" role="radiogroup" aria-label="Background" data-group="bg">${BGS.map((b,i)=>`<button type="button" class="bgc" role="radio" id="bg-${b.id}" aria-checked="${i===CH.bg}"><span class="por">${portrait(b.p)}</span><span class="tx"><b>${b.n}</b><span>${b.e}</span></span><span class="cost">${b.c} pts</span><span class="chk">CHOSEN</span></button>`).join("")}</div></div>
   <div><div class="budget" style="justify-content:space-between;margin-bottom:6px"><span class="sec-l"><b>4.</b> Perks &amp; vices</span><span class="budget"><span class="stamps" id="stamps"></span><span class="ct" id="budgetCt"></span></span></div>
     <div class="pv"><div><h5>Perks <small>cost points</small></h5><div class="chips">${PERKS.map(p=>`<button type="button" class="chip" role="checkbox" id="perk-${p.id}" aria-checked="${CH.perks.has(p.id)}"><span class="box"></span><span><b>${p.n}</b>${p.e}</span><span class="pts">−${p.c}</span></button>`).join("")}</div></div>
-    <div><h5>Vices <small>give points back</small></h5><div class="chips">${VICES.map(v=>`<button type="button" class="chip vice" role="checkbox" id="vice-${v.id}" aria-checked="${CH.vices.has(v.id)}"><span class="box"></span><span><b>${v.n}</b>${v.e}</span><span class="pts">+${v.c}</span></button>`).join("")}</div></div></div></div>`);}
+    <div><h5>Vices <small>give points back</small></h5><div class="chips">${VICES.map(v=>`<button type="button" class="chip vice" role="checkbox" id="vice-${v.id}" aria-checked="${CH.vices.has(v.id)}"><span class="box"></span><span><b>${v.n}</b>${v.e}</span><span class="pts">+${v.c}</span></button>`).join("")}</div></div></div></div>`:equalNote()}`);}
+function equalNote(){const n=friendCount();return `<div class="equal" id="equalNote"><div class="card">${scalesSVG()}
+    <p class="eng">Among friends, every magnate starts equal: ƒ2,000 and a clean ledger.</p>
+    <div class="rule" aria-hidden="true"><i></i>❧<i></i></div>
+    <p class="fine">You are seating ${n} ${n===1?"friend":"friends"} on Form II, so backgrounds, perks and vices are set aside.<br>No deeds, no shares, no debts. Seat only AI rivals and they return.</p></div></div>`;}
 function form1(){return formShell(1,"The Rivals","Other holders of a charter, with the Bureau's notes on each.",`
-  <div><div class="sec-l" style="margin-bottom:6px"><b>1.</b> Seats at the table</div><div style="display:flex;align-items:flex-end"><div class="chairs" role="radiogroup" aria-label="Seats at the table" data-group="seat" id="chairs"></div><div class="seatnote" id="seatNote"></div></div></div>
-  <div><div class="sec-l" style="margin-bottom:30px"><b>2.</b> Dossiers <span style="text-transform:none;letter-spacing:.04em">· set each rival's difficulty on the dial</span></div><div class="dossiers" id="dossiers"></div></div>`);}
+  <div><div class="sec-l" style="margin-bottom:6px"><b>1.</b> Seats at the table</div><div style="display:flex;align-items:flex-end"><div class="seatcol"><div class="chairs" role="radiogroup" aria-label="Seats at the table" data-group="seat" id="chairs"></div><div class="kinds" id="kinds" role="group" aria-label="Who sits in each chair"></div></div><div class="seatnote" id="seatNote" aria-live="polite"></div></div></div>
+  <div><div class="sec-l" style="margin-bottom:26px"><b>2.</b> Dossiers <span style="text-transform:none;letter-spacing:.04em">· set each rival's difficulty on the dial, or seat a friend</span></div><div class="dossiers" id="dossiers"></div></div>`);}
 function form2(){return formShell(2,"The Charter","Terms under which the city grants your charter.",`
-  <div><div class="sec-l" style="margin-bottom:10px"><b>1.</b> Length of the game</div><div class="lens" role="radiogroup" aria-label="Game length" data-group="len">${LENGTHS.map((l,i)=>`<button type="button" class="lenc" role="radio" id="len-${l.id}" aria-checked="${i===CH.len}"><span class="q">${l.q}</span><span><b>${l.n}</b><span>${l.d}</span></span></button>`).join("")}</div></div>
-  <div><div class="sec-l" style="margin-bottom:4px"><b>2.</b> Condition of victory</div><div class="vics" role="radiogroup" aria-label="Victory condition" data-group="vic">${VICTORY.map((v,i)=>`<button type="button" class="vic" role="radio" id="vic-${v.id}" aria-checked="${i===CH.vic}"><span class="rad"></span><span><b>${v.n}</b><span>${v.d}</span></span></button>`).join("")}</div></div>
-  <div><div class="sec-l" style="margin-bottom:10px"><b>3.</b> Rules of the house</div><div class="levers">${RULES.map(r=>`<button type="button" class="lever" role="switch" id="lever-${r.id}" aria-checked="${CH.rules[r.id]}"><span class="plate">${leverSVG()}<span class="lock">LOCKED</span></span><span class="name">${r.n}</span><span class="st"></span></button>`).join("")}</div></div>
-  <div class="seedrow"><label class="sec-l" for="seedInput"><b>4.</b> Survey seed</label><input id="seedInput" maxlength="8" autocomplete="off" spellcheck="false" value="${esc(CH.seed)}" inputmode="numeric"><button type="button" class="brass sm" id="seedRoll">Reroll ⚄</button><span class="muted">The same seed lays out the same city, the same cards and the same weather.</span></div>`);}
+  <div><div class="sec-l" style="margin-bottom:10px"><b>1.</b> Condition of victory</div>
+    <div class="vplaque" id="lastStanding">${laurelSVG()}<div><b>To the last magnate standing</b><p>No clock and no final bell. The charter runs until every rival sits in the Debtors' Gaol, unless an instant victory below is won first.</p></div><span class="force">ALWAYS<br>IN FORCE</span></div></div>
+  <div><div class="sec-l" style="margin-bottom:10px"><b>2.</b> Levers of the charter</div>
+    <div class="bank">
+      <div class="grp"><div class="cap">Instant victories <span>optional</span></div><div class="levers" style="--n:2">${WINS.map(w=>leverBtn(w,CH.wins[w.id])).join("")}</div></div>
+      <div class="grp"><div class="cap">Rules of the house <span>switch any off</span></div><div class="levers" style="--n:4">${RULES.map(r=>leverBtn(r,CH.rules[r.id])).join("")}</div></div>
+    </div>
+    <div class="lnote" id="leverNote" aria-live="polite" style="margin-top:14px"></div></div>
+  <div class="seedrow"><label class="sec-l" for="seedInput"><b>3.</b> Survey seed</label><input id="seedInput" maxlength="8" autocomplete="off" spellcheck="false" value="${esc(CH.seed)}" inputmode="numeric"><button type="button" class="brass sm" id="seedRoll">Reroll ⚄</button><span class="muted">The same seed lays out the same city, the same cards and the same weather.</span></div>`);}
+function leverBtn(x,on){return `<button type="button" class="lever" role="switch" id="lever-${x.id}" aria-checked="${on}" aria-describedby="leverNote"><span class="plate">${leverSVG()}</span><span class="name">${x.n}</span><span class="st"></span></button>`;}
 function mountForm(i,how){const f=el("div",{class:"paper form",id:"form"+i,role:"form","aria-label":"Form "+ROMN[i]});f.innerHTML=[form0,form1,form2][i]();
   if(how)f.classList.add(how);$("#forms").appendChild(f);wireForm(i,f);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{f.classList.remove("pre","filed");sfx.slide();}));
-  later(()=>{const first=i===0?$("#nameInput"):i===1?$("#chairs .chair.sel")||$("#chairs .chair:not(.you)"):$("#len-"+LENGTHS[CH.len].id);if(first&&UI.screen==="charter")first.focus({preventScroll:true});},reduced?30:320);
+  later(()=>{const first=i===0?$("#nameInput"):i===1?$("#chairs .chair.sel")||$("#chairs .chair:not(.you)"):$("#lever-mayor");if(first&&UI.screen==="charter")first.focus({preventScroll:true});},reduced?30:320);
   return f;}
 function radioGroup(f,sel,onPick){const bs=$$(sel,f);bs.forEach((b,i)=>b.addEventListener("click",e=>{e.stopPropagation();onPick(i,b);bs.forEach(x=>x.setAttribute("aria-checked",String(x===b)));}));
   bs.forEach((b,i)=>b.tabIndex=b.getAttribute("aria-checked")==="true"?0:-1);
@@ -2239,14 +2316,17 @@ function wireForm(i,f){
   if(i===0){const ni=$("#nameInput",f);ni.addEventListener("input",()=>{CH.name=ni.value;sfx.tick(1.1);$("#warn0").textContent="";renderSummary();});
     ni.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();stampForm(0);}});
     radioGroup(f,".inkb",k=>{CH.ink=k;sfx.click();paintInk();renderSummary();});
-    radioGroup(f,".bgc",k=>{CH.bg=k;sfx.stamp();paintBudget();renderSummary();});
+    if(isSolo()){radioGroup(f,".bgc",k=>{CH.bg=k;sfx.stamp();paintBudget();renderSummary();});
     PERKS.forEach(p=>$("#perk-"+p.id,f).addEventListener("click",e=>{e.stopPropagation();CH.perks.has(p.id)?CH.perks.delete(p.id):CH.perks.add(p.id);e.currentTarget.setAttribute("aria-checked",String(CH.perks.has(p.id)));sfx.tick(1.4);paintBudget();renderSummary();}));
-    VICES.forEach(v=>$("#vice-"+v.id,f).addEventListener("click",e=>{e.stopPropagation();if(CH.rules.clean){sfx.dial();$("#warn0").textContent="The Clean City preset forbids vices.";return;}CH.vices.has(v.id)?CH.vices.delete(v.id):CH.vices.add(v.id);e.currentTarget.setAttribute("aria-checked",String(CH.vices.has(v.id)));sfx.tick(1.4);paintBudget();renderSummary();}));
-    paintInk();paintBudget();}
+    VICES.forEach(v=>$("#vice-"+v.id,f).addEventListener("click",e=>{e.stopPropagation();if(CH.rules.clean){sfx.dial();$("#warn0").textContent="The Clean City preset forbids vices.";return;}CH.vices.has(v.id)?CH.vices.delete(v.id):CH.vices.add(v.id);e.currentTarget.setAttribute("aria-checked",String(CH.vices.has(v.id)));sfx.tick(1.4);paintBudget();renderSummary();}));}
+    paintInk();if(isSolo())paintBudget();}
   if(i===1){paintSeats();}
-  if(i===2){radioGroup(f,".lenc",k=>{CH.len=k;sfx.click();renderSummary();});radioGroup(f,".vic",k=>{CH.vic=k;sfx.click();renderSummary();});
-    RULES.forEach(r=>$("#lever-"+r.id,f).addEventListener("click",e=>{e.stopPropagation();const b=e.currentTarget;if(b.getAttribute("aria-disabled")==="true"){sfx.dial();$("#warn2").textContent="Locked by the Clean City preset.";return;}
-      CH.rules[r.id]=!CH.rules[r.id];if(r.id==="clean"&&CH.rules.clean){CH.rules.harbour=false;CH.rules.bribery=false;CH.vices.clear();}sfx.lever();$("#warn2").textContent="";paintLevers();renderSummary();}));
+  if(i===2){noteLever.last=null;
+    WINS.forEach(w=>$("#lever-"+w.id,f).addEventListener("click",e=>{e.stopPropagation();CH.wins[w.id]=!CH.wins[w.id];sfx.lever();$("#warn2").textContent="";paintLevers();noteLever(w);renderSummary();}));
+    RULES.forEach(r=>$("#lever-"+r.id,f).addEventListener("click",e=>{e.stopPropagation();const b=e.currentTarget;if(b.getAttribute("aria-disabled")==="true"){sfx.dial();$("#warn2").textContent="The Clean City preset holds this lever off.";noteLever(r);return;}
+      CH.rules[r.id]=!CH.rules[r.id];if(r.id==="clean"&&CH.rules.clean){CH.rules.harbour=false;CH.rules.bribery=false;CH.vices.clear();}sfx.lever();$("#warn2").textContent="";paintLevers();noteLever(r);renderSummary();}));
+    [...WINS,...RULES].forEach(x=>{const b=$("#lever-"+x.id,f);b.addEventListener("focus",()=>noteLever(x));b.addEventListener("pointerenter",()=>noteLever(x));});
+    $(".bank",f).addEventListener("pointerleave",()=>{const a=document.activeElement,x=a&&a.closest&&a.closest(".lever")?[...WINS,...RULES].find(y=>"lever-"+y.id===a.id):null;noteLever(x||noteLever.last||WINS[0]);});
     paintLevers();
     const si=$("#seedInput",f);si.addEventListener("input",()=>{si.value=si.value.replace(/\D/g,"").slice(0,8);CH.seed=si.value;sfx.tick(1);renderSummary();});
     si.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();stampForm(2);}});
@@ -2255,34 +2335,54 @@ function wireForm(i,f){
 function paintInk(){$("#inkName").innerHTML=`<b>${INKS[CH.ink].n}</b> · pattern: ${INKS[CH.ink].pat}`;}
 function paintBudget(){const sp=spent(),pl=pool(),left=pl-sp;let h="";for(let k=0;k<Math.max(pl,10);k++)h+=stampSVG(k<10?"base":"vice",k<sp,k);$("#stamps").innerHTML=h;
   const ct=$("#budgetCt");ct.className="ct"+(left<0?" over":"");ct.innerHTML=left<0?`<b>${-left}</b> over budget`:`<b>${left}</b> of ${pl} left`;}
-function paintSeats(){const inks=rivalInks();let h="";for(let k=1;k<=8;k++){const occ=k<=CH.seats,you=k===1;
-    h+=`<button type="button" class="chair${you?" you":""}${occ?"":" empty"}${k===CH.seats?" sel":""}" role="radio" id="seat-${k}" aria-checked="${k===CH.seats}" aria-label="${k} seats${you?" (your chair)":""}" ${k===CH.seats?'tabindex="0"':'tabindex="-1"'}>${chairSVG(occ,you?INKS[CH.ink].c:(inks[k-2]||INKS[0]).c,you)}<span>${you?"YOU":ROMN[k-1]}</span></button>`;}
-  const ch=$("#chairs");ch.innerHTML=h;
+function paintSeats(){const inks=rivalInks();let h="",kh="";for(let k=1;k<=8;k++){const occ=k<=CH.seats,you=k===1,fr=!you&&occ&&CH.friends[k-2];
+    h+=`<button type="button" class="chair${you?" you":""}${occ?"":" empty"}${k===CH.seats?" sel":""}" role="radio" id="seat-${k}" aria-checked="${k===CH.seats}" aria-label="${k} seats${you?" (your chair)":""}" ${k===CH.seats?'tabindex="0"':'tabindex="-1"'}>${chairSVG(occ,you?INKS[CH.ink].c:(inks[k-2]||INKS[0]).c,you,fr)}<span>${you?"YOU":ROMN[k-1]}</span></button>`;
+    kh+=you?`<span class="ph">APPLICANT</span>`:occ?`<button type="button" class="brass kind" role="switch" id="kind-${k}" aria-checked="${fr}" aria-label="Chair ${ROMN[k-1]}: ${fr?"a friend":"an AI rival"}. Press to seat ${fr?"an AI rival":"a friend"}." title="${fr?"A friend sits here. Press to seat an AI rival.":"An AI rival sits here. Press to seat a friend."}"><span class="dot"></span>${fr?"Friend":"AI"}</button>`:`<span class="ph">·</span>`;}
+  const ch=$("#chairs");ch.innerHTML=h;$("#kinds").innerHTML=kh;
   $$(".chair",ch).forEach((b,i)=>b.addEventListener("click",e=>{e.stopPropagation();const k=Math.max(2,i+1);if(k===CH.seats)return;CH.seats=k;sfx.click();paintSeats();renderSummary();$("#seat-"+k).focus();}));
   ch.onkeydown=e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();const k=Math.max(2,Math.min(8,CH.seats+(e.key==="ArrowRight"?1:-1)));if(k===CH.seats)return;CH.seats=k;sfx.click();paintSeats();renderSummary();$("#seat-"+k).focus();};
-  const n=CH.seats-1;$("#seatNote").textContent=`You and ${n} ${n===1?"rival":"rivals"}${n===5?" · the house default":""}`;
+  $$(".kind",$("#kinds")).forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const k=+b.id.slice(5);CH.friends[k-2]=!CH.friends[k-2];sfx.lever();paintSeats();renderSummary();$("#kind-"+k).focus();}));
+  const n=CH.seats-1,f=friendCount(),ai=aiCount(),pl=(x,w)=>`${x} ${w}${x===1?"":"s"}`;
+  $("#seatNote").textContent=f?`You, ${pl(f,"friend")}${ai?` and ${pl(ai,"AI rival")}`:""}. Among friends, all start equal.`:`You and ${pl(n,"AI rival")}${n===5?" · the house default":""}`;
   paintDossiers();}
-function paintDossiers(){const inks=rivalInks(),d=$("#dossiers");let h="";
+function silhouetteSVG(){const n=++porN;return `<svg viewBox="0 0 100 124" aria-hidden="true"><defs><clipPath id="pc${n}"><ellipse cx="50" cy="62" rx="46" ry="58"/></clipPath></defs>
+  <ellipse cx="50" cy="62" rx="46" ry="58" fill="#f1e8d0"/><g clip-path="url(#pc${n})"><rect width="100" height="124" fill="url(#hz)" opacity=".35"/>
+  <path d="M8 124 C10 104 26 94 40 91 L42 84 C34 80 31 72 31 62 C31 46 39 36 51 36 C63 36 70 45 70 58 C70 63 72 66 75 70 L70 72 C70 78 66 83 60 84 L60 91 C74 94 90 104 92 124Z" fill="#1d1a17"/>
+  <path d="M28 40 L30 18 L70 18 L72 40Z" fill="#1d1a17"/><ellipse cx="50" cy="41" rx="31" ry="5" fill="#1d1a17"/><rect x="30" y="33" width="40" height="4" fill="#3a332b"/></g>
+  <ellipse cx="50" cy="62" rx="46" ry="58" fill="none" stroke="#2a1f16" stroke-width="1.4"/><ellipse cx="50" cy="62" rx="42.5" ry="54.5" fill="none" stroke="#2a1f16" stroke-width=".5"/></svg>`;}
+const ORD=["First","Second","Third","Fourth","Fifth","Sixth","Seventh"],NUMW=["no","one","two","three","four","five","six","seven","eight"];
+function paintDossiers(){const inks=rivalInks(),d=$("#dossiers"),nf=friendCount();let h="",fi=0;
   for(let k=0;k<7;k++){const on=k<CH.seats-1,r=RIVALS[CH.rivals[k]],ink=inks[k]||INKS[0];
+    if(CH.friends[k]){h+=`<div class="dos friend${on?"":" off"}" data-tab="Chair ${ROMN[k+1]}" id="dos-${k}"><span class="clipx"></span><div class="top"><span class="por">${silhouetteSVG()}</span><div><div class="nm">${nf>1&&on?ORD[fi++]+" Friend":"A Friend"}</div><span class="ink"><i style="background:${ink.c}"></i>${ink.n}</span><div class="ln">Plays in person: hot-seat on this Mac, or by room code.</div></div></div>
+      <div class="ctl"><span class="who">Purse<b>${fmtF(START_CASH)}</b></span><span class="who" style="text-align:right">No background<b>Equal terms</b></span></div></div>`;continue;}
     h+=`<div class="dos${on?"":" off"}" data-tab="Chair ${ROMN[k+1]}" id="dos-${k}"><span class="clipx"></span><div class="top"><span class="por">${portrait(r.p)}</span><div><div class="nm">${r.n}</div><span class="ink"><i style="background:${ink.c}"></i>${ink.n}</span><div class="ln">${r.line}</div></div></div>
       <div class="ctl"><span class="swap">${CH.seats<8?`<button type="button" class="brass" id="swap-${k}" aria-label="Seat a different rival in chair ${ROMN[k+1]}" ${on?"":'tabindex="-1"'}>Replace ↻</button>`:""}</span>
       <span class="dwrap"><span class="dl">Difficulty<b id="dl-${k}">${DIFF[CH.diff[k]]}</b></span><button type="button" class="dial" role="slider" id="dial-${k}" aria-label="${r.n} difficulty" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${CH.diff[k]}" aria-valuetext="${DIFF[CH.diff[k]]}" ${on?"":'tabindex="-1"'}>${dialSVG(CH.diff[k])}</button></span></div></div>`;}
   d.innerHTML=h;
-  for(let k=0;k<7;k++){const dl=$("#dial-"+k);const set=v=>{v=(v+4)%4;CH.diff[k]=v;dl.setAttribute("aria-valuenow",v);dl.setAttribute("aria-valuetext",DIFF[v]);dl.querySelector(".knob").style.transform=`rotate(${-135+v*90}deg)`;$("#dl-"+k).textContent=DIFF[v];sfx.dial();renderSummary();};
+  for(let k=0;k<7;k++){const dl=$("#dial-"+k);if(!dl)continue;const set=v=>{v=(v+4)%4;CH.diff[k]=v;dl.setAttribute("aria-valuenow",v);dl.setAttribute("aria-valuetext",DIFF[v]);dl.querySelector(".knob").style.transform=`rotate(${-135+v*90}deg)`;$("#dl-"+k).textContent=DIFF[v];sfx.dial();renderSummary();};
     dl.addEventListener("click",e=>{e.stopPropagation();set(CH.diff[k]+1);});
     dl.addEventListener("keydown",e=>{if(["ArrowRight","ArrowUp"].includes(e.key)){e.preventDefault();e.stopPropagation();set(Math.min(3,CH.diff[k]+1));}else if(["ArrowLeft","ArrowDown"].includes(e.key)){e.preventDefault();e.stopPropagation();set(Math.max(0,CH.diff[k]-1));}});
     const sw=$("#swap-"+k);if(sw)sw.addEventListener("click",e=>{e.stopPropagation();const used=new Set(CH.rivals.slice(0,CH.seats-1));const free=[0,1,2,3,4,5,6].filter(x=>!used.has(x));if(!free.length)return;
       const cur=CH.rivals[k],nx=free[0];const j=CH.rivals.indexOf(nx);CH.rivals[j]=cur;CH.rivals[k]=nx;sfx.slide();paintDossiers();renderSummary();$("#swap-"+k).focus();});}}
-function paintLevers(){RULES.forEach(r=>{const b=$("#lever-"+r.id);if(!b)return;const on=CH.rules[r.id];b.setAttribute("aria-checked",String(on));b.querySelector(".st").textContent=on?r.on:r.off;
-  const lock=CH.rules.clean&&(r.id==="harbour"||r.id==="bribery");if(lock)b.setAttribute("aria-disabled","true");else b.removeAttribute("aria-disabled");});}
-function renderSummary(){const ink=INKS[CH.ink],bg=BGS[CH.bg],sp=spent(),pl=pool();
+function paintLevers(){WINS.forEach(w=>{const b=$("#lever-"+w.id);if(!b)return;const on=CH.wins[w.id];b.setAttribute("aria-checked",String(on));b.querySelector(".st").textContent=on?w.on:w.off;});
+  RULES.forEach(r=>{const b=$("#lever-"+r.id);if(!b)return;const on=CH.rules[r.id];b.setAttribute("aria-checked",String(on));
+  const held=CH.rules.clean&&(r.id==="harbour"||r.id==="bribery");b.querySelector(".st").textContent=held?"Held by Clean City":on?r.on:r.off;if(held)b.setAttribute("aria-disabled","true");else b.removeAttribute("aria-disabled");});
+  noteLever(noteLever.last||WINS[0]);}
+function noteLever(x){const n=$("#leverNote");if(!n||!x)return;noteLever.last=x;const held=CH.rules.clean&&(x.id==="harbour"||x.id==="bribery");
+  n.innerHTML=`<b>${x.n}</b><span>${x.d}${held?" The Clean City preset holds it off.":""}</span>`;}
+function renderSummary(){const ink=INKS[CH.ink],bg=BGS[CH.bg],sp=spent(),pl=pool(),solo=isSolo();
   const perks=[...CH.perks].map(id=>PERKS.find(p=>p.id===id).n),vices=[...CH.vices].map(id=>VICES.find(v=>v.id===id).n);
-  const rivals=CH.rivals.slice(0,CH.seats-1).map((r,k)=>RIVALS[r].n.replace(/“|”/g,"")+` (${DIFF[CH.diff[k]]})`);
+  const seated=CH.rivals.slice(0,CH.seats-1).map((r,k)=>CH.friends[k]?`Friend (${ROMN[k+1]})`:RIVALS[r].n.replace(/“|”/g,"")+` (${DIFF[CH.diff[k]]})`);
+  const f=friendCount(),ai=aiCount();
+  const rules=CH.rules.clean?"Clean City preset":[CH.rules.harbour?"Harbourmaster":"",CH.rules.bribery?"Bribery":""].filter(Boolean).join(", ")||"Neither shark nor envelopes";
+  const who=solo?`<dt>Background</dt><dd>${bg.n}</dd><dt>Perks</dt><dd>${perks.length?perks.join(", "):"none"}</dd><dt>Vices</dt><dd>${vices.length?vices.join(", "):"none"}</dd><dt>Points</dt><dd>${sp} spent of ${pl}</dd>`
+    :`<dt>Table</dt><dd>Among friends · equal terms</dd>`;
   $("#summary").innerHTML=`<div class="eyebrow">Clerk's working copy</div><h3>Charter Application</h3>
-  <dl><dt>Applicant</dt><dd>${CH.name?esc(CH.name):'<span style="color:var(--ink-faint)">awaiting signature</span>'}</dd><dt>Ink</dt><dd><i style="background:${ink.c}"></i>${ink.n}</dd><dt>Background</dt><dd>${bg.n}</dd>
-  <dt>Perks</dt><dd>${perks.length?perks.join(", "):"none"}</dd><dt>Vices</dt><dd>${vices.length?vices.join(", "):"none"}</dd><dt>Points</dt><dd>${sp} spent of ${pl}</dd>
-  <dt>Rivals</dt><dd title="${esc(rivals.join(", "))}">${CH.seats-1} · ${esc(rivals.slice(0,2).join(", "))}${rivals.length>2?"…":""}</dd><dt>Game</dt><dd>${LENGTHS[CH.len].n} · ${VICTORY[CH.vic].n}</dd>
-  <dt>House rules</dt><dd>${CH.rules.clean?"Clean City":[CH.rules.harbour?"Harbourmaster":"",CH.rules.bribery?"Bribery":"",CH.rules.mortgage?"Strict mortgages":"Lenient mortgages"].filter(Boolean).join(", ")}</dd></dl>
+  <dl><dt>Applicant</dt><dd>${CH.name?esc(CH.name):'<span style="color:var(--ink-faint)">awaiting signature</span>'}</dd><dt>Ink</dt><dd><i style="background:${ink.c}"></i>${ink.n}</dd>${who}
+  <dt>Opening purse</dt><dd id="sumPurse">${fmtF(purse())} · ${solo?"no deeds, no debts":"a clean ledger"}</dd>
+  <dt>${solo?"Rivals":"Seats"}</dt><dd title="${esc(seated.join(", "))}">${solo?`${ai} · ${esc(seated.slice(0,2).join(", "))}${seated.length>2?"…":""}`:`${f} ${f===1?"friend":"friends"} · ${ai} AI ${ai===1?"rival":"rivals"}`}</dd>
+  <dt>Victory</dt><dd>${victoryLine()}</dd>
+  <dt>House rules</dt><dd>${rules}</dd><dt>Mortgages</dt><dd>${CH.rules.mortgage?"Strict: no rent":"Lenient: half rent"}</dd></dl>
   <span class="pencil">${CH.step===0?"Form I first":CH.step===1?"now the rivals":"last one!"}</span>`;}
 let stampSeq=[];
 function finishStampSeq(){if(!stampSeq.length)return false;stampSeq.forEach(s=>{clearTimeout(s.id);});const fns=stampSeq.map(s=>s.fn);stampSeq=[];fns.forEach(fn=>fn());return true;}
@@ -2291,7 +2391,7 @@ function stampForm(i){
   if(stampSeq.length){finishStampSeq();return;}
   if(i!==CH.step)return;const f=$("#form"+i);const warn=$("#warn"+i);
   if(i===0){if(!CH.name.trim()){warn.textContent="The Clerk requires a name.";const l=$(".namefield .line",f);l.classList.add("shake");later(()=>l.classList.remove("shake"),340);sfx.dial();$("#nameInput").focus();return;}
-    if(spent()>pool()){warn.textContent=`Over budget by ${spent()-pool()} points.`;sfx.dial();return;}}
+    if(isSolo()&&spent()>pool()){warn.textContent=`Over budget by ${spent()-pool()} points.`;sfx.dial();return;}}
   if(i===2&&!CH.seed){CH.seed=String(10000+Math.floor(Math.random()*89999));$("#seedInput").value=CH.seed;}
   warn.textContent="";
   const btn=$("#stampBtn"+i);btn.disabled=true;
@@ -2304,7 +2404,7 @@ function stampForm(i){
     f.animate&&!reduced&&f.animate([{transform:"translateY(3px)"},{transform:"none"}],{duration:120});},100);
   seq(()=>{rs.className="up";},220);
   seq(()=>{f.classList.add("filed");sfx.slide();},380);
-  seq(()=>{const slip=el("div",{class:"slip"},`<div class="t">Form ${ROMN[i]} · ${["The Magnate","The Rivals","The Charter"][i]}</div><div class="s">${i===0?esc(CH.name):i===1?(CH.seats-1)+" rivals":LENGTHS[CH.len].n+" · "+VICTORY[CH.vic].n}</div><span class="mk">GRANTED</span>`);
+  seq(()=>{const slip=el("div",{class:"slip"},`<div class="t">Form ${ROMN[i]} · ${["The Magnate","The Rivals","The Charter"][i]}</div><div class="s">${i===0?esc(CH.name):i===1?(isSolo()?aiCount()+" AI rivals":friendCount()+(friendCount()===1?" friend":" friends")+" · "+aiCount()+" AI"):victoryLine()}</div><span class="mk">GRANTED</span>`);
     slip.style.top=(i*-10)+"px";slip.style.transform=`rotate(${[-1.5,1.2,-.6][i]}deg)`;$("#trayStack").appendChild(slip);},560);
   seq(()=>{f.remove();if(i<2){CH.step=i+1;updateTabs();mountForm(i+1,"pre");renderSummary();}else toGazette(false);},600);
 }
@@ -2313,13 +2413,14 @@ function goBackTo(n){const f=$("#form"+CH.step);if(f){f.classList.add("back");la
 
 /* ---------- 8. the Gazette (loading) ---------- */
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
-function gazetteHTML(cont){const d=new Date(),R=rng(+CH.seed||41937),ink=INKS[CH.ink],bg=BGS[CH.bg];
+function gazetteHTML(cont){const d=new Date(),R=rng(+CH.seed||41937),ink=INKS[CH.ink],bg=BGS[CH.bg],solo=isSolo(),nf=friendCount(),cash=purse();
   const name=cont?save.name:(CH.name.trim()||"A. Magnate");
   const outlooks=[["EXCHEQUER HOLDS BASE RATE AT 4%; BROKERS SEE A YEAR OF EXPANSION","The Exchequer left its rate unchanged at four per cent. Brokers on the Bourse expect a year of steady expansion, with building money cheap and land values rising."],
     ["EXPANSION SET TO CONTINUE AS BASE RATE STAYS AT 4%","Harbour tonnage is up for a third quarter and the Exchequer sees no reason to tighten. Brokers call the cycle an expansion and advise their clients to build."],
     ["CHEAP MONEY, BUSY QUAYS: 4% RATE HOLDS INTO THE NEW YEAR","With the base rate held at four per cent, the Merchant Bank reports brisk lending. The Foundry is hiring, and rents in the Docks are firm."]];
   const ol=outlooks[Math.floor(R()*outlooks.length)];
-  const rivals=cont?[]:CH.rivals.slice(0,CH.seats-1).map(r=>RIVALS[r]);
+  const rivals=cont?[]:CH.rivals.slice(0,CH.seats-1).map((r,k)=>CH.friends[k]?{n:"A friend",line:`Chair ${ROMN[k+1]}, in person.`}:RIVALS[r]);
+  const wins=winsOn().map(w=>w.id==="mayor"?"Mayor":"Monopolist");
   const rules=cont?[]:[CH.rules.clean?"The Clean City ordinance is in force: no loan shark, no envelopes.":(CH.rules.harbour?"The Harbourmaster is lending on the quays again.":"The Harbourmaster's office is shuttered by order."),
     !CH.rules.clean&&CH.rules.bribery?"Councillors deny that envelopes change hands.":"The Council pledges clean hands this term.",
     CH.rules.mortgage?"The Merchant Bank will enforce strict mortgage terms.":"The Merchant Bank offers lenient mortgages."];
@@ -2328,19 +2429,20 @@ function gazetteHTML(cont){const d=new Date(),R=rng(+CH.seed||41937),ink=INKS[CH
    <div style="text-align:center;font-family:var(--f-type);font-size:14px;letter-spacing:.3em">· ESTABLISHED MDCCCXCVI ·</div><div class="ear">PRICE<br>ONE QUARTER-FLORIN</div></div>
    <h1 class="gz-mast">The Porthaven Gazette</h1>
    <div class="gz-date"><span>VOL. XXXI · No. ${cont?save.q+1:1}</span><span>PORTHAVEN, ${MONTHS[d.getMonth()].toUpperCase()} · ${cont?`QUARTER ${save.q}, YEAR ${save.year}`:"QUARTER I, YEAR 1"}</span><span>${cont?"LATE CITY EDITION":"SPECIAL EDITION"}</span></div>
-   <h2 class="gz-hl">${cont?"THE MAGNATE RETURNS TO HIS DESK":"NEW MAGNATE ARRIVES IN PORTHAVEN"}</h2>
+   <h2 class="gz-hl">${cont?"THE MAGNATE RETURNS TO HIS DESK":solo?"NEW MAGNATE ARRIVES IN PORTHAVEN":"MAGNATES ARRIVE IN PORTHAVEN"}</h2>
    <div class="gz-sub">${ol[0]}</div>
    <div class="gz-by">By ${esc(name)}'s own account, as told to the Gazette's Harbour Desk</div>
    <div class="gz-cols">
     <div class="gz-col"><h5>${cont?"Back from the evening steamer":`${esc(name)} Takes Rooms at the Customs House`}</h5>
-     <p class="dc">${cont?`The ledger is open again. ${esc(name)} was seen on the quays this morning, and the Bureau of Deeds reports a flurry of letters.`:`Late of ${bg.n.toLowerCase()} circles, ${esc(name)} stepped off the evening steamer yesterday holding a fresh charter from the Bureau of Deeds, signed in ${ink.n.toLowerCase()} ink.`}</p>
+     <p class="dc">${cont?`The ledger is open again. ${esc(name)} was seen on the quays this morning, and the Bureau of Deeds reports a flurry of letters.`:solo?`Late of ${bg.n.toLowerCase()} circles, ${esc(name)} stepped off the evening steamer yesterday holding a fresh charter from the Bureau of Deeds, signed in ${ink.n.toLowerCase()} ink, and ${fmtF(cash)} in the strongbox. Not a deed, not a share, not a debt.`
+       :`${esc(name)} and ${nf===1?"a friend":NUMW[nf]+" friends"} stepped off the evening steamer yesterday, each holding a fresh charter from the Bureau of Deeds and exactly ${fmtF(START_CASH)}. Not one of them owns a deed or owes a florin.`}</p>
      <p>${cont?"Rivals are said to be watching the Ring closely.":`The newcomer declined to say which streets are wanted first, but was observed studying the frontages of ${["Wharf Row","Chandler's Lane","Corn Exchange","Lock Street"][Math.floor(R()*4)]} for some time.`}</p>
      <p>${ol[1]}</p></div>
     <div class="gz-col">${harbourEngraving()}<div class="cap">The evening steamer passes the Breakwater Light. <i>Engraved for the Gazette.</i></div>
      <h5 style="margin-top:10px">Bourse Opening Prices</h5><table>${ticks.map(([t,n,p,up])=>`<tr><td>${t} · ${n}</td><td>${p} ${up?"▲":"▼"}</td></tr>`).join("")}</table></div>
-    <div class="gz-col">${rivals.length?`<h5>Also Holding Charters</h5><ul>${rivals.slice(0,5).map(r=>`<li><b>${r.n}</b>: ${r.line.split(".")[0]}.</li>`).join("")}${rivals.length>5?`<li>and ${rivals.length-5} more besides.</li>`:""}</ul>`:`<h5>In Brief</h5><ul><li>Tram fares unchanged.</li><li>The Foundry hires sixty hands.</li><li>Fog warnings for the Roads.</li></ul>`}
+    <div class="gz-col">${rivals.length?`<h5>Also Holding Charters</h5><ul>${rivals.slice(0,rivals.length>5?4:5).map(r=>`<li><b>${r.n}</b>: ${r.line.split(".")[0]}.</li>`).join("")}${rivals.length>5?`<li>and ${NUMW[rivals.length-4]} more besides.</li>`:""}</ul>`:`<h5>In Brief</h5><ul><li>Tram fares unchanged.</li><li>The Foundry hires sixty hands.</li><li>Fog warnings for the Roads.</li></ul>`}
      <h5>Council Notices</h5><p>${rules.length?rules.join(" "):"The Council sits at the close of the quarter."}</p>
-     <h5>The Terms</h5><p>${cont?"As before.":`A ${LENGTHS[CH.len].n.toLowerCase()} of ${LENGTHS[CH.len].q} quarters, to be decided by ${VICTORY[CH.vic].n.toLowerCase()}. Survey seed ${esc(CH.seed)}.`}</p></div>
+     <h5>The Terms</h5><p>${cont?"As before.":`To the last magnate standing${wins.length?`, or the first ${wins.join(" or ")}`:""}. No clock, no final bell. All open with ${fmtF(START_CASH)}${solo&&cash!==START_CASH?" before backgrounds":" and a clean ledger"}. Seed ${esc(CH.seed)}.`}</p></div>
    </div>`;}
 function toGazette(cont){UI.cont=cont;$("#logo").classList.add("gone");glide(camFor("gazette"),1600);show("gazette");$("#dim").className="on";
   const gz=$("#gazette");gz.innerHTML=gazetteHTML(cont);gz.className="paper";void gz.offsetWidth;gz.classList.add(reduced?"fade":"spin");sfx.whoosh();later(()=>sfx.press(),380);
@@ -2350,8 +2452,14 @@ function gazetteReady(){const gz=$("#gazette");if(gz.classList.contains("spin"))
   $("#gzLoad").textContent="The presses are ready.";const bb=$("#beginBtn");if(bb.disabled){bb.disabled=false;sfx.bell(.07);}bb.focus({preventScroll:true});}
 $("#beginBtn").addEventListener("click",e=>{e.stopPropagation();begin();});
 function begin(){const bb=$("#beginBtn");if(bb.disabled){gazetteReady();return;}sfx.clunk();
-  if(!UI.cont)store.set("ll.save",{name:CH.name.trim()||"A. Magnate",ink:CH.ink,bg:BGS[CH.bg].id,seats:CH.seats,len:LENGTHS[CH.len].id,vic:VICTORY[CH.vic].id,rules:CH.rules,seed:CH.seed,q:1,year:1,savedAt:Date.now()});
+  if(!UI.cont)store.set("ll.save",{name:CH.name.trim()||"A. Magnate",ink:CH.ink,...charterTerms(),rules:CH.rules,seed:CH.seed,q:1,year:1,savedAt:Date.now()});
   $("#night").style.opacity="1";$("#gzLoad").textContent="To the Ring…";later(()=>{location.href="ingame.html";},420);}
+// The terms the Charter Office hands the game (also exposed as window.__title.charterTerms).
+function charterTerms(){const solo=isSolo();
+  return {mode:solo?"solo":"friends",startCash:purse(),seats:CH.seats,
+    chairs:CH.rivals.slice(0,CH.seats-1).map((r,k)=>CH.friends[k]?{chair:k+2,kind:"friend"}:{chair:k+2,kind:"ai",rival:RIVALS[r].n,difficulty:DIFF[CH.diff[k]]}),
+    bg:solo?BGS[CH.bg].id:null,perks:solo?[...CH.perks]:[],vices:solo?[...CH.vices]:[],
+    victory:{lastStanding:true,mayor:!!CH.wins.mayor,monopolist:!!CH.wins.monopolist}};}
 function startContinue(){boardOut();later(()=>toGazette(true),160);}
 function gazetteBack(){if(UI.cont){$("#gzBar").classList.remove("on");$("#gazette").className="paper";$("#dim").className="";$("#logo").classList.remove("gone");toMenu("continue");return;}
   $("#gzBar").classList.remove("on");$("#gazette").className="paper";show("charter");$("#dim").className="on";goBackTo(2);}
@@ -2401,7 +2509,7 @@ renderWorld(performance.now(),0);
 requestAnimationFrame(loop);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{dirty=true;});
 toTitle();
-window.__title={UI,CH,cam,toMenu,toCharter,toGazette,stampForm,glide,camFor,SPOT,prefs,toPanel,toFriends,toLeave};
+window.__title={UI,CH,cam,toMenu,toCharter,toGazette,stampForm,glide,camFor,SPOT,prefs,toPanel,toFriends,toLeave,isSolo,charterTerms};
 
 })();
 </script>

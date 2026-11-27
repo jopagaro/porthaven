@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porthaven Card Decks</title>
+<meta name="description" content="Lien &amp; Ledger: every Gazette, Ministry Memo and Market Tip card (GAME_DESIGN §17), with engraved vignettes and per-deck backs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&family=UnifrakturMaguntia&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --walnut:#2e2118;--walnut-2:#3a2a1e;--walnut-3:#1a120b;--walnut-4:#120c07;
+  --paper:#efe6cf;--ink:#2b2a26;--gilt:#d9b866;--brass:#b08d3c;--brass-hi:#e8cd83;--brass-lo:#7a5c22;--engrave:#2a1c0a;
+  --brass-face:linear-gradient(180deg,#f0d892 0%,#d2ad58 14%,#b38c38 40%,#a88330 52%,#c9a24e 70%,#9a7629 88%,#7d5e20 100%);
+  --brass-face-hi:linear-gradient(180deg,#fae7a8 0%,#dfbb63 14%,#c19a43 40%,#b58e39 52%,#d6b05a 70%,#a8822f 88%,#86652a 100%);
+  --brass-face-dn:linear-gradient(180deg,#a8853a 0%,#b89443 30%,#c6a24c 60%,#9a7629 100%);
+  --gilt-text:linear-gradient(180deg,#fbe9b0 0%,#d9b866 45%,#9e7b32 55%,#e3c57a 100%);
+  --sh-btn:inset 0 1px 0 rgba(255,248,215,.85),inset 0 -2px 0 rgba(70,48,12,.55),inset 0 0 0 1px rgba(80,56,16,.6),0 3px 0 #2a1c08,0 6px 9px rgba(0,0,0,.45);
+  --sh-btn-hi:inset 0 1px 0 rgba(255,250,225,.95),inset 0 -2px 0 rgba(70,48,12,.55),inset 0 0 0 1px rgba(80,56,16,.6),0 5px 0 #2a1c08,0 10px 14px rgba(0,0,0,.5);
+  --sh-btn-dn:inset 0 1px 0 rgba(255,248,215,.6),inset 0 0 0 1px rgba(80,56,16,.6),0 1px 0 #2a1c08,0 2px 3px rgba(0,0,0,.45);
+  --ring:0 0 0 3px #12191c,0 0 0 6px var(--brass-hi);
+  --cw:290px;
+}
+:root[data-size="s"]{--cw:230px}
+:root[data-size="l"]{--cw:380px}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100vh;color:#e9dcbc;font-family:"Libre Caslon Text",Georgia,serif;background-color:var(--walnut);
+  background:
+    radial-gradient(120% 70% at 50% -10%,rgba(255,214,140,.16),transparent 60%),
+    radial-gradient(140% 100% at 50% 120%,rgba(0,0,0,.55),transparent 60%),
+    repeating-linear-gradient(92deg,rgba(0,0,0,.08) 0 2px,transparent 2px 9px,rgba(255,220,170,.025) 9px 10px,transparent 10px 23px),
+    repeating-linear-gradient(88deg,rgba(0,0,0,.06) 0 1px,transparent 1px 41px),
+    linear-gradient(180deg,#3a2a1e,#2a1d14 60%,#1d140d);
+  background-attachment:fixed;
+}
+.wrap{max-width:1500px;margin:0 auto;padding:40px 48px 96px}
+header.top{text-align:center;margin-bottom:22px}
+.eyebrow{font:16px/1 "IM Fell English SC",Georgia,serif;letter-spacing:.3em;color:#c8b48a}
+h1{margin:12px 0 8px;font:400 clamp(36px,5.4vw,64px)/1 "IM Fell English SC",Georgia,serif;background:var(--gilt-text);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(0,0,0,.6))}
+.lede{max-width:760px;margin:0 auto;font:italic 18px/1.45 "IM Fell English",Georgia,serif;color:#d7c7a2}
+.lede b{font-style:normal;font-weight:400;font-family:"IM Fell English SC",Georgia,serif;letter-spacing:.04em;color:#ecdcb4}
+
+/* brass controls: the only pressable material */
+.bar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:12px 18px;justify-content:center;align-items:center;padding:14px 16px;margin:0 -16px 28px;background:linear-gradient(180deg,rgba(26,18,11,.94),rgba(26,18,11,.82));border-bottom:1px solid rgba(232,205,131,.18);backdrop-filter:blur(6px)}
+.grp{display:flex;gap:8px;align-items:center}
+.grp>.lab{font:14px/1 "IM Fell English SC",Georgia,serif;letter-spacing:.12em;color:#b9a67e;margin-right:2px}
+.brass{appearance:none;border:0;border-radius:4px;padding:10px 16px 9px;min-height:40px;font:16px/1 "IM Fell English SC",Georgia,serif;letter-spacing:.06em;color:var(--engrave);background:var(--brass-face);box-shadow:var(--sh-btn);text-shadow:0 1px 0 rgba(255,240,200,.55);cursor:pointer;transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .14s,background .14s;white-space:nowrap}
+.brass:hover{background:var(--brass-face-hi);box-shadow:var(--sh-btn-hi);transform:translateY(-1px)}
+.brass:active,.brass[aria-pressed="true"]{background:var(--brass-face-dn);box-shadow:var(--sh-btn-dn);transform:translateY(2px)}
+.brass:focus-visible{outline:none;box-shadow:var(--sh-btn),var(--ring)}
+.brass.sm{padding:8px 11px 7px;min-height:34px;font-size:14px}
+.brass .k{font-family:"Special Elite",monospace;font-size:.86em;letter-spacing:0}
+
+section.deck{margin:0 0 64px}
+.deck-head{display:grid;grid-template-columns:auto 1fr auto;gap:28px;align-items:center;margin-bottom:28px;padding-bottom:18px;border-bottom:1px solid rgba(232,205,131,.2)}
+.pile{position:relative;width:110px;aspect-ratio:5/7}
+.pile>.pc-card{position:absolute;inset:0}
+.pile>.pc-card:nth-child(1){transform:translate(-6px,6px) rotate(-4deg)}
+.pile>.pc-card:nth-child(2){transform:translate(-2px,2px) rotate(2deg)}
+.pile>.pc-card:nth-child(3){transform:rotate(-1deg)}
+.deck-head h2{margin:0 0 6px;font:400 40px/1 "IM Fell English SC",Georgia,serif;color:#f0e2bd}
+.deck-head p{margin:0;max-width:700px;font:17px/1.45 "Libre Caslon Text",Georgia,serif;color:#cdbd99}
+.deck-head p i{font-family:"IM Fell English",Georgia,serif}
+.deck-head .acts{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,var(--cw));gap:34px 30px;justify-content:center}
+.slot{display:flex;flex-direction:column;align-items:center;gap:10px}
+.slot .pc-flip{width:var(--cw);outline:none;border-radius:6px}
+.slot .pc-flip:focus-visible{box-shadow:var(--ring)}
+.slot .meta{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.slot code{font:13px/1.2 "Special Elite",monospace;color:#a99872;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.is-drawn .pc-flip{animation:drawn 1.6s ease-out}
+@keyframes drawn{0%,30%{filter:drop-shadow(0 0 0 rgba(232,205,131,0))}50%{filter:drop-shadow(0 0 18px rgba(232,205,131,.65))}100%{filter:drop-shadow(0 0 0 rgba(232,205,131,0))}}
+
+/* inspection lightbox */
+.lb{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;padding:24px;background:radial-gradient(80% 80% at 50% 40%,rgba(30,20,12,.82),rgba(8,5,3,.94))}
+.lb.is-open{display:flex}
+.lb .stage{width:min(560px,92vw,calc((100vh - 120px) * 5 / 7))}
+.lb .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+footer.note{max-width:900px;margin:0 auto;font:15px/1.5 "Libre Caslon Text",Georgia,serif;color:#a99872;text-align:center}
+footer.note code{font-family:"Special Elite",monospace;color:#cdbd99}
+
+@media (max-width:760px){
+  .wrap{padding:24px 16px 72px}
+  .bar{margin:0 -16px 22px;gap:10px}
+  .deck-head{grid-template-columns:1fr;gap:16px;text-align:left}
+  .pile{width:84px}
+  .deck-head .acts{flex-direction:row;flex-wrap:wrap}
+  :root{--cw:min(300px,calc(100vw - 32px))}
+  :root[data-size="s"]{--cw:min(230px,calc(100vw - 32px))}
+  :root[data-size="l"]{--cw:calc(100vw - 32px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .brass{transition:none}.slot.is-drawn .pc-flip{animation:none;box-shadow:var(--ring)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Lien &amp; Ledger · Card Art · GAME_DESIGN §17</div>
+    <h1>The Decks of Porthaven</h1>
+    <p class="lede">Forty cards in three decks, each with an engraved vignette drawn in code. The <b>Gazette</b> is public news cut from the morning paper. The <b>Ministry Memo</b> is a typed order with the crest and a stamp. The <b>Market Tip</b> is a pencilled whisper on a Bourse call-slip, and it is true seven times in ten. Click a card to turn it over.</p>
+  </header>
+
+  <nav class="bar" aria-label="Gallery controls">
+    <div class="grp"><button class="brass" id="btn-up" type="button">Turn all face up</button><button class="brass" id="btn-down" type="button">Turn all face down</button></div>
+    <div class="grp" role="group" aria-label="Card size"><span class="lab">Size</span><button class="brass sm" type="button" data-size="s" aria-pressed="false">S</button><button class="brass sm" type="button" data-size="m" aria-pressed="true">M</button><button class="brass sm" type="button" data-size="l" aria-pressed="false">L</button></div>
+    <div class="grp"><span class="lab">Tip ticker</span><button class="brass sm" id="btn-ticker" type="button" aria-label="Cycle the ticker on tips 9, 11 and 12"><span class="k" id="lbl-ticker">blank</span></button></div>
+    <div class="grp"><span class="lab">Direction</span><button class="brass sm" id="btn-dir" type="button" aria-label="Toggle the direction on tip 10 and memo 14"><span class="k" id="lbl-dir">up</span></button></div>
+    <div class="grp"><button class="brass sm" id="btn-sound" type="button" aria-pressed="false">Sound: on</button></div>
+  </nav>
+
+  <main id="decks"></main>
+
+  <footer class="note">Built by <code>docs/art/cards.js</code>: <code>PorthavenCards.render(container, id)</code>, <code>renderBack(container, deck)</code>, <code>renderFlip(container, id)</code> and <code>flip(el)</code>. Everything is drawn with SVG and CSS; no images.</footer>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Inspect card">
+  <div class="stage" id="lb-stage"></div>
+  <div class="row"><button class="brass" id="lb-prev" type="button">‹ Previous</button><button class="brass" id="lb-close" type="button">Close</button><button class="brass" id="lb-next" type="button">Next ›</button></div>
+</div>
+
+<script src="cards.js"></script>
+<script>
+(function () {
+"use strict";
+const PC = window.PorthavenCards;
+const DECKS = [
+  { key: "gazette", name: "The Gazette", sq: "squares 2, 17 and 33",
+    blurb: "Public news. The card is read to the whole table and its effect hits the city at once. Drawn on <i>squares 2, 17 and 33</i>." },
+  { key: "memo", name: "Ministry Memo", sq: "squares 7, 22 and 36",
+    blurb: "Policy from the Ministry, addressed to whoever drew it: rates, audits, subsidies, summonses. Drawn on <i>squares 7, 22 and 36</i>." },
+  { key: "tip", name: "Market Tip", sq: "the Bourse square",
+    blurb: "Private. Landing on the Bourse gives free trading and one of these. Seven in ten are true; the rest are plants. Drawn on <i>the Bourse square (20)</i>." }
+];
+const TICKS = ["", "PTC", "PWW", "GLC", "FSI", "HSL", "MBP", "PGZ", "CHR"];
+const state = { ticker: "", dir: "up", sound: true };
+const host = document.getElementById("decks");
+const order = [];
+
+/* ---------- sound: a synthesized card turn, after the first input ---------- */
+let ac = null;
+function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } return ac; }
+["pointerdown", "keydown"].forEach(t => window.addEventListener(t, () => { const a = audio(); if (a && a.state === "suspended") a.resume(); }, { once: true, capture: true }));
+function flick(up) {
+  if (!state.sound || !ac) return;
+  const t = ac.currentTime, len = .2, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * len), ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) { const k = i / d.length; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.4) * (k < .04 ? k / .04 : 1); }
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(up ? 2600 : 1900, t); bp.frequency.exponentialRampToValueAtTime(up ? 1100 : 900, t + len); bp.Q.value = .9;
+  const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.32, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  src.connect(bp).connect(g).connect(ac.destination); src.start(t); src.stop(t + len);
+  const o = ac.createOscillator(), og = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(140, t + .16); o.frequency.exponentialRampToValueAtTime(70, t + .26);
+  og.gain.setValueAtTime(.0001, t + .16); og.gain.exponentialRampToValueAtTime(.12, t + .175); og.gain.exponentialRampToValueAtTime(.0001, t + .3);
+  o.connect(og).connect(ac.destination); o.start(t + .16); o.stop(t + .32);
+}
+
+/* ---------- build the gallery ---------- */
+function optsFor(id) { return { ticker: state.ticker || undefined, direction: state.dir }; }
+DECKS.forEach(dk => {
+  const sec = document.createElement("section"); sec.className = "deck"; sec.id = "deck-" + dk.key; sec.setAttribute("aria-labelledby", "h-" + dk.key);
+  sec.innerHTML = `<div class="deck-head"><div class="pile" aria-hidden="true"></div><div><h2 id="h-${dk.key}">${dk.name}</h2><p>${dk.blurb} ${PC.decks[dk.key].length} cards.</p></div><div class="acts"><button class="brass" type="button" id="draw-${dk.key}">Draw a card</button><button class="brass sm" type="button" id="turn-${dk.key}">Turn this deck</button></div></div><div class="grid" id="grid-${dk.key}"></div>`;
+  host.appendChild(sec);
+  const pile = sec.querySelector(".pile"); for (let i = 0; i < 3; i++) PC.renderBack(pile, dk.key);
+  const grid = sec.querySelector(".grid");
+  PC.decks[dk.key].forEach(id => {
+    const c = PC.get(id);
+    const slot = document.createElement("div"); slot.className = "slot"; slot.id = "slot-" + id;
+    grid.appendChild(slot);
+    const fl = PC.renderFlip(slot, id, optsFor(id));
+    fl.id = "card-" + id; fl.tabIndex = 0; fl.setAttribute("role", "button");
+    fl.setAttribute("aria-label", `${c.deck === "gazette" ? "Gazette" : c.deck === "memo" ? "Ministry Memo" : "Market Tip"} ${c.n}: turn over`);
+    fl.setAttribute("aria-pressed", "false");
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.innerHTML = `<code title="${id}">${id}</code><button class="brass sm" type="button" id="inspect-${id}">Inspect</button>`;
+    slot.appendChild(meta);
+    order.push(id);
+  });
+});
+
+function turn(fl, up, quiet) {
+  const was = fl.classList.contains("is-up"), now = PC.flip(fl, up);
+  fl.setAttribute("aria-pressed", now ? "true" : "false");
+  if (!quiet && now !== was) flick(now);
+  return now;
+}
+host.addEventListener("click", e => {
+  const ins = e.target.closest("button[id^='inspect-']");
+  if (ins) { openLB(ins.id.slice(8)); return; }
+  const fl = e.target.closest(".pc-flip"); if (fl) turn(fl);
+});
+host.addEventListener("keydown", e => {
+  const fl = e.target.closest && e.target.closest(".pc-flip");
+  if (fl && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); turn(fl); }
+});
+function all(sel) { return [...document.querySelectorAll(sel)]; }
+function stagger(list, up) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  list.forEach((fl, i) => setTimeout(() => turn(fl, up, i % 4 !== 0), reduce ? 0 : i * 45));
+}
+document.getElementById("btn-up").addEventListener("click", () => stagger(all(".pc-flip:not(.is-up)"), true));
+document.getElementById("btn-down").addEventListener("click", () => stagger(all(".pc-flip.is-up"), false));
+DECKS.forEach(dk => {
+  document.getElementById("turn-" + dk.key).addEventListener("click", () => {
+    const list = all(`#grid-${dk.key} .pc-flip`), anyDown = list.some(f => !f.classList.contains("is-up"));
+    stagger(list.filter(f => f.classList.contains("is-up") !== anyDown), anyDown);
+  });
+  document.getElementById("draw-" + dk.key).addEventListener("click", () => {
+    const down = all(`#grid-${dk.key} .pc-flip:not(.is-up)`);
+    if (!down.length) { stagger(all(`#grid-${dk.key} .pc-flip`), false); return; }
+    const fl = down[Math.floor(Math.random() * down.length)], slot = fl.parentElement;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    slot.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    slot.classList.remove("is-drawn"); void slot.offsetWidth; slot.classList.add("is-drawn");
+    setTimeout(() => { turn(fl, true); fl.focus({ preventScroll: true }); }, reduce ? 0 : 380);
+  });
+});
+
+/* size */
+all(".bar [data-size]").forEach(b => b.addEventListener("click", () => {
+  document.documentElement.dataset.size = b.dataset.size;
+  all(".bar [data-size]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  try { localStorage.setItem("pc-size", b.dataset.size); } catch (e) {}
+  requestAnimationFrame(() => PC.fit(document));
+}));
+try { const s = localStorage.getItem("pc-size"); if (s) { const b = document.querySelector(`.bar [data-size="${s}"]`); if (b) b.click(); } } catch (e) {}
+
+/* options that re-render the affected fronts */
+const OPT_IDS = ["tp-takeover-bid", "tp-someone-short", "tp-harbourmaster-buying", "tp-exchequer-surprise", "mm-cycle-advisory"];
+function rerender() {
+  OPT_IDS.forEach(id => {
+    const face = document.querySelector(`#card-${id} .pc-face--front`); if (!face) return;
+    face.innerHTML = ""; PC.render(face, id, optsFor(id));
+  });
+  if (lbId && OPT_IDS.includes(lbId)) openLB(lbId);
+}
+document.getElementById("btn-ticker").addEventListener("click", () => {
+  state.ticker = TICKS[(TICKS.indexOf(state.ticker) + 1) % TICKS.length];
+  document.getElementById("lbl-ticker").textContent = state.ticker || "blank"; rerender();
+});
+document.getElementById("btn-dir").addEventListener("click", () => {
+  state.dir = state.dir === "up" ? "down" : "up";
+  document.getElementById("lbl-dir").textContent = state.dir; rerender();
+});
+document.getElementById("btn-sound").addEventListener("click", e => {
+  state.sound = !state.sound; e.currentTarget.textContent = "Sound: " + (state.sound ? "on" : "off");
+  e.currentTarget.setAttribute("aria-pressed", state.sound ? "false" : "true");
+});
+
+/* lightbox */
+const lb = document.getElementById("lb"), stage = document.getElementById("lb-stage");
+let lbId = null, lbReturn = null;
+function openLB(id) {
+  if (!lb.classList.contains("is-open")) lbReturn = document.activeElement;
+  lbId = id; stage.innerHTML = ""; PC.render(stage, id, optsFor(id));
+  lb.classList.add("is-open"); lb.setAttribute("aria-label", "Inspect " + PC.get(id).title);
+  document.getElementById("lb-close").focus({ preventScroll: true });
+}
+function closeLB() { lb.classList.remove("is-open"); stage.innerHTML = ""; lbId = null; if (lbReturn) lbReturn.focus({ preventScroll: true }); }
+function step(d) { const i = order.indexOf(lbId); openLB(order[(i + d + order.length) % order.length]); flick(true); }
+document.getElementById("lb-close").addEventListener("click", closeLB);
+document.getElementById("lb-prev").addEventListener("click", () => step(-1));
+document.getElementById("lb-next").addEventListener("click", () => step(1));
+lb.addEventListener("click", e => { if (e.target === lb) closeLB(); });
+document.addEventListener("keydown", e => {
+  if (!lb.classList.contains("is-open")) return;
+  if (e.key === "Escape") { e.preventDefault(); closeLB(); }
+  else if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1);
+  else if (e.key === "Tab") { const f = [...lb.querySelectorAll("button")]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+});
+window.addEventListener("resize", () => { clearTimeout(window._pcR); window._pcR = setTimeout(() => PC.fit(document), 150); });
+
+/* a deep link like #tp-ptc-ridership opens that card face up */
+const h = location.hash.slice(1);
+if (h && PC.get(h)) { const fl = document.getElementById("card-" + h); if (fl) { turn(fl, true, true); setTimeout(() => fl.scrollIntoView({ block: "center" }), 60); } }
+else if (h === "up") all(".pc-flip").forEach(f => turn(f, true, true));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porthaven Sound Room</title>
+<meta name="description" content="Lien &amp; Ledger soundboard: audition every synthesized sound effect, ambience bed and music theme, by economic cycle phase.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap">
+<style>
+/* Concept: the studio's sound room. Walnut desk, paper cue sheets to read, brass to press (GAME_UX materials rule). */
+:root{
+  color-scheme: dark;
+  --walnut:#2e2118; --walnut-2:#3a2a1e; --walnut-3:#1a120b;
+  --paper:#efe6cf; --paper-2:#e4d7b6; --paper-edge:#cdbb92; --manila:#dcc590;
+  --ink:#2b2a26; --ink-soft:#5a5446; --ink-faint:#8a8270;
+  --green:#2f4f3a; --sepia:#6b4a2b; --red:#a3271f; --blue:#2a3f6b;
+  --brass:#b08d3c; --brass-hi:#e8cd83; --brass-lo:#7a5c22; --brass-dk:#3d2b0e; --engrave:#2a1c0a; --gilt:#d9b866;
+  --f-display:"IM Fell English SC","Iowan Old Style",Georgia,serif;
+  --f-fell:"IM Fell English","Iowan Old Style",Georgia,serif;
+  --f-body:"Libre Caslon Text","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --f-type:"Special Elite","American Typewriter","Courier New",monospace;
+  --brass-face:linear-gradient(180deg,#f0d892 0%,#d2ad58 14%,#b38c38 40%,#a88330 52%,#c9a24e 70%,#9a7629 88%,#7d5e20 100%);
+  --brass-face-hi:linear-gradient(180deg,#fae7a8 0%,#dfbb63 14%,#c19a43 40%,#b58e39 52%,#d6b05a 70%,#a8822f 88%,#86652a 100%);
+  --brass-face-dn:linear-gradient(180deg,#7d5e20 0%,#9a7629 14%,#a88330 50%,#b38c38 80%,#c9a24e 100%);
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html{background:var(--walnut-3)}
+body{margin:0; min-height:100vh; font-family:var(--f-body); color:var(--ink); -webkit-font-smoothing:antialiased;
+  background:
+    repeating-linear-gradient(91deg, rgba(0,0,0,.13) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(88.5deg, rgba(255,220,170,.035) 0 1px, transparent 1px 23px),
+    repeating-linear-gradient(90.6deg, rgba(0,0,0,.08) 0 14px, transparent 14px 61px),
+    radial-gradient(120% 90% at 50% 0%, #3e2c1f, #1d140d 80%) fixed;
+  background-color:var(--walnut-3)}
+button{font:inherit; color:inherit}
+.wrap{max-width:1240px; margin:0 auto; padding:28px 24px 64px}
+@media (max-width:640px){ .wrap{padding:16px 16px 48px} }
+
+/* ---------- header cartouche ---------- */
+.plate{position:relative; margin:0 auto 18px; max-width:760px; padding:22px 28px 18px; text-align:center; color:var(--engrave);
+  background:var(--brass-face); border-radius:6px;
+  box-shadow:inset 0 1px 0 rgba(255,245,200,.7), inset 0 -2px 0 rgba(60,40,10,.5), 0 2px 0 #2a1c0a, 0 10px 26px rgba(0,0,0,.5)}
+.plate::before{content:""; position:absolute; inset:7px; border:1px solid rgba(42,28,10,.55); border-radius:3px; box-shadow:inset 0 0 0 3px rgba(255,235,170,.22), inset 0 0 0 4px rgba(42,28,10,.35); pointer-events:none}
+.plate svg.rosette{position:absolute; top:50%; width:54px; height:54px; margin-top:-27px; opacity:.55}
+.plate svg.rosette.l{left:20px} .plate svg.rosette.r{right:20px}
+.plate h1{margin:0; font:400 clamp(30px,5vw,50px)/1 var(--f-display); letter-spacing:.04em; text-shadow:0 1px 0 rgba(255,240,190,.55)}
+.plate p{margin:8px 0 0; font:15px/1.3 var(--f-type); letter-spacing:.02em}
+@media (max-width:560px){ .plate svg.rosette{display:none} .plate{padding:18px 16px 14px} }
+
+/* ---------- status strip ---------- */
+.status{display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 18px; margin:0 auto 22px; color:#e9dcbc; font:15px/1.3 var(--f-type)}
+.status .lamp{display:inline-block; width:11px; height:11px; border-radius:50%; background:#5b1d17; box-shadow:inset 0 1px 2px rgba(0,0,0,.7); vertical-align:-1px; margin-right:8px}
+.status.on .lamp{background:radial-gradient(circle at 40% 35%, #ffe9a6, #e3a933 55%, #8a5a12); box-shadow:0 0 10px rgba(255,200,90,.6)}
+#prompt{opacity:1; animation:breathe 2.6s ease-in-out infinite}
+.status.on #prompt{animation:none}
+@keyframes breathe{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* ---------- paper sheets ---------- */
+.grid{display:grid; gap:22px; grid-template-columns:repeat(12,1fr)}
+.sheet{grid-column:span 12; position:relative; background:var(--paper); border-radius:2px; padding:20px 22px 22px;
+  background-image:
+    radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.35), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(120,90,40,.035) 0 1px, transparent 1px 3px);
+  box-shadow:0 1px 0 var(--paper-edge), 0 2px 0 #c2ae82, 0 12px 24px rgba(0,0,0,.45)}
+.s-6{grid-column:span 6} .s-7{grid-column:span 7} .s-5{grid-column:span 5}
+@media (max-width:980px){ .s-6,.s-7,.s-5{grid-column:span 12} }
+.sheet h2{margin:0 0 4px; font:400 26px/1.1 var(--f-display); letter-spacing:.03em; color:var(--ink)}
+.sheet .sub{margin:0 0 16px; font:14px/1.4 var(--f-type); color:var(--ink-soft)}
+.sheet h3{margin:18px 0 8px; font:400 18px/1.2 var(--f-display); letter-spacing:.04em; color:var(--sepia); border-bottom:1px solid rgba(107,74,43,.3); padding-bottom:4px}
+.tab{position:absolute; top:-11px; left:22px; padding:2px 10px; background:var(--manila); font:12px/1.4 var(--f-type); letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); box-shadow:0 1px 0 rgba(0,0,0,.2)}
+
+/* ---------- brass ---------- */
+.brass{appearance:none; border:0; cursor:pointer; position:relative; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:36px; padding:7px 14px; border-radius:5px; background:var(--brass-face); color:var(--engrave);
+  font:400 15px/1.1 var(--f-display); letter-spacing:.05em; text-shadow:0 1px 0 rgba(255,240,190,.55);
+  box-shadow:inset 0 1px 0 rgba(255,245,200,.75), inset 0 -1px 0 rgba(60,40,10,.55), 0 2px 0 var(--brass-dk), 0 3px 5px rgba(0,0,0,.35);
+  transition:transform .06s var(--ease-out), box-shadow .06s var(--ease-out), filter .15s}
+.brass:hover{background:var(--brass-face-hi)}
+.brass:active,.brass.down{transform:translateY(2px); background:var(--brass-face-dn); box-shadow:inset 0 1px 3px rgba(40,25,5,.6), 0 0 0 var(--brass-dk), 0 1px 2px rgba(0,0,0,.3)}
+.brass:focus-visible{outline:2px solid #2a3f6b; outline-offset:3px}
+.brass[aria-pressed="true"]{background:linear-gradient(180deg,#fff1bf 0%,#f0cd6e 30%,#d9ad45 60%,#b78a2c 100%); box-shadow:inset 0 0 0 1px rgba(90,55,5,.6), inset 0 1px 0 rgba(255,250,220,.9), 0 2px 0 var(--brass-dk), 0 0 14px rgba(255,205,100,.45)}
+.brass[aria-pressed="true"]::after{content:""; width:7px; height:7px; border-radius:50%; background:#a3271f; box-shadow:0 0 6px rgba(200,60,40,.8); margin-left:2px}
+.brass.small{min-height:30px; padding:5px 10px; font-size:14px}
+.stud{appearance:none; border:0; cursor:pointer; width:30px; height:30px; border-radius:50%; background:radial-gradient(circle at 38% 32%, #fbe8a6, #d4ae58 40%, #9c772a 75%, #6d5019);
+  color:var(--engrave); font:400 12px/1 var(--f-display); box-shadow:inset 0 -1px 0 rgba(60,40,10,.5), 0 2px 0 var(--brass-dk), 0 2px 4px rgba(0,0,0,.3); transition:transform .06s}
+.stud:active,.stud.down{transform:translateY(2px); box-shadow:inset 0 1px 3px rgba(40,25,5,.6)}
+.stud:focus-visible{outline:2px solid #2a3f6b; outline-offset:2px}
+.row{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+
+/* ---------- faders ---------- */
+.fader{display:grid; grid-template-columns:92px 1fr 46px; align-items:center; gap:10px; margin:10px 0}
+.fader label{font:14px/1.2 var(--f-type); color:var(--ink-soft)}
+.fader output{font:14px/1 var(--f-type); text-align:right; color:var(--ink)}
+input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:26px; background:transparent; margin:0; cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px; border-radius:3px; background:linear-gradient(180deg,#3b2a14,#6b5330); box-shadow:inset 0 1px 2px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.5)}
+input[type=range]::-moz-range-track{height:6px; border-radius:3px; background:linear-gradient(180deg,#3b2a14,#6b5330); box-shadow:inset 0 1px 2px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.5)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; margin-top:-8px; border-radius:4px; border:0; background:var(--brass-face); box-shadow:inset 0 1px 0 rgba(255,245,200,.8), inset 0 -1px 0 rgba(60,40,10,.6), 0 2px 3px rgba(0,0,0,.45)}
+input[type=range]::-moz-range-thumb{width:22px; height:22px; border-radius:4px; border:0; background:var(--brass-face); box-shadow:inset 0 1px 0 rgba(255,245,200,.8), inset 0 -1px 0 rgba(60,40,10,.6), 0 2px 3px rgba(0,0,0,.45)}
+input[type=range]:focus-visible{outline:2px solid #2a3f6b; outline-offset:2px; border-radius:4px}
+
+/* ---------- meter ---------- */
+.meter{margin:14px 0 4px; padding:10px 12px; background:#1c1610; border-radius:4px; box-shadow:inset 0 2px 5px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.4); color:#e8d6a6; font:13px/1.3 var(--f-type)}
+.meter .bar{position:relative; height:12px; margin:6px 0; border-radius:2px; overflow:hidden; background:repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 3px, transparent 3px 5px), #0e0b07}
+.meter .fill{position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg,#5d7a3e 0%,#9fae4a 62%,#e0b23b 80%,#d0562e 95%)}
+.meter .hold{position:absolute; top:0; bottom:0; width:2px; left:0; background:#ffe5a0}
+.meter .scale{display:flex; justify-content:space-between; color:#9c8b66; font-size:11px}
+.meter .read{display:flex; flex-wrap:wrap; gap:4px 16px}
+.meter .read b{font-weight:400; color:#fff0c8}
+
+/* ---------- music ---------- */
+.nowplay{display:grid; grid-template-columns:1fr auto; gap:6px 16px; align-items:start; padding:12px 14px; margin:12px 0 4px; background:var(--paper-2); border:1px solid rgba(107,74,43,.25)}
+.nowplay .t{font:400 22px/1.1 var(--f-fell); font-style:italic}
+.nowplay .d{font:13px/1.45 var(--f-type); color:var(--ink-soft)}
+.nowplay .chord{font:400 28px/1 var(--f-display); color:var(--blue); text-align:right; min-width:80px}
+.stems{display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-top:12px}
+.stem{text-align:center; font:12px/1.2 var(--f-type); color:var(--ink-soft)}
+.stem .col{position:relative; height:64px; margin:0 auto 4px; width:18px; background:#2a2118; border-radius:2px; box-shadow:inset 0 1px 3px rgba(0,0,0,.7); overflow:hidden}
+.stem .col i{position:absolute; left:2px; right:2px; bottom:2px; height:0; background:linear-gradient(0deg,#7d5e20,#e8cd83); border-radius:1px; transition:height .9s var(--ease-out)}
+.stem.lead{color:var(--red)}
+.cycle{display:block; width:100%; max-width:340px; height:auto; margin:8px auto 2px}
+.cycle text{font-family:"Special Elite",monospace; font-size:11px; fill:#5a5446}
+.cycle .cur text{fill:#a3271f}
+.check{display:inline-flex; align-items:center; gap:8px; font:14px/1.2 var(--f-type); color:var(--ink-soft); margin-top:10px}
+
+/* ---------- ambience ---------- */
+.beds{display:grid; gap:12px; grid-template-columns:1fr}
+.bed{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; align-items:center; padding:10px 12px; background:rgba(255,255,255,.28); border:1px solid rgba(107,74,43,.2)}
+.bed .nm{font:400 18px/1.1 var(--f-display); letter-spacing:.03em}
+.bed .ds{grid-column:2; font:13px/1.35 var(--f-type); color:var(--ink-soft)}
+.bed .fader{grid-column:1/-1; margin:4px 0 0; grid-template-columns:52px 1fr 40px}
+
+/* ---------- sfx ---------- */
+.groups{display:grid; gap:4px 28px; grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+@media (max-width:420px){ .groups{grid-template-columns:1fr} }
+.sfx{display:grid; grid-template-columns:minmax(124px,auto) 1fr; gap:6px 12px; align-items:center; padding:8px 0; border-bottom:1px dotted rgba(107,74,43,.3)}
+.sfx .ds{font:13px/1.35 var(--f-type); color:var(--ink-soft)}
+.sfx .vars{grid-column:2; display:flex; gap:6px; flex-wrap:wrap}
+.typeline{display:flex; gap:10px; align-items:center; margin-top:12px}
+.typeline input{flex:1; min-width:0; font:17px/1.4 var(--f-type); color:var(--ink); background:repeating-linear-gradient(180deg, transparent 0 25px, rgba(42,63,107,.25) 25px 26px), #f6f0de; border:1px solid var(--paper-edge); padding:6px 10px; border-radius:2px}
+.typeline input:focus-visible{outline:2px solid #2a3f6b; outline-offset:2px}
+
+/* ---------- catalogue ---------- */
+table.cat{width:100%; border-collapse:collapse; font:14px/1.35 var(--f-type)}
+table.cat th{text-align:left; font:400 15px/1.2 var(--f-display); letter-spacing:.04em; color:var(--sepia); border-bottom:1px solid rgba(107,74,43,.4); padding:6px 8px}
+table.cat td{border-bottom:1px dotted rgba(107,74,43,.3); padding:7px 8px; vertical-align:middle}
+table.cat td:first-child{font-family:var(--f-fell); font-size:17px; font-style:italic; white-space:nowrap}
+table.cat td.sound{color:var(--ink-soft)}
+table.cat td:last-child{text-align:right; width:1%}
+@media (max-width:560px){ table.cat td.sound{display:none} table.cat th.sound{display:none} table.cat td:first-child{white-space:normal} }
+pre.api{margin:0; padding:14px 16px; background:#f6f0de; border:1px solid var(--paper-edge); overflow:auto; font:13px/1.55 ui-monospace,"SF Mono",Menlo,monospace; color:#3a3020; white-space:pre}
+.note{font:13px/1.5 var(--f-type); color:var(--ink-soft)}
+footer{margin-top:26px; text-align:center; color:#a89470; font:13px/1.4 var(--f-type)}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none !important; transition:none !important}
+  #prompt{opacity:1}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="plate" id="plate">
+    <svg class="rosette l" viewBox="-30 -30 60 60" aria-hidden="true"><g fill="none" stroke="#2a1c0a" stroke-width=".7" id="ros"></g></svg>
+    <svg class="rosette r" viewBox="-30 -30 60 60" aria-hidden="true"><use href="#ros"/></svg>
+    <h1>The Sound Room</h1>
+    <p>Lien &amp; Ledger · every sound synthesized, nothing recorded</p>
+  </header>
+
+  <div class="status" id="status" role="status" aria-live="polite">
+    <span><span class="lamp" aria-hidden="true"></span><span id="prompt">Click anywhere or press any key to start the audio</span></span>
+    <span id="srate"></span>
+  </div>
+
+  <main class="grid">
+    <!-- mixer -->
+    <section class="sheet s-5" id="mixer" aria-labelledby="hMixer">
+      <span class="tab">Cue sheet 1</span>
+      <h2 id="hMixer">The Mixing Desk</h2>
+      <p class="sub">Four faders and a mute. A soft safety compressor sits on the output; the meter shows what reaches the speaker.</p>
+      <div id="faders"></div>
+      <div class="row" style="margin-top:6px">
+        <button class="brass small" id="btnMute" aria-pressed="false">Mute</button>
+        <button class="brass small" id="btnStop">Stop music &amp; ambience</button>
+      </div>
+      <div class="meter" aria-label="Output meter">
+        <div class="read"><span>Peak <b id="mPeak">−∞</b> dBFS</span><span>Hold <b id="mHold">−∞</b></span><span>Limiter <b id="mGr">0.0</b> dB</span></div>
+        <div class="bar"><div class="fill" id="mFill"></div><div class="hold" id="mHoldBar"></div></div>
+        <div class="scale"><span>−60</span><span>−40</span><span>−24</span><span>−12</span><span>−6</span><span>0</span></div>
+      </div>
+      <p class="note">Target: the full mix peaks around −10 dBFS, single sounds lower. The limiter should read near 0 dB almost all the time.</p>
+    </section>
+
+    <!-- music -->
+    <section class="sheet s-7" id="music" aria-labelledby="hMusic">
+      <span class="tab">Cue sheet 2</span>
+      <h2 id="hMusic">The Café Orchestra</h2>
+      <p class="sub">A generative small ensemble: accordion, upright bass, muted brass, piano, a few strings and brushes. The economic cycle sets who is playing.</p>
+      <h3>Theme</h3>
+      <div class="row" id="themes"></div>
+      <h3>Cycle phase</h3>
+      <svg class="cycle" id="cycle" viewBox="0 0 340 150" aria-hidden="true"></svg>
+      <div class="row" id="phases"></div>
+      <label class="check"><input type="checkbox" id="autoCycle"> Advance the cycle every 20 seconds</label>
+      <div class="nowplay" id="nowplay">
+        <div><div class="t" id="npTitle">Silence in the hall</div><div class="d" id="npDesc">Choose a theme to strike up the band.</div></div>
+        <div class="chord" id="npChord" aria-label="Current chord">·</div>
+      </div>
+      <div class="stems" id="stems"></div>
+    </section>
+
+    <!-- ambience -->
+    <section class="sheet s-5" id="ambience" aria-labelledby="hAmb">
+      <span class="tab">Cue sheet 3</span>
+      <h2 id="hAmb">The City Outside</h2>
+      <p class="sub">Ambience beds follow the camera. Layer several: rain over the harbour, night over the market.</p>
+      <div class="beds" id="beds"></div>
+    </section>
+
+    <!-- catalogue -->
+    <section class="sheet s-7" id="catalogue" aria-labelledby="hCat">
+      <span class="tab">Cue sheet 4</span>
+      <h2 id="hCat">The Feedback Catalogue</h2>
+      <p class="sub">GAME_UX §5: every event has motion, sound and a number. These are the sounds, played as the game will play them.</p>
+      <table class="cat"><thead><tr><th>Event</th><th class="sound">Sound</th><th><span class="visually-hidden" style="position:absolute;left:-9999px">Play</span></th></tr></thead><tbody id="catBody"></tbody></table>
+    </section>
+
+    <!-- sfx bank -->
+    <section class="sheet" id="bank" aria-labelledby="hBank">
+      <span class="tab">Cue sheet 5</span>
+      <h2 id="hBank">The Effects Cabinet</h2>
+      <p class="sub">Press a name for a random take, or a numbered stud for a specific variant. Every press also drifts the pitch a hair, so repeats never sound mechanical.</p>
+      <div class="groups" id="groups"></div>
+      <h3>The typewriter</h3>
+      <div class="typeline">
+        <label for="typer" class="note" style="white-space:nowrap">Type a line:</label>
+        <input id="typer" type="text" autocomplete="off" spellcheck="false" placeholder="Dear Sir, regarding the lien on No. 14 Quay Street…">
+      </div>
+      <p class="note">Keys, the space bar, the margin bell at 48 characters, and Return for the carriage.</p>
+    </section>
+
+    <!-- api -->
+    <section class="sheet" id="api" aria-labelledby="hApi">
+      <span class="tab">Cue sheet 6</span>
+      <h2 id="hApi">For the Engineers</h2>
+      <p class="sub">Include <code>audio/audio.js</code>; it exports <code>window.PorthavenAudio</code> and starts itself on the first input in the page.</p>
+<pre class="api" id="apiText">PorthavenAudio.init()                          // optional: call inside a click to start early
+PorthavenAudio.sfx('stamp')                    // random variant, slight pitch drift
+PorthavenAudio.sfx('coin', {variant: 2, count: 3, pan: -.3, volume: .8, delay: .1})
+PorthavenAudio.sfx('dice', {duration: .9})     // hold the cup longer
+PorthavenAudio.sfx('token-hop', {step: 4})     // hops climb a scale as the token travels
+PorthavenAudio.ambience('harbour', .8)         // fade a bed to a level; 0 fades it out
+PorthavenAudio.ambience({rain: .5, night: .6})
+PorthavenAudio.ambience('off')
+PorthavenAudio.music('desk', 'boom')           // title | desk | council | court | gazette | off
+PorthavenAudio.music('desk', 'bust')           // same theme, new phase: stems crossfade, harmony turns at the next section
+PorthavenAudio.setVolumes({master: .85, music: .7, ambience: .65, sfx: .8})
+PorthavenAudio.mute(true)
+PorthavenAudio.duck(-6, .8)                    // dip music and ambience under a big moment
+PorthavenAudio.list(), .getState(), .meter(), .analyse({kind:'sfx', name:'stamp'})</pre>
+    </section>
+  </main>
+  <footer>Porthaven Roads · Est. MDCCCXCVI · docs/audio</footer>
+</div>
+
+<script src="audio.js"></script>
+<script>
+(function(){
+'use strict';
+const PA = window.PorthavenAudio;
+const L = PA.list();
+const $ = id => document.getElementById(id);
+const el = (tag, attrs, kids) => { const n = document.createElement(tag); if (attrs) for (const k in attrs) { if (k === 'text') n.textContent = attrs[k]; else if (k === 'cls') n.className = attrs[k]; else n.setAttribute(k, attrs[k]); } (kids || []).forEach(c => n.appendChild(c)); return n; };
+const ROMAN = ['I','II','III','IV','V'];
+const cap = s => s.replace(/(^|-)([a-z])/g, (m, a, b) => (a ? ' ' : '') + b.toUpperCase());
+
+/* rosette for the plate */
+(function(){ const g = $('ros'); let d = ''; for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; d += `<ellipse cx="${Math.cos(a)*12}" cy="${Math.sin(a)*12}" rx="15" ry="6" transform="rotate(${a*180/Math.PI} ${Math.cos(a)*12} ${Math.sin(a)*12})"/>`; } g.innerHTML = d + '<circle r="27"/><circle r="4"/>'; })();
+
+/* press feedback for keyboard activation */
+document.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && e.target.matches && e.target.matches('.brass,.stud')) { e.target.classList.add('down'); setTimeout(() => e.target.classList.remove('down'), 120); } });
+
+/* ---------- status ---------- */
+function refreshStatus(){
+  const st = PA.getState(), on = st.context === 'running';
+  $('status').classList.toggle('on', on);
+  $('prompt').textContent = on ? 'The gramophone is wound: audio running' : st.context === 'unsupported' ? 'This browser has no Web Audio' : 'Click anywhere or press any key to start the audio';
+  $('srate').textContent = on ? (st.sampleRate.toLocaleString('en-GB') + ' Hz') : '';
+}
+['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, () => { PA.init().then(refreshStatus); }, { once: false, passive: true }));
+
+/* ---------- mixer ---------- */
+const VOLS = PA.getState().volumes;
+['master','music','ambience','sfx'].forEach(k => {
+  const id = 'vol-' + k;
+  const inp = el('input', { type: 'range', id, min: 0, max: 100, step: 1, value: Math.round(VOLS[k] * 100) });
+  const out = el('output', { for: id, text: Math.round(VOLS[k] * 100) });
+  inp.addEventListener('input', () => { out.textContent = inp.value; PA.setVolumes({ [k]: inp.value / 100 }); });
+  $('faders').appendChild(el('div', { cls: 'fader' }, [el('label', { for: id, text: k === 'sfx' ? 'Effects' : cap(k) }), inp, out]));
+});
+$('btnMute').addEventListener('click', e => { const m = PA.mute(e.currentTarget.getAttribute('aria-pressed') !== 'true'); e.currentTarget.setAttribute('aria-pressed', String(m)); });
+$('btnStop').addEventListener('click', () => { PA.sfx('brass-click'); PA.stopAll(); setTheme(null); document.querySelectorAll('#beds .brass').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+
+let hold = -120, holdT = 0;
+function meterLoop(){
+  const m = PA.meter();
+  const pk = Math.max(-60, m.peakDb), pct = (pk + 60) / 60 * 100;
+  if (m.peakDb > hold || performance.now() - holdT > 2500) { hold = m.peakDb; holdT = performance.now(); }
+  $('mFill').style.width = pct.toFixed(1) + '%';
+  $('mHoldBar').style.left = 'calc(' + ((Math.max(-60, hold) + 60) / 60 * 100).toFixed(1) + '% - 2px)';
+  $('mPeak').textContent = m.peakDb <= -119 ? '−∞' : m.peakDb.toFixed(1).replace('-', '−');
+  $('mHold').textContent = hold <= -119 ? '−∞' : hold.toFixed(1).replace('-', '−');
+  $('mGr').textContent = (m.reductionDb || 0).toFixed(1).replace('-', '−');
+  requestAnimationFrame(meterLoop);
+}
+requestAnimationFrame(meterLoop);
+
+/* ---------- music ---------- */
+let curTheme = null, curPhase = 'expansion';
+const themeBtns = {};
+L.themes.forEach(t => {
+  const b = el('button', { cls: 'brass small', id: 'theme-' + t.name, 'aria-pressed': 'false', title: t.desc, text: cap(t.name) });
+  b.addEventListener('click', () => { PA.sfx('brass-click'); setTheme(curTheme === t.name ? null : t.name); });
+  themeBtns[t.name] = b; $('themes').appendChild(b);
+});
+function setTheme(name){
+  curTheme = name; PA.music(name, curPhase);
+  for (const k in themeBtns) themeBtns[k].setAttribute('aria-pressed', String(k === name));
+}
+const phaseBtns = {};
+L.phases.forEach(p => {
+  const b = el('button', { cls: 'brass small', id: 'phase-' + p, 'aria-pressed': String(p === curPhase), text: cap(p) });
+  b.addEventListener('click', () => { PA.sfx('brass-click', { press: true }); setPhase(p); });
+  phaseBtns[p] = b; $('phases').appendChild(b);
+});
+function setPhase(p){
+  curPhase = p; PA.music(curTheme, p);
+  for (const k in phaseBtns) phaseBtns[k].setAttribute('aria-pressed', String(k === p));
+  drawCycle();
+}
+/* the cycle drawn as a wave: up through the boom, down through the bust */
+function drawCycle(){
+  const svg = $('cycle'), W = 340, H = 150, pts = [];
+  for (let i = 0; i <= 60; i++) { const x = 20 + i / 60 * (W - 40), y = 75 - 45 * Math.sin((i / 60) * Math.PI * 2 - Math.PI / 2 + Math.PI); pts.push(x.toFixed(1) + ',' + y.toFixed(1)); }
+  const pos = { recovery: 0.08, expansion: 0.25, boom: 0.42, overheating: 0.55, contraction: 0.72, bust: 0.92 };
+  let s = `<polyline points="${pts.join(' ')}" fill="none" stroke="#6b4a2b" stroke-width="1.6" stroke-dasharray="1 0"/>`;
+  s += `<line x1="20" y1="75" x2="${W-20}" y2="75" stroke="#8a8270" stroke-width=".6" stroke-dasharray="3 4"/>`;
+  L.phases.forEach(p => {
+    const f = pos[p], x = 20 + f * (W - 40), y = 75 - 45 * Math.sin(f * Math.PI * 2 - Math.PI / 2 + Math.PI), cur = p === curPhase;
+    const ty = y < 75 ? y - 12 : y + 20;
+    s += `<g class="${cur ? 'cur' : ''}"><circle cx="${x}" cy="${y}" r="${cur ? 7 : 4}" fill="${cur ? '#a3271f' : '#efe6cf'}" stroke="${cur ? '#5b1d17' : '#6b4a2b'}" stroke-width="1.4"/><text x="${x}" y="${ty}" text-anchor="middle">${cap(p)}</text></g>`;
+  });
+  svg.innerHTML = s;
+}
+drawCycle();
+let autoTimer = null;
+$('autoCycle').addEventListener('change', e => {
+  clearInterval(autoTimer);
+  if (e.target.checked) autoTimer = setInterval(() => { const i = L.phases.indexOf(curPhase); setPhase(L.phases[(i + 1) % L.phases.length]); }, 20000);
+});
+const stemEls = {};
+L.stems.forEach(s => { const i = el('i'); const d = el('div', { cls: 'stem' }, [el('div', { cls: 'col' }, [i]), document.createTextNode(cap(s))]); stemEls[s] = { d, i }; $('stems').appendChild(d); });
+function refreshMusic(){
+  const st = PA.getState(), mu = st.music;
+  const th = L.themes.find(t => t.name === mu.theme);
+  if (!th) { $('npTitle').textContent = 'Silence in the hall'; $('npDesc').textContent = 'Choose a theme to strike up the band.'; $('npChord').textContent = '·'; }
+  else {
+    const n = mu.now;
+    $('npTitle').textContent = th.title;
+    $('npDesc').textContent = n ? `${n.key} · ${n.bpm} bpm · ${th.meter}/4 · ${cap(n.phase)}\nBar ${n.bar + 1} · ${n.letter === 'intro' ? 'introduction' : 'section ' + n.letter} · the tune on the ${n.lead}` : 'Tuning up…';
+    $('npDesc').style.whiteSpace = 'pre-line';
+    $('npChord').textContent = n ? n.chord.replace(/b(?=[IV])/g, '♭').replace(/#/g, '♯') : '·';
+  }
+  const mix = mu.stems || {};
+  L.stems.forEach(s => { const v = th ? (mix[s] || 0) : 0; stemEls[s].i.style.height = Math.round(v * 60) + 'px'; stemEls[s].d.classList.toggle('lead', !!(th && mu.now && mu.now.lead === s)); });
+}
+setInterval(() => { refreshMusic(); refreshStatus(); }, 250);
+
+/* ---------- ambience ---------- */
+L.ambience.forEach(a => {
+  const id = 'bed-' + a.name;
+  const btn = el('button', { cls: 'brass small', id: id + '-on', 'aria-pressed': 'false', text: cap(a.name) });
+  const inp = el('input', { type: 'range', id: id + '-lv', min: 0, max: 100, value: 70, 'aria-label': cap(a.name) + ' level' });
+  const out = el('output', { for: id + '-lv', text: '70' });
+  btn.addEventListener('click', () => {
+    PA.sfx('brass-click');
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', String(on)); PA.ambience(a.name, on ? inp.value / 100 : 0);
+  });
+  inp.addEventListener('input', () => { out.textContent = inp.value; if (btn.getAttribute('aria-pressed') === 'true') PA.ambience(a.name, inp.value / 100); });
+  $('beds').appendChild(el('div', { cls: 'bed', id }, [btn, el('div', { cls: 'ds', text: a.desc }),
+    el('div', { cls: 'fader' }, [el('label', { for: id + '-lv', text: 'Level' }), inp, out])]));
+});
+
+/* ---------- effects cabinet ---------- */
+const groups = {};
+L.sfx.forEach(s => {
+  if (!groups[s.group]) { const box = el('div'); box.appendChild(el('h3', { text: s.group })); $('groups').appendChild(box); groups[s.group] = box; }
+  const main = el('button', { cls: 'brass small', id: 'sfx-' + s.name, title: s.desc, text: cap(s.name) });
+  main.addEventListener('click', () => PA.sfx(s.name, { force: true }));
+  const vars = el('div', { cls: 'vars', role: 'group', 'aria-label': cap(s.name) + ' variants' });
+  for (let i = 0; i < s.variants; i++) {
+    const st = el('button', { cls: 'stud', 'aria-label': cap(s.name) + ' variant ' + (i + 1), text: ROMAN[i] });
+    st.addEventListener('click', () => PA.sfx(s.name, { variant: i, force: true }));
+    vars.appendChild(st);
+  }
+  groups[s.group].appendChild(el('div', { cls: 'sfx' }, [main, el('div', { cls: 'ds', text: s.desc }), el('span'), vars]));
+});
+
+/* typewriter */
+const typer = $('typer');
+let belled = false;
+typer.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); PA.sfx('type-return', { force: true }); typer.value = ''; belled = false; return; }
+  if (e.key === 'Backspace') { PA.sfx('type-key', { variant: 3, volume: 0.6, force: true }); return; }
+  if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+    PA.sfx('type-key', { space: e.key === ' ', force: true });
+    if (!belled && typer.value.length + 1 >= 48) { belled = true; PA.sfx('type-bell', { delay: 0.03, force: true }); }
+  }
+});
+
+/* ---------- feedback catalogue ---------- */
+const S = (n, o) => PA.sfx(n, Object.assign({ force: true }, o || {}));
+const CAT = [
+  ['Cash in', 'paper rustle, a till bell', () => S('cash-in')],
+  ['Cash out', 'a counting flutter', () => S('cash-out')],
+  ['Big rent hit', 'a heavy thud, a low brass sting', () => { S('thud'); S('sting-low', { delay: 0.06 }); }],
+  ['Buy a deed', 'the card flips, GRANTED stamp', () => { S('page-turn'); S('stamp', { delay: 0.42 }); }],
+  ['Build', 'hammering, then a reveal chime', () => { S('hammer', { count: 4 }); S('chime', { delay: 1.3 }); }],
+  ['Dice', 'a rattle, bounces, a stamped slip', () => { S('dice', { duration: 0.65 }); S('stamp', { delay: 1.75, volume: 0.5, variant: 4 }); }],
+  ['Token moves', 'hops climbing square by square', () => { for (let i = 0; i < 7; i++) S('token-hop', { step: i, delay: i * 0.21, variant: 0 }); }],
+  ['Downgrade', 'a stamp, a minor-key sting', () => { S('stamp', { variant: 3 }); S('sting-minor', { delay: 0.1 }); }],
+  ['Upgrade', 'a stamp, a bright brass lift', () => { S('stamp', { variant: 2 }); S('sting-up', { delay: 0.1 }); }],
+  ['Margin call', 'an alarm bell in the in-tray', () => S('alarm-bell')],
+  ['Council vote', 'cards raised one by one, the gavel', () => { for (let i = 0; i < 5; i++) S('paper-slide', { delay: i * 0.28, duration: 0.6, volume: 0.6, pan: -0.6 + i * 0.3 }); S('gavel', { delay: 1.75, count: 2 }); }],
+  ['Quarter end', 'the printing press, the Gazette spins in', () => { S('printing-press', { duration: 3 }); S('page-turn', { delay: 3.05, duration: 1.4 }); setTimeout(() => setTheme('gazette'), 3000); }],
+  ['A memo arrives', 'pneumatic tube, whoosh and thunk', () => S('tube')],
+  ['Telephone', 'the desk telephone', () => S('telephone', { rings: 2 })],
+  ['Ticker', 'the Bourse tape chattering', () => S('ticker', { duration: 2 })],
+  ['Tenant strike', 'a picket chant, stamping feet', () => S('picket-chant')],
+  ['Riot', 'an angry murmur and the chant', () => { S('crowd-murmur', { duration: 4 }); S('picket-chant', { variant: 2, delay: 0.8, volume: 0.8 }); }],
+  ['Fire', 'crackle and roar, the alarm', () => { S('fire-crackle', { duration: 4 }); S('alarm-bell', { delay: 0.6, volume: 0.45, variant: 2, duration: 2.4 }); }],
+  ['Not allowed', 'two soft wooden knocks', () => S('deny')]
+];
+CAT.forEach(([ev, snd, fn], i) => {
+  const b = el('button', { cls: 'brass small', id: 'cat-' + i, 'aria-label': 'Play ' + ev, text: 'Play' });
+  b.addEventListener('click', fn);
+  $('catBody').appendChild(el('tr', null, [el('td', { text: ev }), el('td', { cls: 'sound', text: snd }), el('td', null, [b])]));
+});
+
+refreshStatus(); refreshMusic();
+})();
+</script>
+</body>
+</html>

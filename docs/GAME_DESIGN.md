@@ -255,12 +255,14 @@ stipend = ƒ300 × seats / 8      (rounded to ƒ10)
 2 seats → ƒ80, 4 → ƒ150, 6 (solo default) → ƒ230, 8 → ƒ300.
 
 ### 3.2 Starting conditions
-- **Starting cash:** ƒ2,000 (modified by Background, §16.3).
-- **Credit rating:** BBB (Old Money starts AA).
+- **Everyone starts equal:** **ƒ2,000 in the bank and nothing else.** No deeds, no
+  shares, no debts. Backgrounds (§16.3) apply only in solo games against AI.
+- **Nothing is locked.** Every system (the Bourse, loans, bonds, shorting, contracts,
+  the Council) is open from the first turn. Some actions have natural requirements,
+  such as needing a full Ward Charter to IPO, but nothing has a time gate.
+- **Credit rating:** BBB.
 - **Reputation:** 50. **Scandal:** 0.
 - **Economy:** starts in *Expansion*, base rate 4%.
-- **Stocks:** each seat may buy up to ƒ500 of shares at listing prices before the
-  first roll ("the opening bell").
 
 ### 3.3 A single turn
 1. **Morning post (in-tray).** Contracts due, loan statements, court summons, council
@@ -435,17 +437,17 @@ Details: ECONOMY_MATH.md §8.5–8.7.
   100%. Paying 0% while others hold shares lowers Reputation −2 per quarter ("minority
   oppression").
 
-### 5.5 Instruments and unlock schedule
+### 5.5 Instruments (all available from the first turn)
 
-| Instrument | Unlocks | Key rules |
+| Instrument | Requirement | Key rules |
 |---|---|---|
-| Equities | Q1 | Commission 1% (0% on the Bourse square). |
-| Margin | Q1 | Initial margin 50%, maintenance 30%, interest (base + 3%)/4 per quarter. |
-| Player bonds | Q3 | Issuer must be rated BB or better (§6.3). |
-| Short selling | Q5 (year 2) | See below. |
-| IPO your ward | Q5 | See below. |
-| Takeovers | Q5 | See below. |
-| Options | any time | Player-to-player only, written as contracts (§13). |
+| Equities | — | Trade from anywhere: commission 1% + half-spread 1%. **On the Bourse square: no commission, no spread, and a Market Tip** (the floor privilege, §5.6). |
+| Margin | — | Initial margin 50%, maintenance 30%, interest (base + 3%)/4 per quarter. |
+| Player bonds | rated BB or better (§6.3) | — |
+| Short selling | shares available to borrow | See below. |
+| IPO your ward | a full Ward Charter | See below. |
+| Takeovers | — | See below. |
+| Options | — | Player-to-player only, written as contracts (§13). |
 
 **Margin math.**
 - Your equity = market value − margin loan.
@@ -1290,15 +1292,17 @@ Quarter Clock (§3.1):
 - **More seats:** less per-seat liquidity, more contracts and a busier council.
 - **Simultaneous desk phase** in multiplayer, so only the roll and its square are
   sequential.
-- **Game length options:** *Sprint* (8 quarters), *Term* (16), *Dynasty* (40, or until
-  one survivor).
+- **No time limit.** A game is played **to the end**: until one magnate is left
+  solvent, or someone achieves an instant victory (§16.2). A fixed game length would
+  favour stock-market players, who can stay liquid and value positions at the bell,
+  so the game never ends on a clock.
 - **Turn timer** (online): 90 seconds per roll phase. The desk phase runs during other
   seats' rolls.
 
-### 16.2 Victory conditions (pick at setup)
-- **Net worth** at game end (default). Net worth = cash + assessed values + market
-  value of shares + contract receivables − all debts.
-- **Last solvent magnate.**
+### 16.2 Victory conditions
+- **Last magnate standing** (always on): everyone else is bankrupt.
+- **Optional instant victories** (toggled at setup), which end the game the moment
+  they are achieved:
 - **Mayor of Porthaven:** control 7 of 13 council seats (disposition +30 or more) for
   2 consecutive quarters.
 - **Monopolist:** hold 3 Ward Charters plus a utility, plus a majority stake in 2
@@ -1307,6 +1311,11 @@ Quarter Clock (§3.1):
   tram line", "Bankrupt the player to your left", "Pass three Infrastructure Bills").
 
 ### 16.3 The "min–max" character system: Backgrounds, Credentials, Vices
+
+> **Solo only.** Backgrounds, perks and vices give variety in single-player games
+> against AI magnates, and the AI rivals use them as their personalities. **In
+> multiplayer every player is identical** (ƒ2,000 cash, no background), which keeps
+> competition between friends fair.
 **Point-buy budget: 10 points.** Backgrounds cost 3–6, perks 1–3, and vices give back
 1–3. Every perk has a counter-play.
 
