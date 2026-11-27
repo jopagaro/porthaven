@@ -233,3 +233,20 @@ export function encumberedSquares(state: R): Set<number> {
 export function isOwnableSquare(sq: number): boolean {
   return isOwnable(square(sq));
 }
+
+/** A ward's Land Value Index in millis (property.wards[w].lviMillis), 1000 if unpublished. */
+export function wardLviMillis(state: R, ward: number): number {
+  const v = propertyWards(state)?.[String(ward)]?.lviMillis;
+  return isNum(v) && v > 0 ? v : 1000;
+}
+
+/**
+ * A share's reference price P_ref in cents (bourse.companies[t].refE4, 1e-4 cents),
+ * else its listing price, else 0. Used only by the net-worth estimate.
+ */
+export function shareRefCents(state: R, ticker: string): number {
+  const c = (mod(state, "bourse").companies as Loose | undefined)?.[ticker] as Loose | undefined;
+  if (c && isNum(c.refE4) && c.refE4 > 0) return c.refE4 / 10000;
+  if (c && isNum(c.listingPriceCents)) return c.listingPriceCents;
+  return LISTED_COMPANIES.find((x) => x.ticker === ticker)?.listingPrice ?? 0;
+}

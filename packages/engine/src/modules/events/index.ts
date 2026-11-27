@@ -13,9 +13,10 @@ import { seatIdOf } from "../../core/config";
 import { defineModule, type ModuleContext } from "../../core/module";
 import type { EntityId, GameState, SeatId } from "../../core/types";
 import { createRng } from "../../math/rng";
-import { INTERNAL_ACTIONS, type EventsAction, type EventsPlayerAction } from "./actions";
+import { INTERNAL_ACTIONS, PLAYER_ACTIONS, type EventsAction, type EventsPlayerAction } from "./actions";
+import { closePosition, removePosition } from "../../core/tables";
 import { CRIME_START, FLOWERS_COST, FLOWERS_REPUTATION, CONCEDE_QUARTERS, CONCEDE_REPUTATION, STRIKEBREAKERS_COST, STRIKEBREAKERS_MOOD, STRIKEBREAKERS_SCANDAL, STRIKEBREAKERS_SUCCESS_BP, TENDER_PAYMENT, TENDER_QUARTERS } from "./constants";
-import { appealChanceBp, availableEventsActions, gateFor, lawyerFee } from "./docket";
+import { appealChanceBp, availableEventsActions, eventsDocket, gateFor, lawyerFee } from "./docket";
 import { drawAndResolve } from "./effects";
 import {
   addCondition,
@@ -54,6 +55,7 @@ import {
   syncMirrors,
   deliverDue,
   startStrike,
+  strikeLandingClaim,
   tickQuarterConditions,
   tickTurnConditions,
   triggerDisaster,
@@ -122,8 +124,13 @@ function settleTender(st: GameState, ctx: ModuleContext): void {
   if (!t) return;
   const p = st.pending.find((x) => x.id === t.pendingId);
   // Seats that went bankrupt while the tender was open no longer bid.
-  const seats = (p ? p.seats : []).filter((s) => st.seats.some((x) => x.id === s && x.status === "active"));
-  if (seats.some((s) => t.bids[s] === undefined)) return;
+  const seats = (t.seats ?? (p ? p.seats : [])).filter((s) => st.seats.some((x) => x.id === s && x.status === "active"));
+  const waiting = seats.filter((s) => t.bids[s] === undefined);
+  if (waiting.length > 0) {
+    // Keep the decision naming only the seats still to bid (who the table is waiting on).
+    if (t.seats && p && (p.seats.length !== waiting.length || p.seats.some((s, i) => s !== waiting[i]))) ctx.updatePending(p.id, { seats: waiting });
+    return;
+  }
   // Highest bid wins; ties go to the first seat in turn order starting with the drawer.
   const n = st.seats.length;
   const start = st.seats.findIndex((s) => s.id === t.drawer);
@@ -330,6 +337,18 @@ function handleInternal(st: GameState, a: Exclude<EventsAction, EventsPlayerActi
       startStrike(st, ctx, ward, a.rounds, a.cause);
       return;
     }
+    case "events/settleClaim": {
+      const p = st.positions[a.position];
+      if (!p || p.module !== "events") ctx.fail("INVALID_ARGUMENT", `no events position ${a.position}`);
+      if (p.status !== "open") return;
+      const paid = Math.max(0, Math.min(p.principal, Math.floor(a.paidCents)));
+      p.principal -= paid;
+      if (p.principal === 0) {
+        closePosition(st, p.id, "closed");
+        removePosition(st, p.id);
+      }
+      return;
+    }
   }
 }
 
@@ -339,6 +358,9 @@ export const eventsModule = defineModule({
   initState: (config, rng) => initState(config, rng),
 
   handle(state, action, ctx) {
+    const type = (action as { type: string }).type;
+    if (!(PLAYER_ACTIONS as readonly string[]).includes(type) && !(INTERNAL_ACTIONS as readonly string[]).includes(type))
+      ctx.fail("UNKNOWN_ACTION", `events does not handle ${type}`);
     if (isPlayerAction(action)) handlePlayer(state, action, ctx);
     else handleInternal(state, action, ctx);
     settleTender(state, ctx);
@@ -388,6 +410,7 @@ export const eventsModule = defineModule({
       if (pref === "ask") ctx.addPending({ kind: "assessor", seats: [seat], data: { square: SQUARE_ASSESSOR } });
       else assessorTax(state, ctx, seat, pref);
     } else if (sq === SQUARE_LUXURY_LEVY) luxuryLevy(state, ctx, seat);
+    else strikeLandingClaim(state, ctx, seat, sq);
     syncMirrors(state, ctx);
   },
 
@@ -404,6 +427,9 @@ export const eventsModule = defineModule({
   onQuarterEnd(state, step, ctx) {
     switch (step) {
       case "debtService":
+        // Secret effects held through the quarter (true Market Tips) land first,
+        // before earnings (step 4) and the Exchequer (step 8) read them.
+        deliverDue(state, ctx, true);
         servicePositions(state, ctx);
         break;
       case "cityIndices":
@@ -439,5 +465,9 @@ export const eventsModule = defineModule({
 
   availableActions(state, seat) {
     return availableEventsActions(state, seat);
+  },
+
+  docketLines(state, seat) {
+    return eventsDocket(state, seat);
   },
 });

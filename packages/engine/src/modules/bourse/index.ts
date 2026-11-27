@@ -9,13 +9,13 @@ import { detLn } from "../../math/det";
 import { LISTED_COMPANIES } from "../../core/config";
 import { SQUARE_BOURSE, TRAM_SQUARES } from "../../core/board";
 import { defineModule, type RngFactory } from "../../core/module";
-import type { GameConfig, GameState, Ticker } from "../../core/types";
+import type { GameConfig, GameState, SeatId, Ticker } from "../../core/types";
 import { roundHalfEven } from "../../math/money";
 import { BOURSE_INTERNAL_ACTIONS, type BourseAction } from "./actions";
 import type { BourseState } from "./state";
 import { COMPANY_PARAMS, COMPANY_STARTING_CASH, LOG } from "./params";
 import { calibratedEarnings } from "./company";
-import { addCrowdTotal, bourseOf, mustCompany, shiftRefLog } from "./market";
+import { addCrowdTotal, bourseOf, mustCompany, shiftRefLog, tradingRestriction } from "./market";
 import { totalBuildSpend } from "./readers";
 import { ensureCitySeries, issueBonds } from "./bonds";
 import {
@@ -40,7 +40,7 @@ import { debtService, drawTip, earningsAndDividends, gazette, stockPrices, syncE
 import { eventsDrawsTips, tryDispatch } from "./integration";
 import { maintenanceBp } from "./ops";
 import { bourseNetWorth } from "./networth";
-import { availableBourseActions } from "./docket";
+import { availableBourseActions, bourseDocket } from "./docket";
 
 const ln1p = (bp: number) => detLn(1 + bp / 10000);
 
@@ -103,6 +103,13 @@ export const bourseModule = defineModule({
 
   handle(state, action: BourseAction, ctx) {
     const b = bourseOf(state);
+    // Conditions (GAME_DESIGN §8.1, §15.1): a seat in Receivership or In Hiding places no
+    // orders; it may still pay down a margin loan (a payment).
+    const actor = (action as { seat?: unknown }).seat;
+    if (typeof actor === "string" && action.type !== "bourse/repayMargin" && !(BOURSE_INTERNAL_ACTIONS as readonly string[]).includes(action.type)) {
+      const why = tradingRestriction(state, actor as SeatId);
+      if (why) ctx.fail("BOURSE_RESTRICTED", why);
+    }
     switch (action.type) {
       // ---------------------------------------------------------------- player
       case "bourse/buy":
@@ -171,8 +178,8 @@ export const bourseModule = defineModule({
       case "bourse/maintenance":
         b.maintenanceOverrideBp = inBp(ctx, action.bp, 0, 9900, "bp");
         b.maintenanceUntilTurn = state.turn.turnNumber + inBp(ctx, action.turns, 0, 1000, "turns");
-        // Banking's margin loans follow the same card (its override is counted in quarters).
-        tryDispatch(ctx, { type: "banking/setMaintenance", bp: action.bp, quarters: 1 });
+        // Banking's margin loans follow the same card, for the same turns.
+        tryDispatch(ctx, { type: "banking/setMaintenance", bp: action.bp, quarters: 1, turns: inBp(ctx, action.turns, 0, 1000, "turns") });
         return;
       case "bourse/fixedCost":
         mustCompany(state, action.ticker).fixedCostAdj += inBp(ctx, action.cents, -10_000_000, 10_000_000, "cents");
@@ -276,6 +283,10 @@ export const bourseModule = defineModule({
 
   availableActions(state, seat) {
     return availableBourseActions(state as GameState, seat);
+  },
+
+  docketLines(state, seat) {
+    return bourseDocket(state, seat);
   },
 });
 

@@ -9,7 +9,7 @@
 import { STREAMS, createRng } from "../math/rng";
 import type { Cents } from "../math/money";
 import { deepClone } from "./clone";
-import { LENGTH_QUARTERS, LISTED_COMPANIES, makeConfig, roundsPerQuarter, seatIdOf, startingCash, validateConfig, type ConfigInput } from "./config";
+import { LISTED_COMPANIES, makeConfig, roundsPerQuarter, seatIdOf, startingCash, validateConfig, type ConfigInput } from "./config";
 import { fail } from "./errors";
 import { assertInvariants } from "./invariants";
 import { journalEvent, openAccount, post } from "./ledger";
@@ -36,15 +36,20 @@ export interface Engine {
   apply(state: GameState, action: Action, opts?: ApplyOptions): ApplyResult;
   /** Concrete legal actions for a seat (core + every module's availableActions). */
   legalActions(state: GameState, seat: SeatId): Action[];
-  /** The Docket: legal actions with labels. */
+  /** The Docket: the currently legal actions with labels (core + every module's availableActions). */
   docket(state: GameState, seat: SeatId): DocketItem[];
+  /**
+   * The UI Docket (INTERFACE §7): like docket, plus the lines modules show
+   * greyed out (available === false, with a reason) via their docketLines hook.
+   */
+  fullDocket(state: GameState, seat: SeatId): DocketItem[];
   netWorth(state: GameState, entity: EntityId): Cents;
   /** Replay an action log from a config. Same config + same actions → identical state. */
   replay(config: GameConfig | ConfigInput, actions: readonly Action[], opts?: ApplyOptions): GameState;
 }
 
 function isFullConfig(c: GameConfig | ConfigInput): c is GameConfig {
-  return Array.isArray(c.seats) && typeof c.seed === "number" && "rules" in c && c.rules !== undefined && "mortgageRule" in c.rules && c.seats.every((s) => "kind" in s && "vices" in s);
+  return Array.isArray(c.seats) && typeof c.seed === "number" && Array.isArray((c as Partial<GameConfig>).instantVictories) && "rules" in c && c.rules !== undefined && "mortgageRule" in c.rules && c.seats.every((s) => "kind" in s && "vices" in s);
 }
 
 export function createEngine(modules: ModuleList = MODULES): Engine {
@@ -86,9 +91,8 @@ export function createEngine(modules: ModuleList = MODULES): Engine {
         round: 1,
         turnsThisQuarter: 0,
         quarterStep: null,
-        lengthQuarters: LENGTH_QUARTERS[config.length],
       },
-      ledger: { cash: {}, seq: 0, quarterFlows: {} },
+      ledger: { cash: {}, seq: 0, quarterFlows: {}, entityFlows: {} },
       lots: initLots(),
       shares: { outstanding: {}, holdings: {} },
       bonds: { issues: {}, holdings: {} },
@@ -180,13 +184,25 @@ export function createEngine(modules: ModuleList = MODULES): Engine {
     return items;
   }
 
+  /** The UI Docket: core lines, then each module's full Docket (greyed lines included) or its available actions. */
+  function fullDocket(state: GameState, seat: SeatId): DocketItem[] {
+    if (state.status !== "playing") return [];
+    const items = docket(state, seat).filter((i) => i.action.type.startsWith("core/"));
+    for (const m of modules as readonly EngineModule[]) {
+      if (m.docketLines) items.push(...m.docketLines(state, seat));
+      else if (m.availableActions) items.push(...m.availableActions(state, seat));
+    }
+    return items;
+  }
+
   return {
     modules,
     start,
     newGame: (config) => start(config).state,
     apply,
-    legalActions: (state, seat) => docket(state, seat).map((i) => i.action),
+    legalActions: (state, seat) => docket(state, seat).filter((i) => i.available !== false).map((i) => i.action),
     docket,
+    fullDocket,
     netWorth: (state, entity) => netWorthWith(modules, state, entity),
     replay(config, actions, opts) {
       let s = start(config).state;
@@ -203,5 +219,6 @@ export const startGame = engine.start;
 export const apply = engine.apply;
 export const legalActions = engine.legalActions;
 export const docket = engine.docket;
+export const fullDocket = engine.fullDocket;
 export const netWorth = engine.netWorth;
 export const replay = engine.replay;

@@ -110,6 +110,8 @@ export function gateBuyInsurance(st: R, seat: SeatId, kind: unknown, target: unk
     receivership(st, seat) ??
     insurableReason(st, seat, k, t) ??
     (findPolicy(st, seat, k, t) ? "Already insured" : null) ??
+    // No cover for a loss already under way: a ward on strike cannot take out Rent Guarantee.
+    (k === "rentGuarantee" && t !== null && isWardOnStrike(st, t) ? `${WARDS[t - 1]!.name} is on strike: no new Rent Guarantee until it ends` : null) ??
     short(st, seat, premiumFor(st, seat, k, t))
   );
 }
@@ -155,8 +157,8 @@ export function gateTenderBid(st: R, seat: SeatId, cents: unknown): Gate {
   const t = st.modules.events.tender;
   if (!t) return "No public works tender is open";
   const p = st.pending.find((x) => x.id === t.pendingId);
-  if (!p || !p.seats.includes(seat)) return "You are not invited to this tender";
   if (t.bids[seat] !== undefined) return "You have already sealed your bid";
+  if (!p || !(t.seats ?? p.seats).includes(seat)) return "You are not invited to this tender";
   if (typeof cents !== "number" || !Number.isSafeInteger(cents) || cents < 0) return "A bid is a whole number of florins, ƒ0 to pass";
   if (cents % 100 !== 0) return "Bids are in whole florins";
   if (cents > 0 && hasCondition(st, seat, "inReceivership")) return "In Receivership: you may only pass";
@@ -287,7 +289,7 @@ export function eventsDocket(st: R, seat: SeatId): EventsDocketLine[] {
     );
   }
   for (const w of WARDS) {
-    if (!w.streets.some((sq) => st.lots[sq]?.owner === seat) || findPolicy(st, seat, "rentGuarantee", w.id)) continue;
+    if (!w.streets.some((sq) => st.lots[sq]?.owner === seat) || findPolicy(st, seat, "rentGuarantee", w.id) || isWardOnStrike(st, w.id)) continue;
     add(
       { type: "events/buyInsurance", seat, policy: "rentGuarantee", target: w.id },
       `Insure ${w.name}: Rent Guarantee`,

@@ -123,6 +123,10 @@ export interface CaseOutcome {
   paidCents: Cents;
   remedies: Remedy[];
   frivolous: boolean;
+  /** Total value awarded: cash damages plus anything delivered by specific performance. */
+  awardCents: Cents;
+  /** What specific performance delivered (so a reversal on appeal can undo it). */
+  delivered: null | { kind: "deed"; square: number } | { kind: "shares"; ticker: string; qty: number; priceCents: Cents };
   quarter: number;
   source: "exact" | "judge" | "fallback";
   reasoning: string;
@@ -232,6 +236,8 @@ export interface ContractsState {
   /** Gazette "Notices" column: registered contracts and published handshake breaches. */
   notices: Array<{ kind: "registered" | "breach" | "judgment"; ref: string; quarter: number; text: string }>;
   stats: Record<string, SeatCourtStats>;
+  /** The quarter of each seat's last "contract fulfilled" Reputation award (at most one per quarter). */
+  repAwardQuarter: Record<string, number>;
   /** Seats whose bankruptcy has already been processed. */
   bankruptHandled: SeatId[];
   /** Parties of a trigger chain currently executing (re-entrancy guard). */

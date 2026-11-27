@@ -187,6 +187,12 @@ export function formatRate(bp: Bp): string {
   return `${sign}${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")}%`;
 }
 
+/** |bp| as percentage points: 100 → "1.00 point", 150 → "1.50 points". */
+export function formatPoints(bp: Bp): string {
+  const a = Math.abs(bp);
+  return `${Math.floor(a / 100)}.${String(a % 100).padStart(2, "0")} point${a === 100 ? "" : "s"}`;
+}
+
 const TONE: Record<MacroPhase, string> = {
   recovery: "Members noted green shoots in the order books and saw room to stay accommodative.",
   expansion: "Members judged growth steady and policy broadly neutral.",
@@ -200,7 +206,11 @@ const TONE: Record<MacroPhase, string> = {
 export function minutesText(toBp: Bp, moveBp: Bp, tonePhase: MacroPhase, surpriseBp: Bp): string {
   const decision =
     moveBp > 0 ? `Bank Rate raised to ${formatRate(toBp)}.` : moveBp < 0 ? `Bank Rate cut to ${formatRate(toBp)}.` : `Bank Rate held at ${formatRate(toBp)}.`;
-  const surprise = surpriseBp !== 0 ? ` The decision went ${surpriseBp > 0 ? "beyond" : "against"} market expectations.` : "";
+  // The size is announced: the market's belief takes the surprise as public (./belief).
+  const surprise =
+    surpriseBp !== 0
+      ? ` The decision went ${surpriseBp > 0 ? "beyond" : "against"} market expectations by ${formatPoints(surpriseBp)}.`
+      : "";
   return `${decision}${surprise} ${TONE[tonePhase]}`;
 }
 
@@ -231,7 +241,9 @@ function tick(state: GameState, ctx: ModuleContext): void {
   m.baseBp = toBp;
   m.advanceModBp = 0;
   m.pendingSurpriseBp = 0;
-  m.observations.push({ kind: "tick", ruleBaseBp: ruleBase, surpriseBp });
+  // The new phase's credit-spread multiplier is public the moment the curve and
+  // spreads reprice (corporate index, loan and bond quotes), so the market uses it.
+  m.observations.push({ kind: "tick", ruleBaseBp: ruleBase, surpriseBp, spreadMultMilli: phaseParams(t.phase).creditSpreadMilli });
   m.history.push({ quarter, phase: t.phase, baseBp: toBp, moveBp: toBp - fromBp, cause: "exchequer" });
 
   const tonePhase = toneDraw < MINUTES_TRUE_TONE_IN_10 ? t.phase : neighbourDraw === 0 ? prevPhaseOf(t.phase) : nextPhaseOf(t.phase);
@@ -320,14 +332,23 @@ export const macroModule = defineModule({
           ctx.fail("INVALID_ARGUMENT", `deltaBp must be a non-zero integer within ±${PROB_ONE_BP}, got ${String(d)}`);
         const source = checkSource(ctx, action.source);
         m.advanceModBp = clampAbs(m.advanceModBp + d, PROB_ONE_BP);
-        ctx.emit({ type: "macro/advanceAdjusted", deltaBp: d, advanceModBp: m.advanceModBp, source, seat });
+        // Private to `seat`: carry only this card's own delta, never the running total
+        // (that would reveal another holder's advisory direction).
+        ctx.emit({ type: "macro/advanceAdjusted", deltaBp: d, source, seat });
         return;
       }
       case "macro/scheduleSurprise": {
         const d = checkRateDelta(ctx, action.deltaBp);
         const source = checkSource(ctx, action.source);
-        m.pendingSurpriseBp = clampAbs(m.pendingSurpriseBp + d, BASE_MAX_BP);
-        ctx.emit({ type: "macro/surpriseScheduled", deltaBp: d, pendingSurpriseBp: m.pendingSurpriseBp, source, seat });
+        // One Exchequer surprise per quarter (GAME_DESIGN §17.3: "base rate ±1 point").
+        // Several true tips about the same quarter describe the same surprise, so they
+        // do not add up: the first direction stands, a same-direction tip can only
+        // widen it to its own size, and a contradicting one is ignored.
+        const p = m.pendingSurpriseBp;
+        if (p === 0) m.pendingSurpriseBp = d;
+        else if (Math.sign(p) === Math.sign(d) && Math.abs(d) > Math.abs(p)) m.pendingSurpriseBp = d;
+        // Private to `seat`: only its own tip, never the pending total.
+        ctx.emit({ type: "macro/surpriseScheduled", deltaBp: d, source, seat });
         return;
       }
       default:

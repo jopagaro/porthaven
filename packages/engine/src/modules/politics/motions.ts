@@ -16,6 +16,7 @@ import {
   FILING_FEE_INFRASTRUCTURE,
   FILING_FEE_RATE_CASE,
   FRANCHISE_EXTENSION_BP,
+  FRANCHISE_TERM_QUARTERS,
   HARBOUR_EXPANSION_HSL_BP,
   INFLATION_AWARD_BP,
   INVESTIGATION_MAX_QUARTERS,
@@ -59,7 +60,7 @@ import {
   revokeFranchise,
 } from "./utilities";
 import { addMotion, franchiseHolder, pol, polR, seatActive, seatInGame, seatPol, seatPolR, type RO } from "./util";
-import { sendEffect } from "./outbound";
+import { notice, present, sendEffect } from "./outbound";
 
 type S = Readonly<GameState>;
 export interface Problem {
@@ -122,6 +123,10 @@ export function specProblem(state: S, spec: RO<MotionSpec>, sponsor: SeatId | nu
         return bad("INVALID_ARGUMENT", "a rate case may propose up to +30% (or any cut)");
       if (sponsor !== null && franchiseHolder(state, u) !== sponsor) return bad("ILLEGAL_ACTION", "only the franchise holder may petition");
       if (rateFrozen(state, u) && spec.changeBp > 0) return bad("POLITICS_FROZEN", "rates are frozen");
+      // A tender winner promised a maximum tariff for the term (§10.4): it may not petition past it.
+      const cap = p.utilities[u].promisedCapBp ?? null;
+      if (sponsor !== null && spec.changeBp > 0 && cap !== null && (latestTariffBp(state, u) * (10000 + spec.changeBp)) / 10000 > cap)
+        return bad("POLITICS_CAP", "the petition would break the tariff cap you promised at tender");
       if (sponsor !== null && !atSitting && state.clock.quarter < p.utilities[u].refileFrom) return bad("POLITICS_REFILE", "a failed petition cannot be refiled for 2 quarters");
       return null;
     }
@@ -133,6 +138,11 @@ export function specProblem(state: S, spec: RO<MotionSpec>, sponsor: SeatId | nu
       if (!p.utilities[u].built) return bad("POLITICS_MOOT", "not built");
       if (spec.kind === "inflationAward" && rateFrozen(state, u)) return bad("POLITICS_FROZEN", "rates are frozen");
       if (spec.kind === "rateFreeze" && rateFrozen(state, u)) return bad("POLITICS_MOOT", "already frozen");
+      if (spec.kind === "franchiseExtension") {
+        // New territory is granted once per franchise term, not stacked every quarter.
+        const last = p.utilities[u].lastExtensionQuarter ?? null;
+        if (last !== null && state.clock.quarter - last < FRANCHISE_TERM_QUARTERS) return bad("POLITICS_MOOT", "already extended this term");
+      }
       return null;
     }
     case "rateCut": {
@@ -173,6 +183,7 @@ export function specProblem(state: S, spec: RO<MotionSpec>, sponsor: SeatId | nu
       if (square(spec.square).kind !== "street") return bad("INVALID_ARGUMENT", "only a street lot can be compulsorily purchased");
       const o = state.lots[spec.square]!.owner;
       if (!o || o === "EXCHEQUER") return bad("POLITICS_MOOT", "the city already holds it");
+      if (sponsor !== null && o === sponsor) return bad("ILLEGAL_ACTION", "you cannot table the compulsory purchase of your own lot");
       if (lotPledged(state, spec.square)) return bad("POLITICS_PLEDGED", "the lot is pledged as security");
       return null;
     }
@@ -241,10 +252,14 @@ function compulsoryPurchase(state: GameState, ctx: ModuleContext, sq: number): v
   const owner = lot.owner!;
   const s = square(sq);
   const w = wardOfSquare(sq)!;
-  const assessed = roundHalfEven((((("price" in s ? s.price : 0) as number) + lot.buildSpend) * readLviMillis(state, w.id)) / 1000);
-  const price = roundHalfEven((assessed * COMPULSORY_PURCHASE_BP) / 10000);
+  // 110% × assessed, assessed = (list + buildSpend) × LVI: one rounding, at posting (ECONOMY_MATH §1.2).
+  const base = (("price" in s ? s.price : 0) as number) + lot.buildSpend;
+  const price = roundHalfEven((base * readLviMillis(state, w.id) * COMPULSORY_PURCHASE_BP) / (1000 * 10000));
   if (state.ledger.cash[owner] !== undefined) ctx.transfer("EXCHEQUER", owner, price, "politics:compulsoryPurchase", { ref: String(sq) });
-  setLotOwner(state, sq, null);
+  // The city takes the lot for public works. It is not offered to the next lander at list
+  // price (the owner would buy it back cheaply after being paid 110% of assessed value);
+  // instead the quarterly government land sale auctions it with a 110% reserve (§3.4).
+  setLotOwner(state, sq, "EXCHEQUER");
   setLotLevel(state, sq, 0);
   setLotUnderConstruction(state, sq, false);
   if (lot.buildSpend > 0) addLotBuildSpend(state, sq, -lot.buildSpend);
@@ -307,6 +322,7 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
     }
     case "franchiseExtension": {
       p.utilities[spec.utility].usageBonusBp += FRANCHISE_EXTENSION_BP;
+      p.utilities[spec.utility].lastExtensionQuarter = q;
       const t = regulatedFor(spec.utility)?.ticker;
       if (t) sendEffect(state, ctx, "franchiseExtension", { ticker: t, bp: FRANCHISE_EXTENSION_BP }, [{ type: "bourse/franchiseExtension", ticker: t, bp: FRANCHISE_EXTENSION_BP }]);
       return;
@@ -323,10 +339,11 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
       for (const l of info.lvi) lviShock(state, ctx, (l.ward ?? spec.ward)!, l.pctBp);
       if (spec.project === "tramExtension") p.tramFeeBonusBp += TRAM_EXTENSION_FEE_BP;
       if (spec.project === "harbourExpansion") {
+        // A lasting +20%: the bourse reads `earningsMultBp` every quarter (billEarningsMult).
+        // No one-off earnings shock as well: that applied the +20% twice in the first
+        // quarter, paying HSL money from the Economy the spec does not call for.
         p.earningsBonusBp["HSL"] = (p.earningsBonusBp["HSL"] ?? 0) + HARBOUR_EXPANSION_HSL_BP;
-        sendEffect(state, ctx, "earningsShock", { ticker: "HSL", pctBp: HARBOUR_EXPANSION_HSL_BP }, [
-          { type: "bourse/shock", ticker: "HSL", bp: HARBOUR_EXPANSION_HSL_BP, target: "earnings" },
-        ]);
+        notice(state, ctx, "earningsShock", { ticker: "HSL", pctBp: HARBOUR_EXPANSION_HSL_BP }, present(state, "bourse"));
       }
       if (spec.project === "sewerWorks")
         for (const w of SEWER_WARDS) sendEffect(state, ctx, "crimeShock", { ward: w, delta: -1 }, [{ type: "events/adjustCrime", ward: w, delta: -1 }]);
@@ -350,6 +367,7 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
       u.termStart = q + 1;
       u.outagesThisTerm = 0;
       u.rateRiseBpThisTerm = 0;
+      u.promisedCapBp = null; // the tender promise covered the term that has ended
       ctx.emit({ type: "politics/franchiseRenewed", utility: spec.utility, holder: franchiseHolder(state, spec.utility) ?? "" });
       return;
     }
@@ -364,8 +382,11 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
         addMotion(state, ctx, { kind: "investigation", target: spec.target, stage: 2 }, null, 0);
       } else {
         sp.investigatedUntil = 0;
-        audit(state, ctx, spec.target, "council investigation");
+        // Scandal first: if the +10 crosses 75, that threshold's audit is this audit
+        // (one fine, not two).
+        const before = sp.scandal;
         addScandal(state, ctx, spec.target, INVESTIGATION_SCANDAL, "council investigation");
+        if (!(before < 75 && seatPol(state, spec.target).scandal >= 75)) audit(state, ctx, spec.target, "council investigation");
         ctx.emit({ type: "politics/investigationClosed", seat: spec.target, cleared: false });
       }
       return;

@@ -10,6 +10,7 @@ import { post, journalEvent, transfer, type PostOptions } from "./ledger";
 import type { EngineModule, ModuleContext, NewPending } from "./module";
 import type { ModuleList } from "./registry";
 import { nextId } from "./tables";
+import { netWorthWith } from "./networth";
 import { forfeitRoll, markBankrupt, moveSeat, moveSeatTo, quarterFraction } from "./turn";
 import type {
   Action,
@@ -159,6 +160,20 @@ export function ctxFor(rt: Runtime, module: ModuleName | "core"): ModuleContext 
     },
     myPending() {
       return rt.state.pending.filter((p) => p.module === module);
+    },
+    updatePending(id, patch) {
+      const p = rt.state.pending.find((x) => x.id === id);
+      if (!p) fail("INVALID_ARGUMENT", `no pending decision ${id}`);
+      if (module !== "core" && p.module !== module) fail("ILLEGAL_ACTION", `${module} cannot update ${p.module}'s pending ${id}`);
+      if (patch.seats) p.seats = [...patch.seats];
+      if (patch.data) p.data = patch.data;
+      emit(rt, { type: "core/pendingUpdated", pending: p });
+    },
+    netWorth(entity: EntityId) {
+      return netWorthWith(rt.modules, rt.state, entity);
+    },
+    hasModule(name: ModuleName) {
+      return rt.byName.has(name);
     },
     moveBy(seat: SeatId, steps: number, opts = {}) {
       moveSeat(rt, seat, steps, opts);

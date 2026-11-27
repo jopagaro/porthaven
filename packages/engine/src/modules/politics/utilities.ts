@@ -113,9 +113,22 @@ export function royaltyCents(state: S, id: UtilityId): Cents {
   return roundHalfEven((usageRevenueCents(state, id) * ROYALTY_BP) / 10000);
 }
 
-/** Upkeep = 25% of the royalty, minimum ƒ10. */
+/**
+ * The royalty the holder actually receives: the property ledger's last royalty when the
+ * property module publishes it (it pays the royalty, mortgage rule included), else 20% of Rv.
+ */
+export function holderRoyaltyCents(state: S, id: UtilityId): Cents {
+  const prop = state.modules.property as unknown as Record<string, unknown> | undefined;
+  const us = prop && typeof prop === "object" ? (prop["utilities"] as Record<string, unknown> | undefined) : undefined;
+  const u = us && typeof us === "object" ? (us[id] as Record<string, unknown> | undefined) : undefined;
+  const r = u && typeof u === "object" ? u["lastRoyalty"] : undefined;
+  if (typeof r === "number" && Number.isSafeInteger(r) && r >= 0) return r;
+  return royaltyCents(state, id);
+}
+
+/** Upkeep = 25% of the holder's royalty, minimum ƒ10. */
 export function upkeepCents(state: S, id: UtilityId): Cents {
-  return Math.max(UPKEEP_MIN, roundHalfEven((royaltyCents(state, id) * UPKEEP_BP) / 10000));
+  return Math.max(UPKEEP_MIN, roundHalfEven((holderRoyaltyCents(state, id) * UPKEEP_BP) / 10000));
 }
 
 /**
@@ -190,7 +203,11 @@ export function regulatedEarningsFlorins(ticker: string, x: UtilityModelInput): 
     revenue *= 1.5;
     costs *= 1.2;
   }
-  return (revenue - costs) * (1 - CORPORATE_TAX_BP / 10000 - x.levyBp / 10000);
+  const ebt = revenue - costs;
+  // Corporate tax (20% × max(0, EBT), ECONOMY_MATH §8.1) and the windfall levy fall on
+  // profits only: a loss is not shrunk by a tax credit.
+  if (ebt <= 0) return ebt;
+  return ebt * (1 - CORPORATE_TAX_BP / 10000 - x.levyBp / 10000);
 }
 
 /** PE_util = 1 / max(4%, b + 3.5% − 1%). */
@@ -271,6 +288,7 @@ export function syncHolders(state: GameState): void {
     u.outagesThisTerm = 0;
     u.rateRiseBpThisTerm = 0;
     u.promisedCapBp = null;
+    u.compBasisCents = null;
     u.skipped = 0;
     u.skippedLast = false;
     u.skipUpkeep = false;
@@ -419,7 +437,11 @@ export function revokeFranchise(state: GameState, ctx: ModuleContext, id: Utilit
   }
   let comp = 0;
   if (holder && holder !== CITY && state.ledger.cash[holder] !== undefined) {
-    comp = (UTILITY_PRICE * FRANCHISE_COMPENSATION_BP) / 10000;
+    // 60% of list price, but never more than 60% of what a tender winner paid for the
+    // term (a franchise won for ƒ0 and then revoked must not create money).
+    const u = pol(state).utilities[id];
+    const basis = Math.min(UTILITY_PRICE, u.compBasisCents ?? (sq !== null ? UTILITY_PRICE : 0));
+    comp = roundHalfEven((basis * FRANCHISE_COMPENSATION_BP) / 10000);
     ctx.transfer(CITY, holder, comp, "politics:franchiseCompensation", { ref: id });
   }
   ctx.emit({ type: "politics/franchiseRevoked", utility: id, holder, compensationCents: comp });
@@ -470,6 +492,7 @@ export function closeTenders(state: GameState, ctx: ModuleContext): void {
       else u.offBoardHolder = best.seat;
       syncHolders(state);
       u.promisedCapBp = best.promisedTBp;
+      u.compBasisCents = best.feeCents;
       ctx.emit({ type: "politics/tenderAwarded", utility: t.utility, winner: best.seat, feeCents: best.feeCents, promisedTBp: best.promisedTBp });
     } else {
       // No bids: a board franchise returns to the city's sale list; the Power Station stays city-run and re-tenders.

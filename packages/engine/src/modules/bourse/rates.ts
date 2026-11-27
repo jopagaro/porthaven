@@ -49,7 +49,9 @@ export function expectedRatePath(phase: Phase, age: number, baseBp: number): num
   const a0 = Math.max(1, Math.min(3, Math.round(age)));
   const key = `${phase}|${a0}|${b0}`;
   const hit = pathCache.get(key);
-  if (hit) return hit;
+  // The cache is shared by every game in the process (a server runs many rooms): hand out
+  // copies, so a caller that mutates its array cannot change another game's prices.
+  if (hit) return hit.slice();
   const nP = PHASES.length;
   const size = nP * 3 * GRID;
   let dist = new Float64Array(size);
@@ -83,7 +85,7 @@ export function expectedRatePath(phase: Phase, age: number, baseBp: number): num
   }
   if (pathCache.size > 4096) pathCache.clear();
   pathCache.set(key, out);
-  return out;
+  return out.slice();
 }
 
 export function termPremiumBp(n: number): number {

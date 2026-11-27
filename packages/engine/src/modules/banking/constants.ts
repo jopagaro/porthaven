@@ -42,6 +42,22 @@ export const RATING_PD_QTR_BP: Record<Rating, number> = {
   D: 10_000,
 };
 
+/**
+ * Expected loss per year at LGD 50%, bp (ECONOMY_MATH §6.2 table). Every all-in MBP
+ * spread is floored here, so reputation and background discounts can never push a
+ * loan below MBP's funding cost plus expected loss (no borrow-below-base carry trade).
+ */
+export const RATING_EL_YR_BP: Record<Rating, number> = {
+  AAA: 4,
+  AA: 10,
+  A: 20,
+  BBB: 50,
+  BB: 119,
+  B: 236,
+  CCC: 574,
+  D: 10_000,
+};
+
 /** Loss given default, bp. */
 export const LGD_UNSECURED_BP = 5000;
 export const LGD_SECURED_BP = 2000;
@@ -136,6 +152,15 @@ export const HM_ARSON_LEVELS = 2;
 export const HM_IN_HIDING_TURNS = 2;
 export const HM_PNG_QUARTERS = 8;
 export const HM_NOTE_RATE_QBP = 1500;
+/**
+ * Rung 5 with no buyer (GAME_DESIGN §7.2): the Harbourmaster keeps the debt as a registered
+ * note capped at what was owed when you fled + 15%, with no further interest, default
+ * interest or late fees. Repay it in one sum at any time; it falls due 4 quarters on.
+ */
+export const HM_UNSOLD_PREMIUM_BP = 1500;
+export const HM_UNSOLD_DUE_QUARTERS = 4;
+/** An unsecured MBP or Harbourmaster note unpaid for this many quarter-ends in a row sends the debtor into receivership (§15.1). */
+export const UNSECURED_RECEIVERSHIP_MISSES = 3;
 export const HM_BODYGUARDS: Cents = 7_500;
 export const HM_POLICE: Cents = 20_000;
 export const HM_POLICE_SCANDAL = 3;

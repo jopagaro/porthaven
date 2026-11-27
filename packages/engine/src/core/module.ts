@@ -85,8 +85,15 @@ export interface DocketItem {
   group: string;
   /** Up-front cash cost to the seat, if any (for display and AI). */
   cost?: Cents;
-  /** Short explanation for guided mode. */
+  /** Short plain-language explanation shown beside the Docket line. */
   hint?: string;
+  /**
+   * false = shown greyed out with `reason` (INTERFACE §7). Such items are never
+   * returned by legalActions. Omitted means available.
+   */
+  available?: boolean;
+  /** Why the item is unavailable (when available === false). */
+  reason?: string | null;
 }
 
 export interface VictoryResult {
@@ -135,6 +142,13 @@ export interface ModuleContext {
   resolvePending(id: PendingId): void;
   /** Pending decisions created by this module. */
   myPending(): PendingDecision[];
+  /** Change the seats or data of one of this module's own pending decisions (emits core/pendingUpdated). */
+  updatePending(id: PendingId, patch: { seats?: SeatId[]; data?: JsonObject }): void;
+
+  /** Liquidation-basis net worth of an entity across every registered module (ECONOMY_MATH §11). */
+  netWorth(entity: EntityId): Cents;
+  /** True when a module with this name is registered (not a no-op double is not distinguished). */
+  hasModule(name: ModuleName): boolean;
 
   /** Move a seat forward by `steps` (negative = backwards, never collects the stipend). */
   moveBy(seat: SeatId, steps: number, opts?: MoveOptions): void;
@@ -189,6 +203,8 @@ export interface EngineModule<N extends ModuleName = ModuleName> {
   onLand?(state: GameState, seat: SeatId, square: number, ctx: ModuleContext): void;
   /** One step of close of business for the active seat. */
   onCloseOfBusiness?(state: GameState, seat: SeatId, step: CloseOfBusinessStep, ctx: ModuleContext): void;
+  /** A seat has just been declared bankrupt: release anything still waiting on it. */
+  onSeatBankrupt?(state: GameState, seat: SeatId, ctx: ModuleContext): void;
   /** After close of business, just before the next seat's turn. */
   onTurnEnd?(state: GameState, seat: SeatId, ctx: ModuleContext): void;
   /** One step of the end-of-quarter pipeline. Every module is called for every step; switch on `step`. */
@@ -204,7 +220,14 @@ export interface EngineModule<N extends ModuleName = ModuleName> {
   /** Concrete legal actions for the Docket / AI. Must only list actions that apply without error. */
   availableActions?(state: Readonly<GameState>, seat: SeatId): DocketItem[];
 
-  /** Alternative victory (mayor, monopolist); checked after every quarter. */
+  /**
+   * The full Docket for the UI (INTERFACE §7): every line this module would
+   * show, the unavailable ones with available:false and a reason. Optional;
+   * without it the Docket shows availableActions. Never used for legalActions.
+   */
+  docketLines?(state: Readonly<GameState>, seat: SeatId): DocketItem[];
+
+  /** Optional instant victory (mayor, monopolist); checked after every quarter. Return null unless it is enabled in `config.instantVictories`. */
   victoryCheck?(state: Readonly<GameState>): VictoryResult | null;
 }
 

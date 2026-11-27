@@ -81,18 +81,24 @@ export type BackgroundId =
   | "partyMan"
   | "harbourRat";
 
-export type VictoryCondition = "netWorth" | "lastSolvent" | "mayor" | "monopolist";
-export type GameLength = "sprint" | "term" | "dynasty";
+/**
+ * Optional instant victories (GAME_DESIGN §16.2), switched on by the host at setup.
+ * There is no time limit: a game always ends when one solvent magnate is left, or
+ * earlier when an enabled instant victory fires.
+ */
+export type InstantVictory = "mayor" | "monopolist";
+export const INSTANT_VICTORIES: readonly InstantVictory[] = ["mayor", "monopolist"];
 
 export interface SeatConfig {
   name: string;
   kind: "human" | "ai";
   /** Ink colour id or hex, used for ownership marks only. */
   ink: string;
+  /** Solo games only (§16.3); always null when more than one human is seated. */
   background: BackgroundId | null;
   /** AI personality id (ai package); null for humans. */
   personality: string | null;
-  /** Vice ids (§16.3), interpreted by whichever module owns the vice. */
+  /** Vice ids (§16.3), interpreted by whichever module owns the vice. Solo games only. */
   vices: string[];
 }
 
@@ -100,8 +106,6 @@ export interface RuleToggles {
   harbourmaster: boolean;
   bribery: boolean;
   mortgageRule: "classic" | "modern";
-  /** Guided play (tutorial hints in the Docket). */
-  guided: boolean;
   /** §15.4 comeback rule. */
   comeback: boolean;
   /** §16.2 secret objectives. */
@@ -111,8 +115,8 @@ export interface RuleToggles {
 export interface GameConfig {
   /** 2..8 seats in turn order; seat i becomes SeatId `s${i}`. */
   seats: SeatConfig[];
-  length: GameLength;
-  victory: VictoryCondition;
+  /** Enabled instant victories (may be empty). There is no game length (§16.1). */
+  instantVictories: InstantVictory[];
   rules: RuleToggles;
   /** uint32 seed. */
   seed: number;
@@ -182,7 +186,6 @@ export interface ClockState {
   turnsThisQuarter: number;
   /** Next index into QUARTER_STEPS while phase === 'quarterEnd', else null. */
   quarterStep: number | null;
-  lengthQuarters: number;
 }
 
 // ------------------------------------------------------------------ Ledger
@@ -212,6 +215,17 @@ export interface LedgerState {
   seq: number;
   /** Σ cents posted this quarter, by reason (reset after the Gazette step). */
   quarterFlows: Record<string, Cents>;
+  /**
+   * Per-entity flows this quarter: entityFlows[entity][reason] = { in, out }
+   * (cents received / paid under that reason). Reset with quarterFlows after
+   * the Gazette step. Used for interest coverage (ECONOMY_MATH §6.1).
+   */
+  entityFlows: Record<EntityId, Record<string, EntityFlow>>;
+}
+
+export interface EntityFlow {
+  in: Cents;
+  out: Cents;
 }
 
 // ------------------------------------------------------------------ Shared ownership tables
@@ -418,6 +432,7 @@ export type CoreEvent =
   | { type: "core/quarterStarted"; quarter: number; year: number; quarterOfYear: number }
   | { type: "core/journal"; entry: JournalEntry }
   | { type: "core/pendingAdded"; pending: PendingDecision }
+  | { type: "core/pendingUpdated"; pending: PendingDecision }
   | { type: "core/pendingResolved"; id: PendingId; module: ModuleName; kind: string }
   | { type: "core/seatBankrupt"; seat: SeatId }
   | { type: "core/gameOver"; result: GameResult };

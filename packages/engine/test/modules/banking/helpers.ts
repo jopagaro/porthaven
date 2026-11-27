@@ -28,7 +28,12 @@ export const noop = (name: "macro" | "property" | "bourse" | "politics" | "event
 
 export function fresh(opts: { seats?: number; seed?: number; comeback?: boolean; harbourmaster?: boolean; backgrounds?: Array<string | null> } = {}): GameState {
   const n = opts.seats ?? 2;
-  const seats = Array.from({ length: n }, (_, i) => ({ kind: "human" as const, name: `P${i}`, background: (opts.backgrounds?.[i] ?? null) as never }));
+  // Backgrounds are solo-only (§16.3): with any background, the seats without one are AI rivals.
+  const solo = (opts.backgrounds ?? []).some((b) => b !== null);
+  const seats = Array.from({ length: n }, (_, i) => {
+    const background = (opts.backgrounds?.[i] ?? null) as never;
+    return { kind: !solo || background !== null ? ("human" as const) : ("ai" as const), name: `P${i}`, background };
+  });
   return bankOnly.newGame({
     seats,
     seatCount: n,

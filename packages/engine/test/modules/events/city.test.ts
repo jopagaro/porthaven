@@ -107,6 +107,8 @@ describe("insurance (§11.5)", () => {
   it("claims: Fire pays 80% of rebuild cost; arson reported to police pays nothing", () => {
     let s = setup(game(), (d) => own(d, "s0", 39, 4));
     s = E.apply(s, { type: "events/buyInsurance", seat: "s0", policy: "fire", target: 39 }).state;
+    // Arson needs a policy from an earlier quarter (no cover bought for a visible rung).
+    s = setup(s, (d) => (d.modules.events.policies[0]!.startedQuarter -= 1));
     const c = cash(s, "s0");
     const quiet = internal(s, { type: "events/insuranceClaim", seat: "s0", square: 39, levelsLost: 2, cause: "arson", complained: false }).state;
     expect(cash(quiet, "s0") - c).toBe(32000); // 2 × ƒ200 × 80%
@@ -210,8 +212,10 @@ describe("tenant strikes (§11.2)", () => {
     expect(eventRentMultBp(s, 1)).toBe(0);
     expect(eventRentMultBp(s, 6)).toBe(10000);
     expect(ev(s).effects.some((e) => e.kind === "mood" && e.data.delta === -3)).toBe(true);
-    const later = { ...s, clock: { ...s.clock, round: s.clock.round + 2 } };
-    expect(isWardOnStrike(later, 1)).toBe(false);
+    // Started during play: 2 rounds = 2 × 4 seats' turns, counting the current one.
+    const turn = (k: number) => ({ ...s, clock: { ...s.clock, round: s.clock.round + 2 }, turn: { ...s.turn, turnNumber: s.turn.turnNumber + k } });
+    expect(isWardOnStrike(turn(7), 1)).toBe(true);
+    expect(isWardOnStrike(turn(8), 1)).toBe(false);
   });
 
   it("only chartered wards roll; Union Man wards never strike", () => {
@@ -389,7 +393,8 @@ describe("Market Tips (§17.3)", () => {
       const r = land(t, "s1", 20);
       for (const e of ofType(r.events, "events/tipReceived")) {
         n++;
-        if (e.tip.truthful) truthful++;
+        // The public event hides the truth; the engine's own record holds it.
+        if (r.state.modules.events.seats.s1!.tips.find((x) => x.id === e.tip.id)!.truthful) truthful++;
       }
       t = r.state;
     }
@@ -403,7 +408,8 @@ describe("Market Tips (§17.3)", () => {
     let t = game(8);
     for (let i = 0; i < 60; i++) {
       const r = land(t, "s0", 20);
-      const tip = ofType(r.events, "events/tipReceived")[0]!.tip;
+      const shown = ofType(r.events, "events/tipReceived")[0]!.tip;
+      const tip = r.state.modules.events.seats.s0!.tips.find((x) => x.id === shown.id)!;
       const fx = r.state.modules.events.effects.filter((e) => e.source === `tip:${tip.id}`);
       if (tip.card === 11) {
         seen11++;

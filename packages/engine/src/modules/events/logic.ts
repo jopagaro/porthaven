@@ -3,7 +3,6 @@
  * and the module context; money moves only through ctx.transfer / ctx.post.
  */
 import { BOARD, WARDS, printedRent, square } from "../../core/board";
-import { LISTED_COMPANIES } from "../../core/config";
 import type { ModuleContext } from "../../core/module";
 import { moneySupply } from "../../core/ledger";
 import { getLot, openPosition, removePosition, setLotLevel, addLotBuildSpend, closePosition } from "../../core/tables";
@@ -48,6 +47,7 @@ import {
   LUXURY_LEVY_FLAT,
   LUXURY_LEVY_PER_TOWER,
   MIN_PREMIUM,
+  MODERN_MORTGAGE_RENT_FACTOR,
   MUTUAL_AID_PREMIUM,
   POLICE_PAYOFF_BREAK_IN_BP,
   RENT_GUARANTEE_PAYOUT_BP,
@@ -78,13 +78,16 @@ import {
   listedTickers,
   policeBudgetCrimeDelta,
   publicMood,
+  shareRefCents,
   towersInWard,
   towersOwnedBy,
   undeclaredFlows,
   upkeepSkippedLastQuarter,
+  wardLviMillis,
 } from "./external";
 import { deliver, present, tryDispatch } from "./bridge";
-import { absRound, effectiveRentPolicy, findPolicy, isWardOnStrike, modifierActive, strikeActive, wardsOnStrike } from "./queries";
+import { absRound, collectsRent as collectsRentQ, effectiveRentPolicy, findPolicy, isWardOnStrike, modifierActive, strikeActive, wardsOnStrike } from "./queries";
+import { inAuction, streetRent } from "../property/calc";
 import type {
   Condition,
   ConditionKind,
@@ -171,11 +174,15 @@ export function publish(
   data: JsonObject,
   source: string,
   privateTo: SeatId | null = null,
+  secret = false,
 ): Effect {
   const e = ev(st);
   e.effectSeq += 1;
   const at = target === "bourse" && kind === "priceShock" && typeof data.atQuarter === "number" ? data.atQuarter : null;
   const dueQuarter = at !== null && at > st.clock.quarter ? at : null;
+  // A secret effect with no later due date is held until this quarter's end begins,
+  // so nothing another module does with it (events, state) can reveal it in play.
+  const dueAtQuarterEnd = secret && dueQuarter === null && st.turn.phase !== "quarterEnd" ? st.clock.quarter : null;
   const effect: Effect = {
     seq: e.effectSeq,
     target,
@@ -186,21 +193,34 @@ export function publish(
     turn: st.turn.turnNumber,
     privateTo,
     dueQuarter,
+    dueAtQuarterEnd,
+    secret,
     delivered: false,
     deliveryError: null,
   };
   e.effects.push(effect);
-  if (dueQuarter === null) deliver(ctx, effect);
-  ctx.emit({ type: "events/effect", effect: { ...effect } });
+  const now = dueQuarter === null && dueAtQuarterEnd === null;
+  if (now) deliver(ctx, effect);
+  // A held secret effect is announced only when it is delivered (deliverDue).
+  if (!secret || now) ctx.emit({ type: "events/effect", effect: { ...effect } });
   return effect;
 }
 
-/** Deliver deferred effects whose quarter has come (called at each turn start). */
-export function deliverDue(st: GameState, ctx: ModuleContext): void {
+/**
+ * Deliver held effects whose time has come: at each turn start those due this
+ * quarter (dueQuarter); at the start of the quarter-end pipeline also those held
+ * for it (dueAtQuarterEnd). A secret effect is announced only now.
+ */
+export function deliverDue(st: GameState, ctx: ModuleContext, atQuarterEnd = false): void {
+  const q = st.clock.quarter;
   for (const e of ev(st).effects) {
-    if (e.dueQuarter === null || e.delivered || e.dueQuarter > st.clock.quarter) continue;
+    if (e.delivered) continue;
+    const due = (e.dueQuarter !== null && e.dueQuarter <= q) || (atQuarterEnd && e.dueAtQuarterEnd !== null && e.dueAtQuarterEnd <= q);
+    if (!due) continue;
     e.dueQuarter = null;
+    e.dueAtQuarterEnd = null;
     deliver(ctx, e);
+    if (e.secret) ctx.emit({ type: "events/effect", effect: { ...e } });
   }
 }
 
@@ -236,14 +256,16 @@ export const scandalShift = (st: GameState, ctx: ModuleContext, seat: SeatId, de
 type NetWorthFn = (entity: EntityId) => Cents;
 
 /**
- * Full net worth. The core ModuleContext does not (yet) expose net worth; if a
- * future core adds `ctx.netWorth(entity)` it is used. Otherwise an estimate
- * built from the shared tables: cash + deeds (list + build spend) + shares at
- * listing price + positions at principal (creditor +, debtor −).
+ * Full net worth via the core's `ctx.netWorth(entity)` (every registered
+ * module's contribution, ECONOMY_MATH §11) when the property and bourse modules
+ * are registered to price deeds and shares. Otherwise (isolated tests) an estimate
+ * built from the shared tables: cash + deeds at assessed value ((list + build
+ * spend) × LVI, ECONOMY_MATH §10.3/§11) + shares at the Bourse's reference price
+ * P_ref + positions at principal (creditor +, debtor −).
  */
 export function netWorthOf(st: GameState, ctx: ModuleContext, entity: EntityId): Cents {
-  const fn = (ctx as unknown as { netWorth?: NetWorthFn }).netWorth;
-  if (typeof fn === "function") return fn(entity);
+  const c = ctx as unknown as { netWorth?: NetWorthFn; hasModule?: (n: string) => boolean };
+  if (typeof c.netWorth === "function" && c.hasModule?.("property") && c.hasModule("bourse")) return c.netWorth(entity);
   return estimateNetWorth(st, entity);
 }
 
@@ -252,12 +274,13 @@ export function estimateNetWorth(st: Readonly<GameState>, entity: EntityId): Cen
   for (const l of st.lots) {
     if (l.owner !== entity) continue;
     const s = square(l.square);
-    if (s.kind === "street" || s.kind === "tram" || s.kind === "utility") nw += s.price + l.buildSpend;
+    if (s.kind === "street") nw += roundHalfEven(((s.price + l.buildSpend) * wardLviMillis(st, s.ward)) / 1000);
+    else if (s.kind === "tram" || s.kind === "utility") nw += s.price + l.buildSpend;
   }
   const book = st.shares.holdings[entity] ?? {};
   for (const t of Object.keys(book)) {
-    const c = LISTED_COMPANIES.find((x) => x.ticker === t);
-    if (c) nw += c.listingPrice * book[t]!;
+    const q = book[t] ?? 0;
+    if (q > 0) nw += roundHalfEven(shareRefCents(st, t) * q);
   }
   for (const id of Object.keys(st.positions)) {
     const p = st.positions[id]!;
@@ -510,7 +533,9 @@ export function expectedQuarterRent(st: Readonly<GameState>, sq: number): number
   const lot = st.lots[sq];
   if (s.kind !== "street" || !lot || lot.owner === null) return 0;
   const chartered = charterOwner(st, s.ward) === lot.owner;
-  const rent = printedRent(sq, lot.level as DevLevel, chartered);
+  // A mortgaged deed earns no rent under the classic rule and half under the modern one.
+  const mortgageFactor = !lot.mortgaged ? 1 : st.config.rules.mortgageRule === "classic" ? 0 : MODERN_MORTGAGE_RENT_FACTOR;
+  const rent = printedRent(sq, lot.level as DevLevel, chartered) * mortgageFactor;
   const crimeFactor = 1 - crimeAt(st, s.ward) * 0.02;
   const n = Math.max(2, st.seats.filter((x) => x.status === "active").length);
   return (rent * crimeFactor * 16 * (n - 1)) / (40 * n);
@@ -570,6 +595,7 @@ export function buyPolicy(st: GameState, ctx: ModuleContext, seat: SeatId, kind:
     square: kind === "fire" ? target : null,
     ward: kind === "rentGuarantee" ? target : null,
     premium,
+    insuredLevels: kind === "fire" && target !== null ? (st.lots[target]?.level ?? 0) : null,
     startedQuarter: st.clock.quarter,
     paidThroughQuarter: st.clock.quarter,
   };
@@ -602,6 +628,7 @@ export function renewPolicies(st: GameState, ctx: ModuleContext): void {
     }
     ctx.transfer(p.seat, "ECONOMY", premium, "events:premium", { ref: p.id });
     p.premium = premium;
+    if (p.kind === "fire" && p.square !== null) p.insuredLevels = st.lots[p.square]?.level ?? 0;
     p.paidThroughQuarter = st.clock.quarter + 1;
     ctx.emit({ type: "events/insurance", what: "renewed", policy: { ...p } });
   }
@@ -621,12 +648,38 @@ export function fireClaim(
   const policy = findPolicy(st, seat, "fire", sq);
   if (!policy) return 0;
   if (cause === "arson" && complained) return 0; // criminal association exclusion (§7.2)
+  // The ladder is visible rungs ahead, so arson is covered only by a policy already in
+  // force before this quarter (no buying cover for a fire you can see coming).
+  if (cause === "arson" && policy.startedQuarter >= st.clock.quarter) return 0;
   const s = square(sq);
   if (s.kind !== "street") return 0;
-  const cents = roundHalfEven((levelsLost * s.buildCost * FIRE_PAYOUT_BP) / 10000);
+  // Cover is limited to the levels the premium was rated on (the sum insured).
+  const covered = Math.min(levelsLost, policy.insuredLevels ?? levelsLost);
+  if (covered <= 0) return 0;
+  const cents = roundHalfEven((covered * s.buildCost * FIRE_PAYOUT_BP) / 10000);
   ctx.transfer("ECONOMY", seat, cents, "events:claim", { ref: policy.id });
   ctx.emit({ type: "events/insurancePaid", seat, policyId: policy.id, cents, cause });
   return cents;
+}
+
+/**
+ * A rival landed on `sq` while its ward is On Strike: the tenants paid nothing, so a
+ * Rent Guarantee holder claims half the rent property would otherwise have charged
+ * (property's own rent formula with the strike masked out). Nothing else reports
+ * strike losses to the insurer; if property ever dispatches 'events/rentLost' for
+ * strikes itself, drop this hook. Returns cents paid.
+ */
+export function strikeLandingClaim(st: GameState, ctx: ModuleContext, lander: SeatId, sq: number): Cents {
+  const s = square(sq);
+  if (s.kind !== "street" || !isWardOnStrike(st, s.ward) || !present(st, "property")) return 0;
+  const owner = st.lots[sq]?.owner ?? null;
+  if (!isSeat(st, owner) || owner === lander) return 0;
+  if (!activeSeatIds(st).includes(owner) || !activeSeatIds(st).includes(lander)) return 0;
+  if (!findPolicy(st, owner, "rentGuarantee", s.ward) || !collectsRentQ(st, owner)) return 0;
+  if (inAuction(st, sq)) return 0; // property charges no rent on a lot under the hammer
+  const view = { ...st, modules: { ...st.modules, events: { ...ev(st), strikes: [] } } } as GameState;
+  const lost = streetRent(view, sq).cents;
+  return rentGuaranteeClaim(st, ctx, owner, s.ward, lost, "strike");
 }
 
 /** Rent Guarantee: 50% of rent lost to a strike or a break-in. Returns cents paid. */
@@ -681,6 +734,18 @@ function developedStreets(st: Readonly<GameState>, wards: readonly number[]): nu
 }
 
 // ------------------------------------------------------------------ Modifiers
+
+/**
+ * The bounds of an effect lasting `rounds` rounds. Started at a quarter end it runs
+ * on absolute rounds (the next quarter's first rounds). Started during play, a
+ * round is one turn per solvent seat beginning with the current turn, so it still
+ * reaches every seat (the convention property uses for its own rent effects).
+ */
+export function roundsWindow(st: Readonly<GameState>, rounds: number): { untilRound: number | null; untilTurn: number | null } {
+  const n = Math.max(1, rounds);
+  if (st.turn.phase === "quarterEnd") return { untilRound: absRound(st) + n, untilTurn: null };
+  return { untilRound: null, untilTurn: st.turn.turnNumber + n * Math.max(1, activeSeatIds(st).length) - 1 };
+}
 
 export function addModifier(st: GameState, ctx: ModuleContext, m: Omit<Modifier, "id">): Modifier {
   const full: Modifier = { id: ctx.nextId("EM"), ...m };
@@ -770,7 +835,10 @@ export function wardNeverStrikes(st: Readonly<GameState>, ward: number): boolean
 export function startStrike(st: GameState, ctx: ModuleContext, ward: number, rounds: number, cause: string): boolean {
   if (ward < 1 || ward > 8 || isWardOnStrike(st, ward) || wardNeverStrikes(st, ward)) return false;
   const now = absRound(st);
-  ev(st).strikes.push({ ward, startedRound: now, untilRound: now + Math.max(1, rounds), cause, strikebreakersTried: false });
+  const n = Math.max(1, rounds);
+  // Mid-quarter: count rounds as turns (one per solvent seat, starting with this one).
+  const { untilTurn } = roundsWindow(st, n);
+  ev(st).strikes.push({ ward, startedRound: now, untilRound: now + n, untilTurn, cause, strikebreakersTried: false });
   moodShift(st, ctx, STRIKE_MOOD, `strike:${ward}`);
   ctx.emit({ type: "events/strikeStarted", ward, rounds: Math.max(1, rounds), cause });
   headline(st, `Tenants of ${WARDS[ward - 1]!.name} go on strike.`);
@@ -848,8 +916,7 @@ export function triggerDisaster(st: GameState, ctx: ModuleContext, kind: Disaste
         const insured = isSeat(st, owner) && findPolicy(st, owner, "fire", sq) !== null;
         if (!insured && chance(ctx, FLOOD_LOSS_BP)) damageBuilding(st, ctx, sq, 1, "flood");
       }
-      const now = absRound(st);
-      addModifier(st, ctx, { kind: "rentMult", wards: [...wards], value: FLOOD_RENT_MULT_BP, policy: null, untilRound: now + 1, untilTurn: null, untilQuarter: null, source: src });
+      addModifier(st, ctx, { kind: "rentMult", wards: [...wards], value: FLOOD_RENT_MULT_BP, policy: null, ...roundsWindow(st, 1), untilQuarter: null, source: src });
       break;
     }
     case "gasExplosion": {
@@ -871,8 +938,7 @@ export function triggerDisaster(st: GameState, ctx: ModuleContext, kind: Disaste
     case "tramDerailment": {
       ctx.emit({ type: "events/disaster", kind, wards });
       headline(st, "Tram derailment on the Heights line.");
-      const now = absRound(st);
-      addModifier(st, ctx, { kind: "noTramFees", wards: [], value: 0, policy: null, untilRound: now + 1, untilTurn: null, untilQuarter: null, source: src });
+      addModifier(st, ctx, { kind: "noTramFees", wards: [], value: 0, policy: null, ...roundsWindow(st, 1), untilQuarter: null, source: src });
       const hurt = randomActiveSeat(st, ctx);
       if (hurt) sendToInfirmary(st, ctx, hurt, "tramDerailment");
       priceShock(st, ctx, "PTC", -1000, src);
@@ -957,17 +1023,17 @@ export function drawTip(st: GameState, ctx: ModuleContext, seat: SeatId, source:
   switch (data.kind) {
     case "earnings":
       direction = (data.magnitudeBp ?? 0) >= 0 ? "up" : "down";
-      if (truthful && ticker) publish(st, ctx, "bourse", "earningsSurprise", { ticker, pctBp: data.magnitudeBp ?? 0, reportQuarter: q + 1 }, src, seat);
+      if (truthful && ticker) publish(st, ctx, "bourse", "earningsSurprise", { ticker, pctBp: data.magnitudeBp ?? 0, reportQuarter: q + 1 }, src, seat, true);
       break;
     case "takeover":
       direction = "up";
-      if (truthful && ticker) publish(st, ctx, "bourse", "priceShock", { ticker, pctBp: data.magnitudeBp ?? 0, atQuarter: q + 1, reason: "takeoverBid" }, src, seat);
+      if (truthful && ticker) publish(st, ctx, "bourse", "priceShock", { ticker, pctBp: data.magnitudeBp ?? 0, atQuarter: q + 1, reason: "takeoverBid" }, src, seat, true);
       break;
     case "rate": {
       const up = chance(ctx, 5000);
       direction = up ? "up" : "down";
       magnitudeBp = up ? 100 : -100;
-      if (truthful) publish(st, ctx, "macro", "baseRateShift", { deltaBp: magnitudeBp, atQuarter: q + 1, outsideCap: true }, src, seat);
+      if (truthful) publish(st, ctx, "macro", "baseRateShift", { deltaBp: magnitudeBp, atQuarter: q + 1, outsideCap: true }, src, seat, true);
       break;
     }
     case "short": {
@@ -980,9 +1046,9 @@ export function drawTip(st: GameState, ctx: ModuleContext, seat: SeatId, source:
     case "dirtyMoney":
       direction = "up";
       if (truthful && ticker) {
-        publish(st, ctx, "bourse", "priceShock", { ticker, pctBp: data.magnitudeBp ?? 0, atQuarter: q + 1, reason: "dirtyMoney" }, src, seat);
+        publish(st, ctx, "bourse", "priceShock", { ticker, pctBp: data.magnitudeBp ?? 0, atQuarter: q + 1, reason: "dirtyMoney" }, src, seat, true);
         if (chance(ctx, TIP_RAID_CRASH_BP))
-          publish(st, ctx, "bourse", "priceShock", { ticker, pctBp: -2500, atQuarter: q + 2, reason: "policeRaid" }, src, seat);
+          publish(st, ctx, "bourse", "priceShock", { ticker, pctBp: -2500, atQuarter: q + 2, reason: "policeRaid" }, src, seat, true);
       }
       break;
   }
@@ -992,7 +1058,9 @@ export function drawTip(st: GameState, ctx: ModuleContext, seat: SeatId, source:
   r.tips.push(tip);
   if (r.tips.length > TIP_CARDS.length) r.tips.splice(0, r.tips.length - TIP_CARDS.length);
   discardCard(st, "tip", n);
-  ctx.emit({ type: "events/tipReceived", seat, tip: { ...tip } });
+  // The public event never carries the truth (only the engine knows it).
+  const { truthful: _hidden, ...shown } = tip;
+  ctx.emit({ type: "events/tipReceived", seat, tip: shown });
   return tip;
 }
 

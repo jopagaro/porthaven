@@ -48,7 +48,8 @@ export type BankingInternalAction =
   /** A court judgment entered (+1) or paid (−1) against a seat; triggers an immediate re-rating. */
   | { type: "banking/recordJudgment"; seat: SeatId; delta: number }
   /** The MBP "bank run" card: margin maintenance raised for `quarters` quarters. */
-  | { type: "banking/setMaintenance"; bp: number; quarters: number }
+  /** Override margin maintenance for `quarters` quarters, or (when `turns` is given) through turnNumber + turns. */
+  | { type: "banking/setMaintenance"; bp: number; quarters: number; turns?: number }
   /** A company shortfall: MBP lends to a company (term loan at BBB spread). */
   | { type: "banking/companyLoan"; company: string; cents: Cents; quarters: number }
   /** Recompute a seat's rating on demand (downgrades only). */
@@ -83,6 +84,7 @@ export type BankingEvent =
   | { type: "banking/hmRung"; seat: SeatId; position: PositionId; rung: number; name: string; detail: string }
   | { type: "banking/hmReported"; seat: SeatId; success: boolean; chancePct: number }
   | { type: "banking/hmDebtSold"; seat: SeatId; buyer: SeatId | null; price: Cents; position: PositionId | null }
+  | { type: "banking/unpaidDebtReceivership"; seat: SeatId; position: PositionId; missed: number }
   | { type: "banking/hmPaidInKind"; seat: SeatId; valueCents: Cents; balance: Cents }
   | { type: "banking/smuggling"; seat: SeatId; outcome: "paid" | "seized" | "caught"; cents: Cents }
   | { type: "banking/audited"; seat: SeatId; discoveredCents: Cents }

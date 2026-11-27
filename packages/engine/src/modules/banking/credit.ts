@@ -22,6 +22,7 @@ import {
   RATINGS,
   RATING_FACTOR_PCT,
   RATING_MIN_SCORE_MILLI,
+  RATING_EL_YR_BP,
   RATING_PD_QTR_BP,
   RATING_SPREAD_BP,
   REP_HIGH,
@@ -110,7 +111,14 @@ export function unpaidJudgments(state: Readonly<GameState>, entity: EntityId, f:
   return n;
 }
 
-/** Coverage income from the core's per-entity flows (when the core provides them). */
+/**
+ * Operating income for interest coverage: rent (and rent shares), tram and
+ * utility fees, royalties, dividends, coupons and contract pay clauses. Loan
+ * advances, escrow releases, sale proceeds and the like are not income.
+ */
+const INCOME_REASON = /^(property:(rent|tramFee|utilityFee|utilityRoyalty)|bourse:(dividend|coupon)|contracts:(pay|rentShare|optionPremium)|politics:.*royalt)/;
+
+/** Coverage income from the core's per-entity flows (ledger.entityFlows). */
 export function flowIncome(state: Readonly<GameState>, entity: EntityId): Cents | null {
   const flows = (state.ledger as unknown as { entityFlows?: Record<string, Record<string, unknown>> }).entityFlows;
   if (!flows || typeof flows !== "object") return null;
@@ -118,7 +126,7 @@ export function flowIncome(state: Readonly<GameState>, entity: EntityId): Cents 
   if (!mine) return 0;
   let s = 0;
   for (const reason of Object.keys(mine)) {
-    if (!/rent|dividend|royalt|coupon|contract/i.test(reason) || reason.startsWith("banking:")) continue;
+    if (!INCOME_REASON.test(reason) || reason.startsWith("banking:")) continue;
     const v = mine[reason];
     if (typeof v === "number") s += Math.max(0, v);
     else if (v && typeof v === "object" && typeof (v as { in?: unknown }).in === "number") s += Math.max(0, (v as { in: number }).in);
@@ -212,11 +220,14 @@ function adjustmentsBp(state: Readonly<GameState>, entity: EntityId): number {
   return adj;
 }
 
-/** Rating spread × cycle multiplier + reputation / Ex-Banker adjustments, bp. null for D. */
+/**
+ * Rating spread × cycle multiplier + reputation / Ex-Banker adjustments, bp. null for D.
+ * Floored at the grade's expected loss (ECONOMY_MATH §6.2: spreads must cover it).
+ */
 export function ratingSpreadBp(state: Readonly<GameState>, entity: EntityId, rating: Rating): number | null {
   const base = RATING_SPREAD_BP[rating];
   if (base === null) return null;
-  return roundHalfEven((base * creditSpreadMultMilli(state)) / 1000) + adjustmentsBp(state, entity);
+  return Math.max(RATING_EL_YR_BP[rating], roundHalfEven((base * creditSpreadMultMilli(state)) / 1000) + adjustmentsBp(state, entity));
 }
 
 /** Quote for a new MBP term loan: fixed b + spread(rating) × cycleMult (+ adjustments). */
@@ -270,14 +281,14 @@ export interface TermCapacity {
   securedOnly: boolean;
   /** Σ assessed value the capacity is computed on. */
   base: Cents;
-  /** Existing MBP term debt (principal + arrears). */
+  /** Existing MBP debt outside mortgages (term, margin and deficiency principal + arrears). */
   existing: Cents;
   capacity: Cents;
 }
 
 /**
  * MBP term-loan capacity = 40% × Σ assessed value of unpledged deeds × ratingFactor −
- * existing MBP term debt (ECONOMY_MATH §5.4). At B and CCC lending is secured only,
+ * existing MBP debt (ECONOMY_MATH §5.4). At B and CCC lending is secured only,
  * so the base is the deeds pledged to this loan.
  */
 export function termCapacity(state: Readonly<GameState>, entity: EntityId, pledge: readonly number[] = []): TermCapacity {
@@ -289,7 +300,11 @@ export function termCapacity(state: Readonly<GameState>, entity: EntityId, pledg
   let base = 0;
   for (const sq of squares) base += assessedValue(state, sq);
   let existing = 0;
-  for (const p of bankingPositions(state, { debtor: entity, loan: "termLoan" })) existing += p.principal + T(p).arrearsPrincipal;
+  // Mortgaged deeds are already outside the base, so mortgages are not deducted again; every
+  // other MBP claim is (a foreclosure deficiency or margin loan must not leave the limit untouched).
+  for (const p of bankingPositions(state, { debtor: entity, loan: ["termLoan", "deficiency", "marginLoan"] })) {
+    if (p.creditor === "MBP") existing += p.principal + T(p).arrearsPrincipal;
+  }
   const gross = roundHalfEven((base * TERM_CAPACITY_BP * factorPct) / (10000 * 100));
   return { rating, factorPct, securedOnly, base, existing, capacity: Math.max(0, gross - existing) };
 }

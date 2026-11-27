@@ -3,6 +3,7 @@
  * (the vote model with its noise integrated out, ECONOMY_MATH §8.11), elections and
  * the Mayor.
  */
+import { isGrievingPublic as eventsGrievingPublic } from "../events/queries";
 import { normCdf, detExp } from "../../math/det";
 import { nextInt, nextNormal, type RngState } from "../../math/rng";
 import { WARDS, square, type WardId } from "../../core/board";
@@ -17,6 +18,8 @@ import {
   FIRST_NAMES,
   GRIEVING_POPULIST_BONUS,
   INVESTIGATION_DISPOSITION,
+  LANDOWNER_BACKING_MIN,
+  LANDOWNER_BACKING_POINTS,
   MOOD_INCUMBENT_ABOVE,
   NOISE_SD,
   OLD_MONEY_INFLUENCE_BP,
@@ -247,7 +250,7 @@ function baseMu(state: S, c: C, m: M): number {
     mu += bribePoints(c, m);
   }
   if (m.sponsor) mu -= seatPolR(state, m.sponsor).scandal / 10;
-  if (state.clock.quarter < polR(state).grievingUntil && hasTrait(c, "populist") && isAntiLandlord(state, m.spec))
+  if ((state.clock.quarter < polR(state).grievingUntil || eventsGrievingPublic(state)) && hasTrait(c, "populist") && isAntiLandlord(state, m.spec))
     mu += GRIEVING_POPULIST_BONUS;
   return mu;
 }
@@ -331,6 +334,15 @@ export function decide(state: S, m: M, yes: number, no: number, ms: Stance, lean
   return { passed, vetoed: false, reason };
 }
 
+/** A rate rise on a utility whose rates are frozen (it will be dropped, not voted). */
+export function frozenRise(state: S, m: M): boolean {
+  const s = m.spec;
+  const rise = (s.kind === "rateCase" && s.changeBp > 0) || s.kind === "inflationAward";
+  if (!rise) return false;
+  const u = polR(state).utilities[s.utility];
+  return !!u && state.clock.quarter < u.freezeUntil;
+}
+
 /** True when the routine inflation award goes through unopposed (no seat opposes it). */
 export function unopposed(state: S, m: M): boolean {
   if (m.spec.kind !== "inflationAward") return false;
@@ -344,6 +356,9 @@ export function unopposed(state: S, m: M): boolean {
  * vote, the veto/override and the 9/13 supermajority.
  */
 export function pPass(state: S, m: M): number {
+  // A tariff rise (petition or inflation award) pending while rates are frozen is dropped
+  // at the sitting (motions.specProblem), so it cannot pass.
+  if (frozenRise(state, m)) return 0;
   if (unopposed(state, m)) return 1;
   const views = councillorViews(state, m);
   const n = views.length;
@@ -474,8 +489,8 @@ export function incumbentShare(state: S, c: C): number {
     if (owner) {
       const a = book.incumbent[owner] ?? 0;
       const b = book.challenger[owner] ?? 0;
-      if (a > b) share += 10;
-      else if (b > a) share -= 10;
+      if (a > b && a >= LANDOWNER_BACKING_MIN) share += LANDOWNER_BACKING_POINTS;
+      else if (b > a && b >= LANDOWNER_BACKING_MIN) share -= LANDOWNER_BACKING_POINTS;
     }
   }
   return share;

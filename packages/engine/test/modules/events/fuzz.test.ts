@@ -181,30 +181,9 @@ describe("events fuzz (fast-check)", () => {
   });
 
   it("a long random game exercises every subsystem", () => {
-    let s = build(2024, 5, [
-      { sq: 1, owner: 0, level: 3 },
-      { sq: 3, owner: 0, level: 3 },
-      { sq: 21, owner: 1, level: 4 },
-      { sq: 23, owner: 1, level: 4 },
-      { sq: 37, owner: 2, level: 4 },
-      { sq: 39, owner: 2, level: 4 },
-      { sq: 6, owner: 3, level: 2 },
-      { sq: 8, owner: 3, level: 2 },
-      { sq: 9, owner: 3, level: 2 },
-    ]);
+    // Coverage is unioned over a few seeds so it does not hinge on one trajectory.
     const seen = new Set<string>();
-    const log: Action[] = [];
-    let x = 12345;
-    const rnd = () => (x = (Math.imul(x, 1103515245) + 12345) >>> 0) % 1000;
-    for (let i = 0; i < 4000 && s.status === "playing"; i++) {
-      const before = s;
-      s = randomStep(s, rnd(), rnd(), rnd(), log);
-      if (s !== before) {
-        const r = E.apply(before, log[log.length - 1]!);
-        for (const e of r.events) seen.add(e.type);
-      }
-    }
-    checkEvents(s);
+    for (const gameSeed of [2024, 2025, 2026]) longGame(gameSeed, seen);
     for (const t of [
       "events/cardDrawn",
       "events/tipReceived",
@@ -223,8 +202,34 @@ describe("events fuzz (fast-check)", () => {
       "events/effect",
     ])
       expect(seen, t).toContain(t);
-    expect(s.clock.quarter).toBeGreaterThan(3);
   });
+
+  function longGame(gameSeed: number, seen: Set<string>): void {
+    let s = build(gameSeed, 5, [
+      { sq: 1, owner: 0, level: 3 },
+      { sq: 3, owner: 0, level: 3 },
+      { sq: 21, owner: 1, level: 4 },
+      { sq: 23, owner: 1, level: 4 },
+      { sq: 37, owner: 2, level: 4 },
+      { sq: 39, owner: 2, level: 4 },
+      { sq: 6, owner: 3, level: 2 },
+      { sq: 8, owner: 3, level: 2 },
+      { sq: 9, owner: 3, level: 2 },
+    ]);
+    const log: Action[] = [];
+    let x = 12345 + gameSeed;
+    const rnd = () => (x = (Math.imul(x, 1103515245) + 12345) >>> 0) % 1000;
+    for (let i = 0; i < 4000 && s.status === "playing"; i++) {
+      const before = s;
+      s = randomStep(s, rnd(), rnd(), rnd(), log);
+      if (s !== before) {
+        const r = E.apply(before, log[log.length - 1]!);
+        for (const e of r.events) seen.add(e.type);
+      }
+    }
+    checkEvents(s);
+    expect(s.clock.quarter).toBeGreaterThan(3);
+  }
 
   it("refused actions never mutate the input state", () => {
     const s = build(3, 4, [{ sq: 1, owner: 0, level: 2 }]);

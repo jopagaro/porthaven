@@ -137,11 +137,14 @@ describe("development ladder (§2.3)", () => {
     let s = own(eng.newGame(cfg(2)), "s0", [1, 3], 1);
     expect(code(s, { type: "property/setRentPolicy", seat: "s1", ward: 1, policy: "gouging" })).toBe("PROPERTY_NO_CHARTER");
     s = act(eng, s, { type: "property/setRentPolicy", seat: "s0", ward: 1, policy: "gouging" }).state;
+    expect(s.modules.property.rentPolicy["1"]).toBe("fair"); // takes effect next quarter
+    s.clock.quarter += 1;
+    s = act(eng, s, teleport("s1", 5)).state;
     expect(s.modules.property.rentPolicy["1"]).toBe("gouging");
     expect(streetRent(s, 1).cents).toBe(3000);
     const r = act(eng, s, teleport("s1", 1));
     expect(cash(r.state, "s0") - cash(r.state, "s1")).toBe(6000);
-    (s.modules.politics as unknown as Record<string, unknown>)["rentControlFrom"] = [1, 0, 0, 0, 0, 0, 0, 0];
+    (s.modules.politics as unknown as Record<string, unknown>)["rentControlFrom"] = [2, 0, 0, 0, 0, 0, 0, 0];
     (s.modules.politics as unknown as Record<string, unknown>)["rentControlUntil"] = [9, 0, 0, 0, 0, 0, 0, 0];
     expect(code(s, { type: "property/setRentPolicy", seat: "s0", ward: 1, policy: "firm" })).toBe("PROPERTY_POLICY_RESTRICTED");
     expect(code(s, { type: "property/setRentPolicy", seat: "s0", ward: 1, policy: "benevolent" })).toBe("OK");

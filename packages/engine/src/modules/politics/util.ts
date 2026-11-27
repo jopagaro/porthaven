@@ -38,6 +38,8 @@ export function newUtilityPolitics(id: UtilityId): UtilityPolitics {
     outagesThisTerm: 0,
     rateRiseBpThisTerm: 0,
     promisedCapBp: null,
+    compBasisCents: null,
+    lastExtensionQuarter: null,
     skipped: 0,
     skippedLast: false,
     skipUpkeep: false,

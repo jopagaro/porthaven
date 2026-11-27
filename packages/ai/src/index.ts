@@ -1,0 +1,18 @@
+/**
+ * @lien/ai: the AI magnates of Lien & Ledger (GAME_DESIGN §16.4).
+ *
+ *   import { createAiDriver, rivalBrain } from "@lien/ai";
+ *   const driver = createAiDriver(engine, { s1: rivalBrain("ashgrove", "hard") });
+ *   const r = driver.step(state); // decides and applies one action for whoever must act
+ *
+ * Or call `decide(engine, state, seat, brain, memo)` to get a decision without
+ * applying it (for hints, explainers or tests).
+ */
+export * from "./types";
+export { RIVALS, RIVAL_IDS, DIFFICULTIES, CYCLE_READER_BP, LEVERAGE_POLICY_IDS, leveragePolicy, makeBrain, rivalBrain, standardPersonality, type LeveragePolicyId } from "./personalities";
+export { decide, newMemo, targetLeverage, borrowRoom, actionKey, draftValue, MAX_DESK_ACTIONS } from "./planner";
+export { createAiDriver, fallbackAction, playOut, type AiDriver, type StepResult } from "./controller";
+export { buildView, seatDebts, type SeatView, type Debt } from "./view";
+export { publicPhaseBelief, seatPhaseBelief } from "./belief";
+export { auctionLimit, deedValue, stockView, motionValue } from "./valuation";
+export { decisionRng, decisionKey, AI_STREAM } from "./rng";

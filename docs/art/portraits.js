@@ -89,19 +89,22 @@
   }
 
   /* ---------------------------------------------------------------- drawing */
-  // parallel swelling lines across a bounding box (clip is set by the caller)
+  // parallel swelling lines across a bounding box (clip is set by the caller).
+  // o.wrap = [cx, cy, r, _, amp] bows every line by the same amount over a dome centred
+  // on (cx, cy), so the lines turn round a cheek without bunching up on one side.
+  const FADE = [0.12, 0.3, 0.52, 0.76, 1];
   function hatch(R, bb, tone, o) {
     const sp = R.sp * (o.sp || 1);
     const a = (o.a || 0) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
     const x0 = bb[0] - sp, y0 = bb[1] - sp, x1 = bb[2] + sp, y1 = bb[3] + sp;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const bend = o.bend || 0;
-    const R0 = Math.hypot(x1 - x0, y1 - y0) / 2 + Math.abs(bend);
+    const bend = o.bend || 0, wr = o.wrap;
+    const R0 = Math.hypot(x1 - x0, y1 - y0) / 2 + Math.abs(bend) + (wr ? Math.abs(wr[4]) : 0);
     const step = Math.max(sp * 0.45, R.dev * 1.5);
     const th = o.th || 0, span = 1 - th, wmax = (o.wmax || 0.9) * sp, g = o.g || 1;
-    const minW = R.dev * 0.55;
-    const paths = [new Path2D(), new Path2D(), new Path2D()];
-    let up = [], dn = [], bk = 2, cur = -1;
+    const minW = R.dev * 0.55, NB = FADE.length - 1;
+    const paths = FADE.map(() => new Path2D());
+    let up = [], dn = [], bk = NB, cur = -1;
     function flush() {
       if (up.length >= 4) {
         const path = paths[cur];
@@ -112,36 +115,81 @@
       }
       up = []; dn = []; cur = -1;
     }
+    // a point on line v at parameter u, with the bend and the dome wrap applied
+    const P = (u, v, out) => {
+      const q = u / R0, vv = v + bend * (1 - q * q);
+      let x = cx + u * dx + vv * nx, y = cy + u * dy + vv * ny;
+      if (wr) { const eu = ((x - wr[0]) * dx + (y - wr[1]) * dy) / wr[2]; if (eu > -1 && eu < 1) { const k = 1 - eu * eu, d = wr[4] * k * k; x += nx * d; y += ny * d; } }
+      out[0] = x; out[1] = y;
+    };
+    const p = [0, 0], pa = [0, 0], pb = [0, 0], hstep = step * 0.5;
     const phase = ((o.ph || 0) % 1) * sp;
     for (let v = -R0 + phase; v <= R0; v += sp) {
       for (let u = -R0; u <= R0 + 1e-6; u += step) {
-        const q = u / R0, bu = bend * (1 - q * q), bd = -2 * bend * q / R0;
-        const x = cx + u * dx + (v + bu) * nx, y = cy + u * dy + (v + bu) * ny;
+        P(u, v, p); const x = p[0], y = p[1];
         if (x < x0 || x > x1 || y < y0 || y > y1) { flush(); continue; }
         let t = (tone(x, y) - th) / span;
-        if (t <= 0.02) { flush(); continue; }
+        if (t <= 0.01) { flush(); continue; }
         if (t > 1) t = 1;
         let w = wmax * (g === 1 ? t : Math.pow(t, g));
         // below a device pixel, keep the line at minimum width and fade it instead
-        bk = 2;
-        if (w < minW) { const r = w / minW; bk = r < 0.4 ? 0 : 1; w = minW; }
+        bk = NB;
+        if (w < minW) { bk = Math.min(NB - 1, Math.floor(w / minW * NB)); w = minW; }
         if (cur !== -1 && bk !== cur) {
           // continue the stroke into the new bucket from the same point
           const lx = up[up.length - 2], ly = up[up.length - 1], mx = dn[dn.length - 2], my = dn[dn.length - 1];
           flush(); up.push(lx, ly); dn.push(mx, my);
         }
         cur = bk;
-        let tx = dx + bd * nx, ty = dy + bd * ny; const tl = Math.hypot(tx, ty); tx /= tl; ty /= tl;
+        P(u - hstep, v, pa); P(u + hstep, v, pb);
+        let tx = pb[0] - pa[0], ty = pb[1] - pa[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
         const hx = -ty * w / 2, hy = tx * w / 2;
         up.push(x + hx, y + hy); dn.push(x - hx, y - hy);
       }
       flush();
     }
     const c = R.ctx, ga = c.globalAlpha;
-    c.globalAlpha = ga * 0.3; c.fill(paths[0]);
-    c.globalAlpha = ga * 0.65; c.fill(paths[1]);
-    c.globalAlpha = ga; c.fill(paths[2]);
+    for (let i = 0; i <= NB; i++) { c.globalAlpha = ga * FADE[i]; c.fill(paths[i]); }
+    c.globalAlpha = ga;
   }
+  // a family of strands (hair, beards): curveAt(e) gives the control points of the strand
+  // at e in 0..1; each strand swells with the tone and never grows wider than the gap
+  // to its neighbours, so converging locks darken without clotting into a blot
+  function strands(R, clip, curveAt, n, tone, o) {
+    o = o || {};
+    const c = R.ctx; c.save(); if (clip) c.clip(clip.p); c.fillStyle = o.col || R.ink;
+    if (o.alpha) c.globalAlpha = o.alpha;
+    const wmax = (o.wmax || 0.85) * R.sp, minW = R.dev * 0.55, NB = FADE.length - 1, seg = o.seg || 12;
+    const paths = FADE.map(() => new Path2D()), lines = [];
+    for (let j = 0; j <= n + 1; j++) lines.push(cr(curveAt(j / (n + 1)), false, seg));
+    for (let j = 1; j <= n; j++) {
+      const L = lines[j], A = lines[j - 1], B = lines[j + 1], m = L.length;
+      let up = [], dn = [], cur = -1;
+      const flush = () => {
+        if (up.length >= 4) { const pa = paths[cur]; pa.moveTo(up[0], up[1]); for (let i = 2; i < up.length; i += 2) pa.lineTo(up[i], up[i + 1]); for (let i = dn.length - 2; i >= 0; i -= 2) pa.lineTo(dn[i], dn[i + 1]); pa.closePath(); }
+        up = []; dn = []; cur = -1;
+      };
+      for (let i = 0; i < m; i++) {
+        const x = L[i][0], y = L[i][1];
+        let t = tone(x, y) * Math.min(1, (i + 1) / (m * 0.1), (m - i) / (m * 0.14));
+        if (t <= 0.02) { flush(); continue; }
+        const gap = Math.min(Math.hypot(A[i][0] - x, A[i][1] - y), Math.hypot(B[i][0] - x, B[i][1] - y));
+        let w = Math.min(wmax * Math.min(t, 1.1), gap * 0.78), bk = NB;
+        if (w < minW) { bk = Math.min(NB - 1, Math.floor(w / minW * NB)); w = minW; }
+        if (cur !== -1 && bk !== cur) { const lx = up[up.length - 2], ly = up[up.length - 1], mx = dn[dn.length - 2], my = dn[dn.length - 1]; flush(); up.push(lx, ly); dn.push(mx, my); }
+        cur = bk;
+        const p0 = L[Math.max(0, i - 1)], p1 = L[Math.min(m - 1, i + 1)];
+        let tx = p1[0] - p0[0], ty = p1[1] - p0[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+        up.push(x - ty * w / 2, y + tx * w / 2); dn.push(x + ty * w / 2, y - tx * w / 2);
+      }
+      flush();
+    }
+    const ga = c.globalAlpha;
+    for (let i = 0; i <= NB; i++) { c.globalAlpha = ga * FADE[i]; c.fill(paths[i]); }
+    c.restore();
+  }
+  // how many strands fit across a span (in portrait units) at this size
+  const strandCount = (R, span, k) => Math.round(clamp(span / (R.sp * (k || 1)), 3, 40));
   // stipple dots between lines for the lightest flesh tones
   function stipple(R, bb, tone, o) {
     if (!R.lod) return;
@@ -173,9 +221,8 @@
     c.fillStyle = R.ink;
     const tone = o.t;
     if (o.solid) { c.globalAlpha = o.solid; c.fill(s.p); c.globalAlpha = 1; }
-    hatch(R, s.bb, tone, { a: o.a || 0, bend: o.bend || 0, sp: o.sp, wmax: o.wmax, g: o.g });
-    if (o.g) o = Object.assign({}, o);
-    if (o.x !== undefined && o.x !== null) hatch(R, s.bb, tone, { a: o.x, bend: o.xb !== undefined ? o.xb : -(o.bend || 0) * 0.6, th: o.xt || 0.45, sp: (o.sp || 1) * (o.xs || 1), wmax: 0.7, ph: 0.5 });
+    hatch(R, s.bb, tone, { a: o.a || 0, bend: o.bend || 0, sp: o.sp, wmax: o.wmax, g: o.g, wrap: o.wrap });
+    if (o.x !== undefined && o.x !== null) hatch(R, s.bb, tone, { a: o.x, bend: o.xb !== undefined ? o.xb : -(o.bend || 0) * 0.6, th: o.xt || 0.45, sp: (o.sp || 1) * (o.xs || 1), wmax: 0.7, ph: 0.5, wrap: o.xwrap || null });
     if (o.x2 !== undefined && o.x2 !== null && R.lod) hatch(R, s.bb, tone, { a: o.x2, th: o.x2t || 0.72, sp: o.sp, wmax: 0.6, ph: 0.25 });
     if (o.dots) stipple(R, s.bb, tone, { a: o.a || 0, bend: o.bend || 0, sp: o.sp, lo: o.dlo, hi: o.dhi });
     if (o.after) o.after(c);
@@ -241,10 +288,14 @@
     return Object.assign({}, h, { F, O, Hd, cs, sn, rot });
   }
 
-  function faceOutline(H) {
+  // the right half of the face silhouette as [xn, yn, zf] (zf: how far the point rides the turn)
+  function jawR(H) {
     const jw = H.jaw || 0.86, cw = H.chin || 0.55, jl = H.jowl || 0, cl = H.chinLen || 0;
-    const R = [[0, -1, 0], [0.52, -0.91, 0], [0.84, -0.62, 0], [0.96, -0.24, 0], [1, 0.02, 0.02], [0.97 + jl * 0.05, 0.2, 0.05], [0.88 * jw + jl * 0.1, 0.52 + jl * 0.06, 0.22],
-      [0.4 + 0.4 * cw + jl * 0.12, 0.82 + jl * 0.05 + cl * 0.6, 0.42], [0.16 + 0.3 * cw, 0.97 + cl, 0.55], [0, 1.0 + cl, 0.6]];
+    return [[0, -1, 0], [0.52, -0.91, 0], [0.84, -0.62, 0], [0.96, -0.24, 0], [1, 0.02, 0.02], [0.965 + jl * 0.05, 0.24, 0.06], [0.85 * jw + jl * 0.1, 0.55 + jl * 0.06, 0.24],
+      [0.32 + 0.42 * cw + jl * 0.12, 0.84 + jl * 0.05 + cl * 0.6, 0.44], [0.1 + 0.3 * cw, 0.98 + cl, 0.56], [0, 1.01 + cl, 0.6]];
+  }
+  function faceOutline(H) {
+    const R = jawR(H);
     const half = R.map(q => H.O(q[0], q[1], q[2]));
     const left = R.slice(1, -1).reverse().map(q => H.O(-q[0], q[1], q[2]));
     return S(half.concat(left));
@@ -295,14 +346,15 @@
   function drawFace(R, H) {
     const F = H.F, rx = H.rx, fem = !!H.fem, age = H.age || 0;
     const s = faceOutline(H);
-    region(R, s, { t: faceTone(H, H.bl), a: H.ha !== undefined ? H.ha : -32 + (H.turn || 0) * 40, bend: rx * 0.42, x: 38, xb: -rx * 0.2, xt: 0.4, x2: -75, x2t: 0.66, dots: true, sp: 0.95, g: 1.35 });
+    const dome = [H.cx + H.sn * rx * 0.35, H.cy + H.ry * 0.08, rx * 1.12, H.ry * 1.18];
+    const fT = faceTone(H, H.bl), small = R.scale * 100 < 90, fTone = small && !H.skin ? (x, y) => fT(x, y) * 0.72 : fT;
+    region(R, s, { t: fTone, a: H.ha !== undefined ? H.ha : -32 + (H.turn || 0) * 40, bend: rx * 0.16, wrap: dome.concat(rx * 0.24), x: 38, xb: -rx * 0.1, xwrap: dome.concat(-rx * 0.16), xt: 0.4, x2: -75, x2t: 0.66, dots: true, sp: 0.86, g: 1.35 });
     R.faceShape = s;
     // contour: jaw on the shadow side, softer on the light side
-    const cw = H.chin || 0.55, jw = H.jaw || 0.86, jl = H.jowl || 0, cl = H.chinLen || 0;
-    line(R, [H.O(1, -0.15, 0), H.O(0.97 + jl * 0.05, 0.2, 0.05), H.O(0.88 * jw + jl * 0.1, 0.52 + jl * 0.06, 0.22), H.O(0.4 + 0.4 * cw + jl * 0.12, 0.82 + jl * 0.05 + cl * 0.6, 0.42), H.O(0.16 + 0.3 * cw, 0.97 + cl, 0.55), H.O(-0.1, 1.0 + cl, 0.6)], [0.15, 0.42, 0.25], { min: 0.55 });
-    line(R, [H.O(-0.1, 1.0 + cl, 0.6), H.O(-0.16 - 0.3 * cw, 0.97 + cl, 0.55), H.O(-0.4 - 0.4 * cw - jl * 0.12, 0.82 + jl * 0.05 + cl * 0.6, 0.42), H.O(-0.88 * jw - jl * 0.1, 0.52 + jl * 0.06, 0.22)], [0.25, 0.3, 0.12], { min: 0.5 });
-    line(R, [H.O(-0.88 * jw - jl * 0.1, 0.52 + jl * 0.06, 0.22), H.O(-0.97 - jl * 0.05, 0.2, 0.05), H.O(-1, -0.15, 0)], [0.12, 0.2, 0.02], { min: 0.45 });
-
+    const cw = H.chin || 0.55, jl = H.jowl || 0, cl = H.chinLen || 0, J = jawR(H), Jp = (q, sd) => H.O(sd * q[0], q[1], q[2]);
+    line(R, [H.O(1, -0.15, 0)].concat(J.slice(5, 9).map(q => Jp(q, 1)), [H.O(-0.1, 1.01 + cl, 0.6)]), [0.15, 0.42, 0.25], { min: 0.55 });
+    line(R, [H.O(-0.1, 1.01 + cl, 0.6), Jp(J[8], -1), Jp(J[7], -1), Jp(J[6], -1)], [0.25, 0.3, 0.12], { min: 0.5 });
+    line(R, [Jp(J[6], -1), Jp(J[5], -1), H.O(-1, -0.15, 0)], [0.12, 0.2, 0.02], { min: 0.45 });
     const ey = H.eyeY !== undefined ? H.eyeY : -0.02, es = H.eyeSp || 0.39, ew = (H.eyeW || 1);
     const open = H.eyeOpen !== undefined ? H.eyeOpen : 1;
     // brows
@@ -409,9 +461,10 @@
     if (!hr) return;
     const D = H.Hd, ty = hr.type, tone = hr.tone !== undefined ? hr.tone : 0.6;
     const sn = H.sn;
-    const ht = (bl) => T({ b: tone * 0.65, k: 0.55, e: [H.cx, H.cy - H.ry * 0.4, H.rx * 1.15, H.ry * 0.9], bl: bl || [], f: hr.f });
+    const sides = (ty === 'parted' || ty === 'swept' || ty === 'crop') ? (x, y) => { const xn = Math.abs((x - H.cx) / H.rx), yn = (y - H.cy) / H.ry; return -tone * 0.55 * clamp((xn - 0.72) / 0.25, 0, 1) * clamp((yn + 0.6) / 0.3, 0, 1); } : null;
+    const ht = (bl) => T({ b: tone * 0.65, k: 0.55, e: [H.cx, H.cy - H.ry * 0.4, H.rx * 1.15, H.ry * 0.9], bl: bl || [], f: hr.f || sides });
     if (layer === 'back') {
-      if (ty === 'bun') { const b = E(...D(0.12, -1.08), H.rx * 0.56, H.ry * 0.25, 0.08); region(R, b, { t: ht([[...D(-0.15, -1.18), H.rx * 0.3, -0.35]]), a: -25, bend: 2, x: 40, xt: 0.55, edge: 0.18 }); if (R.lod) { const c0 = D(0.12, -1.08); for (let i = 0; i < 5; i++) { const c = R.ctx; c.save(); c.clip(b.p); c.beginPath(); c.ellipse(c0[0], c0[1], H.rx * (0.15 + i * 0.1), H.ry * (0.06 + i * 0.045), 0.08, 3.4, 6.0); c.lineWidth = Math.max(R.dev * 0.6, 0.2); c.strokeStyle = R.paper; c.globalAlpha = 0.7; c.stroke(); c.restore(); } } }
+      if (ty === 'bun') { const b = E(...D(0.12, -1.08 - (hr.vol || 0) * 0.92), H.rx * 0.56, H.ry * 0.25, 0.08); region(R, b, { t: ht([[...D(-0.15, -1.18), H.rx * 0.3, -0.35]]), a: -25, bend: 2, x: 40, xt: 0.55, edge: 0.18 }); if (R.lod) { const c0 = D(0.12, -1.08 - (hr.vol || 0) * 0.92); for (let i = 0; i < 5; i++) { const c = R.ctx; c.save(); c.clip(b.p); c.beginPath(); c.ellipse(c0[0], c0[1], H.rx * (0.15 + i * 0.1), H.ry * (0.06 + i * 0.045), 0.08, 3.4, 6.0); c.lineWidth = Math.max(R.dev * 0.6, 0.2); c.strokeStyle = R.paper; c.globalAlpha = 0.7; c.stroke(); c.restore(); } } }
       if (ty === 'bob' || ty === 'waves') {
         const s = S([D(-1.12, -0.4), D(-1.2, 0.2), D(-1.15, 0.55), D(-0.95, 0.72, 1), D(0.95, 0.72, 1), D(1.15, 0.55), D(1.2, 0.2), D(1.12, -0.4), D(0, -1.05)]);
         region(R, s, { t: T({ b: tone * 0.9, k: 0.3 }), a: 85, x: 20, xt: 0.6 });
@@ -424,13 +477,31 @@
     if (ty === 'parted' || ty === 'slick' || ty === 'swept' || ty === 'crop') {
       const part = hr.part !== undefined ? hr.part : -0.38;
       const lift = ty === 'swept' ? 0.12 : ty === 'crop' ? -0.05 : 0;
-      s = S([D(-1.03, -0.05), D(-1.07, -0.45), D(-0.82, -0.93 - lift), D(part - 0.05, -1.13 - lift), D(0.45, -1.11 - lift * 1.2), D(0.88, -0.88 - lift), D(1.06, -0.42), D(1.03, -0.04, 1), D(0.94 + hx * 0.2, -0.25), D(0.84 + hx, -0.46), D(0.4 + hx, -0.6), ...(hr.peak ? [D(0.12 + hx, -0.6), [...D(hx, -0.47), 1], D(-0.12 + hx, -0.6)] : [D(part + hx, -0.63, 1)]), D(-0.72 + hx, -0.5), D(-0.92 + hx * 0.4, -0.26)]);
-      const gloss = ty === 'slick' ? [[...D(-0.2, -0.95), H.rx * 0.32, -0.55], [...D(0.55, -0.82), H.rx * 0.22, -0.35]] : [[...D(-0.35, -0.95), H.rx * 0.35, -0.3]];
-      region(R, s, { t: ht(gloss), a: ty === 'swept' ? -35 : -12, bend: H.rx * 0.35, x: ty === 'slick' ? null : 50, xt: 0.55, edge: 0.12, sp: 0.85 });
-      if (R.lod) {
-        const cv = []; const n = ty === 'slick' ? 6 : 9;
-        for (let i = 0; i < n; i++) { const t = i / (n - 1); cv.push([D(part + 0.05 + hx, -0.66 - t * 0.38), D(lerp(part + 0.3, 0.95, t * 0.5), -0.98 - t * 0.08 + 0.06 * t), D(0.95, -0.6 - t * 0.3 + 0.2), D(1.04, -0.15 - t * 0.25)]); }
-        flow(R, s, cv, [0.05, ty === 'slick' ? 0.32 : 0.22, 0.05], { min: 0.35, col: tone > 0.5 ? R.paper : R.ink, alpha: tone > 0.5 ? 0.55 : 0.8 });
+      s = S([D(-1.03, -0.05), D(-1.07, -0.45), D(-0.82, -0.93 - lift), D(-0.2, -1.12 - lift), D(0.38, -1.11 - lift * 1.2), D(0.88, -0.88 - lift), D(1.06, -0.42), D(1.03, -0.04, 1), D(0.94 + hx * 0.2, -0.25), D(0.84 + hx, -0.46), D(0.4 + hx, -0.6), ...(hr.peak ? [D(0.12 + hx, -0.6), [...D(hx, -0.47), 1], D(-0.12 + hx, -0.6)] : [D(part + hx, -0.63, 1)]), D(-0.72 + hx, -0.5), D(-0.92 + hx * 0.4, -0.26)]);
+      const gloss = ty === 'slick' ? [[...D(-0.2, -0.95), H.rx * 0.32, -0.55], [...D(0.55, -0.82), H.rx * 0.22, -0.35]] : [[...D(-0.45, -0.9), H.rx * 0.3, -0.15]];
+      const hTone = ht(gloss);
+      paperFill(R, s);
+      line(R, [D(-1.03, -0.05), D(-1.07, -0.45), D(-0.82, -0.93 - lift), D(-0.2, -1.12 - lift), D(0.38, -1.11 - lift * 1.2), D(0.88, -0.88 - lift), D(1.06, -0.42), D(1.03, -0.04)], [0.05, 0.22, 0.05], { min: 0.4, alpha: 0.85 });
+      // the hair itself is engraved as comb lines: nested strands from the parting,
+      // interpolated between the hairline (the front lock) and the silhouette (the back)
+      {
+        const lk = lift, pk = hr.peak ? 0.1 : 0;
+        const P = (a, b, t) => lerp(a, b, t);
+        const big = [
+          [[part + hx, -0.64 + pk], [P(part, 0.9, 0.35) + hx, -0.63], [P(part, 0.9, 0.72) + hx, -0.54], [0.88 + hx * 0.5, -0.38], [0.97, -0.18]],
+          [[part + 0.02, -1.17 - lk], [P(part, 1, 0.42), -1.15 - lk * 1.2], [0.92, -0.9 - lk], [1.1, -0.44], [1.08, -0.04]]
+        ];
+        const small = [
+          [[part + hx, -0.64 + pk], [P(part, -0.95, 0.42) + hx * 0.8, -0.6], [P(part, -0.95, 0.8) + hx * 0.5, -0.44], [-0.95 + hx * 0.3, -0.2]],
+          [[part - 0.04, -1.17 - lk], [P(part, -1, 0.45), -1.08 - lk], [-1.04, -0.64], [-1.1, -0.04]]
+        ];
+        const fam = (f0, f1) => e => f0.map((q, j) => D(lerp(q[0], f1[j][0], e), lerp(q[1], f1[j][1], e)));
+        const span = (f0, f1) => Math.hypot(...[0, 1].map(k => (D(...f0[1])[k] - D(...f1[1])[k])));
+        const hs = q => (x, y) => q(x, y) * 0.98 + 0.04;
+        strands(R, s, fam(...big), strandCount(R, span(...big), 1.0), hs(hTone), { wmax: 0.78 });
+        strands(R, s, fam(...small), strandCount(R, span(...small), 1.0), hs(hTone), { wmax: 0.78 });
+        // the deepest shadow at the back of the head takes a crossing tint
+        shade(R, s, hTone, 52, { th: 0.62, wmax: 0.55 });
       }
     } else if (ty === 'bald' || ty === 'fringe' || ty === 'tufts') {
       // a crescent of hair at the sides and back
@@ -456,9 +527,16 @@
       }
       return;
     } else if (ty === 'bun') {
-      s = S([D(-1.05, 0.0), D(-1.1, -0.45), D(-0.8, -0.95), D(0, -1.12), D(0.8, -0.95), D(1.1, -0.45), D(1.05, 0, 1), D(0.92 + hx * 0.2, -0.2), D(0.62 + hx, -0.52), D(0.02 + hx, -0.64, 1), D(-0.62 + hx, -0.52), D(-0.92 + hx * 0.2, -0.2)]);
-      region(R, s, { t: ht(), a: -10, bend: H.rx * 0.3, x: 45, xt: 0.55, edge: 0.15 });
-      if (R.lod) { const cv = []; for (let i = 0; i < 9; i++) { const t = i / 8; cv.push([D(0.02 + hx, -0.65), D(lerp(-0.9, 0.9, t) * 0.7 + hx * 0.5, -0.95 + Math.abs(t - 0.5) * 0.3), D(lerp(-1.07, 1.07, t), -0.1 + Math.abs(t - 0.5) * -0.2)]); } flow(R, s, cv, [0.04, 0.2, 0.03], { col: tone > 0.45 ? R.paper : R.ink, alpha: 0.7, min: 0.35 }); }
+      // swept up and back off the face; hr.vol raises it into a pompadour roll
+      const v = hr.vol || 0;
+      s = S([D(-1.05, 0.0), D(-1.1 - v * 0.12, -0.45 - v * 0.3), D(-0.82 - v * 0.12, -0.95 - v * 0.75), D(0, -1.12 - v), D(0.82 + v * 0.12, -0.95 - v * 0.75), D(1.1 + v * 0.12, -0.45 - v * 0.3), D(1.05, 0, 1), D(0.92 + hx * 0.2, -0.2), D(0.62 + hx, -0.52), D(0.02 + hx, -0.64, 1), D(-0.62 + hx, -0.52), D(-0.92 + hx * 0.2, -0.2)]);
+      const bT = ht([[...D(-0.35, -0.95 - v * 0.7), H.rx * 0.35, -0.22]]);
+      paperFill(R, s);
+      // strands drawn up from the hairline and gathered into the bun
+      const at = e => { const sx = -1.06 + 2.12 * e, w = Math.max(0, 1 - sx * sx); return [D(sx * 0.93 + hx * w, -0.2 - 0.44 * w + (Math.abs(sx) > 1 ? 0.2 : 0)), D(sx * (1.08 + v * 0.1), -0.66 - (0.5 + v * 0.8) * w), D(0.06 + sx * 0.34, -1.16 - v * 1.05)]; };
+      strands(R, s, at, strandCount(R, H.rx * 2.6, 1.0), (x, y) => bT(x, y) * 0.85 + 0.12, { wmax: 0.72 });
+      shade(R, s, bT, 50, { th: 0.6, wmax: 0.55 });
+      line(R, [D(-1.05, 0.0), D(-1.1 - v * 0.12, -0.45 - v * 0.3), D(-0.82 - v * 0.12, -0.95 - v * 0.75), D(0, -1.12 - v), D(0.82 + v * 0.12, -0.95 - v * 0.75), D(1.1 + v * 0.12, -0.45 - v * 0.3), D(1.05, 0)], [0.05, 0.2, 0.05], { min: 0.4, alpha: 0.85 });
       return;
     } else if (ty === 'curls') {
       s = S([D(-1.12, 0.3), D(-1.18, -0.45), D(-0.85, -1.0), D(0, -1.16), D(0.85, -1.0), D(1.18, -0.45), D(1.12, 0.3), D(0.95, -0.2), D(0.5 + hx, -0.68), D(-0.5 + hx, -0.68), D(-0.95, -0.2)]);
@@ -507,8 +585,18 @@
         pts = [F(-0.2, my + 0.1), F(-0.24, 0.85), [F(0, ty === 'vandyke' ? 1.2 : 1.08, 0, 0.6)[0], F(0, ty === 'vandyke' ? 1.2 : 1.08, 0, 0.6)[1], 1], F(0.24, 0.85), F(0.2, my + 0.1), F(0, my + 0.15, 0.2)];
       }
       const s = S(pts);
-      region(R, s, { t: bt([[...F(-0.3, 0.7), rx * 0.3, -0.15]]), a: 82, bend: -1, x: white ? null : 30, xt: 0.5, x2: white ? null : -30, edge: 0.15, sp: 0.85 });
-      if (R.lod) { const cv = []; const n = ty === 'goatee' || ty === 'vandyke' ? 6 : 14; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1; cv.push([F(t * 0.8, 0.5, 0), F(t * 0.55, 0.85), F(t * 0.2, 1.05 + (ty === 'spade' ? 0.5 : ty === 'vandyke' ? 0.15 : 0.2))]); } flow(R, s, cv, [0.03, 0.2, 0.02], { col: white ? R.ink : R.paper, alpha: white ? 0.75 : 0.5, min: 0.35 }); }
+      if (ty === 'full' || ty === 'spade') {
+        // a beard engraved as locks falling from the cheeks and gathering at the chin
+        const ln = ty === 'spade' ? 0.62 : 0.32, bT = bt([[...F(-0.3, 0.7), rx * 0.3, -0.15]]);
+        const yTop = a => a < 0.5 ? lerp(my + 0.13, my + 0.12, a / 0.5) : a < 0.78 ? lerp(my + 0.12, 0.18, (a - 0.5) / 0.28) : lerp(0.18, -0.02, (a - 0.78) / 0.22);
+        const at = e => { const sx = -1.04 + 2.08 * e, a = Math.min(1, Math.abs(sx)), y0 = yTop(a), y1 = 1.05 + ln - (ty === 'spade' ? 0.12 : 0.35) * sx * sx;
+          return [F(sx * 0.97, y0 - 0.03), F(sx * 0.9, lerp(y0, y1, 0.45)), F(sx * (ty === 'spade' ? 0.22 : 0.55), y1 + 0.06, 0, 0.5)]; };
+        paperFill(R, s);
+        strands(R, s, at, strandCount(R, rx * 2.2, 0.95), (x, y) => bT(x, y) * 0.78 + 0.03, { wmax: 0.7 });
+        if (!white) shade(R, s, bT, -30, { th: 0.6, wmax: 0.55 });
+        R.ctx.save(); R.ctx.strokeStyle = R.ink; R.ctx.lineWidth = Math.max(0.15, R.dev * 0.6); R.ctx.globalAlpha = 0.7; R.ctx.stroke(s.p); R.ctx.restore();
+      } else region(R, s, { t: bt([[...F(-0.3, 0.7), rx * 0.3, -0.15]]), a: 82, bend: -1, x: white ? null : 30, xt: 0.5, x2: white ? null : -30, edge: 0.15, sp: 0.85 });
+      if (R.lod && ty !== 'full' && ty !== 'spade') { const cv = []; const n = 6; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1; cv.push([F(t * 0.8, 0.5, 0), F(t * 0.55, 0.85), F(t * 0.2, 1.05 + (ty === 'spade' ? 0.5 : ty === 'vandyke' ? 0.15 : 0.2))]); } flow(R, s, cv, [0.03, 0.2, 0.02], { col: white ? R.ink : R.paper, alpha: white ? 0.75 : 0.5, min: 0.35 }); }
       if (ty === 'vandyke' || ty === 'goatee' || ty === 'full' || ty === 'spade') stache(bd.stache || (ty === 'vandyke' ? 'pencil' : 'plain'));
       return;
     }
@@ -625,7 +713,7 @@
 
   /* ------------------------------------------------------------- clothing */
   function drawBody(R, H, b) {
-    const cx = 50 + (b.dx || 0), ny = b.ny || (H.cy + H.ry * (b.nk || 1.25)), sw = b.sw || 40, sy = b.sy || ny + 7;
+    const cx = 50 + (b.dx || 0), ny = b.ny || (H.cy + H.ry * (b.nk || 1.19)), sw = b.sw || 40, sy = b.sy || ny + 7;
     const ty = b.type || 'suit', tone = b.tone !== undefined ? b.tone : 0.55;
     const coatT = (bl) => T({ b: tone * 0.6, k: 0.55, e: [cx - 4, ny + 34, sw * 1.15, 52], bl: (bl || []).concat([[cx + sw * 0.75, ny + 30, 16, 0.18]]) });
     const torso = S(sym(cx, [[cx, ny - 2, 1], [cx + 9, ny - 2], [cx + sw * 0.55, sy - 1], [cx + sw * 0.85, sy + 4], [cx + sw * 0.98, sy + 16], [cx + sw + 2, 127, 1], [cx, 127, 1]]));
@@ -663,11 +751,12 @@
     } else if (col === 'turn') {
       for (const sd of [-1, 1]) { const w = S([[cx + sd * 0.4, ny + 5.5, 1], [cx + sd * 7, ny - 3.5], [cx + sd * 8.5, ny + 0.5], [cx + sd * 5.8, ny + 9, 1]]); region(R, w, { t: T({ b: 0.05, k: 0.25, e: [cx + sd * 4, ny + 2, 5, 6] }), a: sd * 40, edge: 0.25 }); }
     } else if (col === 'high') {
-      const band = S([[cx - 7.5, ny - 11], [cx, ny - 9.6], [cx + 7.5, ny - 11], [cx + 8.4, ny + 2], [cx, ny + 3.4], [cx - 8.4, ny + 2]]);
-      region(R, band, { t: T({ b: 0.06, k: 0.4, e: [cx - 1, ny - 4, 9, 8] }), a: 0, edge: 0.25 });
-      // pin-tucked lace with a frilled top edge
-      if (R.lod) for (let i = 0; i < 5; i++) line(R, [[cx - 7.8, ny - 8.4 + i * 2.4], [cx, ny - 7.2 + i * 2.4], [cx + 7.8, ny - 8.4 + i * 2.4]], [0.1, 0.16, 0.1], { min: 0.35 });
-      for (let i = 0; i <= 10; i++) { const x = cx - 7.5 + i * 1.5, y = ny - 10.6 + Math.abs(i - 5) * 0.28; dot(R, x, y, 0.55, R.paper); R.ctx.beginPath(); R.ctx.arc(x, y, 0.75, Math.PI, 0); R.ctx.lineWidth = Math.max(0.15, R.dev * 0.6); R.ctx.strokeStyle = R.ink; R.ctx.stroke(); }
+      // a boned lace collar right up under the jaw, its frill catching the light
+      const hw = b.collarW || 9;
+      const band = S([[cx - hw, ny - 11], [cx, ny - 9.6], [cx + hw, ny - 11], [cx + hw + 0.9, ny + 2], [cx, ny + 3.4], [cx - hw - 0.9, ny + 2]]);
+      region(R, band, { t: T({ b: 0.06, k: 0.5, e: [cx - 1.5, ny - 4, hw + 1.5, 9], bl: [[cx + 1.5, ny - 10.5, hw * 0.75, 0.32]] }), a: 90, bend: 0.6, x: 8, xt: 0.5, edge: 0.25 });
+      for (let i = -3; i <= 3; i++) if (i) line(R, [[cx + i * hw / 3.7, ny - 10.2 + Math.abs(i) * 0.25], [cx + i * hw / 3.5, ny - 4], [cx + i * hw / 3.3, ny + 2.6]], [0.06, 0.2, 0.06], { min: 0.35, alpha: 0.85 });
+      for (let i = 0; i <= 12; i++) { const x = cx - hw + i * hw / 6, y = ny - 10.6 + Math.abs(i - 6) * 0.24; dot(R, x, y, 0.5, R.paper); R.ctx.beginPath(); R.ctx.arc(x, y, 0.72, Math.PI, 0); R.ctx.lineWidth = Math.max(0.15, R.dev * 0.6); R.ctx.strokeStyle = R.ink; R.ctx.stroke(); }
     }
     // neckwear
     const tie = b.tie || 'four';
@@ -732,7 +821,7 @@
     if (b.rosette) { const fx = cx - 16, fy = ny + 12; for (const sd of [-1, 1]) { const rb = Lp([[fx + sd * 0.6, fy + 1], [fx + sd * 2.6, fy + 9], [fx + sd * 1.4, fy + 8], [fx + sd * 0.4, fy + 9.5]]); region(R, rb, { t: T({ b: 0.7 }), a: 90, edge: 0.15 }); } const o = E(fx, fy, 3.4, 3.4); region(R, o, { t: (x, y) => 0.2 + 0.5 * (Math.sin(Math.atan2(y - fy, x - fx) * 14) > 0 ? 1 : 0), a: 45, edge: 0.2 }); const ii = E(fx, fy, 1.4, 1.4); region(R, ii, { t: T({ b: 0.9 }), a: 0, wmax: 1 }); }
     if (b.chain) { const p = [[cx + 3, vy + 10], [cx + 9, vy + 14], [cx + 16, vy + 12]]; const poly = cr(p, false, 20); for (let i = 0; i < poly.length; i += 2) { const q = poly[i]; const c = R.ctx; c.beginPath(); c.ellipse(q[0], q[1], 0.55, 0.38, i * 0.4, 0, Math.PI * 2); c.lineWidth = Math.max(0.18, R.dev * 0.6); c.strokeStyle = R.ink; c.stroke(); } }
     if (b.pearls) { const n = b.pearls === 'choker' ? 13 : 15; for (let row = 0; row < (b.pearls === 'choker' ? 2 : 1); row++) for (let i = 0; i < n; i++) { const t = i / (n - 1); const a = Math.PI * (0.1 + 0.8 * t); const x = cx - Math.cos(a) * (b.pearls === 'choker' ? 6.6 : 9), y = (b.pearls === 'choker' ? ny - 4.5 + row * 2.1 : ny + 3) + Math.sin(a) * (b.pearls === 'choker' ? 1.6 : 7); const p = E(x, y, 0.95, 0.95); region(R, p, { t: T({ b: 0.05, k: 0.7, e: [x, y, 0.95, 0.95] }), a: 45, edge: 0.18 }); } }
-    if (b.brooch) { const bx = cx, by = b.broochY || ny + 4; const o = E(bx, by, 3.2, 4); region(R, o, { t: T({ b: 0.7 }), a: 0, wmax: 1, edge: 0.2 }); const i2 = E(bx, by, 2.3, 3); region(R, i2, { t: T({ b: 0.06, k: 0.3, e: [bx, by, 2.3, 3] }), a: 0, edge: 0.15 }); const prof = S([[bx - 0.4, by - 2], [bx + 0.8, by - 1.6], [bx + 0.9, by - 0.6], [bx + 1.4, by + 0.2], [bx + 0.6, by + 0.6], [bx + 0.8, by + 1.6], [bx - 0.2, by + 2.4, 1], [bx - 1.2, by + 2.4, 1], [bx - 1.4, by]]); region(R, prof, { t: T({ b: 0.35 }), a: 90, knock: false }); }
+    if (b.brooch) { const bx = cx, by = b.broochY || (col === 'high' ? ny + 0.8 : ny + 4); const o = E(bx, by, 3.2, 4); region(R, o, { t: T({ b: 0.7 }), a: 0, wmax: 1, edge: 0.2 }); const i2 = E(bx, by, 2.3, 3); region(R, i2, { t: T({ b: 0.06, k: 0.3, e: [bx, by, 2.3, 3] }), a: 0, edge: 0.15 }); const prof = S([[bx - 0.4, by - 2], [bx + 0.8, by - 1.6], [bx + 0.9, by - 0.6], [bx + 1.4, by + 0.2], [bx + 0.6, by + 0.6], [bx + 0.8, by + 1.6], [bx - 0.2, by + 2.4, 1], [bx - 1.2, by + 2.4, 1], [bx - 1.4, by]]); region(R, prof, { t: T({ b: 0.35 }), a: 90, knock: false }); }
     if (b.lace && R.lod) { const c = R.ctx; c.save(); c.clip(b.laceClip ? b.laceClip.p : B.torso.p); for (let i = 0; i < 40; i++) { const a = i * 2.4, rr = 4 + (i % 7) * 2; const x = cx + Math.cos(a) * rr * 1.3, y = ny + 8 + Math.sin(a) * rr * 0.7; c.beginPath(); c.arc(x, y, 0.8, 0, 6.283); c.lineWidth = Math.max(0.15, R.dev * 0.5); c.strokeStyle = R.paper; c.stroke(); } c.restore(); }
     if (b.office) officeChain(R, cx, ny);
     if (b.medal) { const mx = cx - 13, my = ny + 18; const rb = Lp([[mx - 2, my - 6], [mx + 2, my - 6], [mx + 2, my - 1], [mx - 2, my - 1]]); region(R, rb, { t: (x) => Math.sin(x * 5) > 0 ? 0.8 : 0.15, a: 90, edge: 0.15 }); const m = E(mx, my + 1.5, 2.4, 2.4); region(R, m, { t: T({ b: 0.12, k: 0.6, e: [mx, my + 1.5, 2.4, 2.4] }), a: 45, edge: 0.2 }); }
@@ -778,7 +867,11 @@
         }
         const b0 = F(-es + rx * 0 + 0.19, ey - 0.01), b1 = F(es - 0.19, ey - 0.01), bm = F(0, ey - 0.06, 0.25);
         line(R, [b0, bm, b1], [w, w * 0.9, w], { min: 0.55 });
-        if (a === 'pince' || a === 'halfmoon') { const p = F(-es - 0.2, ey + 0.05); line(R, [p, [p[0] - 2, p[1] + 6], [p[0] - 1, p[1] + 16], [p[0] - 3.5, p[1] + 28]], [0.12, 0.15, 0.12], { min: 0.4 }); }
+        if (a === 'pince' || a === 'halfmoon') {
+          // the safety chain loops off the outer lens, clear of the cheek, and falls to the lapel
+          const p = F(-es - rr * 0.95, ey + 0.04 + (a === 'halfmoon' ? 0.06 : 0)), ex = H.O(-1.0, 0.3, 0)[0];
+          line(R, [p, [ex - 0.6, p[1] + 3], [ex - 1.6, p[1] + 10], [ex - 1.2, p[1] + 19], [ex + 1.5, p[1] + 27]], [0.1, 0.16, 0.1], { min: 0.4 });
+        }
         c.restore();
       }
       if (a === 'cigar') {
@@ -895,11 +988,12 @@
     chip: { cy: 46, r: 35 }
   });
   def('mrs-vell', { name: 'Mrs. Henrietta Vell', group: RIVAL, line: 'Value investor. Buys stocks in the busts and loathes debt.', motto: 'PATIENTIA' }, {
-    head: { cx: 50, cy: 50, rx: 12.6, ry: 17.4, turn: 0.32, fem: true, jaw: 0.82, chin: 0.5, age: 0.45, brow: 'thin', eyeW: 0.95, eyeOpen: 0.8, nose: 'long', noseL: 1.05, noseW: 0.85, mouth: 'thin', lips: 0.3, chinLen: 0.03 },
-    hair: { type: 'bun', tone: 0.35 },
-    body: { type: 'blouse', tone: 0.5, collar: 'high', tie: 'none', lapel: 'notch', sw: 30, sy: 84, brooch: true, broochY: 68 },
+    head: { cx: 50, cy: 51, rx: 12.6, ry: 17.4, turn: 0.32, fem: true, jaw: 0.8, chin: 0.46, age: 0.5, brow: 'raised', browW: 0.85, eyeW: 0.92, eyeOpen: 0.72, hooded: true, nose: 'long', noseL: 1.08, noseW: 0.82, mouth: 'smirk', mouthW: 0.85, lips: 0.28, chinLen: 0.04, look: 0.03 },
+    hair: { type: 'bun', tone: 0.74, vol: 0.2 },
+    body: { type: 'blouse', tone: 0.62, collar: 'high', tie: 'none', lapel: 'notch', sw: 31, sy: 84, brooch: true },
     acc: ['pince'],
     neck: { w: 0.48 },
+    chip: { cy: 49, r: 33 },
     bg: { b: 0.2 }
   });
   def('lucky-corran', { name: '\u201cLucky\u201d Corran', group: RIVAL, line: "Speculator. Margin, momentum, and a regular at the Harbourmaster's.", motto: 'FORTES FORTUNA' }, {
@@ -965,27 +1059,32 @@
     post: (R, H) => {
       // the face is lost in shadow under the brim: a deep veil of cross lines, the eyes two glints
       const s = R.faceShape;
-      shade(R, s, (x, y) => 0.75 + 0.2 * ((x - H.cx) / H.rx), -40, { wmax: 0.85 });
-      shade(R, s, (x, y) => 0.6, 50, { wmax: 0.75 });
+      // a touch of reflected fog models the jaw and chin, so the face is a head and not a hole
+      const fogLift = (x, y) => { const xn = (x - H.cx) / H.rx, yn = (y - H.cy) / H.ry; return 0.22 * clamp((yn - 0.35) / 0.45, 0, 1) * clamp(0.6 - xn, 0, 1); };
+      shade(R, s, (x, y) => 0.78 + 0.18 * ((x - H.cx) / H.rx) - fogLift(x, y), -40, { wmax: 0.85 });
+      shade(R, s, (x, y) => 0.62 - fogLift(x, y) * 1.4, 50, { wmax: 0.75 });
       const ey = H.F(-0.37, -0.02), ey2 = H.F(0.37, -0.02);
       if (R.lod) { dot(R, ey[0], ey[1], 0.32, R.paper); dot(R, ey2[0], ey2[1], 0.28, R.paper); }
       // rim light along the jaw on the lit side
-      line(R, [H.O(-0.98, 0.1, 0), H.O(-0.88, 0.5, 0.2), H.O(-0.55, 0.85, 0.4), H.O(-0.2, 0.98, 0.55)], [0.05, 0.4, 0.05], { col: R.paper, alpha: 0.9, min: 0.5 });
+      line(R, [H.O(-1.0, -0.12, 0), H.O(-0.97, 0.22, 0.05), H.O(-0.84, 0.56, 0.24), H.O(-0.52, 0.86, 0.44), H.O(-0.16, 0.99, 0.56)], [0.05, 0.55, 0.05], { col: R.paper, alpha: 0.95, min: 0.55 });
+      line(R, [H.O(-0.42, 0.5, 0.3), H.O(-0.3, 0.62, 0.35), H.O(-0.12, 0.66, 0.4)], [0.03, 0.22, 0.03], { col: R.paper, alpha: 0.5, min: 0.35 });
       const m = H.F(0.25, 0.59); dot(R, m[0] + 7.1, m[1] + 2, 0.9, R.paper); dot(R, m[0] + 7.1, m[1] + 2, 0.45, R.ink);
       // rim light: the fog lamp behind catches the hat and the collar
       const D = H.Hd, by = -0.5, low = 0.28;
       line(R, [D(-0.97, by - 0.05), D(-0.98, by - 0.5), D(-0.82, by - 1.02), D(-0.35, by - 0.96)], [0.05, 0.45, 0.05], { col: R.paper, min: 0.5 });
       line(R, [D(-1.38, by + 0.08 + low), D(-0.9, by - 0.02), D(-0.2, by - 0.02)], [0.05, 0.4, 0.05], { col: R.paper, min: 0.5 });
       line(R, [D(0.25, by - 0.97), D(0.84, by - 1.03), D(0.99, by - 0.6)], [0.05, 0.25, 0.03], { col: R.paper, min: 0.4, alpha: 0.7 });
-      line(R, [[30, 80], [25, 86], [16, 96], [10, 110]], [0.05, 0.5, 0.1], { col: R.paper, min: 0.5 });
-      line(R, [[40, 70], [33, 76], [30, 82]], [0.05, 0.35, 0.05], { col: R.paper, min: 0.45 });
+      // ...and runs down the turned-up trench collar and the near shoulder
+      const ny = H.cy + H.ry * 1.19, cx = 50, sw = 44, sy = ny + 7;
+      line(R, [[cx - 6, ny - 11.5], [cx - 15.5, ny - 8], [cx - 23.4, ny + 3.6], [cx - 22, ny + 9]], [0.05, 0.42, 0.05], { col: R.paper, min: 0.45, alpha: 0.95 });
+      line(R, [[cx - 24.5, sy - 0.6], [cx - sw * 0.85 + 0.6, sy + 4.4], [cx - sw * 0.98 + 0.7, sy + 16], [cx - sw - 1.2, 118]], [0.05, 0.5, 0.08], { col: R.paper, min: 0.5 });
     }
   });
   def('mayor', { name: 'The Mayor', group: CIVIC, line: 'Elected by the council. Breaks ties, wields one veto a year, grants pardons.', motto: 'CIVITAS LIBERA' }, {
-    head: { cx: 50, cy: 47, rx: 13.6, ry: 18, turn: -0.22, jaw: 0.92, chin: 0.6, age: 0.5, brow: 'plain', eyeOpen: 0.85, nose: 'straight', noseL: 1.05, mouth: 'set', dimple: true },
-    hair: { type: 'swept', tone: 0.42, part: 0.25 },
-    beard: { type: 'moustache', tone: 0.45 },
-    body: { type: 'robe', tone: 0.7, collar: 'wing', tie: 'cravat', lapel: 'none', sw: 44, office: true },
+    head: { cx: 50, cy: 47, rx: 13.6, ry: 18, turn: -0.22, jaw: 0.92, chin: 0.6, age: 0.62, brow: 'plain', eyeOpen: 0.85, nose: 'straight', noseL: 1.05, mouth: 'set', dimple: true },
+    hair: { type: 'parted', tone: 0.36, part: 0.3 },
+    beard: { type: 'full', tone: 0.34 },
+    body: { type: 'robe', tone: 0.7, collar: 'wing', tie: 'bow', tieTone: -0.15, lapel: 'none', sw: 44, office: true },
     bg: { b: 0.2, rays: null }
   });
 
@@ -1016,7 +1115,7 @@
       const knob = E(73, 16, 3.6, 3.6); region(R, knob, { t: ball(73, 16, 3.6, 3.6, 0.05, 0.7), a: 45, x: -45, xt: 0.5, edge: 0.25 });
       // gloves draped
       const gl = S([[58, 98], [70, 95], [80, 97], [86, 101], [80, 104], [70, 103], [62, 106], [56, 103]]);
-      region(R, gl, { t: T({ b: 0.05, k: 0.4, e: [70, 100, 14, 6] }), a: 10, edge: 0.3 });
+      region(R, gl, { t: T({ b: 0.3, k: 0.5, e: [70, 100, 14, 6], bl: [[64, 99, 4, -0.25]] }), a: 10, x: 70, xt: 0.55, edge: 0.3 });
       for (let i = 0; i < 4; i++) line(R, [[74 + i * 2.4, 98], [79 + i * 2.2, 101.5]], [0.15, 0.3, 0.15], { min: 0.45 });
       // the hat
       const H = mkHead({ cx: 50, cy: 88, rx: 20, ry: 19 });
@@ -1034,14 +1133,17 @@
       emblemBg(R);
       // open ledger in perspective
       const L = S([[16, 92, 1], [48, 98], [50, 99, 1], [52, 98], [84, 92, 1], [80, 62, 1], [52, 66], [50, 67, 1], [48, 66], [20, 62, 1]]);
-      region(R, L, { t: T({ b: 0.04, k: 0.2, e: [50, 80, 36, 22], bl: [[50, 82, 3, 0.5]] }), a: 80, edge: 0.35 });
+      region(R, L, { t: T({ b: 0.04, k: 0.2, e: [50, 80, 36, 22], f: (x, y) => 0.42 * Math.exp(-(((x - 50) / 2.6) ** 2)) * clamp((y - 62) / 8, 0.3, 1) }), a: 80, edge: 0.35 });
       for (let i = 0; i < 9; i++) { const t = i / 8; line(R, [[21 + t * 0.8 - t * 3, 66 + t * 24], [48, 69 + t * 26]], [0.1, 0.12, 0.1], { min: 0.35 }); line(R, [[52, 69 + t * 26], [79 - t * 0.8 + t * 3, 66 + t * 24]], [0.1, 0.12, 0.1], { min: 0.35 }); }
       line(R, [[38, 66], [39.5, 96]], [0.18, 0.2, 0.18], { min: 0.4 }); line(R, [[62, 66], [60.5, 96]], [0.18, 0.2, 0.18], { min: 0.4 });
       for (let i = 0; i < 6; i++) { line(R, [[24, 69 + i * 4], [24 + 8 + (i * 3 % 5), 70 + i * 4.1]], [0.25, 0.3, 0.2], { min: 0.45 }); line(R, [[64, 70 + i * 4], [64 + 9 - (i * 2 % 4), 70.6 + i * 4.1]], [0.25, 0.3, 0.2], { min: 0.45 }); }
       const cover = S([[14, 93, 1], [50, 101], [86, 93, 1], [86, 96], [50, 104.5], [14, 96]]); region(R, cover, { t: T({ b: 0.75 }), a: 0, edge: 0.3 });
       // inkwell
       const iw = S([[66, 60, 1], [80, 60, 1], [82, 54], [79, 44], [76, 42, 1], [70, 42, 1], [67, 44], [64, 54]]);
-      region(R, iw, { t: T({ b: 0.55, k: 0.5, e: [73, 52, 9, 9], bl: [[69, 49, 2.5, -0.5]] }), a: 80, x: -10, xt: 0.5, edge: 0.3 });
+      region(R, iw, { t: T({ b: 0.32, k: 0.5, e: [73, 52, 9, 9], bl: [[69, 50, 2.6, -0.4], [77, 56, 3, 0.25]] }), a: 80, x: -10, xt: 0.5, edge: 0.3 });
+      // a cut-glass inkwell: facet lines, a brass collar and a glint
+      line(R, [[69.2, 44.5], [67.6, 53], [68.6, 59.4]], [0.05, 0.2, 0.05], { min: 0.35, col: R.paper, alpha: 0.9 }); line(R, [[76.8, 44.5], [78.6, 53], [77.6, 59.4]], [0.05, 0.18, 0.05], { min: 0.35 });
+      { const col = Lp([[68.6, 42.6], [77.4, 42.6], [77, 39.6], [69, 39.6]]); region(R, col, { t: T({ b: 0.25, f: (x) => 0.45 * clamp((x - 70) / 7, 0, 1) }), a: 90, x: 0, xt: 0.5, edge: 0.25 }); }
       // quill
       const q = [[72, 43], [60, 28], [46, 16], [36, 11]];
       const vane = S([[72, 43], [62, 30], [50, 18], [36, 11], [44, 13], [48, 12], [56, 16], [62, 22], [70, 34]]);
@@ -1107,8 +1209,8 @@
       const c = R.ctx; c.save(); c.translate(50, 52); c.rotate(-0.62); c.translate(-50, -52);
       // bow with three pierced lobes
       const bow = S([[50, 6], [58, 9], [61, 16], [58, 23], [53, 26], [50, 27], [47, 26], [42, 23], [39, 16], [42, 9]]);
-      region(R, bow, { t: ball(50, 16, 11, 11, 0.12, 0.65), a: 45, x: -45, xt: 0.5, edge: 0.35 });
-      for (const [x, y, r] of [[50, 11.5, 2.6], [45.5, 18.5, 2.6], [54.5, 18.5, 2.6]]) { const h = E(x, y, r, r); region(R, h, { t: T({ b: 0.35, f: (xx) => 0.3 * (xx - x + r) / (2 * r) }), a: 0, edge: 0.25 }); }
+      region(R, bow, { t: T({ b: 0.08, f: (x, y) => 0.55 * clamp((x - 45) / 14, 0, 1) + 0.15 * clamp((y - 18) / 9, 0, 1) }), a: 45, x: -45, xt: 0.5, edge: 0.35 });
+      for (const [x, y, r] of [[50, 11.2, 3.1], [45.2, 18.6, 3.1], [54.8, 18.6, 3.1]]) { const h = E(x, y, r, r); region(R, h, { t: T({ b: 0.3, f: (xx, yy) => 0.22 * clamp((y - yy) / r + 0.2, 0, 1) }), a: 0, sp: 1.05, edge: 0.25 }); }
       const coll = S([[45, 27, 1], [55, 27, 1], [55, 32, 1], [45, 32, 1]]); region(R, coll, { t: T({ b: 0.2, f: (x) => 0.5 * clamp((x - 48) / 7, 0, 1) }), a: 90, x: 0, xt: 0.5, edge: 0.3 });
       const shaft = Lp([[47.6, 32], [52.4, 32], [52.4, 90], [47.6, 90]]); region(R, shaft, { t: T({ b: 0.05, f: (x) => 0.75 * clamp((x - 49.3) / 3.1, 0, 1) }), a: 90, x: 0, xt: 0.5, edge: 0.35 });
       const ring = S([[46.5, 40, 1], [53.5, 40, 1], [53.5, 43, 1], [46.5, 43, 1]]); region(R, ring, { t: T({ b: 0.3, f: (x) => 0.5 * clamp((x - 48) / 6, 0, 1) }), a: 90, edge: 0.25 });
@@ -1135,7 +1237,8 @@
       for (const sd of [-1, 1]) { const l2 = E(50 + sd * 17, 88, 2, 2); region(R, l2, { t: () => 0.06, a: 0, edge: 0.3 }); }
       const fender = Lp([[24, 92], [76, 92], [78, 98], [22, 98]]); region(R, fender, { t: T({ b: 0.8 }), a: 0, wmax: 1 });
       const num = Lp([[42, 74], [58, 74], [58, 79], [42, 79]]); region(R, num, { t: () => 0.02, a: 0, edge: 0.25 });
-      line(R, [[47, 75], [47, 78]], [0.4, 0.4, 0.4]); line(R, [[51, 75], [53, 75], [51, 78], [53, 78]], [0.35, 0.35, 0.35]);
+      // route No. 3 to the Ring Boulevard
+      line(R, [[48.5, 75.3], [49.7, 74.75], [51, 75.05], [51.15, 75.85], [50.05, 76.4]], [0.3, 0.36, 0.3], { min: 0.5 }); line(R, [[50.05, 76.4], [51.35, 76.85], [51.35, 77.85], [49.9, 78.3], [48.4, 77.8]], [0.3, 0.36, 0.3], { min: 0.5 });
     },
     anchor(R) {
       emblemBg(R);
@@ -1147,23 +1250,33 @@
       const outer = [], inner = [];
       for (let i = 0; i <= 24; i++) { const a = Math.PI * (0.12 + 0.76 * i / 24), th = 3.4 - 1.8 * Math.abs(i / 24 - 0.5) * 2; outer.push([50 - Math.cos(a) * (30 + th), 76 + Math.sin(a) * (30 + th)]); inner.push([50 - Math.cos(a) * (30 - th), 76 + Math.sin(a) * (30 - th)]); }
       const arms = Lp(outer.concat(inner.reverse()));
-      region(R, arms, { t: T({ b: 0.1, k: 0.6, e: [50, 96, 32, 14] }), a: 20, bend: 2, x: -50, xt: 0.5, edge: 0.3 });
+      region(R, arms, { t: T({ b: 0.22, k: 0.6, e: [50, 96, 32, 14] }), a: 20, bend: 2, x: -50, xt: 0.45, edge: 0.3 });
       for (const sd of [-1, 1]) { const tx = 50 + sd * Math.cos(Math.PI * 0.12) * 30, ty = 76 + Math.sin(Math.PI * 0.12) * 30; const fl = Lp([[tx - sd * 1, ty + 6], [tx + sd * 6.5, ty - 2], [tx + sd * 1.5, ty - 11], [tx - sd * 3.5, ty + 1]]); region(R, fl, { t: T({ b: 0.25, k: 0.55, e: [tx, ty - 2, 6, 8] }), a: sd * 60, x: sd * -30, xt: 0.5, edge: 0.3 }); }
-      const crown = E(50, 104, 4.5, 4.5); region(R, crown, { t: ball(50, 104, 4.5, 4.5, 0.1, 0.6), a: 45, edge: 0.3 });
-      // rope looped round the shank
+      const crown = S([[46, 98, 1], [54, 98, 1], [55.5, 103], [50, 109, 1], [44.5, 103]]); region(R, crown, { t: T({ b: 0.2, f: (x) => 0.55 * clamp((x - 49) / 6, 0, 1) }), a: 90, x: 0, xt: 0.5, edge: 0.3 });
+      // a rope wound round the shank: behind it at the middle turn, in front at the others
       const rope = [[52, 22], [64, 28], [58, 44], [40, 50], [42, 62], [60, 66], [62, 78], [44, 84], [34, 96], [38, 110], [52, 112]];
-      line(R, rope, [0.9, 1.1, 0.8]);
-      if (R.lod) { const p = cr(rope, false, 10); for (let i = 0; i < p.length - 1; i += 2) { const a = p[i], b = p[i + 1]; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; line(R, [[a[0] - dy / l * 0.7, a[1] + dx / l * 0.7], [a[0] + dy / l * 0.7 + dx / l * 0.8, a[1] - dx / l * 0.7 + dy / l * 0.8]], [0.15, 0.2, 0.15], { col: R.paper, min: 0.35 }); } }
+      const rp = cr(rope, false, 10);
+      const ropeSeg = pts => {
+        if (pts.length < 2) return;
+        line(R, pts, [1.25, 1.45, 1.15], { min: 0.8 });
+        if (R.lod || R.scale > 0.5) for (let i = 0; i < pts.length - 1; i += 2) { const a = pts[i], b = pts[i + 1]; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; line(R, [[a[0] - dy / l * 0.55 - dx / l * 0.4, a[1] + dx / l * 0.55 - dy / l * 0.4], [a[0] + dy / l * 0.55 + dx / l * 0.4, a[1] - dx / l * 0.55 + dy / l * 0.4]], [0.18, 0.22, 0.18], { col: R.paper, min: 0.35, alpha: 0.85 }); }
+      };
+      const behind = q => q[1] > 56 && q[1] < 72;
+      // the turn behind the shank is drawn first, then the shank is redrawn over it
+      ropeSeg(rp.filter(behind));
+      region(R, shank, { t: T({ b: 0.08, f: (x) => 0.7 * clamp((x - 49) / 4.5, 0, 1) }), a: 90, x: 0, xt: 0.55, edge: 0.3 });
+      ropeSeg(rp.filter(q => q[1] <= 56.5)); ropeSeg(rp.filter(q => q[1] >= 71.5));
     },
     scales(R) {
       emblemBg(R);
       const base = S([[34, 106, 1], [66, 106, 1], [62, 100], [54, 97], [46, 97], [38, 100]]); region(R, base, { t: T({ b: 0.2, k: 0.6, e: [50, 102, 16, 6] }), a: 0, x: 90, xt: 0.5, edge: 0.3 });
       const post = Lp([[48.4, 98], [51.6, 98], [51, 26], [49, 26]]); region(R, post, { t: T({ b: 0.1, f: (x) => 0.6 * clamp((x - 49.5) / 2, 0, 1) }), a: 90, edge: 0.3 });
       const fin = E(50, 22, 3, 3.6); region(R, fin, { t: ball(50, 22, 3, 3.6, 0.1, 0.6), a: 45, edge: 0.3 });
-      const beam = S([[18, 34], [50, 28.5], [82, 34], [82, 36], [50, 31], [18, 36]]); region(R, beam, { t: T({ b: 0.2, f: (x, y) => 0.4 * clamp((y - 31) / 4, 0, 1) }), a: 0, edge: 0.3 });
+      const tilt = (x, y) => [x, y + (50 - x) * 0.088];
+      const beam = S([[18, 34], [50, 28.5], [82, 34], [82, 36], [50, 31], [18, 36]].map(q => tilt(q[0], q[1]))); region(R, beam, { t: T({ b: 0.2, f: (x, y) => 0.4 * clamp((y - 31) / 4, 0, 1) }), a: 0, edge: 0.3 });
       const piv = E(50, 30.5, 2.4, 2.4); region(R, piv, { t: ball(50, 30.5, 2.4, 2.4, 0.1, 0.7), a: 45, edge: 0.3 });
       for (const [sx, py] of [[20, 70], [80, 64]]) {
-        for (const d of [-9, 0, 9]) line(R, [[sx, 35], [sx + d, py]], [0.12, 0.16, 0.12], { min: 0.4 });
+        for (const d of [-9, 0, 9]) line(R, [tilt(sx, 35), [sx + d, py]], [0.12, 0.16, 0.12], { min: 0.4 });
         const pan = S([[sx - 13, py], [sx + 13, py], [sx + 9, py + 6], [sx, py + 7.5], [sx - 9, py + 6]]);
         region(R, pan, { t: T({ b: 0.15, k: 0.6, e: [sx, py + 3, 13, 5] }), a: 0, x: 80, xt: 0.5, edge: 0.3 });
         const rim = E(sx, py, 13, 1.8); region(R, rim, { t: T({ b: 0.5 }), a: 0, edge: 0.25 });
@@ -1325,7 +1438,7 @@
 
   const ids = Object.keys(SIT);
   global.PorthavenPortraits = {
-    version: '1.0',
+    version: '1.1',
     draw, render, dims, fontsReady,
     ids: ids.slice(),
     list: group => ids.filter(i => !group || SIT[i].group === group).map(i => ({ id: i, name: SIT[i].name, group: SIT[i].group, line: SIT[i].line, motto: SIT[i].motto })),

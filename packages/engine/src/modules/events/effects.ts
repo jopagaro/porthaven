@@ -91,7 +91,8 @@ export const GAZETTE_EFFECTS: Record<number, Fx> = {
   7: (st, ctx, _seat, src) => {
     priceShock(st, ctx, "MBP", -2000, src);
     addModifier(st, ctx, { kind: "marginMaintenance", wards: [], value: 4000, policy: null, untilRound: null, untilTurn: st.turn.turnNumber, untilQuarter: null, source: src });
-    publish(st, ctx, "bourse", "maintenance", { bp: 4000, turns: 1 }, src);
+    // bourse/maintenance keeps the override through turnNumber + turns: 0 = this turn only.
+    publish(st, ctx, "bourse", "maintenance", { bp: 4000, turns: 0 }, src);
   },
   8: (st, ctx, _seat, src) => {
     priceShock(st, ctx, "GLC", 1500, src);
@@ -144,7 +145,7 @@ export const MEMO_EFFECTS: Record<number, Fx> = {
     const seats = activeSeatIds(st);
     if (ev(st).tender || seats.length === 0) return;
     const pendingId = ctx.addPending({ kind: "tender", seats, data: { drawer: seat } });
-    ev(st).tender = { pendingId, drawer: seat, bids: {}, openedTurn: st.turn.turnNumber };
+    ev(st).tender = { pendingId, drawer: seat, bids: {}, openedTurn: st.turn.turnNumber, seats: [...seats] };
     ctx.emit({ type: "events/tenderOpened", drawer: seat, seats });
   },
   7: (st, ctx, _seat, src) => publish(st, ctx, "politics", "tableMotion", { motion: { kind: "capitalGains" } }, src),
@@ -157,7 +158,14 @@ export const MEMO_EFFECTS: Record<number, Fx> = {
     publish(st, ctx, "politics", "commend", { seat, reputation: COMMENDATION_REPUTATION, scandal: COMMENDATION_SCANDAL }, src);
     addCondition(st, ctx, seat, "celebrated", src);
   },
-  10: (_st, ctx, seat) => ctx.moveTo(seat, SQUARE_COURT, { collectStipend: true, land: true }),
+  10: (st, ctx, seat) => {
+    // A seat in the Debtors' Gaol is served in its cell: the token stays put (§8.2).
+    if (ev(st).seats[seat]?.gaol) {
+      headline(st, "A Chancery summons is served in the Debtors' Gaol.");
+      return;
+    }
+    ctx.moveTo(seat, SQUARE_COURT, { collectStipend: true, land: true });
+  },
   11: (st, ctx, _seat, src) => {
     priceShock(st, ctx, "HSL", -1000, src);
     priceShock(st, ctx, "FSI", 500, src);

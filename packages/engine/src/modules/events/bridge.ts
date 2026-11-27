@@ -105,10 +105,14 @@ export function actionsFor(e: Readonly<Effect>): Loose[] {
     case "contracts:courtClaim":
     case "contracts:appealRight":
       return [{ type: "contracts/notify", kind: e.kind, party: seat ?? (typeof d.defendant === "string" ? d.defendant : null), data: d }];
+    // Property polls its outbox entries itself (property/sync.ts consumes every
+    // 'lviShift' by seq, delivered or not) and reads rent-policy locks and caps live
+    // through ./queries. Dispatching property/adjustLvi as well applied every LVI
+    // card twice (Royal Visit gave +10.25%), so these are left to the poller.
     case "property:lviShift":
-      return [{ type: "property/adjustLvi", ward: num(d.ward), pctBp: num(d.pctBp), when: "now" }];
     case "property:setRentPolicy":
-      return [{ type: "property/lockRentPolicy", ward: num(d.ward), policy: d.policy, quarters: num(d.quarters) }];
+    case "property:rentPolicyCap":
+      return [];
     default:
       return [];
   }

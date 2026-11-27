@@ -9,7 +9,6 @@ import {
   issueShares,
   listCompany,
   lotsOwnedBy,
-  newGame,
   nextId,
   openPosition,
   positionsOf,
@@ -22,6 +21,7 @@ import {
   transferShares,
   type EntityId,
 } from "../../src/index";
+import { newGame } from "./helpers";
 
 describe("lots", () => {
   it("start unowned; only ownable squares can be owned; only streets developed", () => {

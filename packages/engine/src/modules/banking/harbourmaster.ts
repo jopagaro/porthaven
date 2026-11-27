@@ -21,6 +21,8 @@ import {
   HM_HARBOUR_RAT_RATE_QBP,
   HM_IN_HIDING_TURNS,
   HM_NOTE_RATE_QBP,
+  HM_UNSOLD_DUE_QUARTERS,
+  HM_UNSOLD_PREMIUM_BP,
   HM_PAY_IN_KIND_BP,
   HM_PNG_QUARTERS,
   HM_POLICE,
@@ -156,6 +158,14 @@ export function hmQuarterEnd(ctx: ModuleContext, p: Position): void {
     return;
   }
   const cash = state.ledger.cash[seat] ?? 0;
+  if (!t.autoRollover && cash >= p.principal + interest) {
+    // not rolling over: the bullet is collected in full when the seat can pay it (GAME_DESIGN §7.1)
+    p.principal += interest;
+    ctx.transfer(seat, HM, p.principal, "banking:harbourmasterRepayment", { ref: p.id });
+    p.principal = 0;
+    closeLoan(ctx, p, "repaid");
+    return;
+  }
   if (t.autoRollover && cash >= interest) {
     ctx.transfer(seat, HM, interest, "banking:harbourmasterRollover", { ref: p.id });
     t.rollovers += 1;
@@ -177,6 +187,7 @@ export function hmLadderStep(ctx: ModuleContext, seat: SeatId): void {
   if (!p) return;
   const t = T(p);
   if (t.rung < 1 || t.rung >= 5) return;
+  if (inReceivership(state, seat)) return; // the estate is frozen: the Receiver deals with him
   const need = policePaid(state, seat) ? 2 : 1;
   if (hmSeat(state, seat).turns - t.rungTurn >= need) climb(ctx, p, t.rung + 1);
 }
@@ -353,7 +364,20 @@ export function sellHmDebt(ctx: ModuleContext, p: Position, buyer: SeatId | null
   const state = ctx.state;
   const seat = p.debtor as SeatId;
   if (buyer === null) {
-    ctx.emit({ type: "banking/hmDebtSold", seat, buyer: null, price: 0, position: null });
+    // No buyer: he keeps it, but it stops growing. A registered note for what was owed + 15%,
+    // no interest, payable in one sum at any time and due 4 quarters on (§7.2).
+    accrueTo(p, tauNow(state));
+    const owed = owedNow(state, p);
+    closeLoan(ctx, p, "sold");
+    const note = openLoan(ctx, {
+      loan: "hmNote",
+      creditor: HM,
+      debtor: seat,
+      principal: owed + bpOf(owed, HM_UNSOLD_PREMIUM_BP),
+      seniority: "unsecured",
+      terms: { rateBp: 0, discovered: true, calledDueQuarter: state.clock.quarter + HM_UNSOLD_DUE_QUARTERS },
+    });
+    ctx.emit({ type: "banking/hmDebtSold", seat, buyer: null, price: 0, position: note.id });
     return;
   }
   accrueTo(p, tauNow(state));
@@ -398,6 +422,7 @@ export function reportHarbourmaster(ctx: ModuleContext, seat: SeatId): void {
   const state = ctx.state;
   const p = hmLoanOf(state, seat)!;
   const chance = reportChancePct(state, seat);
+  T(p).reported = true; // one report per loan: no re-rolling until the debt is erased
   const roll = nextInt(ctx.rng(HM_STREAM), 1, 100);
   const success = roll <= chance;
   ctx.emit({ type: "banking/hmReported", seat, success, chancePct: chance });
@@ -406,6 +431,7 @@ export function reportHarbourmaster(ctx: ModuleContext, seat: SeatId): void {
     bk(state).hm.vanishedUntilQuarter = state.clock.quarter + HM_VANISH_QUARTERS;
     scandalHit(ctx, seat, HM_REPORT_SCANDAL, "consorting with criminals");
   } else {
+    hmSeat(state, seat).reportFailed = true;
     climb(ctx, p, 4);
   }
 }

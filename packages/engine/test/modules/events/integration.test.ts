@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MODULES, checkInvariants, deepClone, engine, setLotLevel, setLotOwner, type Action, type GameEvent, type GameState } from "../../../src/index";
 import { ctxFor, makeRuntime } from "../../../src/core/runtime";
 import { drawAndResolve } from "../../../src/modules/events/effects";
-import { drawTip, triggerDisaster } from "../../../src/modules/events/logic";
+import { deliverDue, drawTip, triggerDisaster } from "../../../src/modules/events/logic";
+import { nextInt } from "../../../src/math/rng";
 import type { DisasterKind } from "../../../src/modules/events/actions";
 
 function answerOrPlay(s: GameState, i: number): { state: GameState; events: GameEvent[] } {
@@ -54,7 +55,23 @@ describe("events inside the full registry", () => {
             drawAndResolve(d, ctx, "s0", deck);
           }).failed,
         );
-    for (let i = 0; i < 24; i++) failed.push(...inRegistry((d, ctx) => void drawTip(d, ctx, "s0", "bourse")).failed);
+    // Every tip, several times each so true ones occur, with held (secret) effects
+    // released as the quarter end would release them and price moves due later forced due.
+    let trueTips = 0;
+    for (let n = 1; n <= 12; n++)
+      for (let i = 0; i < 6; i++)
+        failed.push(
+          ...inRegistry((d, ctx) => {
+            const k = d.modules.events.decks.tip;
+            k.draw = [n, ...k.draw.filter((x) => x !== n)];
+            for (let j = 0; j < i; j++) nextInt(d.rng.events!, 1, 10000); // vary the truth draw
+            const tip = drawTip(d, ctx, "s0", "bourse");
+            if (tip.truthful) trueTips++;
+            for (const e of d.modules.events.effects) if (e.dueQuarter !== null) e.dueQuarter = d.clock.quarter;
+            deliverDue(d, ctx, true);
+          }).failed,
+        );
+    expect(trueTips).toBeGreaterThan(20);
     for (const kind of ["harbourFire", "greatFlood", "gasExplosion", "tramDerailment", "influenza", "riot"] as DisasterKind[])
       failed.push(...inRegistry((d, ctx) => triggerDisaster(d, ctx, kind, "test")).failed);
     expect(failed, failed.join("\n")).toEqual([]);

@@ -80,8 +80,9 @@ cash, goes in `onGameStart(state, ctx)`. Key per-seat data by `SeatId`.
 | `onTurnEnd(state, seat, ctx)` | after close of business | property (finish construction), anything per-turn |
 | `onQuarterEnd(state, step, ctx)` | every step of §3.6, in order (below) | see the table below |
 | `netWorthContribution(state, entity)` | net worth queries, game end | see below |
-| `availableActions(state, seat)` | Docket / AI | everyone |
-| `victoryCheck(state)` → `{winner, reason}` / null | after every quarter | politics (`mayor`), property/bourse (`monopolist`). **Return null unless `state.config.victory` is yours.** |
+| `availableActions(state, seat)` | Docket / AI (`engine.docket`, `engine.legalActions`) | everyone |
+| `docketLines(state, seat)` | the UI Docket (`engine.fullDocket`): every line, greyed ones with `available: false` and a `reason` | property, banking, bourse, contracts, politics, events |
+| `victoryCheck(state)` → `{winner, reason}` / null | after every quarter | politics (`mayor`), property/bourse (`monopolist`). **Return null unless yours is in `state.config.instantVictories`.** There is no game length: otherwise the game ends only when one solvent seat is left. |
 
 Every module is called for every step and must `switch (step)` and ignore the rest.
 Modules run in registry order: macro, property, banking, bourse, contracts, politics,
@@ -109,8 +110,33 @@ pending, nobody can `core/roll` or `core/endTurn`, and close of business and the
 quarter pipeline pause. Your action that settles it calls `ctx.resolvePending(id)`.
 The core then resumes automatically, in the same `apply`. Examples are
 buy-or-auction after landing, an auction, the Assessor's choice, a shortfall, or a
-council vote. Find your own with `ctx.myPending()`. List the answering actions in
-`availableActions`.
+council vote. Find your own with `ctx.myPending()`, and change its seats or data
+with `ctx.updatePending(id, { seats?, data? })` (e.g. bidders dropping out). List
+the answering actions in `availableActions`.
+
+## Other context services
+- `ctx.netWorth(entity)`: liquidation-basis net worth across every registered
+  module (cash + Σ `netWorthContribution`).
+- `ctx.hasModule(name)`: whether a module is registered; use it before
+  dispatching to an optional partner.
+- `state.ledger.entityFlows[entity][reason] = { in, out }`: each entity's flows
+  this quarter (reset with `quarterFlows` after the Gazette). Banking's interest
+  coverage reads it.
+
+## Ownership decisions made at integration
+- **Deed mortgages**: property (`property/mortgage`). `banking/mortgage` refuses
+  when property is registered; property applies banking's D-rating gate and CCC
+  surcharge.
+- **MBP refinancing**: banking's Exchequer line (`fundMBP`); the bourse draws on it
+  when banking is registered.
+- **Company shortfall loans**: the bourse (`companyLoan` positions).
+- **Market Tips**: events owns the deck; the bourse draws only without events.
+- **Crime, riots, Grieving Public**: events (politics reads `isGrievingPublic`).
+- **Contracts**: property reports rent (`contracts/rentCollected`), building and
+  bids (`contracts/performed`) and checks `isBlocked` and contract pledges; the
+  bourse keeps contract-pledged shares off the market, checks `no_sell` and
+  reports sales; politics reports stances (`contracts/voteCast`). The receiver
+  settles contracts and events positions with `<module>/settleClaim`.
 
 ## Money: the ledger (`core/ledger.ts`)
 - `ctx.post(postings, reason, opts?)` posts a balanced, atomic journal entry and
@@ -180,9 +206,29 @@ double counting, each thing is priced by exactly one module:
 Return cents for `entity`, or 0 if you have nothing for it. Companies and sectors
 are entities too.
 
+Net-worth rules settled by the final audit (`test/audit/audit.test.ts`):
+- **No receivable is worth more than the debtor's payoff.** A contract loan's lender
+  holds min(PV of the schedule, the borrower's prepayment amount), so a usurious rate
+  between two seats cannot conjure net worth.
+- **What a bankrupt seat owes is worth 0** to its creditors (contracts receivables).
+- **A seat's own trades don't mark up its own book.** Shares (and shorts) are valued
+  without the permanent impact the holder's own trades put into `P_ref` this quarter.
+- **Scaffolding counts at cost.** A level under construction adds its build spend,
+  not spend × LVI, until it is finished.
+
+## Conditions bind every module
+The events module's `restrictions(state, seat)` (GAME_DESIGN §8.1) is the rule table.
+In Receivership a seat may only accept rescue offers; In Hiding (and Injured, for
+contracts and the council) it works by telephone. The Bourse refuses orders
+(`tradingRestriction`), contracts refuse drafting and signing (`signingBar`), and the
+council refuses lobbying and tabling; property and banking apply their own rows.
+
 ## Testing
 Put tests in `test/modules/<name>/`. To test hooks in isolation, build an engine
 with test doubles: `createEngine(MODULES.map(m => m.name === "events" ? myDouble :
-m))`. See `test/core/helpers.ts` (`engineWith`, `playUntil`). Every action must keep
+m))`. `test/core/helpers.ts` builds the core-only engine (every module a no-op
+double; `engineWith` swaps some in). Whole-engine behaviour (the 200-game smoke
+simulation, replay, cross-module wiring, quarter order) lives in
+`test/integration/`. Every action must keep
 `checkInvariants(state)` empty. The reducer asserts this after each `apply`. Add a
 fast-check fuzz that picks random entries from `legalActions`.

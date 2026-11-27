@@ -27,7 +27,7 @@ import {
   submitRuling,
   withdrawSuit,
 } from "./court";
-import { availableActions } from "./docket";
+import { availableActions, contractsDocket } from "./docket";
 import type { ContractDraft } from "./dsl";
 import {
   activate,
@@ -47,8 +47,8 @@ import {
   onVoteCast,
   performDue,
 } from "./exec";
-import { COND_BROKEN_FINGERS, getHost } from "./host";
-import { cureArrears, expireOptions, loanDebtService, optionTerms, repayLoan, settleOption } from "./loans";
+import { COND_BROKEN_FINGERS, getHost, signingBar } from "./host";
+import { cureArrears, expireOptions, intrinsicPerShare, loanDebtService, optionTerms, repayLoan, settleOption, settleReceiverPayment } from "./loans";
 import { contractsNetWorth } from "./networth";
 import { onJuryDuty } from "./queries";
 import type { ContractRecord, ContractsState } from "./state";
@@ -76,6 +76,7 @@ function initialState(): ContractsState {
     auditFraud: [],
     notices: [],
     stats: {},
+    repAwardQuarter: {},
     bankruptHandled: [],
     firing: 0,
   };
@@ -127,6 +128,8 @@ function sign(ctx: ModuleContext, seat: SeatId, id: string): void {
   if (!c.draft.parties.includes(seat)) ctx.fail("ILLEGAL_ACTION", `${seat} is not a party to ${id}`);
   if (c.signatures.includes(seat)) ctx.fail("ILLEGAL_ACTION", `${seat} has already signed ${id}`);
   if (getHost().hasCondition(st, seat, COND_BROKEN_FINGERS)) ctx.fail("CONTRACTS_BROKEN_FINGERS", `${seat} has Broken Fingers and cannot sign`);
+  const bar = signingBar(st, seat);
+  if (bar) ctx.fail("CONTRACTS_RESTRICTED", `${seat} cannot sign: ${bar}`);
   c.signatures.push(seat);
   ctx.emit({ type: "contracts/signed", contract: id, seat });
   if (c.signatures.length < c.draft.parties.length) return;
@@ -221,7 +224,10 @@ export const contractsModule = defineModule({
         const p = getPosition(state, rt.position);
         if (p.kind !== "option" || p.status !== "open") ctx.fail("CONTRACTS_NO_OPTION", `option ${p.id} is not open`);
         if (p.creditor !== action.seat) ctx.fail("ILLEGAL_ACTION", `${action.seat} does not hold ${p.id}`);
-        if (optionTerms(p).exercise !== "american") ctx.fail("ILLEGAL_ACTION", "a European option is exercised only at expiry");
+        const ot = optionTerms(p);
+        if (ot.exercise !== "american") ctx.fail("ILLEGAL_ACTION", "a European option is exercised only at expiry");
+        // Exercising out of the money would only destroy the holder's option.
+        if (intrinsicPerShare(ot, getHost().refPrice(state, ot.ticker)) <= 0) ctx.fail("CONTRACTS_OUT_OF_THE_MONEY", `option ${p.id} is out of the money at P_ref`);
         settleOption(ctx, p, true);
         return;
       }
@@ -268,6 +274,13 @@ export const contractsModule = defineModule({
       case "contracts/voteCast":
         onVoteCast(ctx, action.party, action.item, action.vote);
         return;
+      case "contracts/settleClaim": {
+        const p = ctx.state.positions[action.position];
+        if (!p || p.module !== "contracts") ctx.fail("INVALID_ARGUMENT", `no contracts position ${action.position}`);
+        const applied = settleReceiverPayment(p, Math.max(0, Math.floor(action.paidCents)));
+        ctx.emit({ type: "contracts/claimSettled", position: p.id, cents: applied, remaining: p.principal });
+        return;
+      }
       case "contracts/audit": {
         const total = markAudited(ctx, action.party);
         ctx.emit({ type: "contracts/audited", seat: action.party, flowsCents: total, fineCents: 0 });
@@ -345,6 +358,10 @@ export const contractsModule = defineModule({
   availableActions(state, seat) {
     return availableActions(state, seat);
   },
+
+  docketLines(state, seat) {
+    return contractsDocket(state, seat).map((l) => ({ action: l.action, label: l.label, group: l.group, cost: l.cost, hint: l.effect, available: l.available, reason: l.reason }));
+  },
 });
 
 // ------------------------------------------------------------------ Public API
@@ -360,5 +377,6 @@ export { draftShapeIssues, draftIssues, reviewDraft, faceValue, stakeValue, regi
 export { buildJudgeBrief, fallbackRuling, sanitizeRuling, plaintiffWinBp, docketBacklog, filingIssues } from "./court";
 export { contractsDocket, type DocketLine } from "./docket";
 export { contractsNetWorth } from "./networth";
+export { optionFairValueCents, SIGMA_PHASE_BP } from "./loans";
 export { evalCondition, GIFT_BAND_BP, GIFT_TAX_BP } from "./exec";
 export * from "./queries";

@@ -6,7 +6,8 @@ import { detExp, detLn } from "../../math/det";
 import { roundHalfEven, type Cents } from "../../math/money";
 import { nextNormal, type RngState } from "../../math/rng";
 import { fillOrder, type Fill } from "../../finance/finance";
-import type { GameState, Ticker } from "../../core/types";
+import type { EntityId, GameState, SeatId, Ticker } from "../../core/types";
+import { restrictions as eventsRestrictions } from "../events/queries";
 import { fail } from "../../core/errors";
 import {
   COMMISSION,
@@ -145,6 +146,28 @@ export interface QuoteOptions {
   fromRef?: boolean;
   /** Apply crowd absorption (live trades). */
   absorb?: boolean;
+  /** The trading seat: a seat in the Gaol pays 1% extra commission (GAME_DESIGN §8.2, events restrictions). */
+  seat?: SeatId;
+  /** With fromRef: price off P_ref × e^refLog (net worth strips a seat's own permanent impact). */
+  refLog?: number;
+}
+
+/**
+ * Why `seat` may not place orders or run corporate actions on the Bourse right now
+ * (GAME_DESIGN §8.1, §15.1): In Receivership the Receiver holds the seat's book; In Hiding
+ * the seat can only make payments by telephone. Null when it may.
+ */
+export function tradingRestriction(state: Readonly<GameState>, seat: SeatId): string | null {
+  if (eventsRestrictions(state, seat).canTradeStocks) return null;
+  return eventsRestrictions(state, seat).onlyRescueOffers
+    ? "In Receivership: the Receiver holds your book; you may only accept rescue offers"
+    : "In Hiding: payments by telephone only";
+}
+
+/** Extra commission (as a fraction) a seat pays off the floor: 1% from the Gaol. */
+export function commissionExtra(state: Readonly<GameState>, seat: SeatId | undefined): number {
+  if (!seat) return 0;
+  return eventsRestrictions(state, seat).stockCommissionExtraBp / 10000;
 }
 
 /** Quote a fill against the jobber for `qty` (+ buy, − sell) without changing state. */
@@ -153,11 +176,11 @@ export function quote(state: Readonly<GameState>, ticker: Ticker, qty: number, o
   const N = Math.max(1, outstanding(state, ticker));
   const k = o.absorb ? absorptionFactor(c, qty) : 1;
   return fillOrder({
-    midCents: o.fromRef ? refCents(c) : midCents(c),
+    midCents: o.fromRef ? (o.refLog ? refCents(c) * detExp(o.refLog) : refCents(c)) : midCents(c),
     qty,
     float: N / (k * k),
     halfSpread: o.onFloor ? 0 : HALF_SPREAD,
-    commission: o.onFloor ? 0 : COMMISSION,
+    commission: o.onFloor ? 0 : COMMISSION + commissionExtra(state, o.seat),
   });
 }
 
@@ -166,8 +189,8 @@ export function quote(state: Readonly<GameState>, ticker: Ticker, qty: number, o
  * impact permanent into P_ref, 75% temporary) and the crowd. The caller posts cash
  * and moves shares.
  */
-export function executeFill(state: GameState, ticker: Ticker, qty: number, onFloor: boolean, rng: RngState, absorb = true): Fill {
-  const fill = quote(state, ticker, qty, { onFloor, absorb });
+export function executeFill(state: GameState, ticker: Ticker, qty: number, onFloor: boolean, rng: RngState, absorb = true, seat?: SeatId): Fill {
+  const fill = quote(state, ticker, qty, seat ? { onFloor, absorb, seat } : { onFloor, absorb });
   const c = mustCompany(state, ticker);
   const I = fill.logImpact;
   const perm = PERMANENT_SHARE * I;
@@ -177,16 +200,26 @@ export function executeFill(state: GameState, ticker: Ticker, qty: number, onFlo
   return fill;
 }
 
-/** Value of selling `qty` shares into the jobber at P_ref (off the floor): the liquidation basis (§11). */
-export function liquidationValue(state: Readonly<GameState>, ticker: Ticker, qty: number): Cents {
+/**
+ * Value of selling `qty` shares into the jobber at P_ref (off the floor): the liquidation basis (§11).
+ * `refLog` shifts P_ref (log) first: net worth strips the holder's own permanent impact this quarter.
+ */
+export function liquidationValue(state: Readonly<GameState>, ticker: Ticker, qty: number, refLog = 0): Cents {
   if (qty <= 0 || !companyOf(state, ticker)) return 0;
-  return quote(state, ticker, -qty, { onFloor: false, fromRef: true }).cashDelta;
+  return quote(state, ticker, -qty, { onFloor: false, fromRef: true, refLog }).cashDelta;
 }
 
-/** Cash needed to buy back `qty` shares at P_ref (off the floor), e.g. to cover a short. */
-export function replacementCost(state: Readonly<GameState>, ticker: Ticker, qty: number): Cents {
+/** Cash needed to buy back `qty` shares at P_ref (off the floor), e.g. to cover a short. `refLog` as above. */
+export function replacementCost(state: Readonly<GameState>, ticker: Ticker, qty: number, refLog = 0): Cents {
   if (qty <= 0 || !companyOf(state, ticker)) return 0;
-  return -quote(state, ticker, qty, { onFloor: false, fromRef: true }).cashDelta;
+  return -quote(state, ticker, qty, { onFloor: false, fromRef: true, refLog }).cashDelta;
+}
+
+/** The permanent log impact `seat`'s own trades put into `ticker`'s P_ref this quarter (signed). */
+export function selfPermanentImpact(state: Readonly<GameState>, seat: EntityId, ticker: Ticker): number {
+  const t = bourseOf(state).trips?.[seat as SeatId]?.[ticker];
+  if (!t || t.selfPermQuarter !== state.clock.quarter || !t.selfPermE9) return 0;
+  return t.selfPermE9 / LOG;
 }
 
 // ------------------------------------------------------------------ Ticks (per roll) and the quarter-end update

@@ -11,11 +11,16 @@ import { closePosition, openPosition } from "../../core/tables";
 import type { EntityId, GameState } from "../../core/types";
 import { MONEY_CREATING_SECTORS } from "../../core/types";
 import {
+  assessedValue,
+  inAuction,
+  ownable,
   arrearsOf,
   crimeOf,
   cyclePhase,
+  isSeatId,
   landTaxDue,
   mortgageRateBp,
+  mortgageServiced,
   mortgageTerms,
   mulDivHalfEven,
   propertyPositions,
@@ -41,7 +46,8 @@ import {
   PPM,
 } from "./constants";
 import { openSealed } from "./auctions";
-import { payable, setLvi } from "./ops";
+import { LAND_SALE_CITY_RESERVE_BP } from "./constants";
+import { payable, safeDispatch, setLvi } from "./ops";
 
 function isSector(e: EntityId): boolean {
   return (MONEY_CREATING_SECTORS as readonly string[]).includes(e) || e === "ESCROW";
@@ -60,7 +66,8 @@ export function onQuarterEnd(state: GameState, step: QuarterStep, ctx: ModuleCon
     case "utilities":
       return runUtilities(state, ctx);
     case "cityIndices":
-      return updateIndices(state, ctx);
+      updateIndices(state, ctx);
+      return governmentLandSale(state, ctx);
     default:
       return;
   }
@@ -69,15 +76,17 @@ export function onQuarterEnd(state: GameState, step: QuarterStep, ctx: ModuleCon
 // ------------------------------------------------------------------ 1. Mortgage interest
 
 export function serviceMortgages(state: GameState, ctx: ModuleContext): void {
-  const rate = mortgageRateBp(state);
   const foreclose: Array<{ square: number; debtor: EntityId; id: string }> = [];
   for (const p of propertyPositions(state, "mortgage")) {
+    const rate = mortgageRateBp(state, p.debtor);
     const t = mortgageTerms(p);
-    if (t.deficiency) continue;
+    if (t.deficiency || mortgageServiced(state, p)) continue; // already charged this quarter
     // Arrears accrue at the contract rate + 200 bp default interest (capitalised into arrears).
     if (t.arrears > 0) t.arrears += mulDivHalfEven([t.arrears, rate + DEFAULT_INTEREST_BP], 40000);
-    const instalment = mulDivHalfEven([p.principal, rate, PPM - t.accrualStartPpm], 40000n * BigInt(PPM));
+    const instalment = (t.accruedCarry ?? 0) + mulDivHalfEven([p.principal, rate, PPM - t.accrualStartPpm], 40000n * BigInt(PPM));
     t.accrualStartPpm = 0;
+    t.accruedCarry = 0;
+    t.servicedQuarter = state.clock.quarter;
     const due = t.fees + t.arrears + instalment;
     const paid = Math.min(due, payable(state, p.debtor));
     if (paid > 0) ctx.transfer(p.debtor, p.creditor, paid, "property:mortgageInterest", { ref: p.id });
@@ -95,6 +104,8 @@ export function serviceMortgages(state: GameState, ctx: ModuleContext): void {
       t.arrears += unpaid;
       t.fees += mulDivHalfEven([instalment, LATE_FEE_BP], 10000);
       t.misses += 1;
+      // Reputation −3 and the quarter's missed-payment flag (ECONOMY_MATH §5.3) belong to politics.
+      if (isSeatId(p.debtor)) safeDispatch(ctx, { type: "politics/reportMissedPayment", seat: p.debtor });
     } else t.misses = 0;
     ctx.emit({ type: "property/mortgageServiced", debtor: p.debtor, square: t.square, due, paid, missed, misses: t.misses });
     if (t.misses >= FORECLOSE_AFTER_MISSES) foreclose.push({ square: t.square, debtor: p.debtor, id: p.id });
@@ -104,6 +115,30 @@ export function serviceMortgages(state: GameState, ctx: ModuleContext): void {
     if (state.lots[f.square]!.owner === null) continue;
     ctx.emit({ type: "property/foreclosure", debtor: f.debtor, square: f.square, position: f.id });
     openSealed(state, ctx, { square: f.square, reason: "foreclosure", claims: [], proceedsTo: null, ifUnsold: "creditor" });
+  }
+}
+
+// ------------------------------------------------------------------ Government land sale
+
+/**
+ * Every quarter-end, after the indices move, each deed the city or the bank holds goes to a
+ * sealed second-price auction among the solvent seats (GAME_DESIGN §3.4). Bank lots are
+ * foreclosures nobody bought (reserve: assessed value); city lots are compulsory purchases
+ * and the like (reserve: 110% of assessed value, what the city pays, so an owner can't profit
+ * by being bought out and buying back). Unsold deeds stay put and are offered again next
+ * quarter. Utility squares are excluded: their franchises go through the council's tender.
+ */
+export function governmentLandSale(state: GameState, ctx: ModuleContext): void {
+  for (const lot of state.lots) {
+    const owner = lot.owner;
+    if (owner !== "EXCHEQUER" && owner !== "MBP") continue;
+    const s = ownable(lot.square);
+    if (!s || s.kind === "utility" || lot.underConstruction || inAuction(state, lot.square)) continue;
+    if (!state.seats.some((x) => x.status === "active")) return;
+    const assessed = assessedValue(state, lot.square);
+    const reserve = Math.max(100, owner === "EXCHEQUER" ? mulDivHalfEven([assessed, LAND_SALE_CITY_RESERVE_BP], 10000) : assessed);
+    ctx.emit({ type: "property/landSaleOffered", square: lot.square, holder: owner, reserve });
+    openSealed(state, ctx, { square: lot.square, reason: "landSale", claims: [], proceedsTo: owner, ifUnsold: "keep", reserve });
   }
 }
 
@@ -178,7 +213,7 @@ export function updateIndices(state: GameState, ctx: ModuleContext): void {
     const ws = wardState(state, w);
     const delta =
       CYCLE_EFFECTS[phase].lviDriftBp +
-      LVI_PER_NEW_LEVEL_BP * Math.min(ws.newLevelsThisQuarter, LVI_NEW_LEVEL_CAP) -
+      LVI_PER_NEW_LEVEL_BP * Math.min(Math.max(0, ws.newLevelsThisQuarter), LVI_NEW_LEVEL_CAP) -
       LVI_PER_FORECLOSURE_BP * ws.foreclosuresThisQuarter -
       LVI_PER_CRIME_BP * crimeOf(state, w) -
       (ws.blighted ? LVI_BLIGHT_BP : 0) +

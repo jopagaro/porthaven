@@ -55,7 +55,9 @@ export type ContractsAction =
   /** Politics: `party` voted on council item `item`. */
   | { type: "contracts/voteCast"; party: SeatId; item: string; vote: "yes" | "no" | "abstain" }
   /** Events / property: an Audit of `party` (§4.2); the contracts part checks handshake flows. */
-  | { type: "contracts/audit"; party: SeatId };
+  | { type: "contracts/audit"; party: SeatId }
+  /** Banking's receiver paid `paidCents` toward contracts position `position` (insolvency waterfall, §15). */
+  | { type: "contracts/settleClaim"; position: string; paidCents: Cents; claimCents: Cents };
 
 export const INTERNAL_ACTIONS = [
   "contracts/rentCollected",
@@ -63,9 +65,11 @@ export const INTERNAL_ACTIONS = [
   "contracts/performed",
   "contracts/voteCast",
   "contracts/audit",
+  "contracts/settleClaim",
 ] as const;
 
 export type ContractsEvent =
+  | { type: "contracts/claimSettled"; position: string; cents: Cents; remaining: Cents }
   | { type: "contracts/proposed"; contract: string; proposer: SeatId; parties: SeatId[]; registered: boolean }
   | { type: "contracts/signed"; contract: string; seat: SeatId }
   | { type: "contracts/activated"; contract: string; registered: boolean; feeCents: Cents; faceValueCents: Cents }

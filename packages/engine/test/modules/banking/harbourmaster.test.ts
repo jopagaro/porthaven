@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createEngine, defineModule, harbourmasterBalance, type GameState, type SeatId } from "../../../src/index";
 import { bankingModule } from "../../../src/modules/banking";
 import { bankingPositions, computeCreditScore, hasBrokenFingers, hmCapacity, hmLoanOf, inHiding, loanTerms, owedNow } from "../../../src/modules/banking";
+import { bpOf } from "../../../src/modules/banking/common";
 import { act, bankOnly, fresh, giveShares, ofType, own, playUntil, setCash, toNextQuarter } from "./helpers";
 
 function lastRoundS1Desk(x: GameState): boolean {
@@ -76,7 +77,8 @@ describe("the escalation ladder (GAME_DESIGN §7.2)", () => {
     s = act(bankOnly, s, { type: "banking/hmSetRollover", seat: "s0", auto: false }).state;
     s = toNextQuarter(bankOnly, s).state; // Q1 end: capitalised
     s = playUntil(bankOnly, s, lastRoundS1Desk).state;
-    const r = toNextQuarter(bankOnly, s); // Q2 end: due, no rollover → rung 1
+    setCash(s, "s0", 50_000); // ƒ500 cannot clear the ƒ781.25 bullet (rollover off: it would be collected in full)
+    const r = toNextQuarter(bankOnly, s); // Q2 end: due, no rollover, can't pay → rung 1
     const rung1 = ofType(r.events, "banking/hmRung")[0]!;
     expect(rung1.rung).toBe(1);
     return r.state;
@@ -132,6 +134,30 @@ describe("the escalation ladder (GAME_DESIGN §7.2)", () => {
     s = playUntil(bankOnly, s, (x) => x.turn.active === "s0" && x.turn.phase !== "morningPost").state;
     expect(s.turn.rolled).toBe(true);
     expect(() => bankOnly.apply(s, { type: "banking/hmBorrow", seat: "s0", cents: 100 })).toThrow();
+  });
+
+  it("rung 5 with no buyer: he keeps a note capped at what was owed + 15%, no interest, repayable in one sum", () => {
+    let s = defaulted();
+    let r = playUntil(bankOnly, s, (x) => x.pending.length > 0 && x.pending[0]!.kind === "hmDebtSale");
+    s = r.state;
+    const face = owedNow(s, hmLoanOf(s, "s0")!);
+    for (const seat of [...s.pending[0]!.seats]) {
+      if (!s.pending.length) break;
+      s = act(bankOnly, s, { type: "banking/sealedBid", seat, auction: s.pending[0]!.id, bids: { debt: 0 } }).state;
+    }
+    expect(hmLoanOf(s, "s0")).toBeNull();
+    const [note] = bankingPositions(s, { debtor: "s0", loan: "hmNote" });
+    expect(note!.creditor).toBe("HARBOURMASTER");
+    expect(note!.principal).toBe(face + bpOf(face, 1500));
+    expect(loanTerms(note!).rateBp).toBe(0);
+    expect(loanTerms(note!).calledDueQuarter).toBe(s.clock.quarter + 4);
+    // a quarter later it has not grown
+    s = toNextQuarter(bankOnly, s).state;
+    expect(owedNow(s, s.positions[note!.id]!)).toBe(face + bpOf(face, 1500));
+    // and one lump sum clears it
+    setCash(s, "s0", 5_000_000);
+    s = act(bankOnly, s, { type: "banking/repay", seat: "s0", position: note!.id, cents: face + bpOf(face, 1500) }).state;
+    expect(s.positions[note!.id]!.status).toBe("closed");
   });
 
   it("paying in full at any rung stops the ladder", () => {

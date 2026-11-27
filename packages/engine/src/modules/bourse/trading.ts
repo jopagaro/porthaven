@@ -24,10 +24,9 @@ import {
   RUMOUR_DRIFT,
   RUMOUR_SCANDAL,
   SHORT_COLLATERAL,
-  UNLOCK,
 } from "./params";
-import { addCrowdTotal, bourseOf, executeFill, mustCompany, quote, refCents, type Fill } from "./market";
-import { bankingLive, bankingPledged, politicsCgtBp, politicsMarginBan } from "./integration";
+import { addCrowdTotal, bourseOf, executeFill, midCents, mustCompany, quote, refCents, type Fill } from "./market";
+import { bankingLive, bankingPledged, contractsEncumbered, contractsForbidSale, politicsCgtBp, politicsMarginBan, reportSaleToContracts } from "./integration";
 import {
   absorbAllowed,
   addScandal,
@@ -43,6 +42,8 @@ import {
   pgzControlledBy,
   pledged,
   recordClose,
+  settleCarry,
+  tauPpm,
   recordOpen,
   shortCollateral,
   shortPos,
@@ -76,8 +77,14 @@ function emitTrade(
 
 /** Execute against the jobber for a seat: crowd absorption only if the seat has not traded the other way this turn. */
 function trade(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker, qty: number, floor: boolean): Fill {
-  const fill = executeFill(state, ticker, qty, floor, ctx.rng("market"), absorbAllowed(state, seat, ticker, qty));
+  const fill = executeFill(state, ticker, qty, floor, ctx.rng("market"), absorbAllowed(state, seat, ticker, qty), seat);
   markDirection(state, seat, ticker, qty);
+  const tb = tripBook(state, seat, ticker);
+  if (tb.selfPermQuarter !== state.clock.quarter) {
+    tb.selfPermQuarter = state.clock.quarter;
+    tb.selfPermE9 = 0;
+  }
+  tb.selfPermE9 = roundHalfEven((tb.selfPermE9 ?? 0) + PERMANENT_SHARE * fill.logImpact * LOG);
   return fill;
 }
 
@@ -93,7 +100,6 @@ export function buy(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: 
   assertTradable(state, ctx, ticker);
   assertPositiveInt(ctx, qty, "qty");
   if (!Number.isSafeInteger(borrow) || borrow < 0) ctx.fail("INVALID_ARGUMENT", "borrow must be a non-negative integer of cents");
-  if (state.clock.quarter < UNLOCK.margin && borrow > 0) ctx.fail("BOURSE_LOCKED", "margin is not yet available");
   if (borrow > 0 && politicsMarginBan(state, seat)) ctx.fail("BOURSE_MARGIN_SUSPENDED", "margin is suspended while your scandal is 75 or more");
   const avail = sharesOf(state, "ECONOMY", ticker);
   if (avail < qty) ctx.fail("INSUFFICIENT_HOLDINGS", `the jobber has only ${avail} ${ticker} to sell`);
@@ -147,10 +153,10 @@ export function buy(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: 
         principal: 0,
         collateral: { kind: "shares", ticker, qty: 0 },
         seniority: "secured",
-        terms: { ticker, spreadBp: MARGIN_SPREAD_BP },
+        terms: { ticker, spreadBp: MARGIN_SPREAD_BP, accrualPpm: tauPpm(state) },
       });
       pos = state.positions[id]!;
-    }
+    } else settleCarry(state, ctx, pos);
     pos.principal += borrow;
     if (pos.collateral?.kind === "shares") pos.collateral.qty += qty;
     ctx.emit({ type: "bourse/marginOpened", seat, ticker, position: pos.id, loan: pos.principal });
@@ -210,12 +216,18 @@ export function sell(
   const bankPledge = kind === "sell" ? bankingPledged(state, seat, ticker) : 0;
   if (held - bankPledge < qty)
     ctx.fail("INSUFFICIENT_HOLDINGS", `${bankPledge} of your ${held} ${ticker} are pledged to an MBP margin loan (sell them through the loan)`);
+  if (kind === "sell") {
+    const tied = contractsEncumbered(state, seat, ticker);
+    if (held - bankPledge - tied < qty) ctx.fail("INSUFFICIENT_HOLDINGS", `${tied} of your ${held} ${ticker} are pledged or liened under a contract or court case`);
+    if (contractsForbidSale(state, seat, ticker)) ctx.fail("BOURSE_CONTRACT_RESTRICTED", `a registered contract or court injunction forbids selling ${ticker}`);
+  }
   const floor = kind === "sell" && onFloor(state, seat);
   const fill = trade(state, ctx, seat, ticker, -qty, floor);
   const proceeds = fill.cashDelta;
   const pos = marginPos(state, seat, ticker);
   const free = held - pledged(pos);
   const pledgedSold = Math.max(0, qty - free);
+  if (pos && pledgedSold > 0) settleCarry(state, ctx, pos);
   const repay = pos && pledgedSold > 0 ? Math.min(pos.principal, proceeds) : 0;
   ctx.post(
     [
@@ -245,6 +257,7 @@ export function sell(
   if (kind === "sell") {
     recordClose(state, ctx, seat, ticker, "buys", qty, proceeds);
     checkInsider(state, ctx, seat, ticker, qty);
+    reportSaleToContracts(state, ctx, seat, ticker);
   }
   emitTrade(state, ctx, seat, ticker, -qty, fill, floor, kind);
   return fill;
@@ -261,7 +274,10 @@ export function repayMargin(state: GameState, ctx: ModuleContext, seat: SeatId, 
   assertPositiveInt(ctx, cents, "cents");
   const pos = marginPos(state, seat, ticker);
   if (!pos) ctx.fail("BOURSE_NO_POSITION", `${seat} has no margin loan on ${ticker}`);
-  const amt = Math.min(cents, pos.principal);
+  settleCarry(state, ctx, pos);
+  // Repay up to the request, out of what is left after the interest just charged.
+  const amt = Math.min(cents, pos.principal, Math.max(0, state.ledger.cash[seat] ?? 0));
+  if (amt <= 0) ctx.fail("INSUFFICIENT_FUNDS", `${seat} has no cash left to repay the ${ticker} margin loan`);
   ctx.transfer(seat, "MBP", amt, "bourse:marginRepay", { ref: pos.id });
   pos.principal -= amt;
   if (pos.principal === 0) closeMargin(state, pos);
@@ -279,12 +295,22 @@ export function openingBellOpen(state: Readonly<GameState>, seat: SeatId): boole
   return true;
 }
 
+/**
+ * Opening-bell price per share: the listing price, but never below the current mid.
+ * Later seats bell after earlier turns have ticked and traded; a stale listing price
+ * would let them buy below the market for free.
+ */
+export function openingBellPrice(state: Readonly<GameState>, ticker: Ticker): Cents {
+  const c = mustCompany(state, ticker);
+  return Math.max(c.listingPriceCents, Math.ceil(midCents(c) - 1e-9));
+}
+
 export function openingBell(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker, qty: number): void {
   assertTradable(state, ctx, ticker);
   assertPositiveInt(ctx, qty, "qty");
   if (!openingBellOpen(state, seat)) ctx.fail("WRONG_PHASE", "the opening bell has rung: only before your first roll");
-  const c = mustCompany(state, ticker);
-  const cost = c.listingPriceCents * qty;
+  const price = openingBellPrice(state, ticker);
+  const cost = price * qty;
   const b = bourseOf(state);
   const spent = b.openingBell[seat] ?? 0;
   if (spent + cost > OPENING_BELL_CAP) ctx.fail("BOURSE_OPENING_CAP", `the opening bell allows ƒ500 per seat (ƒ${(OPENING_BELL_CAP - spent) / 100} left)`);
@@ -293,7 +319,7 @@ export function openingBell(state: GameState, ctx: ModuleContext, seat: SeatId, 
   transferShares(state, "ECONOMY", seat, ticker, qty);
   b.openingBell[seat] = spent + cost;
   addBasis(state, seat, ticker, qty, cost);
-  emitTrade(state, ctx, seat, ticker, qty, { avgPrice: c.listingPriceCents, notional: cost, commission: 0 }, false, "openingBell");
+  emitTrade(state, ctx, seat, ticker, qty, { avgPrice: price, notional: cost, commission: 0 }, false, "openingBell");
 }
 
 // ------------------------------------------------------------------ Shorts (§8.9)
@@ -306,13 +332,13 @@ export function short(state: GameState, ctx: ModuleContext, seat: SeatId, ticker
   assertMarketOpen(state, ctx);
   assertTradable(state, ctx, ticker);
   assertPositiveInt(ctx, qty, "qty");
-  if (state.clock.quarter < UNLOCK.shorts) ctx.fail("BOURSE_LOCKED", `short selling unlocks in quarter ${UNLOCK.shorts}`);
   if (politicsMarginBan(state, seat)) ctx.fail("BOURSE_MARGIN_SUSPENDED", "short selling is suspended while your scandal is 75 or more");
   const avail = lendable(state, ticker);
   if (avail < qty) ctx.fail("BOURSE_NO_BORROW", `only ${avail} ${ticker} available to borrow`);
   const floor = onFloor(state, seat);
   const fill = trade(state, ctx, seat, ticker, -qty, floor);
   let pos = shortPos(state, seat, ticker);
+  if (pos) settleCarry(state, ctx, pos);
   const total = shortQty(pos) + qty;
   const need = requiredCollateral(state, ticker, total);
   const add = Math.max(0, need - shortCollateral(pos));
@@ -335,7 +361,7 @@ export function short(state: GameState, ctx: ModuleContext, seat: SeatId, ticker
       principal: 0,
       collateral: { kind: "cash", cents: 0 },
       seniority: "secured",
-      terms: { ticker, qty: 0, collateralCents: 0, openedTurn: state.turn.turnNumber },
+      terms: { ticker, qty: 0, collateralCents: 0, openedTurn: state.turn.turnNumber, accrualPpm: tauPpm(state) },
     });
     pos = state.positions[id]!;
   }
@@ -376,6 +402,7 @@ export function cover(
   if (!pos) ctx.fail("BOURSE_NO_POSITION", `${seat} is not short ${ticker}`);
   const have = shortQty(pos);
   if (qty > have) ctx.fail("INVALID_ARGUMENT", `${seat} is short only ${have} ${ticker}`);
+  settleCarry(state, ctx, pos);
   const floor = kind === "cover" && onFloor(state, seat);
   const fill = trade(state, ctx, seat, ticker, qty, floor);
   const cost = -fill.cashDelta;
@@ -399,7 +426,10 @@ export function cover(
     setShort(state, pos, 0, 0);
     closePosition(state, pos.id);
   } else setShort(state, pos, leftQty, leftColl);
-  if (kind === "cover") recordClose(state, ctx, seat, ticker, "shorts", qty, cost);
+  if (kind === "cover") {
+    recordClose(state, ctx, seat, ticker, "shorts", qty, cost);
+    checkInsider(state, ctx, seat, ticker, qty);
+  }
   ctx.emit({ type: "bourse/shortCovered", seat, ticker, qty, forced: kind !== "cover" });
   emitTrade(state, ctx, seat, ticker, qty, fill, floor, kind);
 }

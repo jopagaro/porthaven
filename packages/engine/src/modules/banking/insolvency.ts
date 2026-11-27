@@ -3,7 +3,7 @@
  * foreclosure, the shortfall → grace → receivership procedure, the distribution
  * waterfall, white-knight rescues, bankruptcy and the comeback rule.
  */
-import { roundHalfEven, type Cents } from "../../math/money";
+import { proRata, type Cents } from "../../math/money";
 import { wardOfSquare } from "../../core/board";
 import { isEngineError } from "../../core/errors";
 import type { ModuleContext } from "../../core/module";
@@ -29,7 +29,7 @@ import {
 } from "./constants";
 import { rerate } from "./credit";
 import { sellHmDebt } from "./harbourmaster";
-import { MBP, closeLoan, collateralLots, payLoan } from "./loans";
+import { MBP, closeLoan, collateralLots, marginSell, payLoan } from "./loans";
 import { reputationOf } from "./readers";
 import type { Auction, AuctionItem, RescueOffer } from "./state";
 import { assessedValue, shareLiquidationValue } from "./valuation";
@@ -47,36 +47,12 @@ export function returnLotToCity(state: GameState, sq: number): void {
 }
 
 /**
- * Split `amount` across `claims` pro rata (ECONOMY_MATH §12.1): half-even rounding,
- * residual cents to the largest claims. Never pays a claim more than it is owed and
- * never a negative share (a safe variant of math/money proRata).
+ * Split `amount` across `claims` pro rata (ECONOMY_MATH §12.1) by the largest-remainder
+ * method (math/money proRata): never more than a claim is owed, never a negative share,
+ * and the shares sum exactly to min(amount, Σclaims).
  */
 export function allocateProRata(amount: Cents, claims: readonly Cents[]): Cents[] {
-  const total = claims.reduce((a, b) => a + Math.max(0, b), 0);
-  if (total <= 0 || amount <= 0) return claims.map(() => 0);
-  const pay = Math.min(amount, total);
-  const out = claims.map((c) => (c > 0 ? Math.min(c, roundHalfEven((pay * c) / total)) : 0));
-  let diff = pay - out.reduce((a, b) => a + b, 0);
-  const order = claims.map((c, i) => ({ c, i })).sort((a, b) => b.c - a.c || a.i - b.i);
-  // residual cents go to the largest claims first; excess cents come off the smallest (latest) first
-  const removal = [...order].reverse();
-  while (diff !== 0) {
-    let moved = false;
-    for (const { c, i } of diff > 0 ? order : removal) {
-      if (diff > 0 && out[i]! < c) {
-        out[i]! += 1;
-        diff -= 1;
-        moved = true;
-      } else if (diff < 0 && out[i]! > 0) {
-        out[i]! -= 1;
-        diff += 1;
-        moved = true;
-      }
-      if (diff === 0) break;
-    }
-    if (!moved) break;
-  }
-  return out;
+  return proRata(amount, claims);
 }
 
 /** Move a deed to a seat through the property module (charter bookkeeping), or directly if it cannot. */
@@ -127,6 +103,11 @@ export function submitBids(ctx: ModuleContext, seat: SeatId, a: Auction, bids: R
   a.sealed.push(seat);
   ctx.emit({ type: "banking/bidSealed", auction: a.id, seat });
   if (auctionComplete(ctx.state, a)) settleAuction(ctx, a);
+  else if (ctx.myPending().some((p) => p.id === a.id)) {
+    // The decision lists only the bidders still to seal (who the table is waiting on).
+    const waiting = a.bidders.filter((s) => !a.sealed.includes(s) && ctx.state.seats.find((x) => x.id === s)?.status === "active");
+    ctx.updatePending(a.id, { seats: waiting });
+  }
 }
 
 export function cancelAuction(ctx: ModuleContext, id: string): void {
@@ -249,7 +230,8 @@ function settleForeclosure(ctx: ModuleContext, a: Auction): void {
       p.seniority = "unsecured";
       t.pledged = [];
       t.paymentCents = 0;
-      t.calledDueQuarter = null;
+      // an unsecured claim, due in full at the next quarter-end (not a perpetual interest-only loan)
+      t.calledDueQuarter = state.clock.quarter;
       t.missedConsecutive = 0;
     }
   }
@@ -394,6 +376,9 @@ export function enterReceivership(ctx: ModuleContext, seat: SeatId): void {
   b.receiverships[seat] = { sinceTurn: state.turn.turnNumber, auction: null };
   markDefault(state, seat);
   addCondition(ctx, seat, "inReceivership", null);
+  // Margin collateral first, so MBP is paid from its own collateral (secured, §12.1 rank 1)
+  // before the Bourse sells everything else into its market.
+  for (const p of bankingPositions(state, { debtor: seat, loan: "marginLoan" })) if (T(p).qty > 0) marginSell(ctx, p, T(p).qty, "banking:receiverSale");
   // the most liquid assets first: the Bourse sells the seat's securities into its own market
   tryDispatch(ctx, { type: "bourse/liquidate", seat });
   const f = creditFile(state, seat);
@@ -511,7 +496,11 @@ export function bankrupt(ctx: ModuleContext, seat: SeatId): void {
     }
     closeLoan(ctx, p, "written off", "defaulted");
   }
-  for (const p of bankingPositions(state, { creditor: seat })) closeLoan(ctx, p, "written off", "defaulted");
+  // Loans owed TO the bankrupt seat are estate assets, not gifts to their debtors: the city takes them over.
+  for (const p of bankingPositions(state, { creditor: seat })) {
+    accrueTo(p, tauNow(state));
+    p.creditor = "EXCHEQUER";
+  }
   // anything the receiver did not sell
   for (const lot of state.lots) if (lot.owner === seat) returnLotToCity(state, lot.square);
   const book = state.shares.holdings[seat] ?? {};
@@ -561,12 +550,36 @@ export function acceptRescue(ctx: ModuleContext, o: RescueOffer): void {
   const state = ctx.state;
   const b = bk(state);
   ctx.transfer(o.rescuer, o.target, o.cents, "banking:rescue", { ref: o.id });
+  // Assumed loans first: a term loan keeps only the pledges on deeds the rescuer receives.
+  for (const id of o.assumeLoans) {
+    const p = state.positions[id];
+    if (p && p.status === "open") {
+      accrueTo(p, tauNow(state));
+      p.debtor = o.rescuer;
+      if (T(p).loan === "termLoan") {
+        T(p).pledged = T(p).pledged.filter((sq) => o.squares.includes(sq));
+        p.collateral = T(p).pledged.length ? { kind: "lot", square: T(p).pledged[0]! } : null;
+        p.seniority = T(p).pledged.length ? "secured" : "unsecured";
+      }
+    }
+  }
   for (const sq of o.squares) {
     moveDeed(ctx, sq, o.rescuer);
-    // mortgages travel with the deed; pledges are released
+    // mortgages travel with the deed; pledges for loans the target keeps are released
     for (const p of bankingPositions(state, { debtor: o.target, loan: "mortgage" })) {
       if (p.collateral?.kind === "lot" && p.collateral.square === sq) {
         accrueTo(p, tauNow(state));
+        p.debtor = o.rescuer;
+      }
+    }
+    // Property owns deed mortgages when it is registered: those travel with the deed too
+    // (interest accrued so far included), or the rescued seat would keep a debt secured on a
+    // deed it no longer owns while the rescuer holds the deed unencumbered (audit).
+    for (const id of Object.keys(state.positions)) {
+      const p = state.positions[id]!;
+      if (p.module === "property" && p.kind === "mortgage" && p.status === "open" && p.debtor === o.target && p.collateral?.kind === "lot" && p.collateral.square === sq) {
+        // A zero payment makes property crystallise the interest accrued at the target's rate.
+        tryDispatch(ctx, { type: "property/applyPositionPayment", position: p.id, cents: 0 });
         p.debtor = o.rescuer;
       }
     }
@@ -581,13 +594,6 @@ export function acceptRescue(ctx: ModuleContext, o: RescueOffer): void {
     }
   }
   for (const s of o.shares) transferShares(state, o.target, o.rescuer, s.ticker, s.qty);
-  for (const id of o.assumeLoans) {
-    const p = state.positions[id];
-    if (p && p.status === "open") {
-      accrueTo(p, tauNow(state));
-      p.debtor = o.rescuer;
-    }
-  }
   b.rescueOffers = b.rescueOffers.filter((x) => x.target !== o.target);
   const rs = b.receiverships[o.target];
   if (rs) {

@@ -42,8 +42,9 @@ export function explainPropertyActions(state: GameState, seat: SeatId): Property
   const p = pstate(state);
 
   // ---- Decisions waiting on this seat
+  const solvent = state.seats.some((s) => s.id === seat && s.status === "active");
   for (const pend of state.pending) {
-    if (pend.module !== "property" || !pend.seats.includes(seat)) continue;
+    if (!solvent || pend.module !== "property" || !pend.seats.includes(seat)) continue;
     if (pend.kind === "buyOrDecline") {
       const sq = pend.data["square"] as number;
       const price = pend.data["price"] as Cents;
@@ -105,7 +106,7 @@ export function explainPropertyActions(state: GameState, seat: SeatId): Property
     }
     if (owned && !lot.mortgaged)
       out.push(line({ type: "property/mortgage", seat, square: sq }, `Mortgage ${s.name}`, "Mortgages", null,
-        `Receive ${f(s.mortgageValue)} at ${(mortgageRateBp(state) / 100).toFixed(2)}% p.a. floating; ${state.config.rules.mortgageRule === "classic" ? "no rent" : "half rent"} while mortgaged`,
+        `Receive ${f(s.mortgageValue)} at ${(mortgageRateBp(state, seat) / 100).toFixed(2)}% p.a. floating; ${state.config.rules.mortgageRule === "classic" ? "no rent" : "half rent"} while mortgaged`,
         checkMortgage(state, seat, sq)));
     const m = mortgageOn(state, sq);
     if (m && (m.debtor === seat || owned)) {
@@ -119,9 +120,10 @@ export function explainPropertyActions(state: GameState, seat: SeatId): Property
     if (charterHolder(state, w) !== seat) continue;
     const name = boardWard(w as WardId).name;
     const cur = wardState(state, w);
+    const target = cur.nextPolicy ? cur.nextPolicy.policy : cur.policySetBy === seat ? cur.policy : null;
     for (const pol of RENT_POLICIES) {
-      if (cur.policy === pol && cur.policySetBy === seat) continue;
-      out.push(line({ type: "property/setRentPolicy", seat, ward: w, policy: pol }, `Set ${name} rent policy to ${pol}`, "Tenants", null, `Rents ×${(RENT_POLICY_MILLIS[pol] / 1000).toFixed(2)}`, checkSetPolicy(state, seat, w, pol)));
+      if (target === pol) continue;
+      out.push(line({ type: "property/setRentPolicy", seat, ward: w, policy: pol }, `Set ${name} rent policy to ${pol}`, "Tenants", null, `Rents ×${(RENT_POLICY_MILLIS[pol] / 1000).toFixed(2)} from next quarter`, checkSetPolicy(state, seat, w, pol)));
     }
   }
 

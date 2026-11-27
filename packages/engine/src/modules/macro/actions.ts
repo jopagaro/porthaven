@@ -12,7 +12,10 @@ export type MacroAction =
   | { type: "macro/shiftBase"; deltaBp: Bp; source: string; seat?: SeatId }
   /** Memo 14 (Cycle Advisory): change this quarter's advance chance (bp of probability, e.g. ±1500). Private: not priced. */
   | { type: "macro/adjustAdvance"; deltaBp: number; source: string; seat?: SeatId }
-  /** Market Tip 10 (when true): the Exchequer surprises at the next tick by deltaBp (multiple of 25). Private: not priced. */
+  /**
+   * Market Tip 10 (when true): the Exchequer surprises at the next tick by deltaBp (multiple of 25). Private: not priced.
+   * One surprise per tick: further tips the same quarter do not add (first direction stands).
+   */
   | { type: "macro/scheduleSurprise"; deltaBp: Bp; source: string; seat?: SeatId };
 
 export type MacroEvent =
@@ -34,7 +37,7 @@ export type MacroEvent =
   | { type: "macro/minutes"; quarter: number; text: string }
   | { type: "macro/curveUpdated"; quarter: number; curveBp: Bp[]; corporateIndexBp: Bp }
   /** Private to `seat` (if given). */
-  | { type: "macro/advanceAdjusted"; deltaBp: number; advanceModBp: number; source: string; seat: SeatId | null }
+  | { type: "macro/advanceAdjusted"; deltaBp: number; source: string; seat: SeatId | null }
   /** Private to `seat` (if given). */
-  | { type: "macro/surpriseScheduled"; deltaBp: Bp; pendingSurpriseBp: Bp; source: string; seat: SeatId | null }
+  | { type: "macro/surpriseScheduled"; deltaBp: Bp; source: string; seat: SeatId | null }
   | { type: "macro/moneySupply"; quarter: number; supplyCents: Cents; changeCents: Cents; growthBp: number };

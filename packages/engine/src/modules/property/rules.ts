@@ -8,12 +8,14 @@ import { seatIndex } from "../../core/config";
 import type { GameState, SeatId } from "../../core/types";
 import {
   arrearsOf,
+  bankingLive,
   charterHolder,
   chartersSuspended,
   constructionAt,
   effectiveLevel,
   inAuction,
   isRentControlled,
+  lotPledged,
   mortgageOn,
   ownable,
   policyAllowed,
@@ -25,7 +27,8 @@ import {
   zoningCap,
 } from "./calc";
 import { SELF_MADE_DISCOUNT_BP } from "./constants";
-import { payable } from "./ops";
+import { contractBlocks, contractPledge, payable } from "./ops";
+import { mortgagesAllowed } from "../banking/credit";
 import type { RentPolicy } from "./state";
 
 export interface Refusal {
@@ -62,6 +65,7 @@ export function checkBuild(state: GameState, seat: SeatId, sq: number): Check {
   const ward = boardWard(s.ward);
   if (charterHolder(state, s.ward) !== seat) return no("PROPERTY_NO_CHARTER", `you need every street of ${ward.name} (a Ward Charter) to build`);
   if (chartersSuspended(state, seat)) return no("PROPERTY_CHARTER_SUSPENDED", "your Ward Charters are suspended");
+  if (contractBlocks(state, seat, "build", sq)) return no("PROPERTY_CONTRACT_RESTRICTED", `a registered contract or court injunction forbids building on ${s.name}`);
   if (ward.streets.some((x) => state.lots[x]!.mortgaged)) return no("PROPERTY_MORTGAGED", `a street in ${ward.name} is mortgaged`);
   if (constructionAt(state, sq)) return no("PROPERTY_UNDER_CONSTRUCTION", `${s.name} is already under construction`);
   const lvl = effectiveLevel(state, sq);
@@ -102,7 +106,11 @@ export function checkMortgage(state: GameState, seat: SeatId, sq: number): Check
   if (lot.mortgaged) return no("PROPERTY_MORTGAGED", `${s.name} is already mortgaged`);
   if (inAuction(state, sq)) return no("PROPERTY_IN_AUCTION", `${s.name} is being auctioned`);
   if (lot.level > 0 || constructionAt(state, sq)) return no("PROPERTY_HAS_BUILDINGS", "sell the buildings before mortgaging the deed");
+  if (lotPledged(state, sq)) return no("PROPERTY_PLEDGED", `${s.name} is already pledged as security for a loan`);
+  const pledge = contractPledge(state, sq);
+  if (pledge) return no("PROPERTY_PLEDGED", `${s.name} cannot be mortgaged: ${pledge}`);
   if (!seatMay(state, seat, "canBorrowBank")) return no("PROPERTY_RESTRICTED", "your condition prevents borrowing from the bank");
+  if (bankingLive(state) && !mortgagesAllowed(state, seat)) return no("PROPERTY_RATING", "Rated D: MBP writes no mortgages");
   return null;
 }
 
@@ -131,7 +139,8 @@ export function checkSetPolicy(state: GameState, seat: SeatId, w: number, policy
   if (!policyAllowed(state, w, policy))
     return no("PROPERTY_POLICY_RESTRICTED", isRentControlled(state, w) ? `${name} is under Rent Control (policy capped at Fair)` : `${name}'s rent policy is locked or capped`);
   const ws = wardState(state, w);
-  if (ws.policy === policy && ws.policySetBy === seat) return no("PROPERTY_NO_CHANGE", `the policy is already ${policy}`);
+  const target = ws.nextPolicy ? ws.nextPolicy.policy : ws.policySetBy === seat ? ws.policy : null;
+  if (target === policy) return no("PROPERTY_NO_CHANGE", ws.nextPolicy ? `${policy} is already set for next quarter` : `the policy is already ${policy}`);
   return null;
 }
 

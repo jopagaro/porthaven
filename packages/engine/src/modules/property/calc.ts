@@ -21,6 +21,8 @@ import {
   type WardId,
 } from "../../core/board";
 import type { DevLevel, EntityId, GameState, Position, SeatId } from "../../core/types";
+import { currentRating } from "../banking/credit";
+import { CCC_MORTGAGE_EXTRA_BP } from "../banking/constants";
 import { SEAT_IDS } from "../../core/types";
 import {
   AI_BLOCKS_RIVAL,
@@ -109,7 +111,7 @@ export function wardState(state: Readonly<GameState>, w: number): WardState {
 
 // ------------------------------------------------------------------ Inputs from other modules
 
-function readObj(state: Readonly<GameState>, name: "macro" | "politics" | "events"): Record<string, unknown> {
+function readObj(state: Readonly<GameState>, name: "macro" | "politics" | "events" | "banking"): Record<string, unknown> {
   const v = (state.modules as unknown as Record<string, unknown>)[name];
   return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
 }
@@ -144,8 +146,19 @@ export function baseRateBp(state: Readonly<GameState>): number {
   return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : DEFAULT_BASE_RATE_BP;
 }
 
-export function mortgageRateBp(state: Readonly<GameState>): number {
-  return baseRateBp(state) + MORTGAGE_SPREAD_BP;
+/**
+ * Mortgage rate, bp p.a.: base + 200 bp floating (ECONOMY_MATH §5.1). When the
+ * banking module rates the debtor CCC, MBP adds its CCC surcharge (§6.3).
+ */
+export function mortgageRateBp(state: Readonly<GameState>, debtor: EntityId | null = null): number {
+  const ccc = debtor !== null && bankingLive(state) && currentRating(state, debtor) === "CCC" ? CCC_MORTGAGE_EXTRA_BP : 0;
+  return baseRateBp(state) + MORTGAGE_SPREAD_BP + ccc;
+}
+
+/** The banking module is registered (it owns credit ratings). */
+export function bankingLive(state: Readonly<GameState>): boolean {
+  const b = readObj(state, "banking");
+  return typeof b["credit"] === "object" && b["credit"] !== null;
 }
 
 /** Crime 0..10 for a ward (events owns crime; §11.4 starting levels if events publishes none). */
@@ -554,6 +567,14 @@ export interface MortgageTerms {
   accrualStartPpm: number;
   /** True once the collateral was sold and only an unsecured deficiency is left (no further interest). */
   deficiency: boolean;
+  /**
+   * The quarter whose interest debt service has already charged (null/absent: not yet). Until the
+   * next quarter starts nothing more accrues, so a claim read later in the quarter-end pipeline
+   * (foreclosure, receivership, final net worth) does not add a second quarter's interest.
+   */
+  servicedQuarter?: number | null;
+  /** Interest accrued this quarter but not yet due (crystallised when a part payment moved τ0), cents. */
+  accruedCarry?: Cents;
 }
 
 export function mortgageTerms(p: Position): MortgageTerms {
@@ -577,6 +598,21 @@ export function mortgageOn(state: Readonly<GameState>, sq: number): Position | n
   );
 }
 
+/**
+ * Is the lot already security for an open position of any module (its collateral, or a
+ * term loan's `terms.pledged` list)? A pledged deed cannot be mortgaged again.
+ */
+export function lotPledged(state: Readonly<GameState>, sq: number): boolean {
+  for (const id of Object.keys(state.positions)) {
+    const p = state.positions[id]!;
+    if (p.status !== "open") continue;
+    if (p.collateral?.kind === "lot" && p.collateral.square === sq) return true;
+    const pl = (p.terms as Record<string, unknown>)["pledged"];
+    if (Array.isArray(pl) && pl.includes(sq)) return true;
+  }
+  return false;
+}
+
 export function quarterFractionPpm(state: Readonly<GameState>): number {
   const n = Math.max(1, state.seats.filter((s) => s.status === "active").length);
   const per = state.clock.roundsPerQuarter * n;
@@ -584,12 +620,25 @@ export function quarterFractionPpm(state: Readonly<GameState>): number {
   return Math.floor((turns * PPM) / per);
 }
 
-/** Interest accrued since the last reset: principal × i × (τ − τ0). */
+/** True once this quarter's interest on the mortgage has been charged at debt service. */
+export function mortgageServiced(state: Readonly<GameState>, p: Position): boolean {
+  const t = mortgageTerms(p);
+  return t.servicedQuarter !== undefined && t.servicedQuarter !== null && t.servicedQuarter >= state.clock.quarter;
+}
+
+/** Has the quarter-end pipeline reached (or passed) debt service this quarter? */
+export function pastDebtService(state: Readonly<GameState>): boolean {
+  return state.turn.phase === "quarterEnd" && (state.clock.quarterStep ?? 0) >= 1;
+}
+
+/** Interest accrued and not yet charged: carry + principal × i × (τ − τ0); nothing once serviced this quarter. */
 export function mortgageAccrued(state: Readonly<GameState>, p: Position): Cents {
   const t = mortgageTerms(p);
   if (t.deficiency) return 0;
+  const carry = t.accruedCarry ?? 0;
+  if (mortgageServiced(state, p)) return carry;
   const dt = Math.max(0, quarterFractionPpm(state) - t.accrualStartPpm);
-  return mulDivHalfEven([p.principal, mortgageRateBp(state), dt], 40000n * BigInt(PPM));
+  return carry + mulDivHalfEven([p.principal, mortgageRateBp(state, p.debtor), dt], 40000n * BigInt(PPM));
 }
 
 /** Everything owed on a property position right now (principal + arrears + fees + accrued). */

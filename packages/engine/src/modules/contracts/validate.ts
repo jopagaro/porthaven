@@ -25,7 +25,8 @@ import {
   type Penalty,
   type Trigger,
 } from "./dsl";
-import { COND_BROKEN_FINGERS, COND_UNDER_INVESTIGATION, getHost } from "./host";
+import { optionFairValueCents } from "./loans";
+import { COND_BROKEN_FINGERS, COND_IN_GAOL, COND_UNDER_INVESTIGATION, getHost, signingBar } from "./host";
 
 type Rd = Readonly<GameState>;
 
@@ -35,6 +36,12 @@ export const MAX_COLLATERAL = 16;
 export const MAX_CONDITION_NODES = 32;
 export const MAX_RATE_BP = 40_000;
 export const MAX_TERM_QUARTERS = 40;
+/**
+ * The longest a contract may run (GAME_DESIGN §13.3): its expiry, scheduled
+ * triggers and option expiries lie at most this many quarters after the current
+ * one. A design constant: there is no game length to bound it.
+ */
+export const MAX_CONTRACT_TERM_QUARTERS = 40;
 export const MAX_TEXT = 500;
 export const MAX_QTY = 1_000_000;
 
@@ -347,7 +354,10 @@ export function draftShapeIssues(d: unknown): string[] {
       const p = `draft.clauses[${i}]`;
       if (!isObj(c)) return void out.push(`${p} must be an object`);
       keysExactly(c, ["id", "trigger", "action", "penalty", "repeat", "governing"], p, out);
-      if (typeof c["id"] !== "string" || !/^[A-Za-z0-9_-]{1,16}$/.test(c["id"])) out.push(`${p}.id must be 1..16 letters, digits, - or _`);
+      // Clause ids key plain-object records (clauseState): refuse anything Object.prototype answers to
+      // ("__proto__" would set the record's prototype and silently drop the clause on the next clone).
+      if (typeof c["id"] !== "string" || !/^[A-Za-z0-9_-]{1,16}$/.test(c["id"]) || c["id"] in Object.prototype)
+        out.push(`${p}.id must be 1..16 letters, digits, - or _ (and not a reserved name)`);
       else if (ids.has(c["id"])) out.push(`${p}.id "${c["id"]}" is duplicated`);
       else ids.add(c["id"]);
       shapeTrigger(c["trigger"], `${p}.trigger`, out);
@@ -358,6 +368,23 @@ export function draftShapeIssues(d: unknown): string[] {
     });
   }
   return out;
+}
+
+// ------------------------------------------------------------------ Anti-gift rule
+
+/** Anti-gift rule (GAME_DESIGN §5.3): a contract share transfer more than ±25% from P_ref is taxed 50% of the difference. */
+export const GIFT_BAND_BP = 2500;
+export const GIFT_TAX_BP = 5000;
+
+/** The gift tax on a contract share transfer, and which side the mispricing favours (the buyer when cheap, the seller when dear). */
+export function giftTaxDue(pRef: Cents, qty: number, price: Cents): { cents: Cents; payer: "from" | "to" } {
+  const market = pRef * qty;
+  const paid = price * qty;
+  const payer = paid < market ? "to" : "from";
+  if (pRef <= 0) return { cents: 0, payer };
+  const diff = Math.abs(market - paid);
+  if (diff * 10000 <= market * GIFT_BAND_BP) return { cents: 0, payer };
+  return { cents: roundHalfEven((diff * GIFT_TAX_BP) / 10000), payer };
 }
 
 // ------------------------------------------------------------------ Face value & fee
@@ -392,10 +419,10 @@ export function faceValue(state: Rd, d: ContractDraft): Cents {
   return v;
 }
 
-/** Face value plus pledged collateral: the base of the 2× damages cap. */
-export function stakeValue(state: Rd, d: ContractDraft): Cents {
+/** Face value plus pledged collateral (only `party`'s pledges when given): the base of the 2× damages cap. */
+export function stakeValue(state: Rd, d: ContractDraft, party: SeatId | null = null): Cents {
   let v = faceValue(state, d);
-  for (const p of d.collateral) v += assetValue(state, p.asset);
+  for (const p of d.collateral) if (party === null || p.party === party) v += assetValue(state, p.asset);
   return v;
 }
 
@@ -462,7 +489,7 @@ export function partyObligationValue(state: Rd, d: ContractDraft, party: SeatId)
 export function draftIssues(state: Rd, d: ContractDraft, proposer: SeatId, atSigning: boolean, contractId: string | null = null): string[] {
   const out: string[] = [];
   const q = state.clock.quarter;
-  const L = state.clock.lengthQuarters;
+  const L = q + MAX_CONTRACT_TERM_QUARTERS;
   const parties = new Set(d.parties);
   const host = getHost();
 
@@ -613,6 +640,12 @@ export function draftIssues(state: Rd, d: ContractDraft, proposer: SeatId, atSig
   }
   const signer = atSigning ? null : proposer;
   if (signer && host.hasCondition(state, signer, COND_BROKEN_FINGERS)) out.push(`${signer} has Broken Fingers and cannot draft contracts`);
+  else if (signer) {
+    const bar = signingBar(state, signer);
+    if (bar) out.push(`${signer} cannot draft contracts (${bar})`);
+  }
+  // §8.2: in the Debtors' Gaol you may accept, but not draft, contracts.
+  if (signer && host.hasCondition(state, signer, COND_IN_GAOL)) out.push(`${signer} is in the Debtors' Gaol and may accept, but not draft, contracts`);
   if (d.registered)
     for (const p of d.parties)
       if (host.hasCondition(state, p, COND_UNDER_INVESTIGATION)) out.push(`${p} is Under Investigation and cannot register contracts`);
@@ -667,7 +700,12 @@ function performabilityIssues(state: Rd, d: ContractDraft, proposer: SeatId, con
     }
     if (a.kind === "transfer_shares") {
       need(shares, `${a.from}|${a.ticker}`, a.qty);
-      if (c.trigger.kind === "immediately") need(cash, a.to, a.priceCents * a.qty);
+      if (c.trigger.kind === "immediately") {
+        need(cash, a.to, a.priceCents * a.qty);
+        // The anti-gift tax (§5.3) is part of performing it: count it too.
+        const g = giftTaxDue(isListed(state as GameState, a.ticker) ? getHost().refPrice(state, a.ticker) : 0, a.qty, a.priceCents);
+        if (g.cents > 0) need(cash, g.payer === "to" ? a.to : a.from, g.cents);
+      }
     }
     if (c.trigger.kind !== "immediately") continue;
     if (a.kind === "pay") need(cash, a.from, a.cents);
@@ -703,6 +741,10 @@ export function reviewDraft(state: Rd, d: ContractDraft): string[] {
       out.push(`Clause ${c.id} repeats with no expiry: the obligation is unbounded.`);
     if (c.action.kind === "loan" && c.action.collateral.length === 0) out.push(`Clause ${c.id}: the loan is unsecured.`);
     if (c.action.kind === "transfer_shares" && c.action.priceCents === 0) out.push(`Clause ${c.id} gives shares away: the gift tax applies.`);
+    if (c.action.kind === "option" && isListed(state as GameState, c.action.ticker)) {
+      const fv = optionFairValueCents(state, c.action) * c.action.qty;
+      out.push(`Clause ${c.id}: Black–Scholes fair value ≈ ƒ${(fv / 100).toFixed(2)} against a premium of ƒ${(c.action.premiumCents / 100).toFixed(2)}.`);
+    }
   }
   for (const p of d.parties) {
     const owed = partyObligationValue(state, d, p);

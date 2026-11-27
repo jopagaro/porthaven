@@ -296,6 +296,18 @@ stipend = ƒ300 × seats / 8      (rounded to ƒ10)
 - **Liquidation auctions** (§15) use a **sealed-bid second-price** format. Bids are
   revealed at once. The winner pays the second-highest bid. The reserve is 40% of
   assessed value.
+- **Government land sale.** Deeds held by the city or the bank never sit idle. That
+  covers foreclosures nobody bought, which the Merchant Bank takes, and lots the
+  council compulsorily purchased. At every quarter-end, after the land values
+  update, each one goes to a sealed-bid second-price auction among the remaining
+  magnates. Every solvent seat may bid, including a former owner.
+  - **Reserve:** assessed value for a bank-held deed, and **110% of assessed value**
+    for a city-held deed. The higher city reserve equals what the city paid, so an
+    owner can't profit by being bought out and buying back.
+  - The proceeds go to the holder.
+  - An unsold deed stays where it is and is offered again next quarter.
+  - Utility squares are excluded: their franchises are re-let through the
+    council's tender (§10).
 
 ### 3.5 Taxes on the board
 - **Assessor's Office (square 4):** pay **ƒ150 or 8% of your net worth**, chosen
@@ -309,7 +321,7 @@ stipend = ƒ300 × seats / 8      (rounded to ƒ10)
 3. Utilities collect usage revenue and pay upkeep.
 4. Companies report earnings, then dividends are paid.
 5. Stock prices make their quarterly update.
-6. LVIs, crime, mood and blight update.
+6. LVIs, crime, mood and blight update; then the government land sale (§3.4) offers every city- and bank-held deed.
 7. **The Council sits** (§9).
 8. The macro cycle ticks and the Exchequer moves the base rate.
 9. Credit ratings are recalculated.
@@ -603,7 +615,7 @@ consequences already applied stay applied.
 | 2 | **The Visit** | Two men in raincoats call on you. You are **roughed up**: you pay a **ƒ50 doctor's bill** and gain **Broken Fingers**, so you cannot draft or sign contracts for **2 turns**. You still take your turns. On the map, your office lights go out for a night. |
 | 3 | **Repossession** | The collectors take your **most valuable movable asset** worth up to 150% of the overdue balance, in this order: **(a) your largest stock holding**, then **(b) your best undeveloped deed**, then **(c) furnishings**, which drops your best building **one development level**. The debt is reduced by **50% of the value taken** (fence prices). |
 | 4 | **Arson** | Your most developed building is hit by a "regrettable electrical fault": it drops **2 levels** (to a minimum of Lot). **Insurance dilemma:** if you stay quiet, your fire policy pays 80% of rebuild cost. If you **complain** to the police, the insurer invokes the *criminal association exclusion* and pays nothing, but the police open a raid file on the Harbourmaster (see report, §7.3). |
-| 5 | **A Long Walk Off the Pier** | You flee: **In Hiding for 2 turns** (you skip both turns; from your desk you can only make payments by telephone). The Harbourmaster **sells your debt** as a registered loan contract to the highest sealed bidder among all seats, human or AI. It is bought at a discount and charged at **15% per quarter**, and it is now court-enforceable. You are **persona non grata** with the Harbourmaster for 8 quarters. |
+| 5 | **A Long Walk Off the Pier** | You flee: **In Hiding for 2 turns** (you skip both turns; from your desk you can only make payments by telephone). The Harbourmaster **sells your debt** as a registered loan contract to the highest sealed bidder among all seats, human or AI. It is bought at a discount and charged at **15% per quarter**, and it is now court-enforceable. You are **persona non grata** with the Harbourmaster for 8 quarters. **If no seat bids,** he keeps the debt, but it stops growing: it becomes a registered note for **what you owed when you fled + 15%**, with no further interest, default interest or fees. You can clear it in one lump sum at any time. It falls due 4 quarters later, and if it then goes unpaid it counts toward receivership (§15.1). |
 
 ### 7.3 Counter-play
 
@@ -639,7 +651,7 @@ seat's ledger, and durations tick down at that seat's close of business.
 | Condition | Duration | Effect |
 |---|---|---|
 | **Injured** | 1 turn | Skip your next roll. The desk phase is limited to cash payments and stock orders "by telephone". |
-| **Broken Fingers** | 1 turn | Cannot draft, sign or register contracts. Cannot table motions. |
+| **Broken Fingers** | 2 turns | Cannot draft, sign or register contracts. Cannot table motions. |
 | **In Hiding** | 2 turns | Skip rolls. You collect no rent while away ("the rent collector can't find you"). Payments by telephone only. |
 | **In Gaol** | until released (§8.2) | See below. |
 | **Under Investigation** | until the council vote resolves (≤ 2 quarters) | Cannot register new contracts. Councillor dispositions toward you −10. |
@@ -782,7 +794,7 @@ cast passes, with a quorum of 7. The Mayor breaks ties.
 | **Utility Rate Case** | Changes a tariff (§10.2). |
 | **Infrastructure Bill** | A public project funded by city bonds (FSI earns 10% of spend): **Tram Extension** (ward LVI +5%, tram fees +25%), **Power Station** (builds the off-board Power Station and auctions its franchise), **Harbour Expansion** (Docks LVI +10%, HSL +20% earnings), **Airship Mast** (Crown Heights LVI +10%), **Grand Library** (University LVI +8%), **Sewer Works** (crime −1 in wards 1–4, mood +3). |
 | **Rent Control** (ward) | Rent policy capped at Fair, rents ×0.80, LVI −10% once, for 8 quarters. |
-| **Compulsory Purchase** (lot) | The city buys one lot at 110% of assessed value for public works. The owner may appeal in court. |
+| **Compulsory Purchase** (lot) | The city buys one lot at 110% of assessed value for public works. The owner may appeal in court. The lot returns to the market through the government land sale (§3.4). |
 | **Franchise Renewal / Revocation** | See §10.4. |
 | **Investigation** (seat) | The target is *Under Investigation*. On a second vote (next quarter): audit + scandal +10, or cleared (Reputation +5). |
 | **Police Budget** | ±1 crime city-wide, costs land tax +0.1%. |
@@ -1090,6 +1102,13 @@ Meta     := registered: bool | expiry_quarter | governing: "exact" | "ambiguous"
 Every contract compiles to JSON. That JSON is what the engine runs and what the
 multiplayer server stores.
 
+**Maximum term: 40 quarters.** There is no game length to bound a contract, so the
+term is a fixed design constant: a contract's `expiry_quarter`, every scheduled
+trigger (`at_quarter`, `every_quarter`) and every option expiry must fall within
+**40 quarters (ten years) of the quarter it is drafted in**. A loan clause's own
+term is likewise 1–40 quarters. A contract with no expiry is allowed, but the Notary
+warns when it has standing clauses that would bind forever.
+
 **Exact vs ambiguous clauses.**
 - `pay`, `transfer_*`, `rent_*`, `option`, `loan`, `first_refusal` and `assign` are
   **exact**: the engine can verify performance from the action log, and either
@@ -1237,7 +1256,11 @@ Roll 1d6:
    - take MBP or Harbourmaster loans
    - sell contracts
    - accept a rescue
-3. **Receivership** if you are still below 0. The Receiver takes control:
+3. **Receivership** if you are still below 0. The Receiver also takes control when
+   **any unsecured debt** (an MBP loan with nothing pledged, a foreclosure
+   deficiency, a Harbourmaster note) has gone **unpaid at three quarter-ends in a
+   row**. Secured debts are foreclosed sooner, after two missed payments (§5).
+   Once the Receiver is in control:
    - Every contract with you is frozen.
    - Assets are sold in **sealed-bid second-price auctions** (§3.4), from the most
      liquid to the least: stocks, then buildings, then deeds.
@@ -1739,7 +1762,7 @@ before the next one starts.
   - the desk UI with the core aesthetic (paper, stamps, ledger, CRT ticker)
   - the pixel city map with buildings that change by level and ownership colours
   - a basic AI to fill empty seats
-  - net-worth victory at a chosen quarter
+  - played to the last magnate standing, with no time limit (§16.1)
 - **Out of scope:** council, utilities rate cases, the Harbourmaster, courts, margin
   and shorts, IPOs, the LLM Notary, and most of the animation.
 - **Done when:**
@@ -1753,7 +1776,9 @@ before the next one starts.
   - property tests and golden replays across Node, Chromium and WebKit
   - the `sim` CLI
   - a **balance report from 10,000 games**, covering:
-    - game length
+    - how many quarters games take to reach a last magnate standing (the harness
+      stops a game at a safety cap and reports it as unfinished; this is never a
+      game rule)
     - bankruptcy timing
     - first-mover advantage
     - win-rate by AI personality
@@ -1763,7 +1788,7 @@ before the next one starts.
 - **Done when:**
   - every replay is deterministic in all three runtimes
   - no AI personality wins more than 30% (6 seats)
-  - 90% of Term games end with at least 2 solvent seats
+  - most games reach a last magnate standing within ten in-game years (40 quarters)
 
 ### Phase 2 — Solo depth + Mac app *(L)*
 - **Deliverables:**
@@ -1774,7 +1799,7 @@ before the next one starts.
   - **the Tauri Mac app**, with offline solo and a LAN host
   - saves and replays
   - more pixel art (4 wards done) plus day/night
-- **Done when:** a full 16-quarter solo game is fun, with notes from at least 5
+- **Done when:** a full solo game, played to the end, is fun, with notes from at least 5
   playtest sessions, and the Mac app is signed and runs offline.
 
 ### Phase 3 — Finance depth *(L)*
@@ -1816,7 +1841,7 @@ before the next one starts.
   - AI takeover and reclaim
   - moderation basics
   - a hosted server with monitoring
-- **Done when:** 8-human Term games run with no desyncs, and a seat that drops out
+- **Done when:** 8-human games run to the end with no desyncs, and a seat that drops out
   and returns resumes cleanly.
 
 ### Phase 7 — Tutorial and polish *(L)*
@@ -1848,8 +1873,9 @@ server protocol is plain JSON).
 
 | Risk | Why it matters | De-risk |
 |---|---|---|
-| **Too complex to learn** | Fifteen interlocking systems | Phase 0 ships only the core. Then progressive unlocks by quarter, a tutorial campaign, Sprint mode, and Counsel's-opinion explanations. |
+| **Too complex to learn** | Fifteen interlocking systems, all open from turn one (§3.2) | Phase 0 ships only the core. Then the three-tier information hierarchy (GAME_UX §4.1: what needs you first, everything else on demand), a tutorial campaign, plain-language hints on every Docket line, and Counsel's-opinion explanations. Nothing is time-locked. |
 | **Snowballing leader** | Classic genre problem, worse with leverage | Council Populists, AIs that target the leader, anti-landlord motions, takeovers and scandal. Measure leader-at-Q8 → winner conversion in the simulation. |
+| **Games that drag on** | No time limit (§16.1): two careful magnates can stay solvent for a long time | The optional instant victories, and a simulation metric (games still unfinished at the harness's 40-quarter safety cap) to balance against. |
 | **8-player games drag** | 16 rolls per quarter × many systems | The simultaneous desk phase, roll timers, auto-pay and the "auto-clerk". |
 | **Contract exploits** | Players will find money loops | Gift tax on off-market transfers, contract fuzzing, money-conservation property tests (ECONOMY_MATH.md), and judge damage caps. |
 | **Finance math errors** | Wrong bond and loan math feels unfair and breaks balance | A single canonical spec (ECONOMY_MATH.md), integer money, golden tests from worked examples, and invariant checks on every reduce in debug builds. |
@@ -1872,7 +1898,7 @@ server protocol is plain JSON).
    Barrister?
 4. **How dark is the default?** The Harbourmaster and bribery on by default, or opt-in
    ("Clean City" by default)?
-5. **Default solo setup:** 1 v 5 on a Term (16 quarters)?
+5. **Default solo setup:** 1 v 5, played to the last magnate standing?
 6. **Notary business model:** BYO key only, a subscription, or a bundle of a few free
    Notary calls per game?
 7. **Free-text gentleman's clauses:** allow them at launch, or keep contracts purely

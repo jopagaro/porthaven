@@ -30,7 +30,12 @@ export interface ContractsHost {
   assessedValue(state: Rd, sq: number): Cents;
   /** Base rate, bp p.a. (ECONOMY_MATH §4). */
   baseRateBp(state: Rd): number;
+  /** σ_phase per quarter in bp (ECONOMY_MATH §8.4), for the option fair-value hint only. */
+  sigmaPerQuarterBp(state: Rd): number;
 }
+
+/** σ_phase per quarter (ECONOMY_MATH §8.4), bp. */
+export const SIGMA_BP: Record<string, number> = { recovery: 700, expansion: 500, boom: 600, overheating: 900, contraction: 1000, bust: 1400 };
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" ? (v as Record<string, unknown>) : null);
@@ -138,6 +143,10 @@ export const defaultHost: ContractsHost = {
     const v = probeNumber(m, [["baseRateBp"], ["baseBp"], ["baseRate"], ["rates", "baseBp"]]);
     return v !== null ? Math.round(v) : 400;
   },
+  sigmaPerQuarterBp(state) {
+    const phase = mod(state, "macro")?.["phase"];
+    return typeof phase === "string" && SIGMA_BP[phase] !== undefined ? SIGMA_BP[phase]! : SIGMA_BP["expansion"]!;
+  },
 };
 
 let host: ContractsHost = { ...defaultHost };
@@ -178,3 +187,19 @@ export const COND_BROKEN_FINGERS = "brokenFingers";
 export const COND_UNDER_INVESTIGATION = "underInvestigation";
 export const COND_RECEIVERSHIP = "inReceivership";
 export const COND_IN_GAOL = "inGaol";
+export const COND_IN_HIDING = "inHiding";
+export const COND_INJURED = "injured";
+
+/**
+ * Why `seat` may not sign a contract now (GAME_DESIGN §8.1, §15.1), or null: Broken Fingers;
+ * In Receivership (the Receiver holds the seat's assets; only rescue offers); In Hiding or
+ * Injured (payments by telephone only).
+ */
+export function signingBar(state: Readonly<import("../../core/types").GameState>, seat: import("../../core/types").SeatId): string | null {
+  const h = getHost();
+  if (h.hasCondition(state, seat, COND_BROKEN_FINGERS)) return "Broken Fingers: you cannot sign";
+  if (h.hasCondition(state, seat, COND_RECEIVERSHIP)) return "In Receivership: you may only accept rescue offers";
+  if (h.hasCondition(state, seat, COND_IN_HIDING)) return "In Hiding: payments by telephone only";
+  if (h.hasCondition(state, seat, COND_INJURED)) return "Injured: payments and stock orders by telephone only";
+  return null;
+}

@@ -129,8 +129,8 @@ export function bankingDocket(state: Readonly<GameState>, seat: SeatId): Banking
     const hm = hmLoanOf(state, seat);
     if (hm) {
       const t = T(hm);
-      out.push(entry(state, { type: "banking/hmSetRollover", seat, auto: !t.autoRollover }, t.autoRollover ? "Stop rolling the shark loan over" : "Roll the shark loan over when due", "Harbourmaster", t.autoRollover ? "At the due date you will default instead of paying interest only" : "Pay interest only at the due date; the rate rises 5 points"));
-      out.push(entry(state, { type: "banking/hmReport", seat }, "Report the Harbourmaster to the police", "Harbourmaster", `${reportChancePct(state, seat)}% chance the debt is erased (scandal +10); failure means Arson`));
+      out.push(entry(state, { type: "banking/hmSetRollover", seat, auto: !t.autoRollover }, t.autoRollover ? "Stop rolling the shark loan over" : "Roll the shark loan over when due", "Harbourmaster", t.autoRollover ? "At the due date the whole balance is collected; if you can't pay it, the ladder starts" : "Pay interest only at the due date; the rate rises 5 points"));
+      out.push(entry(state, { type: "banking/hmReport", seat }, "Report the Harbourmaster to the police", "Harbourmaster", `${reportChancePct(state, seat)}% chance the debt is erased (scandal +10); failure means Arson, and the police will not listen twice`));
       out.push(entry(state, { type: "banking/hireBodyguards", seat }, "Hire bodyguards this quarter", "Harbourmaster", "Blocks one Visit or Arson", HM_BODYGUARDS));
       out.push(entry(state, { type: "banking/payPoliceChief", seat }, "Pay off the police chief this quarter", "Harbourmaster", "Escalation every 2 turns; report odds +20%; scandal +3", HM_POLICE));
       for (const sq of free) {

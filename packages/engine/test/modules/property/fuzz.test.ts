@@ -33,7 +33,7 @@ function checkPropertyInvariants(s: GameState): string[] {
 
 function play(seed: number, seats: number, ai: number[], choices: number[], rule: "classic" | "modern") {
   const eng = propertyEngine({ macro: { phase: ["recovery", "expansion", "boom", "overheating", "contraction", "bust"][seed % 6] } });
-  let s = eng.newGame(cfg(seats, { ai, seed, mortgageRule: rule, length: "sprint" }));
+  let s = eng.newGame(cfg(seats, { ai, seed, mortgageRule: rule }));
   const securities = snapshotSecurities(s);
   const actions: Action[] = [];
   let k = 0;
@@ -46,7 +46,7 @@ function play(seed: number, seats: number, ai: number[], choices: number[], rule
     expect(checkPropertyInvariants(s)).toEqual([]);
     expect(snapshotSecurities(s)).toBe(securities);
   }
-  return { eng, s, actions, config: cfg(seats, { ai, seed, mortgageRule: rule, length: "sprint" }) };
+  return { eng, s, actions, config: cfg(seats, { ai, seed, mortgageRule: rule }) };
 }
 
 describe("property fuzz through the full reducer", () => {
@@ -93,7 +93,7 @@ describe("property fuzz through the full reducer", () => {
     );
   });
 
-  it("a whole sprint game with AI auctions and human choices finishes", () => {
+  it("a long game (6,000 random picks) with AI auctions and human choices runs cleanly", () => {
     const { s } = play(2024, 4, [1, 2, 3], Array.from({ length: 6000 }, (_, i) => (i * 7919) % 1000), "modern");
     expect(s.clock.quarter).toBeGreaterThan(1);
     expect(s.lots.some((l) => l.owner !== null)).toBe(true);

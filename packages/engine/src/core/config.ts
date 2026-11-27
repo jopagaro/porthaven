@@ -4,17 +4,23 @@
 import { hashString } from "../math/rng";
 import type { Cents } from "../math/money";
 import { fail } from "./errors";
-import type { BackgroundId, GameConfig, GameLength, RuleToggles, SeatConfig, SeatId, Ticker } from "./types";
-import { SEAT_IDS } from "./types";
+import type { BackgroundId, GameConfig, InstantVictory, RuleToggles, SeatConfig, SeatId, Ticker } from "./types";
+import { INSTANT_VICTORIES, SEAT_IDS } from "./types";
 
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 8;
 /** A quarter is about 16 rolls whatever the seat count. */
 export const ROLLS_PER_QUARTER = 16;
+/** Everyone starts with ƒ2,000 and nothing else (§3.2). */
 export const STARTING_CASH: Cents = 200_000;
+/** Solo games only: a background may change the purse (§16.3). */
 export const BACKGROUND_STARTING_CASH_BONUS: Partial<Record<BackgroundId, Cents>> = { oldMoney: 100_000 };
 
-export const LENGTH_QUARTERS: Record<GameLength, number> = { sprint: 8, term: 16, dynasty: 40 };
+/*
+ * There is no game length and no time limit (GAME_DESIGN §16.1): a game is played
+ * until one solvent magnate is left, or until an enabled instant victory fires.
+ * Nothing is time-locked either (§3.2): every system is open from the first turn.
+ */
 
 /** The eight companies listed at the start (GAME_DESIGN §5.1). The bourse module owns their behaviour. */
 export interface ListedCompany {
@@ -40,7 +46,6 @@ export const DEFAULT_RULES: RuleToggles = {
   harbourmaster: true,
   bribery: true,
   mortgageRule: "modern",
-  guided: false,
   comeback: false,
   secretObjectives: false,
 };
@@ -49,13 +54,24 @@ export interface ConfigInput {
   seats?: Array<Partial<SeatConfig>>;
   /** Total seats; AI fills seats beyond `seats`. Defaults to max(seats.length, 6). */
   seatCount?: number;
-  length?: GameLength;
-  victory?: GameConfig["victory"];
+  /** Optional instant victories the host switches on (§16.2). Default: none. */
+  instantVictories?: InstantVictory[];
   rules?: Partial<RuleToggles>;
   seed?: number | string;
 }
 
-/** Build a full GameConfig from partial input. Empty seats are filled with AI magnates. */
+/** True when more than one human is seated: no backgrounds, perks or vices (§16.3). */
+export function isMultiplayer(seats: ReadonlyArray<Pick<SeatConfig, "kind">>): boolean {
+  let humans = 0;
+  for (const s of seats) if (s.kind === "human") humans += 1;
+  return humans > 1;
+}
+
+/**
+ * Build a full GameConfig from partial input. Empty seats are filled with AI magnates.
+ * In multiplayer (more than one human seat) every seat's background and vices are
+ * ignored, so everyone is identical; AI seats keep their personalities.
+ */
 export function makeConfig(input: ConfigInput = {}): GameConfig {
   const given = input.seats ?? [{ kind: "human", name: "You" }];
   const count = input.seatCount ?? Math.max(given.length, 6);
@@ -72,11 +88,16 @@ export function makeConfig(input: ConfigInput = {}): GameConfig {
       vices: g.vices ? [...g.vices] : [],
     });
   }
+  if (isMultiplayer(seats))
+    for (const s of seats) {
+      s.background = null;
+      s.vices = [];
+    }
   const seed = input.seed === undefined ? 1 : typeof input.seed === "string" ? hashString(input.seed) : input.seed >>> 0;
+  const wanted = input.instantVictories ?? [];
   return {
     seats,
-    length: input.length ?? "term",
-    victory: input.victory ?? "netWorth",
+    instantVictories: INSTANT_VICTORIES.filter((v) => wanted.includes(v)),
     rules: { ...DEFAULT_RULES, ...(input.rules ?? {}) },
     seed,
   };
@@ -87,7 +108,14 @@ export function validateConfig(config: GameConfig): void {
   if (n < MIN_SEATS || n > MAX_SEATS) fail("INVALID_CONFIG", `seat count must be ${MIN_SEATS}..${MAX_SEATS}, got ${n}`);
   if (!Number.isInteger(config.seed) || config.seed < 0 || config.seed > 0xffffffff)
     fail("INVALID_CONFIG", `seed must be a uint32, got ${config.seed}`);
-  if (!(config.length in LENGTH_QUARTERS)) fail("INVALID_CONFIG", `unknown game length ${config.length}`);
+  if (!Array.isArray(config.instantVictories)) fail("INVALID_CONFIG", "instantVictories must be a list");
+  for (const v of config.instantVictories)
+    if (!INSTANT_VICTORIES.includes(v)) fail("INVALID_CONFIG", `unknown instant victory ${String(v)}`);
+  if (isMultiplayer(config.seats))
+    config.seats.forEach((s, i) => {
+      if (s.background !== null || s.vices.length > 0)
+        fail("INVALID_CONFIG", `seat ${i}: backgrounds, perks and vices are solo-only; multiplayer seats are identical`);
+    });
 }
 
 export function seatIdOf(index: number): SeatId {

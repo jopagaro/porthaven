@@ -60,6 +60,12 @@ export const ELECTION_SPEND_MAX_POINTS = 15;
 export const ELECTION_NOISE_SD = 5;
 export const TOP_DONOR_BONUS = 15;
 export const LANDOWNER_BACKING_POINTS = 10;
+/**
+ * The landowner's backing counts once they put real money behind a side (not invented
+ * in GAME_DESIGN, which gives no amount): ƒ100, so a 1¢ "backing" can't buy ±10 points
+ * when ƒ600 of ordinary spending buys only 9.5.
+ */
+export const LANDOWNER_BACKING_MIN: Cents = 10_000;
 export const MOOD_START = 60;
 export const MOOD_POPULIST_BELOW = 35;
 export const MOOD_RIOT_BELOW = 20;

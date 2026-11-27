@@ -756,8 +756,11 @@ accounting paradox.
 2. **Tax arrears** (Exchequer).
 3. **Court judgments and costs.**
 4. **Unsecured:** bonds, unsecured loans, contract claims, deficiencies. These are
-   paid **pro rata**: `pay_j = remaining × claim_j / Σclaims`, rounded half-even,
-   with the residual cent going to the largest claim.
+   paid **pro rata** by the largest-remainder method: each claim first gets
+   `floor(remaining × claim_j / Σclaims)` (exact integer arithmetic), and the few
+   leftover cents go one each to the largest remainders (ties to the larger claim,
+   then the earlier one). Every share is non-negative, never exceeds its claim, and
+   the shares sum exactly to `min(remaining, Σclaims)`.
 5. **Subordinated** (if any contract says so).
 6. Any **residual** goes to the seat (or to the shareholders, for a company).
 
@@ -795,7 +798,7 @@ are encoded verbatim.
 ## 14. Simulation calibration targets (sim harness, 10,000 games)
 | Metric | Target band |
 |---|---|
-| Game length (Term mode) | 16 quarters, bankruptcies by about Q12–16 |
+| Game length (no time limit; played to the last magnate standing) | most games decided within 40 quarters; the sim harness stops a game at a safety cap and reports it as unfinished |
 | Stock annualised volatility | 12–30% by phase |
 | Share of games where the winner used > 30% leverage | 40–70% (debt matters but isn't mandatory) |
 | MBP loan default rate | 2–8% per year |

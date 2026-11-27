@@ -77,14 +77,18 @@ export function propertyEngine(d: Doubles = {}) {
 
 export const ZERO_CRIME = { crime: [0, 0, 0, 0, 0, 0, 0, 0] };
 
-/** n seats, all human by default (so every decision is explicit). */
+/**
+ * n seats, all human by default (so every decision is explicit). Backgrounds are
+ * solo-only (§16.3), so when any is given the seats without one are AI rivals.
+ */
 export function cfg(n: number, opts: { ai?: number[]; seed?: number; mortgageRule?: "classic" | "modern"; background?: Record<number, string> } & ConfigInput = {}) {
+  const bg = opts.background;
   const seats = Array.from({ length: n }, (_, i) => ({
-    kind: (opts.ai ?? []).includes(i) ? ("ai" as const) : ("human" as const),
+    kind: (opts.ai ?? []).includes(i) || (bg !== undefined && bg[i] === undefined) ? ("ai" as const) : ("human" as const),
     name: `P${i}`,
     background: (opts.background?.[i] ?? null) as never,
   }));
-  return makeConfig({ seats, seatCount: n, seed: opts.seed ?? 7, rules: { mortgageRule: opts.mortgageRule ?? "modern" }, length: opts.length ?? "term" });
+  return makeConfig({ seats, seatCount: n, seed: opts.seed ?? 7, rules: { mortgageRule: opts.mortgageRule ?? "modern" }, ...(opts.instantVictories ? { instantVictories: opts.instantVictories } : {}) });
 }
 
 export type Eng = ReturnType<typeof propertyEngine>;

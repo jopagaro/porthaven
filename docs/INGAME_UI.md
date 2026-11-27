@@ -88,6 +88,12 @@ That's the whole default screen: two plates, the rival chips, one action, the
 ribbon and three doors.
 
 ## 3. The Book: every function, organised into five chapters
+> **Superseded in part (2026-11-27), by the designer's rule: facts and offer terms
+> only.** Pages show balances, holdings, debts, payments already contracted and the
+> terms of offers. They never show forecasts ("you'll probably collect"), advice
+> ("no squeeze this quarter"), "best next build", ranked rescue options or rating
+> sensitivity. How systems work belongs in the Almanac, linked from the term. Where
+> this section's examples contradict that rule, the rule wins.
 **One** book replaces eleven binders. It opens over the dimmed, still-living city, as a
 large leather-bound ledger with five tabbed chapters. Each chapter has a **summary
 page first** (big numbers, plain sentences, one or two suggested actions), with detail

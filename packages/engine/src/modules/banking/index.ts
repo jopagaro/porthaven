@@ -12,7 +12,7 @@ import type { BankingAction } from "./actions";
 import { T, bankingPositions, bk, creditFile, hmSeat, newHmSeat, owedNow } from "./common";
 import { ASSET_FALL_TRIGGER_BP, OLD_MONEY_START_RATING, START_RATING, TERM_MAX_QUARTERS } from "./constants";
 import { computeCreditScore, flowIncome, outlookFor, rerate, termLoanQuote, unpaidJudgments } from "./credit";
-import { bankingAvailableActions } from "./docket";
+import { bankingAvailableActions, bankingDocket } from "./docket";
 import {
   audit,
   hireBodyguards,
@@ -44,7 +44,8 @@ import {
   statementsFor,
 } from "./loans";
 import type { BankingState, CreditFile, LoanKind } from "./state";
-import { bankingNetWorthContribution } from "./valuation";
+import { assessedValue, bankingNetWorthContribution } from "./valuation";
+import { roundHalfEven } from "../../math/money";
 import { bankingRefusal, mortgageOn } from "./validate";
 
 function initialCreditFile(config: GameConfig, i: number): CreditFile {
@@ -82,9 +83,21 @@ function reconcile(ctx: ModuleContext): void {
       payLoan(ctx, p, owedNow(state, p), p.debtor, { forced: true });
       if (p.status === "open") closeLoan(ctx, p, "repaid");
     } else if (t.loan === "termLoan" && t.pledged.some((sq) => state.lots[sq]!.owner !== p.debtor) && t.foreclosure === null) {
-      t.pledged = t.pledged.filter((sq) => state.lots[sq]!.owner === p.debtor);
-      p.collateral = t.pledged.length ? { kind: "lot", square: t.pledged[0]! } : null;
-      p.seniority = t.pledged.length ? "secured" : "unsecured";
+      // Due on sale: the share of the loan the departed deeds secured falls due now, from the
+      // seller (as a mortgage does). Otherwise a seat rated B or CCC could pledge, borrow
+      // "secured only", sell the deeds and keep an unsecured loan it could never have had.
+      const gone = t.pledged.filter((sq) => state.lots[sq]!.owner !== p.debtor);
+      const kept = t.pledged.filter((sq) => state.lots[sq]!.owner === p.debtor);
+      const goneValue = gone.reduce((a, sq) => a + assessedValue(state, sq), 0);
+      const allValue = goneValue + kept.reduce((a, sq) => a + assessedValue(state, sq), 0);
+      t.pledged = kept;
+      p.collateral = kept.length ? { kind: "lot", square: kept[0]! } : null;
+      p.seniority = kept.length ? "secured" : "unsecured";
+      if (!bk(state).receiverships[p.debtor]) {
+        const owed = owedNow(state, p);
+        const due = kept.length === 0 || allValue <= 0 ? owed : Math.min(owed, roundHalfEven((owed * goneValue) / allValue));
+        if (due > 0) payLoan(ctx, p, due, p.debtor, { forced: true });
+      }
     }
   }
   for (const s of state.seats) {
@@ -124,7 +137,7 @@ function handle(state: GameState, action: BankingAction, ctx: ModuleContext): vo
       return;
     case "banking/marginSell": {
       const p = state.positions[action.position]!;
-      marginSell(ctx, p, action.qty, "banking:marginSale");
+      marginSell(ctx, p, action.qty, "banking:marginSale", false);
       return;
     }
     case "banking/repay": {
@@ -192,7 +205,13 @@ function handle(state: GameState, action: BankingAction, ctx: ModuleContext): vo
     case "banking/setMaintenance": {
       const b = bk(state);
       b.maintenanceBp = action.bp;
-      b.maintenanceUntilQuarter = state.clock.quarter + action.quarters - 1;
+      if (action.turns !== undefined) {
+        b.maintenanceUntilTurn = state.turn.turnNumber + action.turns;
+        b.maintenanceUntilQuarter = null;
+      } else {
+        b.maintenanceUntilQuarter = state.clock.quarter + action.quarters - 1;
+        b.maintenanceUntilTurn = null;
+      }
       return;
     }
     case "banking/companyLoan": {
@@ -236,6 +255,8 @@ function quarterEnd(state: GameState, step: string, ctx: ModuleContext): void {
       applyCovenants(ctx, s.id);
     }
     b.principalDefaultedThisQuarter = 0;
+    // cityIndices (step 6) has read this quarter's wards; start the next quarter's list afresh
+    b.harbourmasterWards = [];
     if (b.maintenanceUntilQuarter !== null && state.clock.quarter >= b.maintenanceUntilQuarter) b.maintenanceUntilQuarter = null;
   }
 }
@@ -262,12 +283,14 @@ export const bankingModule = defineModule({
       foreclosures: [],
       maintenanceBp: 3000,
       maintenanceUntilQuarter: null,
+      maintenanceUntilTurn: null,
       principalDefaultedThisQuarter: 0,
       principalDefaultedTotal: 0,
       notices: [],
       noticeSeq: 0,
       harbourmasterWards: [],
       lastDefaultQuarter: {},
+      jobberSold: {},
     };
   },
   onGameStart(state) {
@@ -317,6 +340,7 @@ export const bankingModule = defineModule({
   onQuarterEnd: quarterEnd,
   netWorthContribution: bankingNetWorthContribution,
   availableActions: bankingAvailableActions,
+  docketLines: (state, seat) => bankingDocket(state, seat).map((e) => ({ ...e, hint: e.hint ?? e.effect })),
 });
 
 // ---------------------------------------------------------------- Public API for other modules

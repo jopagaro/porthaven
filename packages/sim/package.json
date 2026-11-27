@@ -1,0 +1,27 @@
+{
+  "name": "@lien/sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "description": "Headless tournament runner and the ECONOMY_MATH \u00a714.1 leverage test",
+  "scripts": {
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/cli.mjs",
+    "sim": "npm run build && node dist/cli.mjs",
+    "build:untimed": "esbuild src/untimed-cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/untimed.mjs",
+    "sim:untimed": "npm run build:untimed && node dist/untimed.mjs",
+    "sim:dev": "vite-node src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lien/ai": "0.1.0",
+    "@lien/engine": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "esbuild": "*",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

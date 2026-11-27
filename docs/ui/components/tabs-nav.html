@@ -22,6 +22,13 @@
       slideBack (falling slide), thud(v). Recipes are in the JS block; all are throttled 35 ms / 3 per 100 ms.
    5. .ll-kbd / .ll-k → the printed keycap .ll-keycap (§8.14). This block carries a copy until family 2 ships it.
    6. --ring-paper 2+2 px → 3 px paper band + 3 px carbon-blue outline (§4.5), as used throughout this block.
+   7. Keyboard focus also adds .is-focus (LLNav sets it on Tab/F6 and on arrow moves): WebKit does not reliably match
+      :focus-visible on script-moved focus, so every ring selector here pairs :focus-visible with .is-focus.
+
+  ART-DIRECTION REVIEW (rendered in WebKit at 1920×1080): the chosen chapter tab is now page stock (as ingame.html),
+  the page-turn leaf's outer half is full width and hinges at the spine (it was half width and pivoted mid-page),
+  index tabs are 246 wide with ellipsis, crumbs shrink only the current page, the street-view camera moves the crane
+  with the city, tapes loop without a blank gap, and the Book ribbon sits in the gutter.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -112,7 +119,7 @@
 .ll-chapter__txt{display:flex; flex-direction:column; gap:3px; min-width:0}
 .ll-chapter__name{font-family:var(--f-display); font-size:24px; line-height:1.02; letter-spacing:.03em; white-space:nowrap;
   background:var(--gilt-text); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 1px 0 rgba(0,0,0,.8)); opacity:.84; transition:opacity var(--m-small)}
-.ll-chapter__sub{font-family:var(--f-type); font-size:16px; letter-spacing:.05em; color:#d3ba8a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ll-chapter__sub{font-family:var(--f-type); font-size:16px; letter-spacing:.04em; color:#d3ba8a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .ll-chapter__guard{position:absolute; left:-2px; right:-2px; top:-2px; height:21px; padding:3px 3px 0; border-radius:11px 11px 0 0; pointer-events:none; background:var(--brass-rim);
   -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite:exclude; transition:filter var(--m-hover) var(--e-out)}
@@ -129,18 +136,23 @@
 .ll-chapter:hover .ll-chapter__guard,.ll-chapter.is-hover .ll-chapter__guard,.ll-chapter:focus-visible .ll-chapter__guard,.ll-chapter.is-focus .ll-chapter__guard,
 .ll-chapter:hover .ll-chapter__rivets::before,.ll-chapter:hover .ll-chapter__rivets::after,.ll-chapter.is-hover .ll-chapter__rivets::before,.ll-chapter.is-hover .ll-chapter__rivets::after{filter:brightness(1.2) saturate(1.1)}
 .ll-chapter:hover .ll-chapter__name,.ll-chapter.is-hover .ll-chapter__name{opacity:1}
+.ll-chapter__body{transition:filter var(--m-hover) var(--e-out)}
+.ll-chapter:hover:not([aria-selected="true"]) .ll-chapter__body,.ll-chapter.is-hover:not([aria-selected="true"]) .ll-chapter__body{filter:brightness(1.14) saturate(1.05)}
 /* pressed: seats 1 px from wherever it is */
 .ll-chapter.is-down{transform:translateY(calc(var(--lift) + 1px)) !important; transition-duration:var(--m-press)}
 .ll-chapter.is-down .ll-chapter__guard{filter:brightness(.92)}
-/* selected: comes forward, the leather lightens, the gilt brightens, the paper root joins the page */
+.ll-chapter.is-down:not([aria-selected="true"]) .ll-chapter__body{filter:brightness(.96) !important; transition-duration:var(--m-press)}
+/* selected: comes forward and turns to page stock (as ingame.html): the whole tab is the top of the page you are reading,
+   so it differs from hover in material and joining, not only colour. The brass guard and boss stay: it is still pressable. */
 .ll-chapter[aria-selected="true"]{--lift:0px; z-index:4; cursor:default}
-.ll-chapter[aria-selected="true"] .ll-chapter__body{
-  background:radial-gradient(44% 62% at 54% 6%, rgba(160,86,56,.75), transparent 72%), repeating-radial-gradient(circle at 37% 61%, rgba(0,0,0,.06) 0 1px, transparent 1px 3px), linear-gradient(180deg,#8c4b31 0%,#713723 55%,#5e2b1e 100%);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,222,176,.24), 0 -3px 8px rgba(0,0,0,.28)}
-.ll-chapter[aria-selected="true"] .ll-chapter__body::before{border-color:rgba(242,212,132,.75)}
-.ll-chapter[aria-selected="true"] .ll-chapter__body::after{background:linear-gradient(90deg,transparent,rgba(240,208,130,.75) 12%,rgba(240,208,130,.75) 88%,transparent)}
-.ll-chapter[aria-selected="true"] .ll-chapter__name{opacity:1; filter:drop-shadow(0 1px 0 rgba(0,0,0,.8)) drop-shadow(0 0 7px rgba(255,214,120,.28))}
-.ll-chapter[aria-selected="true"] .ll-chapter__sub{color:#ecd5a2}
+.ll-chapter[aria-selected="true"] .ll-chapter__body{bottom:0;
+  background:radial-gradient(70% 90% at 30% 0%, rgba(255,255,255,.55), transparent 70%), var(--grain,none), linear-gradient(180deg,#f7f0dd 0%,#f3ebd6 55%,var(--nav-paper) 100%);
+  box-shadow:inset 1px 0 0 rgba(107,74,43,.5), inset -1px 0 0 rgba(107,74,43,.5), inset 0 1px 0 rgba(107,74,43,.5), inset 0 3px 0 rgba(255,255,255,.65), 0 -4px 10px rgba(0,0,0,.32)}
+.ll-chapter[aria-selected="true"] .ll-chapter__body::before{border-color:rgba(163,39,31,.32); border-style:solid}
+.ll-chapter[aria-selected="true"] .ll-chapter__body::after{display:none}
+.ll-chapter[aria-selected="true"] .ll-chapter__name{opacity:1; background:none; color:var(--ink); -webkit-text-fill-color:var(--ink); filter:none; text-shadow:0 1px 0 rgba(255,253,244,.9)}
+.ll-chapter[aria-selected="true"] .ll-chapter__sub{color:var(--ink-soft)}
+.ll-chapter[aria-selected="true"] .ll-chapter__boss{box-shadow:inset 0 1px 0 rgba(255,248,215,.8), inset 0 -1px 2px rgba(60,40,10,.5), 0 0 0 2px rgba(42,28,10,.85), 0 2px 3px rgba(0,0,0,.35)}
 .ll-chapter[aria-selected="true"] .ll-chapter__root{background:var(--nav-paper); box-shadow:none}
 .ll-chapter[aria-selected="true"] .ll-chapter__root::before{opacity:1}
 /* keyboard focus: the brass ring (§4.5) — never the same as hover */
@@ -151,7 +163,7 @@
    Markup: <div class="ll-vtabs"><button class="ll-vtab" style="--spine:#8a5a3c"><span class="ll-vtab__no">I</span><span class="ll-vtab__name">Rules</span></button>…</div>
    Tuck the column 28 px under the sheet (sheet z 2): inactive tabs sit under it, the selected tab (z 3) slides out 10 px and joins it. */
 .ll-vtabs{position:relative; display:flex; flex-direction:column; gap:8px}
-.ll-vtab{--out:-10px; --spine:#6b4a2b; position:relative; z-index:1; display:flex; align-items:center; gap:12px; width:190px; height:60px; margin:0; padding:0 24px 0 48px; border:0; border-radius:0 8px 8px 0;
+.ll-vtab{--out:-10px; --spine:#6b4a2b; position:relative; z-index:1; display:flex; align-items:center; gap:10px; width:var(--vtab-w,246px); height:60px; margin:0; padding:0 24px 0 48px; border:0; border-radius:0 8px 8px 0;
   color:var(--ink); text-align:left; cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent;
   background-color:var(--card);
   background-image:linear-gradient(90deg, rgba(60,40,10,.32), rgba(60,40,10,0) 44px), linear-gradient(180deg, rgba(255,255,255,.45), transparent 46%), var(--grain,none);
@@ -159,8 +171,8 @@
   transform:translateX(var(--out)); transition:transform var(--m-hover) var(--e-out)}
 .ll-vtab::after{content:""; position:absolute; right:0; top:0; bottom:0; width:12px; border-radius:0 8px 8px 0;
   background:linear-gradient(90deg, rgba(255,255,255,.28), rgba(255,255,255,0) 40%, rgba(0,0,0,.22)), var(--spine); box-shadow:inset 1px 0 0 rgba(0,0,0,.25); opacity:.82; transition:opacity var(--m-small)}
-.ll-vtab__no{font-family:var(--f-type); font-size:16px; letter-spacing:.08em; color:var(--sepia); min-width:26px}
-.ll-vtab__name{font-family:var(--f-display); font-size:22px; line-height:1.05; letter-spacing:.02em; white-space:nowrap}
+.ll-vtab__no{flex:none; font-family:var(--f-type); font-size:16px; letter-spacing:.04em; color:var(--sepia); min-width:38px}
+.ll-vtab__name{min-width:0; font-family:var(--f-display); font-size:22px; line-height:1.05; letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .ll-vtab:hover:not([aria-selected="true"]),.ll-vtab.is-hover:not([aria-selected="true"]){--out:-5px}
 .ll-vtab.is-down{transform:translateX(calc(var(--out) - 1px)) !important; transition-duration:var(--m-press)}
 .ll-vtab[aria-selected="true"]{--out:0px; z-index:3; cursor:default;
@@ -211,8 +223,8 @@
   background:var(--nav-thumb), var(--brass-face); box-shadow:var(--sh-btn), inset 0 0 18px rgba(61,43,14,.22);
   transform:translateX(calc(var(--i) * 100% + var(--lean))); transition:transform var(--m-small) var(--e-settle), box-shadow var(--m-press), background var(--m-press)}
 .ll-carriage__shoe::before{content:""; position:absolute; inset:4px; border:1px solid rgba(70,48,12,.38); border-radius:2px; box-shadow:0 1px 0 rgba(255,240,190,.4)}
-.ll-carriage__shoe::after{content:""; position:absolute; top:50%; left:8px; right:8px; height:7px; margin-top:-3.5px;
-  background:radial-gradient(circle at 3.5px 3.5px, #f5e2a8 0, #8d6a26 2.6px, #3d2b0e 3.2px, transparent 3.6px) left/7px 7px no-repeat, radial-gradient(circle at 3.5px 3.5px, #f5e2a8 0, #8d6a26 2.6px, #3d2b0e 3.2px, transparent 3.6px) right/7px 7px no-repeat}
+.ll-carriage__shoe::after{content:""; position:absolute; top:50%; left:7px; right:7px; height:6px; margin-top:-3px;
+  background:radial-gradient(circle at 2.6px 2.4px, #f5e2a8 0, #8d6a26 2.2px, #3d2b0e 2.8px, transparent 3.1px) left/6px 6px no-repeat, radial-gradient(circle at 2.6px 2.4px, #f5e2a8 0, #8d6a26 2.2px, #3d2b0e 2.8px, transparent 3.1px) right/6px 6px no-repeat}
 .ll-carriage.is-down .ll-carriage__shoe{background:var(--brass-face-dn); box-shadow:var(--sh-btn-dn)}
 .ll-carriage__opt{position:relative; z-index:1; display:flex; align-items:center; justify-content:center; gap:10px; min-width:0; height:100%; margin:0; padding:0 16px; border:0; border-radius:4px; background:none;
   font-family:var(--f-type); font-size:18px; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; color:var(--brass-hi); text-shadow:0 -1px 0 #000;
@@ -262,9 +274,10 @@
 /* @@ crumbs */
 /* Breadcrumbs inside the Book: the running head of the page. Earlier levels are paper links; the current page is ink.
    Markup: <nav class="ll-crumbs" aria-label="Where you are in the Book"></nav>  LLNav.crumbs(nav).set([{label}, …]) */
-.ll-crumbs{display:flex; align-items:center; min-width:0}
-.ll-crumbs ol{display:flex; align-items:center; min-width:0; margin:0; padding:0; list-style:none}
-.ll-crumbs li{display:flex; align-items:center; min-width:0}
+.ll-crumbs{display:flex; align-items:center; flex:1 1 auto; min-width:0}
+.ll-crumbs ol{display:flex; align-items:center; flex:1 1 auto; min-width:0; margin:0; padding:0 0 0 2px; list-style:none}
+.ll-crumbs li{display:flex; align-items:center; flex:none; min-width:0}
+.ll-crumbs li:last-child{flex:0 1 auto}   /* only the current page gives way, with an ellipsis; earlier rungs fold into ⋯ instead */
 .ll-crumbs li + li::before{content:""; flex:none; width:14px; height:14px; margin:0 4px; background:var(--sepia); opacity:.75;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4.5 2 L9.5 7 L4.5 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4.5 2 L9.5 7 L4.5 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -346,7 +359,7 @@
 .ll-close--inset{position:absolute; top:16px; right:16px; z-index:5}
 .ll-close--overhang{position:absolute; top:-20px; right:-20px; z-index:8}
 /* a mandatory document has no ×: this printed line takes its place, so nobody hunts for an exit */
-.ll-mandatory{position:absolute; top:22px; right:24px; z-index:5; display:flex; align-items:center; gap:8px; max-width:280px; font-family:var(--f-type); font-size:16px; letter-spacing:.06em; line-height:1.25; color:var(--ink-soft); text-align:right}
+.ll-mandatory{position:absolute; top:22px; right:24px; z-index:5; display:flex; align-items:center; gap:8px; max-width:210px; font-family:var(--f-type); font-size:16px; letter-spacing:.06em; line-height:1.25; color:var(--ink-soft); text-align:right}
 .ll-mandatory svg{width:20px; height:20px; flex:none}
 .ll-mandatory.is-flash{animation:ll-ink-flash 900ms var(--e-out)}
 @keyframes ll-ink-flash{0%,100%{color:var(--ink-soft)}20%,55%{color:var(--red)}}
@@ -546,9 +559,13 @@ N.tablist = (root, o = {}) => {
     if (j == null) return;
     e.preventDefault(); e.stopPropagation(); if (j === i) return;
     (o.downSound || (() => S.tick(.8)))(a[j]);
+    // WebKit does not always match :focus-visible on focus moved by script after a key, so the ring is also set by class
+    a.forEach(t => t.classList.remove("is-focus")); a[j].classList.add("is-focus");
     if (isDis(a[j])) { a[j].focus({preventScroll: true}); return; }
     api.select(j, "key", {focus: true});
   });
+  root.addEventListener("focusout", e => { if (e.target.classList) e.target.classList.remove("is-focus"); });
+  root.addEventListener("pointerdown", () => tabs().forEach(t => t.classList.remove("is-focus")), true);
   sync(); return api;
 };
 
@@ -715,7 +732,10 @@ addEventListener("keydown", e => {
 addEventListener("contextmenu", e => { const T = N.docs.top(); if (!T) return;
   if (!(e.target.closest && e.target.closest(N.stageSelector || ".ll-stage, #stage"))) return; e.preventDefault(); N.docs.close(); });
 addEventListener("pointerdown", () => { N._kb = false; }, true);
-document.addEventListener("focusin", () => { if (N._kb) { N._kb = false; (N.hooks.focusSound || (() => S.tick(.5)))(); } });
+/* keyboard focus also sets .is-focus, so the ring shows wherever :focus-visible is not matched (some WebKit builds, script focus) */
+document.addEventListener("focusin", e => { if (!N._kb) return; N._kb = false; const t = e.target; if (t && t.classList) t.classList.add("is-focus");
+  (N.hooks.focusSound || (() => S.tick(.5)))(); });
+document.addEventListener("focusout", e => { const t = e.target; if (t && t.classList) t.classList.remove("is-focus"); });
 
 // @@ js-turn
 /* LLNav.turn(spread, {dir: 1 | -1, leaves: 1–3, apply}) → Promise. apply() renders the new pages at once (input is never
@@ -757,9 +777,10 @@ N.turn = (spread, o = {}) => new Promise(res => {
   const clone = img => img.cloneNode(true);
   for (let k = 0; k < n; k++) {
     const front = k === 0 ? (dir > 0 ? oldR : oldL) : blank(), backImg = k === n - 1 ? (dir > 0 ? newL : newR) : blank();
-    const leaf = document.createElement("div"); leaf.className = "ll-leaf"; leaf.style.left = dir > 0 ? "50%" : "0";
+    // the leaf hinges on the spine; the outer half (B) hinges on the inner half's outer edge and is as wide as it
+    const leaf = document.createElement("div"); leaf.className = "ll-leaf"; leaf.style.left = dir > 0 ? "50%" : "0"; leaf.style.transformOrigin = origin;
     const A1 = document.createElement("div"), B1 = document.createElement("div"); A1.className = B1.className = "ll-leaf__seg";
-    A1.style.transformOrigin = B1.style.transformOrigin = origin;
+    A1.style.transformOrigin = B1.style.transformOrigin = origin; B1.style.width = "100%";
     if (dir > 0) { A1.style.left = "0"; B1.style.left = "100%"; } else { A1.style.left = "50%"; B1.style.left = "-100%"; }
     const h = W / 2;
     // forward: A front = [0,h], B front = [h,W]; A back = new left [h,W], B back = new left [0,h]
@@ -850,12 +871,12 @@ button{font:inherit; color:inherit}
   transition:transform var(--m-hover) var(--e-out), box-shadow var(--m-hover) var(--e-out), color var(--m-hover)}
 .sbtn:hover{transform:translateY(-2px); color:#fbe9b0; background:linear-gradient(180deg,#3a2b1f,#22170f 60%,#1c130c) padding-box, var(--brass-face-hi) border-box; box-shadow:inset 0 1px 0 rgba(255,220,160,.18), inset 0 0 0 1px rgba(0,0,0,.6), 0 5px 0 #120c07, 0 10px 14px rgba(0,0,0,.5)}
 .sbtn.is-down{transform:translateY(2px) !important; box-shadow:inset 0 2px 5px rgba(0,0,0,.7), 0 1px 0 #120c07 !important; transition-duration:var(--m-press)}
-.sbtn:focus-visible{transform:translateY(-2px); outline:3px solid var(--brass-hi); outline-offset:3px; box-shadow:0 5px 0 #120c07, 0 0 0 3px #12191c}
+.sbtn:focus-visible,.sbtn.is-focus{transform:translateY(-2px); outline:3px solid var(--brass-hi); outline-offset:3px; box-shadow:0 5px 0 #120c07, 0 0 0 3px #12191c}
 .sbtn[aria-pressed="true"]{color:#fbe9b0}
 .sbtn .lamp{width:10px; height:10px; border-radius:50%; background:#3a2a12; box-shadow:inset 0 0 0 1px #000}
 .sbtn[aria-pressed="true"] .lamp{background:var(--amber); box-shadow:0 0 8px rgba(255,179,71,.8)}
 .ll-on-paper .sbtn,.on-paper .sbtn{box-shadow:inset 0 1px 0 rgba(255,220,160,.12), 0 0 0 2px rgba(42,28,10,.85), 0 3px 0 #120c07, 0 6px 9px rgba(0,0,0,.3)}
-.ll-on-paper .sbtn:focus-visible,.on-paper .sbtn:focus-visible{outline-color:var(--blue); box-shadow:0 0 0 2px rgba(42,28,10,.85), 0 0 0 3px var(--paper)}
+.ll-on-paper .sbtn:focus-visible,.on-paper .sbtn:focus-visible,.ll-on-paper .sbtn.is-focus{outline-color:var(--blue); box-shadow:0 0 0 2px rgba(42,28,10,.85), 0 0 0 3px var(--paper)}
 .sbtn--sm{height:44px; font-size:16px; padding:0 16px}
 .pbtn{position:relative; display:inline-flex; align-items:center; justify-content:center; gap:12px; height:58px; padding:0 30px; border:0; border-radius:4px; cursor:pointer; outline:none; white-space:nowrap; overflow:hidden;
   font-family:var(--f-display); font-size:26px; letter-spacing:.05em; color:var(--engrave); text-shadow:0 1px 0 rgba(255,238,185,.6), 0 -1px 0 rgba(60,40,10,.35);
@@ -863,14 +884,14 @@ button{font:inherit; color:inherit}
 .pbtn::before{content:""; position:absolute; inset:5px; border:1px solid rgba(70,48,12,.38); border-radius:2px; box-shadow:0 1px 0 rgba(255,240,190,.4)}
 .pbtn:hover{transform:translateY(-2px); background:var(--nav-thumb), var(--brass-face-hi); box-shadow:var(--sh-btn-hi), 0 0 0 2px rgba(42,28,10,.85)}
 .pbtn.is-down{transform:translateY(2px) !important; background:var(--brass-face-dn); box-shadow:var(--sh-btn-dn), 0 0 0 2px rgba(42,28,10,.85) !important; transition-duration:var(--m-press)}
-.pbtn:focus-visible{transform:translateY(-2px); outline:3px solid var(--blue); outline-offset:3px; box-shadow:var(--sh-btn-hi), 0 0 0 2px rgba(42,28,10,.85), 0 0 0 3px var(--paper)}
+.pbtn:focus-visible,.pbtn.is-focus{transform:translateY(-2px); outline:3px solid var(--blue); outline-offset:3px; box-shadow:var(--sh-btn-hi), 0 0 0 2px rgba(42,28,10,.85), 0 0 0 3px var(--paper)}
 .pbtn--sm{height:48px; font-size:22px; padding:0 20px}
 .knob{position:relative; width:52px; height:52px; padding:4px; border:0; border-radius:50%; cursor:pointer; outline:none; display:grid; place-items:center; color:var(--engrave);
   background:radial-gradient(circle at 38% 32%, #fae7a8, #c9a24c 55%, #7a5c22) content-box, repeating-conic-gradient(#7a5c22 0 4deg, #c9a24c 4deg 8deg) border-box;
   box-shadow:inset 0 0 0 1px rgba(40,26,6,.75), 0 3px 0 var(--plinth), 0 6px 9px rgba(0,0,0,.45); transition:transform var(--m-hover) var(--e-out), filter var(--m-hover)}
 .knob:hover{transform:translateY(-2px); filter:brightness(1.08)}
 .knob.is-down{transform:translateY(1px) scale(.97) !important; transition-duration:var(--m-press)}
-.knob:focus-visible{transform:translateY(-2px); outline:3px solid var(--brass-hi); outline-offset:3px; box-shadow:0 5px 0 var(--plinth), 0 0 0 3px #12191c}
+.knob:focus-visible,.knob.is-focus{transform:translateY(-2px); outline:3px solid var(--brass-hi); outline-offset:3px; box-shadow:0 5px 0 var(--plinth), 0 0 0 3px #12191c}
 .knob svg{width:24px; height:24px; transition:transform var(--m-small) var(--e-settle)}
 .knob[aria-pressed="true"] svg{transform:rotate(90deg)}
 /* manila tag (§9.6 stand-in; family 9 owns it) */
@@ -978,7 +999,7 @@ button{font:inherit; color:inherit}
 .alm__k{font-family:var(--f-type); font-size:16px; letter-spacing:.2em; text-transform:uppercase; color:var(--red)}
 .alm__t{margin:6px 0 4px; font-family:var(--f-display); font-weight:400; font-size:48px; line-height:1}
 .alm__p{margin:14px 0 0; font-size:21px; line-height:1.55; max-width:36em}
-.alm__aside{position:absolute; left:1040px; top:40px; right:20px; font-family:var(--f-fell); font-style:italic; font-size:22px; line-height:1.4; color:rgba(233,214,168,.85)}
+.alm__aside{position:absolute; left:1072px; top:40px; right:20px; font-family:var(--f-fell); font-style:italic; font-size:22px; line-height:1.4; color:rgba(233,214,168,.85)}
 
 /* section III: folder page */
 .fold{max-width:1080px}
@@ -1027,7 +1048,7 @@ button{font:inherit; color:inherit}
 .crt .dn{color:var(--amber); text-shadow:0 0 6px rgba(255,179,71,.55)}
 .crt .dim{opacity:.72}
 .crt .tape{position:absolute; left:26px; right:26px; bottom:16px; height:30px; overflow:hidden; white-space:nowrap; border-top:1px dashed rgba(124,255,122,.45); padding-top:2px}
-.crt .tape span{display:inline-block; padding-left:100%; animation:tape 22s linear infinite}
+.crt .tape span{display:inline-block; animation:tapeloop 30s linear infinite}
 .crt .tape.is-paused span{animation-play-state:paused}
 @keyframes tape{to{transform:translateX(-100%)}}
 .ll-rm .crt .tape span{animation:none; padding-left:0}
@@ -1037,11 +1058,12 @@ button{font:inherit; color:inherit}
 .navrow{display:grid; grid-template-columns:1.25fr 1fr; gap:40px; align-items:start}
 .pagefrag{position:relative; padding:28px 32px 26px; border-radius:4px; background-color:var(--nav-paper); background-image:radial-gradient(circle at 20% 10%, rgba(255,255,255,.45), transparent 50%), var(--grain,none);
   box-shadow:0 0 0 1px rgba(60,40,20,.5), 0 14px 26px rgba(0,0,0,.4)}
-.runhead{display:flex; align-items:center; gap:14px; min-height:52px; padding-bottom:12px; border-bottom:3px double rgba(107,74,43,.55)}
+.runhead{display:flex; align-items:center; gap:14px; min-width:0; min-height:52px; padding-bottom:12px; border-bottom:3px double rgba(107,74,43,.55)}
+.pagefrag .runhead{padding-right:62px}
 .pagefrag h3{margin:22px 0 6px; font-family:var(--f-display); font-weight:400; font-size:40px; line-height:1}
 .pagefrag .lede{margin:0 0 16px; font-family:var(--f-fell); font-style:italic; font-size:22px; color:var(--ink-soft)}
 .cardfrag{position:relative; width:100%; padding:30px 34px 30px; border-radius:3px; background:var(--card); background-image:var(--grain,none); box-shadow:0 0 0 1px rgba(107,74,43,.5), 0 14px 26px rgba(0,0,0,.4)}
-.cardfrag .fno{font-family:var(--f-type); font-size:16px; letter-spacing:.14em; color:var(--red)}
+.cardfrag .fno{max-width:calc(100% - 236px); font-family:var(--f-type); font-size:16px; letter-spacing:.14em; line-height:1.4; color:var(--red)}
 .cardfrag h3{margin:10px 0 8px; font-family:var(--f-fell); font-weight:400; font-size:28px; line-height:1.2; max-width:15em}
 .cardfrag p{margin:0; font-size:20px; color:var(--ink-soft)}
 .street{position:relative; height:220px; margin-top:28px; border-radius:6px; overflow:hidden; background:#2f5560}
@@ -1085,8 +1107,11 @@ button{font:inherit; color:inherit}
 /* section VIII: the in-game slice */
 #ctx{position:relative; height:900px; margin-top:30px; border-radius:6px; overflow:hidden; background:#2f5560; box-shadow:0 0 0 1px #000, 0 14px 30px rgba(0,0,0,.45); isolation:isolate}
 #ctx .world{position:absolute; inset:0; overflow:hidden; cursor:default}
-#cityCv,#lensCv{position:absolute; left:0; top:0; width:1540px; height:900px; image-rendering:pixelated; transform-origin:0 0; transition:transform 420ms var(--e-std), filter 300ms}
-.ll-rm #cityCv,.ll-rm #lensCv{transition:none}
+.cam{position:absolute; left:0; top:0; width:1540px; height:900px; transform-origin:0 0; transition:transform 420ms var(--e-std)}
+#cityCv,#lensCv{position:absolute; left:0; top:0; width:1540px; height:900px; image-rendering:pixelated; transition:filter 300ms, opacity 220ms}
+.ll-rm .cam,.ll-rm #cityCv,.ll-rm #lensCv{transition:none}
+#ctx.is-street #lensCv{opacity:0}
+#ctx.is-street .marker{pointer-events:none; animation:none}
 #lensCv{pointer-events:none}
 #ctx .vig{position:absolute; inset:0; pointer-events:none; background:radial-gradient(130% 100% at 50% 48%, transparent 62%, rgba(14,10,8,.36) 100%)}
 .plate{position:absolute; border-radius:8px; padding:6px; background:var(--brass-rim); box-shadow:0 0 0 1px rgba(34,22,6,.9), 0 14px 28px rgba(8,6,4,.42), inset 0 1px 0 rgba(255,246,206,.9)}
@@ -1106,18 +1131,19 @@ button{font:inherit; color:inherit}
 .door::before{content:""; position:absolute; inset:5px; border:1px solid rgba(70,48,12,.38); border-radius:2px}
 .door:hover{transform:translateY(-2px); background:var(--nav-thumb), var(--brass-face-hi); box-shadow:var(--sh-btn-hi)}
 .door.is-down{transform:translateY(2px) !important; background:var(--brass-face-dn); box-shadow:var(--sh-btn-dn) !important; transition-duration:var(--m-press)}
-.door:focus-visible{transform:translateY(-2px); outline:3px solid var(--brass-hi); outline-offset:3px; box-shadow:var(--sh-btn-hi), 0 0 0 3px #12191c}
+.door:focus-visible,.door.is-focus{transform:translateY(-2px); outline:3px solid var(--brass-hi); outline-offset:3px; box-shadow:var(--sh-btn-hi), 0 0 0 3px #12191c}
 .door svg{width:34px; height:34px}
 .door .lbl{display:flex; align-items:center; gap:8px; line-height:1}
 .door .ll-keycap{min-width:24px; height:24px; font-size:16px}
 .door .tapewin{width:110px; height:28px; overflow:hidden; border-radius:3px; background:var(--crt-glass); box-shadow:inset 0 0 0 1px #000, inset 0 0 8px rgba(0,0,0,.8);
   font-family:var(--f-crt); font-size:22px; line-height:28px; color:var(--phos); text-shadow:0 0 5px rgba(124,255,122,.55); white-space:nowrap; text-align:left}
-.door .tapewin span{display:inline-block; padding-left:100%; animation:tape 16s linear infinite}
+.door .tapewin span{display:inline-block; padding-left:6px; animation:tapeloop 16s linear infinite}
+@keyframes tapeloop{to{transform:translateX(-50%)}}
 .ll-rm .door .tapewin span{animation:none; padding-left:6px}
 #dBook{left:36px} #dBourse{left:50%; margin-left:-68px} #dPost{right:36px}
 .marker{position:absolute; z-index:2; width:48px; height:56px; padding:0; border:0; background:none; cursor:pointer; outline:none; animation:bob 2s ease-in-out infinite}
 .marker svg{width:48px; height:56px; image-rendering:pixelated; filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
-.marker:focus-visible{outline:3px solid var(--brass-hi); outline-offset:3px; border-radius:4px}
+.marker:focus-visible,.marker.is-focus{outline:3px solid var(--brass-hi); outline-offset:3px; border-radius:4px}
 @keyframes bob{50%{transform:translateY(-2px)}}
 .ll-rm .marker{animation:none}
 #cDim{position:absolute; inset:0; z-index:20; opacity:0; pointer-events:none; transition:opacity 300ms ease; background:radial-gradient(90% 90% at 50% 50%, rgba(18,13,9,.6), rgba(10,7,5,.85))}
@@ -1129,7 +1155,7 @@ button{font:inherit; color:inherit}
   box-shadow:0 0 0 2px #1d0b06, inset 0 0 0 10px rgba(0,0,0,.12), inset 0 0 0 13px rgba(217,184,102,.55), inset 0 0 0 15px rgba(0,0,0,.25), inset 0 0 0 17px rgba(217,184,102,.28), 0 40px 80px rgba(0,0,0,.6)}
 .cbook .ll-chapters{position:absolute; left:56px; top:-36px}
 .cbook .ll-spread{left:28px; right:28px; top:28px; bottom:28px}
-.cbook__ribbon{position:absolute; right:84px; top:-6px; width:30px; height:150px; z-index:7; pointer-events:none; background:linear-gradient(90deg,#7a1d17,#a3271f 50%,#7a1d17); clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%); filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.cbook__ribbon{position:absolute; left:calc(50% + 10px); top:22px; width:26px; height:132px; z-index:7; pointer-events:none; background:linear-gradient(90deg,#7a1d17,#a3271f 50%,#7a1d17); clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%); filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
 .cdoc{position:absolute; z-index:30}
 #cTerm{left:200px; top:120px; width:1140px; padding:26px 26px 22px; border-radius:16px; background:linear-gradient(180deg,#3a2a1e,#241912); box-shadow:0 0 0 1px #120c07, inset 0 0 0 2px rgba(217,184,102,.35), 0 40px 80px rgba(0,0,0,.6)}
 #cTerm .crt{width:100%; box-shadow:inset 0 0 0 2px rgba(217,184,102,.3)}
@@ -1155,7 +1181,7 @@ button{font:inherit; color:inherit}
 #mDim.is-on{opacity:1; pointer-events:auto}
 #mCard{position:absolute; left:680px; top:250px; width:560px; z-index:160; padding:34px 36px 32px; border-radius:3px; background:var(--card); background-image:var(--grain,none); box-shadow:0 0 0 1px rgba(107,74,43,.5), 0 30px 60px rgba(0,0,0,.6)}
 #mCard[hidden]{display:none}
-#mCard .fno{font-family:var(--f-type); font-size:16px; letter-spacing:.14em; color:var(--red)}
+#mCard .fno{max-width:calc(100% - 236px); font-family:var(--f-type); font-size:16px; letter-spacing:.14em; line-height:1.4; color:var(--red)}
 #mCard h2{margin:44px 0 14px; font-family:var(--f-fell); font-weight:400; font-size:30px; line-height:1.22}
 #mCard p{margin:0 0 10px; font-size:20px; color:var(--ink-soft)}
 #mCard .ba{margin:16px 0 22px; font-family:var(--f-type); font-size:17px; letter-spacing:.04em}
@@ -1212,7 +1238,7 @@ button{font:inherit; color:inherit}
         <div class="bookedge__cover"></div>
         <div class="ll-chapters" id="s1tabs">
           <button class="ll-chapter" id="s1-c0" data-rn="I" data-sub="Deeds · building">Estate</button>
-          <button class="ll-chapter" id="s1-c1" data-rn="II" data-sub="Cash · loans · credit" aria-selected="true">Money</button>
+          <button class="ll-chapter" id="s1-c1" data-rn="II" data-sub="Cash · loans" aria-selected="true">Money</button>
           <button class="ll-chapter" id="s1-c2" data-rn="III" data-sub="Shares · bonds">Market</button>
           <button class="ll-chapter" id="s1-c3" data-rn="IV" data-sub="Offers · contracts">Deals</button>
           <button class="ll-chapter" id="s1-c4" data-rn="V" data-sub="Council · Gazette">City Hall</button>
@@ -1235,7 +1261,7 @@ button{font:inherit; color:inherit}
         <li><b>Tab</b><i></i><span>236 × 72: leather facing 56, paper root 16</span></li>
         <li><b>Brass U-guard</b><i></i><span>3 px channel, 21 px legs, 2 rivets of 7 px</span></li>
         <li><b>Roman boss</b><i></i><span>40 px domed brass, Fell SC 20 engraved</span></li>
-        <li><b>Name</b><i></i><span>Fell SC 24 in gilt, 84% → 100% when chosen</span></li>
+        <li><b>Name</b><i></i><span>Fell SC 24 in gilt (84% → 100% on hover); ink when chosen</span></li>
         <li><b>Subtitle</b><i></i><span>Special Elite 16, #d3ba8a (5.9:1 on the leather)</span></li>
         <li><b>Unread seal</b><i></i><span>18 px red wax, pops once on a rise</span></li>
         <li><b>Rest positions</b><i></i><span>inactive +4 · hover +1 · pressed +1 more · chosen 0, z+1</span></li>
@@ -1287,7 +1313,7 @@ button{font:inherit; color:inherit}
   <div class="gal" id="g2" style="--cols:5"></div>
   <div class="cols">
     <div><h4>Anatomy and sizes</h4><ul class="ledger">
-      <li><b>Tab</b><i></i><span>190 × 60, 8 px outer corners, 28 px tucked under the sheet</span></li>
+      <li><b>Tab</b><i></i><span>246 × 60 (<code>--vtab-w</code>), 8 px outer corners, 28 px tucked under the sheet</span></li>
       <li><b>Spine</b><i></i><span>12 px celluloid strip in a ward ink, with a gloss streak</span></li>
       <li><b>Label</b><i></i><span>Special Elite 16 numeral + Fell SC 22 name</span></li>
       <li><b>Rest positions</b><i></i><span>inactive −10 · hover −5 · pressed 1 px in · chosen 0, z+1</span></li>
@@ -1404,7 +1430,7 @@ button{font:inherit; color:inherit}
     </div>
   </div>
   <div class="h3">States · frozen for review</div>
-  <div class="gal" id="g4" style="--cols:6"></div>
+  <div class="gal" id="g4" style="--cols:3"></div>
   <div class="cols">
     <div><h4>Anatomy and sizes</h4><ul class="ledger">
       <li><b>Bar</b><i></i><span>62 tall, 2 px brass inlay rim, japanned well</span></li>
@@ -1545,7 +1571,7 @@ button{font:inherit; color:inherit}
       <div class="tbook__cover"></div>
       <div class="ll-chapters" id="tTabs">
         <button class="ll-chapter" id="t-c0" data-rn="I" data-sub="Deeds · building" aria-selected="true">Estate</button>
-        <button class="ll-chapter" id="t-c1" data-rn="II" data-sub="Cash · loans · credit">Money</button>
+        <button class="ll-chapter" id="t-c1" data-rn="II" data-sub="Cash · loans">Money</button>
         <button class="ll-chapter" id="t-c2" data-rn="III" data-sub="Shares · bonds">Market</button>
         <button class="ll-chapter" id="t-c3" data-rn="IV" data-sub="Offers · contracts">Deals</button>
         <button class="ll-chapter" id="t-c4" data-rn="V" data-sub="Council · Gazette">City Hall</button>
@@ -1570,7 +1596,7 @@ button{font:inherit; color:inherit}
         <rect x="0" y="34" width="900" height="34" fill="#e4d7b6" stroke="#6b4a2b"/><rect x="0" y="34" width="270" height="34" fill="rgba(163,39,31,.18)"/><rect x="450" y="34" width="450" height="34" fill="rgba(42,63,107,.14)"/>
         <text x="10" y="57" fill="#2b2a26">lift · cast shadow</text><text x="300" y="57" fill="#2b2a26">edge-on</text><text x="470" y="57" fill="#2b2a26">lands · back face clears</text>
         <rect x="0" y="124" width="900" height="16" fill="#e4d7b6" stroke="#6b4a2b"/><rect x="120" y="140" width="900" height="16" fill="#e4d7b6" stroke="#6b4a2b"/><rect x="240" y="108" width="900" height="16" fill="#efe6cf" stroke="#a3271f"/>
-        <text x="1150" y="121" fill="#a3271f">last leaf carries the new page</text>
+        <text x="250" y="102" fill="#a3271f">last leaf carries the new page</text>
         <g stroke="#6b4a2b"><line x1="0" y1="162" x2="0" y2="174"/><line x1="300" y1="162" x2="300" y2="174"/><line x1="900" y1="162" x2="900" y2="174"/><line x1="1140" y1="162" x2="1140" y2="174"/></g>
         <text x="-4" y="188">0</text><text x="280" y="188">100</text><text x="870" y="188">300 ms</text><text x="1110" y="188">380 ms</text>
       </g>
@@ -1606,8 +1632,8 @@ button{font:inherit; color:inherit}
     <div class="sec__refs">INGAME_UI §2–3<br>UI_INTERACTION §0 · §9.2</div>
   </div>
   <div id="ctx" aria-label="In-game slice">
-    <div class="world" id="cWorld"><canvas id="cityCv" aria-hidden="true"></canvas><canvas id="lensCv" aria-hidden="true"></canvas>
-      <button class="marker" id="cMarker" type="button" style="left:948px; top:236px" aria-label="Construction on Crane Street: open street view" data-tip="Construction · Crane Street" data-tip-d="Click to zoom into the street."><svg viewBox="0 0 12 14" aria-hidden="true" shape-rendering="crispEdges"><rect x="5" y="2" width="1" height="11" fill="#c09a3c"/><rect x="2" y="2" width="9" height="1" fill="#c09a3c"/><rect x="10" y="3" width="1" height="4" fill="#3a2a12"/><rect x="9" y="7" width="3" height="2" fill="#7a5c22"/><rect x="3" y="13" width="5" height="1" fill="#3a2a12"/><rect x="4" y="3" width="1" height="1" fill="#e8cd83"/><rect x="0" y="0" width="12" height="1" fill="none"/></svg></button>
+    <div class="world" id="cWorld"><div class="cam" id="cCam"><canvas id="cityCv" aria-hidden="true"></canvas><canvas id="lensCv" aria-hidden="true"></canvas>
+      <button class="marker" id="cMarker" type="button" style="left:948px; top:236px" aria-label="Construction on Crane Street: open street view" data-tip="Construction · Crane Street" data-tip-d="Click to zoom into the street."><svg viewBox="0 0 12 14" aria-hidden="true" shape-rendering="crispEdges"><rect x="5" y="2" width="1" height="11" fill="#c09a3c"/><rect x="2" y="2" width="9" height="1" fill="#c09a3c"/><rect x="10" y="3" width="1" height="4" fill="#3a2a12"/><rect x="9" y="7" width="3" height="2" fill="#7a5c22"/><rect x="3" y="13" width="5" height="1" fill="#3a2a12"/><rect x="4" y="3" width="1" height="1" fill="#e8cd83"/><rect x="0" y="0" width="12" height="1" fill="none"/></svg></button></div>
     </div>
     <div class="vig"></div>
     <div class="plate" id="cYou"><div class="face"><span class="sealr" aria-hidden="true">E</span><div><div class="nm">EDDA · YOU</div><div class="cash">ƒ2,000</div></div></div></div>
@@ -1623,7 +1649,7 @@ button{font:inherit; color:inherit}
       <span class="lbl">Book <span class="ll-keycap ll-keycap--inset">B</span></span>
     </button>
     <button class="door" id="dBourse" type="button" aria-label="The Bourse (T)" data-tip="The Bourse" data-tip-d="Trade from anywhere: 1% commission + 1% half-spread. On the Bourse square: no commission, no spread, and a Market Tip." data-tip-k="T">
-      <span class="tapewin" aria-hidden="true"><span>HBR 31.20 ▲0.40 · PTR 18.75 ▼0.15 · GAS 42.10 ▲1.05 · SHP 57.30 ▼0.90 ·</span></span>
+      <span class="tapewin" aria-hidden="true"><span>HBR 31.20 ▲0.40 · PTR 18.75 ▼0.15 · GAS 42.10 ▲1.05 · SHP 57.30 ▼0.90 · HBR 31.20 ▲0.40 · PTR 18.75 ▼0.15 · GAS 42.10 ▲1.05 · SHP 57.30 ▼0.90 · </span></span>
       <span class="lbl">Bourse <span class="ll-keycap ll-keycap--inset">T</span></span>
     </button>
     <button class="door" id="dPost" type="button" aria-label="Post (P)" data-tip="Post" data-tip-d="Offers, notices and summons." data-tip-k="P">
@@ -1642,7 +1668,7 @@ button{font:inherit; color:inherit}
       <div class="cbook__cover"></div>
       <div class="ll-chapters" id="cTabs">
         <button class="ll-chapter" id="c-c0" data-rn="I" data-sub="Deeds · building" aria-selected="true">Estate</button>
-        <button class="ll-chapter" id="c-c1" data-rn="II" data-sub="Cash · loans · credit">Money</button>
+        <button class="ll-chapter" id="c-c1" data-rn="II" data-sub="Cash · loans">Money</button>
         <button class="ll-chapter" id="c-c2" data-rn="III" data-sub="Shares · bonds">Market</button>
         <button class="ll-chapter" id="c-c3" data-rn="IV" data-sub="Offers · contracts">Deals</button>
         <button class="ll-chapter" id="c-c4" data-rn="V" data-sub="Council · Gazette">City Hall</button>
@@ -1780,7 +1806,7 @@ document.addEventListener("pointerover", e => { const t = tipOf(e.target); if (t
   clearTimeout(tagT); if (!t || t.closest("[inert]")) { if (tagFor) hideTag(); return; }
   tagT = setTimeout(() => showTag(t), performance.now() < warmUntil ? 0 : 300); });
 document.addEventListener("pointerdown", e => { if (!tipOf(e.target)) hideTag(true); }, true);
-document.addEventListener("focusin", e => { const t = tipOf(e.target); if (t && e.target.matches(":focus-visible")) showTag(t, true); else hideTag(true); });
+document.addEventListener("focusin", e => { const t = tipOf(e.target); setTimeout(() => { if (document.activeElement !== e.target) return; if (t && (e.target.matches(":focus-visible") || e.target.classList.contains("is-focus"))) showTag(t, true); else hideTag(true); }, 0); });
 well.addEventListener("scroll", () => hideTag(true), {passive: true});
 N.hooks.refuse = el => { if (el.dataset.reason || el.dataset.tip) showTag(el, true); };
 N.hooks.escape = () => { if (tagFor) { hideTag(true); return true; } return false; };
@@ -1823,12 +1849,12 @@ gal("g1", [
   {name: "Idle", note: "Behind the page, 4 px low, shaded.", html: chap("", false)},
   {name: "Hover", note: "Rises 3 px; the guard brightens. Silent.", html: chap("is-hover", false)},
   {name: "Pressed", note: "Seats 1 px; brass tick on down.", html: chap("is-hover is-down", false)},
-  {name: "Chosen", note: "Forward, lighter, root joins the page.", html: chap("", true)},
+  {name: "Chosen", note: "Forward; turns to page stock and joins the page.", html: chap("", true)},
   {name: "Keyboard focus", note: "The brass ring; lift as hover.", html: chap("is-focus is-hover", false)},
   {name: "Unread", note: "A wax seal; pops once, never loops.", html: chap("", false)}
 ]);
 $$("#g1 .ll-chapter")[5].querySelector(".ll-chapter__seal").hidden = false;
-const vt = (cls, sel) => `<div style="position:absolute; left:-20px; top:0; bottom:0; width:120px; background:var(--card); box-shadow:0 0 0 1px rgba(107,74,43,.45); z-index:2"></div><div class="ll-vtabs" style="position:absolute; left:72px; top:45px"><button class="ll-vtab ${cls}" style="--spine:#6b7a3c" ${sel ? 'aria-selected="true"' : ""}><span class="ll-vtab__no">II</span><span class="ll-vtab__name">The wards</span></button></div>`;
+const vt = (cls, sel) => `<div style="position:absolute; left:-20px; top:0; bottom:0; width:120px; background:var(--card); box-shadow:0 0 0 1px rgba(107,74,43,.45); z-index:2"></div><div class="ll-vtabs" style="position:absolute; left:70px; top:45px; --vtab-w:196px"><button class="ll-vtab ${cls}" style="--spine:#6b7a3c" ${sel ? 'aria-selected="true"' : ""}><span class="ll-vtab__no">II</span><span class="ll-vtab__name">Wards</span></button></div>`;
 gal("g2", [
   {name: "Idle", note: "Tucked 10 px, shaded at the root.", html: vt("", false), bg: "mb--paper"},
   {name: "Hover", note: "Slides out 5 px.", html: vt("is-hover", false), bg: "mb--paper"},
@@ -1931,7 +1957,7 @@ const SCR = [
   () => `<div class="hd"><span>ORDER SLIP · BUY HBR</span><span>REMOTE</span></div><div class="row"><span>QTY</span><span>40 × 31.20</span><span></span><span>1,248.00</span></div><div class="row"><span>HALF</span><span>SPREAD 1%</span><span></span><span>12.48</span></div><div class="row"><span>COMM</span><span>COMMISSION 1%</span><span></span><span>12.48</span></div><div class="row"><span>TOTAL</span><span></span><span></span><span>FL 1,272.96</span></div><div class="row dn"><span>FLOOR</span><span>ON THE BOURSE SQUARE</span><span></span><span>FL 1,248.00</span></div>`,
   () => `<div class="hd"><span>HOLDINGS · EDDA</span><span>ROUND 1</span></div><div>NO HOLDINGS YET.</div><div class="dim">CASH FL 2,000.00 · NOTHING OWED · GRADE A</div><div style="margin-top:12px">TRADE FROM ANYWHERE: 1% + 1%.</div><div>ON THE FLOOR: FL 0.00. <span class="cur"></span></div>`,
   () => `<div class="hd"><span>THE WIRE</span><span>LATEST FIRST</span></div><div>09:40 <span class="dim">GAS</span> COUNCIL APPROVES RATE CASE, +4%</div><div>09:36 <span class="dim">SHP</span> STEAMER DELAYED AT THE MOLE</div><div>09:31 <span class="dim">HBR</span> DREDGING CONTRACT LET TO ASHGROVE</div><div>09:22 <span class="dim">PTR</span> TRAMWAYMEN BALLOT ON A STRIKE</div>`];
-const TAPE = `<div class="tape"><span>HBR 31.20 ▲0.40 · PTR 18.75 ▼0.15 · GAS 42.10 ▲1.05 · KNT 12.60 ▲0.05 · SHP 57.30 ▼0.90 · BNK 24.00 · BASE RATE 4.50% ·</span></div>`;
+const TAPE = `<div class="tape"><span>HBR 31.20 ▲0.40 · PTR 18.75 ▼0.15 · GAS 42.10 ▲1.05 · KNT 12.60 ▲0.05 · SHP 57.30 ▼0.90 · BNK 24.00 · BASE RATE 4.50% · HBR 31.20 ▲0.40 · PTR 18.75 ▼0.15 · GAS 42.10 ▲1.05 · KNT 12.60 ▲0.05 · SHP 57.30 ▼0.90 · BNK 24.00 · BASE RATE 4.50% · </span></div>`;
 const crt = (glass, i, paused) => { glass.innerHTML = `<div class="scr">${SCR[i]()}</div>` + TAPE; glass.querySelector(".tape").classList.toggle("is-paused", !!paused); };
 const mkTerm = (root, glass) => { let paused = false; const api = N.fkeys(root, {
   onSelect: (t, i) => { crt(glass, i, paused); api.redraw(glass); },
@@ -1949,7 +1975,7 @@ const TREE = {label: "II · Money", short: "Money", lede: "Cash ƒ2,000, nothing
 let cpath = [0, 0, 0, 0];
 const nodeAt = p => p.reduce((n, i) => n.kids[i], TREE);
 const trailAt = p => { const t = [TREE]; let n = TREE; p.forEach(i => { n = n.kids[i]; t.push(n); }); return t; };
-const crumbs = N.crumbs($("#crumbNav"), {head: "The Book", onGo: i => { cpath = cpath.slice(0, i); cdraw("back"); }});
+const crumbs = N.crumbs($("#crumbNav"), {max: 3, onGo: i => { cpath = cpath.slice(0, i); cdraw("back"); }});
 const cBack = $("#crumbBack");
 const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="rgba(255,238,185,.6)" stroke-width="2.4" transform="translate(0,1)"><path d="M8 12h10M13 7l5 5-5 5"/></g><g stroke="#2a1c0a" stroke-width="2.4"><path d="M8 12h10M13 7l5 5-5 5"/></g></svg>`;
 const gotoHTML = (kids, pfx) => kids.map((k, i) => `<button class="ll-goto" type="button" id="${pfx}-${i}" data-i="${i}"><span class="ll-goto__label">${esc(k.label)}</span><span class="ll-goto__dots" aria-hidden="true"></span><span class="ll-goto__ref">p. ${14 + i * 3}</span><span class="ll-goto__plate" aria-hidden="true">${arrow}</span></button>`).join("");
@@ -2101,7 +2127,7 @@ cBook.addEventListener("keydown", e => { if (e.metaKey || e.ctrlKey || e.altKey)
   if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.target.closest(".ll-chapters,.ll-folders,.ll-carriage")) { e.preventDefault(); const c = cNav.state.ch; cNav.go((c + (e.key === "ArrowRight" ? 1 : 4)) % 5, []); } });
 // street view (a document whose departure is the camera flying out)
 const cStreet = $("#cStreet");
-const street = on => { ctx.classList.toggle("is-street", on); const t = on ? "translate(-1719px,-164px) scale(2.6)" : "none"; cv.style.transform = lcv.style.transform = t; $("#cMarker").style.visibility = on ? "hidden" : ""; };
+const street = on => { ctx.classList.toggle("is-street", on); $("#cCam").style.transform = on ? "translate(-1719px,-164px) scale(2.6)" : "none"; $("#cMarker").tabIndex = on ? -1 : 0; };
 N.press($("#cMarker"), {down: () => S.click(), onCommit: () => { street(true); N.docs.open(cStreet, {opener: $("#cMarker"), rise: 0, focus: $("#cStreetBack"), depart: false, openSound: () => S.slide(), onClose: () => { street(false); }}); }});
 N.press($("#cStreetBack"), {down: () => S.clunk(), onCommit: () => N.docs.close(cStreet)});
 // B / P / T while the slice is on screen

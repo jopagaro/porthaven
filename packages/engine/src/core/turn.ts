@@ -177,6 +177,8 @@ export function markBankrupt(rt: Runtime, seat: SeatId): void {
   if (s.status === "bankrupt") return;
   s.status = "bankrupt";
   emit(rt, { type: "core/seatBankrupt", seat });
+  // Modules release anything still waiting on the seat (e.g. a sealed bid it can no longer give).
+  forEachHook(rt, "onSeatBankrupt", (m, ctx) => m.onSeatBankrupt!(rt.state, seat, ctx));
 }
 
 // ------------------------------------------------------------------ Turn hand-over
@@ -231,13 +233,15 @@ function finishQuarter(rt: Runtime): void {
   const c = st.clock;
   emit(rt, { type: "core/quarterEnded", quarter: c.quarter, moneySupply: moneySupply(st) });
   st.ledger.quarterFlows = {};
+  st.ledger.entityFlows = {};
   c.quarterStep = null;
 
+  // No time limit (GAME_DESIGN §16.1): only an enabled instant victory or the last
+  // solvent magnate ends the game.
   for (const m of rt.modules) {
     const v = m.victoryCheck?.(st);
     if (v) return finishGame(rt, v.winner, v.reason);
   }
-  if (c.quarter >= c.lengthQuarters) return finishGame(rt);
   if (activeSeats(st).length <= 1) return finishGame(rt);
 
   c.quarter += 1;
@@ -251,17 +255,9 @@ function finishQuarter(rt: Runtime): void {
 
 export function finishGame(rt: Runtime, winner?: SeatId, reason?: string): void {
   const st = rt.state;
+  // Final net worth is reported for the record; it never decides the winner.
   const netWorth: GameResult["netWorth"] = {};
-  let best: SeatId | null = null;
-  let bestNw = -Infinity;
-  for (const s of st.seats) {
-    const nw = netWorthWith(rt.modules, st, s.id);
-    netWorth[s.id] = nw;
-    if (s.status === "active" && nw > bestNw) {
-      best = s.id;
-      bestNw = nw;
-    }
-  }
+  for (const s of st.seats) netWorth[s.id] = netWorthWith(rt.modules, st, s.id);
   const active = activeSeats(st);
   let w: SeatId | null = winner ?? null;
   let why = reason ?? "";
@@ -269,10 +265,7 @@ export function finishGame(rt: Runtime, winner?: SeatId, reason?: string): void 
     w = active[0]!.id;
     why = "last solvent magnate";
   }
-  if (!w) {
-    w = best;
-    why = "highest net worth";
-  }
+  if (!w) why = "no solvent magnate left";
   st.result = { winner: w, reason: why, netWorth };
   st.status = "over";
   setPhase(rt, "gameOver");

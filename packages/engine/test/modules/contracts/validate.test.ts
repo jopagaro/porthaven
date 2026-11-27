@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { configureContractsHost, draftIssues, faceValue, registrationFee, resetContractsHost, stakeValue } from "../../../src/modules/contracts";
+import { MAX_CONTRACT_TERM_QUARTERS } from "../../../src/modules/contracts/validate";
 import { E, clause, draft, fresh, giveDeed, giveShares, expectFail } from "./helpers";
 
 describe("validation at proposal (§13.1)", () => {
@@ -14,6 +15,21 @@ describe("validation at proposal (§13.1)", () => {
     expect(draftIssues(s, draft(["s0", "s1"], [after], { expiryQuarter: 3 }), "s0", false).join()).toMatch(/after the contract expires/);
     const self = clause("c1", { kind: "pay", from: "s1", to: "s1", cents: 100 });
     expect(draftIssues(s, draft(["s0", "s1"], [self]), "s0", false).join()).toMatch(/same party/);
+  });
+
+  it("the maximum contract term is a fixed 40 quarters from now, not a game length", () => {
+    const s = fresh(3);
+    const pay = clause("c1", { kind: "pay", from: "s1", to: "s0", cents: 100 });
+    const q = s.clock.quarter;
+    expect(MAX_CONTRACT_TERM_QUARTERS).toBe(40);
+    expect(draftIssues(s, draft(["s0", "s1"], [pay], { expiryQuarter: q + 40 }), "s0", false)).toEqual([]);
+    expect(draftIssues(s, draft(["s0", "s1"], [pay], { expiryQuarter: q + 41 }), "s0", false).join()).toMatch(/expiryQuarter must be between/);
+    // Deep into a game (no time limit), the window moves with the clock.
+    const late = { ...s, clock: { ...s.clock, quarter: 60 } };
+    expect(draftIssues(late, draft(["s0", "s1"], [pay], { expiryQuarter: 100 }), "s0", false)).toEqual([]);
+    expect(draftIssues(late, draft(["s0", "s1"], [pay], { expiryQuarter: 101 }), "s0", false).join()).toMatch(/between Q60 and Q100/);
+    const sched = clause("c1", { kind: "pay", from: "s1", to: "s0", cents: 100 }, { trigger: { kind: "every_quarter", from: 61, to: 100 } });
+    expect(draftIssues(late, draft(["s0", "s1"], [sched], { expiryQuarter: 100 }), "s0", false)).toEqual([]);
   });
 
   it("DSL rules: one-shot kinds cannot repeat, rent shares ≤ 100%, ticker restrictions only no_sell", () => {

@@ -82,9 +82,13 @@ describe("city bonds and the dealer (§7.1–7.6)", () => {
 });
 
 describe("player bonds (§7.5, §7.7)", () => {
-  it("unlock in quarter 3 and need a BB or better rating", () => {
-    const s = start();
-    expect(() => apply(s, { type: "bourse/issueBond", seat: "s0", units: 5, quarters: 8 } as Action)).toThrow(/quarter 3/);
+  it("are open from the first turn (GAME_DESIGN §3.2) but need a BB or better rating", () => {
+    const s = apply(start(), { type: "bourse/issueBond", seat: "s0", units: 5, quarters: 8 } as Action);
+    expect(Object.values(s.bonds.issues).some((b) => b.issuer === "s0")).toBe(true);
+    const junk = tweak(start(), (d) => {
+      (d.modules as unknown as Record<string, unknown>).banking = { ratings: { s0: "B" } };
+    });
+    expect(() => apply(junk, { type: "bourse/issueBond", seat: "s0", units: 5, quarters: 8 } as Action)).toThrow(/closed/);
   });
 
   it("raise units × fair price less 2% to MBP; capped at 50% of liquidation net worth", () => {

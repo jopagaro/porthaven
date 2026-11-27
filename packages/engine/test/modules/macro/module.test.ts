@@ -188,7 +188,7 @@ describe("macro module: internal actions", () => {
   it("the advisory is private: it does not change the market curve", () => {
     const s = ENG.apply(s0, relayAction({ type: "macro/adjustAdvance", deltaBp: 1500, source: "memo:14", seat: "s0" }));
     expect(macro(s.state).curveBp).toEqual(macro(s0).curveBp);
-    expect(s.events.find((e) => e.type === "macro/advanceAdjusted")).toMatchObject({ seat: "s0", advanceModBp: 1500 });
+    expect(s.events.find((e) => e.type === "macro/advanceAdjusted")).toMatchObject({ seat: "s0", deltaBp: 1500 });
   });
 
   it("Market Tip 10: a scheduled surprise lands on top of the rule at the next tick", () => {
@@ -200,7 +200,7 @@ describe("macro module: internal actions", () => {
     const m = macro(s);
     expect(m.baseBp).toBe(500); // rule holds at 400 in Expansion, +100
     expect(m.pendingSurpriseBp).toBe(0);
-    expect(m.observations.at(-1)).toEqual({ kind: "tick", ruleBaseBp: 400, surpriseBp: 100 });
+    expect(m.observations.at(-1)).toEqual({ kind: "tick", ruleBaseBp: 400, surpriseBp: 100, spreadMultMilli: 1000 });
     expect(ev.find((e) => e.type === "macro/baseRateSet")).toMatchObject({ fromBp: 400, toBp: 500, surpriseBp: 100, cause: "exchequer", quarter: 2 });
     expect(m.minutes).toContain("raised to 5.00%");
   });
@@ -208,12 +208,14 @@ describe("macro module: internal actions", () => {
 
 describe("macro module: quarter ticks over a long game", () => {
   const ev: GameEvent[] = [];
-  const s = playToQuarter(ENG.newGame({ seatCount: 2, seed: 2024, length: "dynasty" }), 99, ev);
+  // No time limit: play 40 full quarters (Q1..Q40) and stop at the start of Q41.
+  const s = playToQuarter(ENG.newGame({ seatCount: 2, seed: 2024 }), 41, ev);
   const m = macro(s);
 
   it("ran one exchequer decision per quarter and recorded money supply each quarter", () => {
-    expect(s.status).toBe("over");
-    expect(m.history.filter((h) => h.cause === "exchequer")).toHaveLength(40); // one per quarter, the last one for a Q41 that never plays
+    expect(s.status).toBe("playing");
+    expect(s.clock.quarter).toBe(41);
+    expect(m.history.filter((h) => h.cause === "exchequer")).toHaveLength(40); // one per quarter end, the last one setting Q41's rate
     expect(m.history).toHaveLength(41);
     expect(m.moneySupply.map((x) => x.quarter)).toEqual(Array.from({ length: 41 }, (_, i) => i));
   });
@@ -327,7 +329,7 @@ describe("macro module: fuzz", () => {
   it("random memo/tip/turn sequences keep every invariant and replay identically", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 0xffffffff }), fc.integer({ min: 2, max: 8 }), fc.array(op, { maxLength: 25 }), (seed, seats, ops) => {
-        let s = ENG.newGame({ seatCount: seats, seed, length: "sprint" });
+        let s = ENG.newGame({ seatCount: seats, seed });
         const actions: Action[] = [];
         for (const o of ops) {
           if (s.status !== "playing") break;
@@ -364,14 +366,14 @@ describe("macro module: fuzz", () => {
           }
         }
         expect(JSON.parse(JSON.stringify(s))).toEqual(s);
-        expect(stateHash(ENG.replay({ seatCount: seats, seed, length: "sprint" }, actions))).toBe(stateHash(s));
+        expect(stateHash(ENG.replay({ seatCount: seats, seed }, actions))).toBe(stateHash(s));
       }),
       { numRuns: 25 },
     );
   });
 
   it("different seeds give different cycles", () => {
-    const hist = (seed: number) => JSON.stringify(macro(playToQuarter(ENG.newGame({ seatCount: 2, seed, length: "term" }), 99)).history);
+    const hist = (seed: number) => JSON.stringify(macro(playToQuarter(ENG.newGame({ seatCount: 2, seed }), 41)).history);
     const hs = new Set([1, 2, 3, 4, 5].map(hist));
     expect(hs.size).toBeGreaterThan(1);
   });

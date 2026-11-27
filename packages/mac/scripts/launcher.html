@@ -72,8 +72,20 @@
 </main>
 <script>
   fetch("pages.json").then(r => r.json()).then(list => {
-    document.querySelectorAll("a.file").forEach(a => {
-      if (!list.includes(a.dataset.file)) { a.classList.add("missing"); a.querySelector(".go").textContent = "Not yet filed"; }
+    const files = list.map(p => p.file);
+    const anchors = [...document.querySelectorAll("a.file")];
+    anchors.forEach(a => {
+      if (!files.includes(a.dataset.file)) { a.classList.add("missing"); a.querySelector(".go").textContent = "Not yet filed"; }
+    });
+    const known = new Set(anchors.map(a => a.dataset.file));
+    const section = anchors[0] && anchors[0].parentElement;
+    let n = anchors.length;
+    list.filter(p => !known.has(p.file) && p.file !== "title.html").forEach(p => {
+      const a = document.createElement("a");
+      a.className = "file"; a.href = p.file; a.dataset.file = p.file;
+      a.innerHTML = `<span class="no">FILE No. ${++n}</span><h2></h2><p>Screen mock-up.</p><span class="go">Open →</span>`;
+      a.querySelector("h2").textContent = p.title;
+      if (section) section.appendChild(a);
     });
   }).catch(() => {});
 </script>

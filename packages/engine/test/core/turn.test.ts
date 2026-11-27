@@ -3,18 +3,18 @@ import {
   EngineError,
   QUARTER_STEPS,
   CLOSE_OF_BUSINESS_STEPS,
-  engine,
-  newGame,
-  apply,
   nextInt,
   rollDice,
   roundsPerQuarter,
   stipendCents,
+  makeConfig,
+  deepClone,
+  post,
   type GameEvent,
   type GameState,
   type Action,
 } from "../../src/index";
-import { defineModule, engineWith, playUntil, step } from "./helpers";
+import { defineModule, engineWith, playUntil, step, engine, newGame, apply } from "./helpers";
 
 type Ev<T extends GameEvent["type"]> = Extract<GameEvent, { type: T }>;
 const ofType = <T extends GameEvent["type"]>(evs: GameEvent[], t: T) => evs.filter((e): e is Ev<T> => e.type === t);
@@ -60,7 +60,7 @@ describe("dice", () => {
     const noisy = engineWith([
       defineModule({
         name: "bourse",
-        initState: () => ({}),
+        initState: () => ({}) as never,
         handle: () => {},
         onLand(_s, _seat, _sq, ctx) {
           for (let i = 0; i < 7; i++) nextInt(ctx.rng("market"), 0, 1000);
@@ -119,7 +119,7 @@ describe("movement", () => {
     const mover = engineWith([
       defineModule({
         name: "events",
-        initState: () => ({}),
+        initState: () => ({}) as never,
         handle(_s, action, ctx) {
           const a = action as unknown as { type: string; seat: "s0"; to?: number; by?: number };
           if (a.type === "events/testMoveTo") ctx.moveTo(a.seat, a.to!, {});
@@ -211,7 +211,7 @@ describe("Quarter Clock (§3.1, §3.6)", () => {
     const eng = engineWith([
       defineModule({
         name: "macro",
-        initState: () => ({}),
+        initState: () => ({}) as never,
         handle: () => {},
         onQuarterEnd: (_s, stepName) => void log.push(`Q:${stepName}`),
         onCloseOfBusiness: (_s, seat, stepName) => void log.push(`C:${seat}:${stepName}`),
@@ -231,16 +231,94 @@ describe("Quarter Clock (§3.1, §3.6)", () => {
     expect(log[log.indexOf("Q:gazette") + 1]).toBe("S:s0");
   });
 
-  it("ends the game after the configured number of quarters", () => {
-    const { state } = playUntil(engine, newGame({ seatCount: 8, seed: 4, length: "sprint" }), () => false);
+  it("has no time limit: while two seats are solvent the game goes on (well past 40 quarters)", () => {
+    const { state } = playUntil(engine, newGame({ seatCount: 8, seed: 4 }), (s) => s.clock.quarter > 41);
+    expect(state.status).toBe("playing");
+    expect(state.result).toBeNull();
+    expect(state.clock.quarter).toBe(42);
+    expect("lengthQuarters" in state.clock).toBe(false);
+    expect("length" in state.config).toBe(false);
+  });
+
+  it("ends only when one solvent magnate is left; net worth is recorded but never decides it", () => {
+    // s1 and s2 go bankrupt at their first turn end; s0 (not the richest, by fiat below) wins.
+    const eng = engineWith([
+      defineModule({
+        name: "events",
+        initState: () => ({}) as never,
+        handle: () => {},
+        onTurnEnd(_s, seat, ctx) {
+          if (seat !== "s0") ctx.declareBankrupt(seat);
+        },
+      }),
+    ]);
+    const start = eng.newGame({ seatCount: 3, seed: 8 });
+    post(start, { from: "EXCHEQUER", to: "s2", cents: 200_000 }, "test:give");
+    const { state } = playUntil(eng, start, () => false, 200);
     expect(state.status).toBe("over");
     expect(state.turn.phase).toBe("gameOver");
-    expect(state.clock.quarter).toBe(8);
-    expect(state.result?.winner).toMatch(/^s[0-7]$/);
-    const nw = state.result!.netWorth;
-    const best = Math.max(...Object.values(nw).map((x) => x!));
-    expect(nw[state.result!.winner!]).toBe(best);
+    expect(state.result).toMatchObject({ winner: "s0", reason: "last solvent magnate" });
+    expect(state.clock.quarter).toBe(1);
+    expect(Object.keys(state.result!.netWorth).sort()).toEqual(["s0", "s1", "s2"]);
     expect(() => apply(state, { type: "core/roll", seat: state.turn.active })).toThrow(EngineError);
+  });
+
+  it("an enabled instant victory ends the game at the quarter's end; a disabled one never fires", () => {
+    const mono = defineModule({
+      name: "property",
+      initState: () => ({}) as never,
+      handle: () => {},
+      victoryCheck: (st) => (st.config.instantVictories.includes("monopolist") ? { winner: "s1", reason: "Monopolist" } : null),
+    });
+    const eng = engineWith([mono]);
+    const on = playUntil(eng, eng.newGame({ seatCount: 4, seed: 5, instantVictories: ["monopolist"] }), () => false, 2_000).state;
+    expect(on.status).toBe("over");
+    expect(on.result).toMatchObject({ winner: "s1", reason: "Monopolist" });
+    expect(on.clock.quarter).toBe(1);
+    const off = playUntil(eng, eng.newGame({ seatCount: 4, seed: 5 }), (s) => s.clock.quarter > 3, 2_000).state;
+    expect(off.status).toBe("playing");
+  });
+});
+
+describe("configuration: no clock, no time locks, solo-only backgrounds", () => {
+  it("instant victories default to none and are normalised", () => {
+    expect(makeConfig({}).instantVictories).toEqual([]);
+    expect(makeConfig({ instantVictories: ["monopolist", "mayor", "mayor"] }).instantVictories).toEqual(["mayor", "monopolist"]);
+    expect(() => newGame({ ...makeConfig({ seatCount: 2 }), instantVictories: ["netWorth" as never] })).toThrow(/INVALID_CONFIG/);
+    expect("guided" in makeConfig({}).rules).toBe(false);
+  });
+
+  it("everyone starts with ƒ2,000 cash and nothing else", () => {
+    const s = newGame({ seatCount: 6, seed: 3 });
+    for (const seat of s.seats) expect(s.ledger.cash[seat.id]).toBe(200_000);
+    expect(s.lots.every((l) => l.owner === null)).toBe(true);
+    expect(Object.keys(s.positions)).toEqual([]);
+  });
+
+  it("multiplayer ignores backgrounds and vices (everyone identical); AI rivals keep their personalities", () => {
+    const cfg = makeConfig({
+      seatCount: 4,
+      seats: [
+        { kind: "human", background: "oldMoney", vices: ["gambler"] },
+        { kind: "human", background: "barrister" },
+        { kind: "ai", background: "partyMan", personality: "shark", vices: ["feud"] },
+      ],
+    });
+    expect(cfg.seats.map((x) => x.background)).toEqual([null, null, null, null]);
+    expect(cfg.seats.every((x) => x.vices.length === 0)).toBe(true);
+    expect(cfg.seats[2]!.personality).toBe("shark");
+    const s = newGame(cfg);
+    for (const seat of s.seats) expect(s.ledger.cash[seat.id]).toBe(200_000);
+    // A hand-built multiplayer config with a background is refused.
+    const bad = deepClone(cfg);
+    bad.seats[0]!.background = "oldMoney";
+    expect(() => newGame(bad)).toThrow(/INVALID_CONFIG/);
+  });
+
+  it("solo keeps the background (Old Money +ƒ1,000)", () => {
+    const cfg = makeConfig({ seatCount: 3, seats: [{ kind: "human", background: "oldMoney", vices: ["gambler"] }] });
+    expect(cfg.seats[0]).toMatchObject({ background: "oldMoney", vices: ["gambler"] });
+    expect(newGame(cfg).ledger.cash.s0).toBe(300_000);
   });
 });
 
@@ -250,7 +328,7 @@ describe("hooks: three doubles, interceptRoll, pending decisions", () => {
     const eng = engineWith([
       defineModule({
         name: "events",
-        initState: () => ({}),
+        initState: () => ({}) as never,
         handle: () => {},
         onThreeDoubles(_s, seat, ctx) {
           gaoled.push(seat);
@@ -286,7 +364,7 @@ describe("hooks: three doubles, interceptRoll, pending decisions", () => {
     const eng = engineWith([
       defineModule({
         name: "events",
-        initState: () => ({}),
+        initState: () => ({}) as never,
         handle: () => {},
         interceptRoll: (_s, roll) => (roll.seat === "s1" ? { move: false } : undefined),
         onTurnStart: (_s, seat, ctx) => {
@@ -310,7 +388,7 @@ describe("hooks: three doubles, interceptRoll, pending decisions", () => {
     const eng = engineWith([
       defineModule({
         name: "politics",
-        initState: () => ({}),
+        initState: () => ({}) as never,
         handle(_state, action, ctx) {
           const a = action as unknown as { type: string; seat: string };
           if (a.type !== "politics/testVote") ctx.fail("UNKNOWN_ACTION", a.type);

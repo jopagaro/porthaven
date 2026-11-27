@@ -83,6 +83,13 @@ export function post(
   let total = 0;
   for (const p of kept) total += p.cents;
   state.ledger.quarterFlows[reason] = (state.ledger.quarterFlows[reason] ?? 0) + total;
+  const flows = (state.ledger.entityFlows ??= {});
+  for (const p of kept) {
+    const out = ((flows[p.from] ??= {})[reason] ??= { in: 0, out: 0 });
+    out.out += p.cents;
+    const inn = ((flows[p.to] ??= {})[reason] ??= { in: 0, out: 0 });
+    inn.in += p.cents;
+  }
   state.ledger.seq += 1;
   return {
     seq: state.ledger.seq,

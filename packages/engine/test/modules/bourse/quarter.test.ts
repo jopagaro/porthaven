@@ -142,8 +142,9 @@ describe("price dynamics (§8.4)", () => {
 describe("shorts (§8.9)", () => {
   const q5 = () => giveCash(setQuarter(start(51), 5), "s0", 1_000_000);
 
-  it("are locked before quarter 5", () => {
-    expect(() => apply(start(51), { type: "bourse/short", seat: "s0", ticker: "HSL", qty: 10 } as Action)).toThrow(/quarter 5/);
+  it("are open from the first turn (GAME_DESIGN §3.2: nothing is time-gated)", () => {
+    const s = apply(giveCash(start(51), "s0", 1_000_000), { type: "bourse/short", seat: "s0", ticker: "HSL", qty: 10 } as Action);
+    expect(Object.values(s.positions).some((p) => p.kind === "short" && p.status === "open")).toBe(true);
   });
 
   it("post 150% collateral in escrow; covering releases it", () => {

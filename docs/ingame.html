@@ -8,10 +8,13 @@
 <meta name="description" content="The calm in-game screen of Lien &amp; Ledger: the city of Porthaven as the board, with the Route Ribbon, one action, the Book and the Post.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=Pinyon+Script&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="ui/kit-v2.css">
 <style>
 /* One deliberate theme: Porthaven by autumn daylight, a walnut desk letterbox, engraved brass and paper.
-   The city is the board. Brass is what you press, paper is what you read, stamps are decisions. */
+   The city is the board. Brass is what you press, paper is what you read, stamps are decisions.
+   Every control is kit v2 (ui/kit-v2.css + ui/kit-v2.js): the big key, doors, instrument keys, chapter tabs,
+   paper actions, the stamper and the hang tag. This sheet only places them and draws the page's own art. */
 :root{
   color-scheme: dark;
   --walnut:#2e2118; --walnut-3:#1a120b;
@@ -34,11 +37,6 @@
   --ease-io:cubic-bezier(.65,0,.35,1);
   --ease-back:cubic-bezier(.3,1.5,.5,1);
 }
-*{box-sizing:border-box}
-html,body{margin:0; height:100%; overflow:hidden; background:var(--walnut-3)}
-body{font-family:var(--f-body); color:var(--ink); -webkit-font-smoothing:antialiased; user-select:none; -webkit-user-select:none; cursor:default}
-button{font:inherit; color:inherit}
-::selection{background:rgba(163,39,31,.25)}
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 
 /* ---------- letterbox: the walnut desk ---------- */
@@ -82,16 +80,16 @@ button{font:inherit; color:inherit}
   box-shadow:inset 0 0 0 1px rgba(90,62,20,.55), inset 0 2px 5px rgba(60,40,10,.28), inset 0 0 0 5px rgba(239,230,207,.0), inset 0 0 0 6px rgba(107,74,43,.22)}
 button.plate{border:0; cursor:pointer; text-align:left; outline:none; transition:transform .16s var(--ease-out), box-shadow .16s}
 button.plate:hover{transform:translateY(-2px)}
-button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 0 0 6px var(--brass-hi)}
+button.plate.is-down{transform:translateY(1px); transition-duration:60ms}
+button.plate:is(:focus-visible,.is-focus){box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 0 0 6px var(--brass-hi)}
 .eyebrow{font-family:var(--f-type); font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft)}
 
 /* top-left: you */
 #youPlate{left:48px; top:48px; width:440px; height:112px}
-#youPlate .face{display:grid; grid-template-columns:66px 1fr 64px; align-items:center; gap:18px; padding:0 18px 0 16px}
-.seal{width:62px; height:62px; border-radius:50%; position:relative; display:grid; place-items:center;
-  background:radial-gradient(circle at 36% 30%, #d4574a, var(--p0) 46%, #6a140e 100%); box-shadow:inset 0 0 0 3px rgba(0,0,0,.18), inset 0 2px 2px rgba(255,200,190,.35), 0 2px 3px rgba(0,0,0,.35)}
-.seal::after{content:""; position:absolute; inset:7px; border-radius:50%; border:1.5px dashed rgba(255,226,210,.55)}
-.seal b{font-family:var(--f-display); font-weight:400; color:#fbe9dc; font-size:26px; text-shadow:0 -1px 0 rgba(0,0,0,.4); position:relative; z-index:1}
+#youPlate .face{display:grid; grid-template-columns:72px 1fr 64px; align-items:center; gap:16px; padding:0 18px 0 12px}
+.youpor{position:relative; width:72px; height:72px; display:block; border-radius:50%; filter:drop-shadow(0 2px 2px rgba(40,26,6,.35))}
+.youpor canvas{display:block}
+.youpor::after{content:""; position:absolute; right:-1px; bottom:1px; width:20px; height:20px; border-radius:50%; background:radial-gradient(circle at 36% 30%, #d4574a, var(--p0) 50%, #6a140e); box-shadow:0 0 0 2px #f1e5c4, 0 1px 2px rgba(0,0,0,.45)}
 .who{display:flex; flex-direction:column; gap:2px; min-width:0}
 .who .nm{font-family:var(--f-type); font-size:16px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft); white-space:nowrap}
 .who .nm i{font-style:normal; color:var(--red)}
@@ -120,38 +118,16 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
 .baro .needle{transform-origin:59px 56px; transition:transform 1.2s var(--ease-back)}
 .baro small{font-family:var(--f-type); font-size:14px; letter-spacing:.06em; color:var(--green); margin-top:1px; white-space:nowrap}
 
-/* brass buttons */
-.brass{position:absolute; display:inline-flex; align-items:center; justify-content:center; gap:10px; border:0; border-radius:12px; cursor:pointer; outline:none;
-  background:var(--brass-face); color:var(--engrave); font-family:var(--f-display); letter-spacing:.04em; white-space:nowrap; overflow:hidden; text-shadow:0 1px 0 rgba(255,238,185,.6);
-  box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 4px 0 #2a1c08, 0 10px 18px rgba(0,0,0,.4);
-  transition:transform .14s var(--ease-out), box-shadow .14s, filter .2s, opacity .3s}
-.brass::after{content:""; position:absolute; top:-20%; bottom:-20%; left:-40%; width:30%; transform:skewX(-22deg) translateX(-120%); background:linear-gradient(90deg,transparent,rgba(255,250,225,.7),transparent); opacity:0; pointer-events:none}
-.brass:hover:not(:disabled),.brass:focus-visible{transform:translateY(-2px); background:var(--brass-face-hi); box-shadow:inset 0 1px 0 rgba(255,250,225,.95), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 6px 0 #2a1c08, 0 14px 22px rgba(0,0,0,.45)}
-.brass:hover:not(:disabled)::after,.brass:focus-visible::after{animation:sweep .6s ease-out}
-.brass:focus-visible{box-shadow:inset 0 1px 0 rgba(255,250,225,.95), inset 0 0 0 1px rgba(80,56,16,.6), 0 6px 0 #2a1c08, 0 0 0 3px rgba(18,25,28,.9), 0 0 0 6px var(--brass-hi)}
-.brass:active:not(:disabled){transform:translateY(3px); box-shadow:inset 0 1px 0 rgba(255,248,215,.6), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 1px 0 #2a1c08, 0 3px 6px rgba(0,0,0,.4)}
-.brass:disabled{cursor:default; filter:saturate(.35) brightness(.72)}
-@keyframes sweep{0%{opacity:0; transform:skewX(-22deg) translateX(-120%)}30%{opacity:1}100%{opacity:0; transform:skewX(-22deg) translateX(560%)}}
-.brass.inline{position:relative}
-.kbd{display:inline-block; min-width:24px; padding:2px 6px 1px; border-radius:4px; font-family:var(--f-type); font-size:14px; line-height:1.2; letter-spacing:.04em; text-align:center; color:#f3e7c6; background:rgba(42,28,10,.72); box-shadow:inset 0 1px 0 rgba(255,236,180,.18), 0 1px 0 rgba(255,236,180,.4); text-shadow:none}
-
-#menuBtn{right:48px; top:72px; width:64px; height:64px; border-radius:12px; font-size:30px; padding:0}
-#menuBtn svg{width:30px; height:30px}
-
-/* zoom */
-.zoomgrp{position:absolute; right:48px; top:184px; display:flex; flex-direction:column; gap:12px; transition:opacity .3s}
-.zoomgrp .brass{position:relative; width:52px; height:52px; padding:0; font-size:30px; border-radius:12px}
-.zoomgrp .brass span{margin-top:-4px}
-#zFit{font-size:16px; font-family:var(--f-type); letter-spacing:0; opacity:0; pointer-events:none; transform:translateY(-6px)}
-#zFit.on{opacity:1; pointer-events:auto; transform:none}
-#zFit svg{width:26px; height:26px}
+/* kit v2 instrument keys: the menu key and the zoom group */
+#menuBtn{position:absolute; right:48px; top:72px}
+#zoomgrp{position:absolute; right:48px; top:184px}
 
 /* rival chips */
 #rivals{position:absolute; left:48px; top:184px; display:flex; flex-direction:column; gap:24px}
 .chip{position:relative; width:340px; height:84px; padding:5px}
 .chip .face{display:grid; grid-template-columns:52px minmax(0,1fr) auto; align-items:center; gap:14px; padding:0 16px 0 10px}
-.chip .por{width:52px; height:64px; display:block; filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
-.chip .por svg{width:100%; height:100%; display:block}
+.chip .por{width:52px; height:65px; display:block; filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
+.chip .por canvas{display:block}
 .chip .nm{font-family:var(--f-display); font-size:21px; line-height:1.05; color:var(--ink); white-space:nowrap; display:flex; align-items:center; gap:8px}
 .chip .nm i{width:12px; height:12px; border-radius:50%; flex:none; box-shadow:0 0 0 1.5px rgba(239,230,207,.9), 0 0 0 2.5px rgba(43,42,38,.45)}
 .chip .band{font-family:var(--f-type); font-size:16px; color:var(--ink-soft); letter-spacing:.04em; margin-top:4px; white-space:nowrap}
@@ -160,7 +136,7 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
 .chip.turn::after{content:""; position:absolute; left:-20px; top:50%; margin-top:-7px; border:7px solid transparent; border-left:10px solid var(--brass-hi); filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
 
 /* the Route Ribbon */
-#ribbon{left:50%; bottom:48px; height:84px; transform:translateX(-50%)}
+#ribbon{left:calc(50% - 34px); bottom:48px; height:84px; transform:translateX(-50%)}
 #ribbon .face{padding:8px 12px 7px; background-color:#e9dfc4}
 #ribbon .row{position:relative; display:flex; align-items:flex-end; height:100%}
 .tile{position:relative; width:26px; height:42px; margin-right:3px; border-radius:3px; flex:none; cursor:pointer; outline:none;
@@ -194,56 +170,28 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
   background:radial-gradient(circle at 36% 30%, rgba(255,255,255,.45), transparent 42%), var(--tc); box-shadow:0 0 0 1.5px #f1e8d0, 0 0 0 2.5px rgba(43,42,38,.7), 0 2px 3px rgba(0,0,0,.4)}
 .rtok.act{box-shadow:0 0 0 1.5px #f1e8d0, 0 0 0 3.5px #c9a24e, 0 0 10px 2px rgba(255,214,120,.7), 0 2px 3px rgba(0,0,0,.4)}
 
-/* doors */
-.door{bottom:48px; width:120px; height:84px; flex-direction:column; gap:2px; padding:6px 0 0; font-size:22px}
-.door svg{width:30px; height:30px; flex:none}
-.door .lbl{display:flex; align-items:center; gap:7px; line-height:1}
-.door .kbd{font-size:13px; min-width:20px; padding:1px 5px}
+/* doors: kit v2 .ll-door (Book bottom-left, Post and the Bourse bottom-right) */
+.ll-door.door{position:absolute; bottom:48px}
 #doorBook{left:48px}
-#doorPost{right:192px}
+#doorPost{right:196px}
 #doorBourse{right:48px}
-#doorBourse{filter:saturate(.45) brightness(.86)}
-#doorBourse:hover{filter:saturate(.55) brightness(.92)}
-#doorBourse .lock{font-family:var(--f-type); font-size:14px; letter-spacing:.04em; display:flex; align-items:center; gap:4px; text-shadow:none; color:#3d2b0e}
-#doorBourse .lock svg{width:12px; height:14px}
-.badge{position:absolute; right:12px; top:8px; min-width:26px; height:26px; padding:0 7px; border-radius:13px; display:grid; place-items:center; font-family:var(--f-type); font-size:15px; color:#fff3e6; text-shadow:0 -1px 0 rgba(0,0,0,.4);
-  background:radial-gradient(circle at 38% 30%, #d4574a, var(--red) 55%, #6a140e); box-shadow:0 0 0 2px #efe0b8, 0 2px 4px rgba(0,0,0,.45); transition:transform .3s var(--ease-back)}
-.badge.zero{transform:scale(0)}
 
 /* the one action */
-.rollgroup{position:absolute; right:48px; bottom:152px; display:flex; align-items:stretch; gap:24px; transition:opacity .3s ease, transform .35s var(--ease-out)}
+.rollgroup{position:absolute; right:48px; bottom:172px; display:flex; align-items:stretch; gap:24px; transition:opacity .3s ease, transform .35s var(--ease-out)}
 #prompt{position:relative; width:400px; height:88px; align-self:flex-end}
 #prompt .face{display:flex; flex-direction:column; justify-content:center; padding:0 24px}
 #prompt .say{font-family:var(--f-fell); font-size:24px; line-height:1.15; color:var(--ink)}
 #prompt .say em{font-style:italic; color:var(--ink-soft)}
 #prompt .say.swap{animation:sayIn .38s var(--ease-out)}
 @keyframes sayIn{from{opacity:0; transform:translateY(8px)}}
-#act{position:relative; width:300px; height:104px; gap:16px; padding:0 26px 0 14px; font-size:44px; border-radius:16px; justify-content:flex-start}
-#act .cup{width:70px; height:80px; flex:none; transform-origin:50% 88%; filter:drop-shadow(0 4px 3px rgba(40,26,6,.55))}
-#act .cup svg{width:100%; height:100%; display:block}
-#act .cup.shake{animation:rattle .11s linear infinite}
-@keyframes rattle{0%{transform:rotate(-9deg) translate(-2px,0)}25%{transform:rotate(7deg) translate(2px,-2px)}50%{transform:rotate(-6deg) translate(-1px,1px)}75%{transform:rotate(9deg) translate(2px,-1px)}100%{transform:rotate(-9deg) translate(-2px,0)}}
-#act .word{display:flex; flex-direction:column; align-items:flex-start; line-height:1}
-#act .word small{font-family:var(--f-type); font-size:14px; letter-spacing:.16em; margin-top:8px; color:#3d2b0e; opacity:.8}
-#act.glow{animation:actGlow 2.6s ease-in-out infinite}
-@keyframes actGlow{0%,100%{box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 4px 0 #2a1c08, 0 10px 18px rgba(0,0,0,.4)}
-  50%{box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 4px 0 #2a1c08, 0 10px 18px rgba(0,0,0,.4), 0 0 30px 8px rgba(255,214,120,.42)}}
-#act.endturn .cup{display:none}
-#act.endturn{justify-content:center; padding:0 24px; font-size:38px}
+#act{align-self:flex-end; margin-right:22px}
 
-/* tags (hover) */
-.tag{position:absolute; z-index:80; pointer-events:none; padding:9px 14px 10px 14px; background:var(--onion); color:var(--ink); border-radius:6px;
-  background-image:var(--grain,none); box-shadow:0 0 0 1px rgba(107,74,43,.45), 0 10px 20px rgba(0,0,0,.38); font-family:var(--f-type); font-size:16px; line-height:1.35; white-space:nowrap;
-  opacity:0; transform:translateY(6px); transition:opacity .16s ease, transform .16s var(--ease-out)}
-.tag.on{opacity:1; transform:none}
-.tag b{display:block; font-family:var(--f-display); font-weight:400; font-size:22px; line-height:1.1; color:var(--ink)}
-.tag .w{display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:7px; vertical-align:0}
-.tag.wide{white-space:normal; width:360px}
-.tag::after{content:""; position:absolute; left:var(--ax,50%); bottom:-7px; margin-left:-7px; border:7px solid transparent; border-bottom:0; border-top-color:var(--onion)}
-.tag.left::after{left:-7px; top:50%; bottom:auto; margin:-7px 0 0; border:7px solid transparent; border-left:0; border-right-color:var(--onion)}
+/* tags: the kit v2 hang tag. A canvas point (a lot on the city) borrows this anchor */
+#tagAnchor{position:absolute; left:0; top:0; width:2px; height:2px; pointer-events:none; visibility:hidden}
+#tagLayer{z-index:90}
 
 /* ---------- FX ---------- */
-#fx{position:absolute; inset:0; pointer-events:none; z-index:50; perspective:1200px}
+#juice{position:absolute; inset:0; pointer-events:none; z-index:50; perspective:1200px}
 .die{position:absolute; width:var(--d,64px); height:var(--d,64px); transform-style:preserve-3d; will-change:transform; left:0; top:0}
 .die .f{position:absolute; inset:0; border-radius:18%; backface-visibility:hidden;
   background:radial-gradient(circle at 30% 25%, #fffaf0, #f1e6cb 45%, #d9c9a1 100%); box-shadow:inset 0 0 0 1px rgba(107,74,43,.45), inset 0 0 0 4px rgba(255,255,255,.35), inset 0 0 0 5px rgba(107,74,43,.25), inset -3px -4px 8px rgba(90,60,20,.25);
@@ -261,8 +209,6 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
 .stamp.green{--sc:var(--green)} .stamp.blue{--sc:var(--blue)}
 .rollslip .stamp{position:absolute; right:-34px; top:-20px; font-size:15px}
 .stamp.big{font-size:40px; border-width:6px; padding:6px 22px; letter-spacing:.16em}
-.impression{position:absolute; z-index:5; pointer-events:none; animation:thunk .3s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes thunk{from{transform:scale(1.9) rotate(var(--r,-6deg)); opacity:0}60%{opacity:.95}to{transform:scale(1) rotate(var(--r,-6deg)); opacity:.88}}
 .note-fly{position:absolute; left:0; top:0; width:74px; height:36px; border-radius:2px; pointer-events:none; z-index:62;
   box-shadow:0 3px 6px rgba(0,0,0,.35), inset 0 0 0 2px #e9ecd6, inset 0 0 0 3px #2f4f3a;
   background-image:radial-gradient(circle at 26% 50%, transparent 7px, rgba(47,79,58,.55) 7.5px, transparent 8.5px, transparent 10px, rgba(47,79,58,.4) 10.5px, transparent 11.5px), repeating-linear-gradient(90deg, rgba(47,79,58,.12) 0 1px, transparent 1px 3px), linear-gradient(135deg,#dfe3c6,#c9d0a8)}
@@ -312,8 +258,11 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
 .preview{margin:10px 0 0; font-family:var(--f-type); font-size:16px; color:var(--ink-soft); letter-spacing:.02em}
 .preview b{font-weight:400; color:var(--red)}
 .cardbtns{display:flex; gap:20px; margin-top:14px; align-items:center}
-.cardbtns .brass{position:relative; height:62px; padding:0 32px; font-size:29px}
-.cardbtns .brass.sec{height:54px; padding:0 22px; font-size:22px}
+.cardbtns .ll-stamper{margin:-6px 0 -10px}
+/* the stamper's target box: hidden until the stamp is aimed, then the dotted box where the impression lands */
+.card .ll-target{position:absolute; z-index:3; pointer-events:none; opacity:0; transition:opacity .2s}
+.card .ll-target:is(.is-hot,.is-aim,.is-struck){opacity:1}
+.deed .ll-target{left:50%; top:40%; width:300px; height:150px; margin:-75px 0 0 -150px}
 .stub{width:520px; padding:34px 40px 32px}
 .stub h2{font-family:var(--f-display); font-weight:400; font-size:44px; margin:6px 0 8px; line-height:1}
 .stub p{font-size:20px; line-height:1.5; margin:0 0 10px}
@@ -378,26 +327,14 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
 .sugg{margin-top:auto; display:flex; flex-direction:column; gap:14px}
 .sugg .h{font-family:var(--f-type); font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft)}
 .sugg .row{display:flex; gap:20px; flex-wrap:wrap}
-.sugg .brass{position:relative; height:56px; padding:0 24px; font-size:23px}
+.sugg .ll-btn{font-size:22px}
 .sugg .pv{font-family:var(--f-type); font-size:15px; color:var(--ink-soft); letter-spacing:.02em}
 .pagehint{margin-top:auto; padding-top:18px; font-family:var(--f-type); font-size:14px; letter-spacing:.08em; color:var(--ink-faint)}
 .bookfoot{position:absolute; left:58px; right:58px; bottom:22px; display:flex; justify-content:space-between; font-family:var(--f-type); font-size:14px; letter-spacing:.08em; color:var(--ink-faint)}
-.tabs{position:absolute; left:64px; top:-50px; display:flex; gap:10px; z-index:-1}
-.btab{position:relative; height:66px; width:226px; padding:0 18px 14px; border:0; border-radius:10px 10px 0 0; cursor:pointer; outline:none; display:flex; align-items:center; gap:12px;
-  background:linear-gradient(180deg,#6a3322,#4a1d12); color:#e9d3a2; font-family:var(--f-display); font-size:22px; text-align:left;
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,210,160,.18), inset 0 0 0 3px rgba(217,184,102,.25); transition:transform .18s var(--ease-out), background .2s}
-.btab .rn{width:36px; height:36px; border-radius:50%; display:grid; place-items:center; flex:none; font-size:18px; color:var(--engrave); background:var(--brass-face); box-shadow:inset 0 1px 0 rgba(255,248,215,.8), 0 0 0 1px rgba(20,12,4,.8)}
-.btab small{display:block; font-family:var(--f-type); font-size:13px; letter-spacing:.08em; color:#c9b07a; margin-top:2px}
-.btab:hover{transform:translateY(-4px)}
-.btab[aria-selected="true"]{background:linear-gradient(180deg,#f3ebd6,#efe6cf); color:var(--ink); transform:translateY(-8px); box-shadow:inset 0 0 0 1px rgba(107,74,43,.4)}
-.btab[aria-selected="true"] small{color:var(--ink-soft)}
-.btab.locked{cursor:default; color:#a38a68}
-.btab.locked .rn{filter:saturate(.3) brightness(.7)}
-.btab.locked:hover{transform:translateY(-1px)}
-.btab:focus-visible{box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), 0 0 0 3px var(--brass-hi)}
-.btab .pad{margin-left:auto; width:16px; height:20px; flex:none; opacity:.85}
+#tabs{position:absolute; left:64px; top:-36px; --nav-paper:#f3ebd6}
+.cover{z-index:0} .pages{z-index:2}
 .ribbonmark{position:absolute; right:74px; top:-6px; width:34px; height:150px; background:linear-gradient(90deg,#7a1d17,#a3271f 50%,#7a1d17); clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%); box-shadow:0 2px 3px rgba(0,0,0,.4); z-index:3}
-.bookx{position:absolute; right:-20px; top:-20px; width:52px; height:52px; border-radius:50%; padding:0; font-size:26px; z-index:4}
+#bookClose{position:absolute; right:-22px; top:-22px; z-index:5}
 
 #post{position:absolute; right:48px; bottom:156px; width:600px; z-index:60; visibility:hidden; opacity:0; transform:translateY(24px); transition:opacity .25s ease, transform .35s var(--ease-out), visibility 0s .35s}
 #post.on{visibility:visible; opacity:1; transform:none; transition:opacity .25s ease, transform .35s var(--ease-out)}
@@ -434,16 +371,15 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
 .letter td:last-child{text-align:right; font-family:var(--f-display); font-size:23px}
 .letter .foot{display:flex; justify-content:space-between; align-items:center; margin-top:22px}
 .letter .foot .hint{font-family:var(--f-type); font-size:15px; color:var(--ink-faint); letter-spacing:.06em}
-.letter .brass{position:relative; height:52px; padding:0 22px; font-size:22px}
 .letter .stamp{position:absolute; right:84px; bottom:118px; font-size:20px; border-width:4px}
 
-#menu{position:absolute; right:48px; top:156px; width:380px; z-index:70; padding:28px 28px 22px; border-radius:10px; visibility:hidden; opacity:0; transform:translateY(-10px); transition:opacity .2s, transform .3s var(--ease-out), visibility 0s .3s;
+#menu{position:absolute; right:48px; top:156px; width:440px; z-index:70; padding:28px 28px 22px; border-radius:10px; visibility:hidden; opacity:0; transform:translateY(-10px); transition:opacity .2s, transform .3s var(--ease-out), visibility 0s .3s;
   background:var(--paper); background-image:var(--grain,none); box-shadow:0 0 0 1px rgba(120,96,56,.55), 0 26px 50px rgba(0,0,0,.55)}
 #menu.on{visibility:visible; opacity:1; transform:none; transition:opacity .2s, transform .3s var(--ease-out)}
 #menu h2{font-family:var(--f-display); font-weight:400; font-size:34px; margin:0 0 16px}
-#menu .brass{position:relative; width:100%; height:54px; font-size:22px; justify-content:space-between; padding:0 20px; margin-bottom:12px}
-#menu .keys{font-family:var(--f-type); font-size:15px; color:var(--ink-soft); line-height:1.8; margin-top:6px; display:grid; grid-template-columns:auto 1fr; gap:0 14px}
-#menu .keys .kbd{justify-self:start}
+#menu .ll-btn{display:flex; width:100%; justify-content:space-between; margin-bottom:14px}
+#menu .keys{font-family:var(--f-type); font-size:16px; color:var(--ink-soft); line-height:1.5; margin-top:8px; display:grid; grid-template-columns:auto 1fr; gap:8px 14px; align-items:center}
+#menu .keys .ll-keycap{justify-self:start}
 
 #loadveil{position:absolute; inset:0; z-index:200; display:grid; place-items:center; background:radial-gradient(120% 90% at 50% 40%, #3e2c1f, #1d140d 80%); transition:opacity .6s ease}
 #loadveil span{font-family:var(--f-display); font-size:44px; color:#e8d6a8; letter-spacing:.2em; opacity:.85; animation:breathe 2s ease-in-out infinite}
@@ -452,97 +388,191 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
 #mutePip{position:absolute; left:50%; bottom:12px; transform:translateX(-50%); font-family:var(--f-type); font-size:14px; color:rgba(239,230,207,.7); letter-spacing:.08em; text-shadow:0 1px 0 #000; z-index:12; pointer-events:none; opacity:0; transition:opacity .3s}
 #mutePip.on{opacity:1}
 
-.rm *{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}
+/* ---------- city events: brass markers over the wards (INGAME_UI §4.1) ---------- */
+#evLayer{position:absolute; inset:0; z-index:8; pointer-events:none; overflow:hidden; transition:opacity .35s ease}
+#stage.diving #evLayer,#stage.diving #hud{opacity:0; pointer-events:none}
+#stage.diving #hud > *{pointer-events:none}
+.evm{position:absolute; left:0; top:0; width:56px; height:72px; margin:-72px 0 0 -28px; padding:0; border:0; background:none; cursor:pointer; pointer-events:auto; outline:none; will-change:transform; -webkit-tap-highlight-color:transparent}
+.evm.off{visibility:hidden}
+.evm .bob{position:absolute; inset:0; animation:evBob 3.4s ease-in-out infinite}
+.evm:nth-child(2) .bob{animation-delay:-1.1s} .evm:nth-child(3) .bob{animation-delay:-2.3s}
+@keyframes evBob{50%{transform:translateY(-4px)}}
+.evm .md{position:absolute; left:2px; top:0; width:52px; height:52px; border-radius:50%; display:grid; place-items:center; background:var(--brass-face);
+  box-shadow:inset 0 1px 0 rgba(255,248,215,.9), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.92), 0 3px 0 #2a1c08, 0 8px 12px rgba(0,0,0,.42);
+  transition:transform .16s var(--ease-out), background .16s}
+.evm .md::before{content:""; position:absolute; inset:5px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(60,40,10,.5), 0 1px 0 rgba(255,240,190,.5); pointer-events:none}
+.evm .md svg{width:34px; height:34px; display:block; overflow:visible; position:relative}
+.evm .pin{position:absolute; left:27px; top:52px; width:3px; height:20px; background:linear-gradient(90deg,#6e521c,#efd690 45%,#7a5c22); box-shadow:0 0 0 1px rgba(30,20,6,.7)}
+.evm .pin::after{content:""; position:absolute; left:-2px; bottom:-3px; width:7px; height:4px; border-radius:50%; background:#3d2b0e}
+.evm .ring{position:absolute; left:2px; top:0; width:52px; height:52px; border-radius:50%; pointer-events:none; box-shadow:0 0 0 2px rgba(240,214,140,.85); opacity:0; animation:evRing 4.2s ease-out infinite}
+@keyframes evRing{0%{transform:scale(1); opacity:.75}55%,100%{transform:scale(1.75); opacity:0}}
+.evm .you{position:absolute; right:-1px; top:-3px; width:18px; height:18px; border-radius:50%; background:radial-gradient(circle at 36% 30%, #d4574a, var(--p0) 50%, #6a140e); box-shadow:0 0 0 2px #f1e5c4, 0 1px 2px rgba(0,0,0,.5)}
+.evm:hover .md,.evm:focus-visible .md{transform:translateY(-3px) scale(1.06); background:var(--brass-face-hi)}
+.evm:focus-visible .md{box-shadow:inset 0 1px 0 rgba(255,248,215,.9), 0 0 0 3px #12191c, 0 0 0 6px var(--brass-hi), 0 8px 12px rgba(0,0,0,.42)}
+.evm:active .md{transform:translateY(1px) scale(.98)}
+.evm.gone{animation:evGone .45s ease-in both}
+@keyframes evGone{to{opacity:0; transform:var(--t) translateY(-18px) scale(.6)}}
+/* the engraved, gently animated glyphs */
+.ev-ink{fill:none; stroke:#2a1c0a; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.ev-fill{fill:#2a1c0a}
+.ev-paper{fill:#f1e8d0; stroke:#2a1c0a; stroke-width:1.3}
+.a-bob{animation:aBob 1.6s ease-in-out infinite; transform-box:fill-box; transform-origin:50% 100%}
+@keyframes aBob{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-1.6px) rotate(5deg)}}
+.a-flick{animation:aFlick .9s ease-in-out infinite alternate; transform-box:fill-box; transform-origin:50% 100%}
+@keyframes aFlick{0%{transform:scale(1,.92) skewX(2deg)}50%{transform:scale(.94,1.06) skewX(-3deg)}100%{transform:scale(1.03,.98) skewX(1deg)}}
+.a-puff{animation:aPuff 2.4s ease-out infinite; transform-box:fill-box; transform-origin:50% 50%}
+.a-puff.d2{animation-delay:-1.2s}
+@keyframes aPuff{0%{transform:translate(0,3px) scale(.5); opacity:0}25%{opacity:.85}100%{transform:translate(2px,-7px) scale(1.25); opacity:0}}
+.a-blink{animation:aBlink 2.8s steps(1) infinite}
+@keyframes aBlink{0%,100%{opacity:0}8%{opacity:1}11%{opacity:0}14%{opacity:.8}17%{opacity:0}}
+.a-swing{animation:aSwing 2.6s ease-in-out infinite; transform-box:fill-box; transform-origin:0% 50%}
+@keyframes aSwing{50%{transform:rotate(9deg)}}
+.a-hook{animation:aHook 2.8s ease-in-out infinite}
+@keyframes aHook{50%{transform:translateY(5px)}}
+.a-jos1{animation:aJos 1.1s ease-in-out infinite} .a-jos2{animation:aJos 1.1s ease-in-out infinite -.37s} .a-jos3{animation:aJos 1.1s ease-in-out infinite -.74s}
+@keyframes aJos{50%{transform:translateY(-1.8px)}}
+.a-pulse{animation:aPulse 1.8s ease-in-out infinite; transform-box:fill-box; transform-origin:50% 50%}
+@keyframes aPulse{50%{transform:scale(1.12)}}
+.a-glow{animation:aGlow 3.2s ease-in-out infinite}
+@keyframes aGlow{0%,60%,100%{opacity:.25}70%{opacity:1}80%{opacity:.6}}
+
+/* ---------- the street view: the ward side-on, with the event playing out ---------- */
+#street{position:absolute; inset:0; z-index:30; visibility:hidden; opacity:0; background:transparent; transition:opacity .6s ease, visibility 0s .6s}
+#street.on{visibility:visible; opacity:1; transition:opacity .6s ease}
+#stCv{position:absolute; left:0; top:0; width:1920px; height:1080px; display:block; image-rendering:pixelated; image-rendering:crisp-edges;
+  transform:scale(1.14); transform-origin:var(--ox,50%) 74%; transition:transform 1.25s var(--ease-out)}
+#street.on #stCv{transform:none}
+#street.leaving #stCv{transform:scale(.88); transition:transform .7s var(--ease-io)}
+#street .stui{opacity:0; transition:opacity .35s ease}
+#street.ready .stui{opacity:1}
+#stBack{position:absolute; left:48px; top:48px; z-index:3}
+#stTags{position:absolute; inset:0; pointer-events:none}
+.stag{position:absolute; transform:translate(-50%,-100%); padding:7px 13px 8px; border-radius:6px; background:var(--onion); background-image:var(--grain,none); white-space:nowrap; text-align:center;
+  box-shadow:0 0 0 1px rgba(107,74,43,.45), 0 8px 16px rgba(0,0,0,.32); border-top:5px solid var(--wc,#5a5446); transition:transform .18s var(--ease-out), opacity .3s ease; opacity:.94}
+.stag::after{content:""; position:absolute; left:50%; bottom:-7px; margin-left:-7px; border:7px solid transparent; border-bottom:0; border-top-color:var(--onion)}
+.stag b{display:block; font-family:var(--f-display); font-weight:400; font-size:21px; line-height:1.1; color:var(--ink)}
+.stag span{display:flex; align-items:center; justify-content:center; gap:7px; font-family:var(--f-type); font-size:15px; color:var(--ink-soft); letter-spacing:.03em; margin-top:2px}
+.stag .sw{width:11px; height:11px; border-radius:50%; flex:none; box-shadow:0 0 0 1.5px rgba(239,230,207,.9), 0 0 0 2.5px rgba(43,42,38,.45)}
+.stag .pp{display:inline-flex; gap:2px} .stag .pp i{width:6px; height:6px; border-radius:50%; background:rgba(43,42,38,.18); box-shadow:inset 0 0 0 1px rgba(43,42,38,.35)} .stag .pp i.on{background:#b08d3c; box-shadow:inset 0 0 0 1px #5e4416}
+.stag.focal{opacity:1; box-shadow:0 0 0 1px rgba(107,74,43,.45), 0 0 0 3px rgba(163,39,31,.55), 0 8px 16px rgba(0,0,0,.32)}
+.stag.hov{transform:translate(-50%,calc(-100% - 6px)); opacity:1}
+#stCard{right:48px; top:48px; width:720px;}
+#stCard.lft{right:auto; left:48px; top:136px}
+#stCard{ padding:26px 36px 24px; --r:.4deg}
+#stCard .ek{display:flex; justify-content:space-between; align-items:baseline; gap:16px; font-family:var(--f-type); font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:var(--red)}
+#stCard .ek .hold{letter-spacing:.04em; text-transform:none; color:var(--ink-soft); white-space:nowrap}
+#stCard .ek .hold .odo{font-family:var(--f-display); font-size:22px; color:var(--ink); vertical-align:-3px; margin-left:4px}
+#stCard h2{font-family:var(--f-display); font-weight:400; font-size:46px; line-height:1; margin:6px 0 8px}
+#stCard .scene{font-family:var(--f-fell); font-style:italic; font-size:21px; line-height:1.38; color:var(--ink-soft); margin:0}
+#stCard .foryou{display:flex; align-items:center; gap:16px; margin:14px 0 0; padding:12px 16px; border-radius:8px; background:rgba(255,250,235,.6); box-shadow:inset 0 0 0 1px rgba(107,74,43,.3)}
+#stCard .foryou .pl{display:flex; gap:4px; flex:none}
+#stCard .foryou p{margin:0; font-size:19px; line-height:1.4}
+#stCard .foryou p b{font-weight:400; font-family:var(--f-display); font-size:21px}
+#stCard .preview{min-height:23px}
+#stCard .preview{margin-top:10px}
+#stCard .cardbtns{margin-top:10px; gap:12px}
+#stCard .cardbtns{flex-wrap:wrap; gap:10px}
+#stCard .cardbtns .ll-act--sm{--pa-px:16px}
+#stCard .cardbtns .ll-act--sec .ll-act__body{font-size:16px; letter-spacing:.07em}
+#stCard.acts3{width:780px}
+#stCard .ll-target{right:24px; top:24px; width:260px; height:150px}
+#stCard .floatnum{position:absolute}
+
+/* ---------- Post: city events, one line each ---------- */
+.letters .sect{font-family:var(--f-type); font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:#c9b07a; padding:6px 6px 0}
+.env.evn{grid-template-columns:62px 1fr auto; padding:12px 18px}
+.env.evn b{font-size:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.env.evn small{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.env.evn > span:nth-child(2){min-width:0}
+.env .mdl{width:46px; height:46px; margin:0 8px; border-radius:50%; display:grid; place-items:center; background:var(--brass-face); box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 2px 0 #2a1c08}
+.env .mdl svg{width:30px; height:30px}
+.env .go{font-family:var(--f-type); font-size:14px; letter-spacing:.1em; text-transform:uppercase; color:var(--engrave); padding:7px 10px 6px; border-radius:6px; background:var(--brass-face); box-shadow:inset 0 1px 0 rgba(255,248,215,.8), inset 0 0 0 1px rgba(80,56,16,.55), 0 2px 0 #3d2b0e; white-space:nowrap}
+
+/* ---------- the Book: market movers ---------- */
+.movers{display:grid; grid-template-columns:auto 1fr auto; gap:6px 18px; margin-top:44px; padding-top:22px; border-top:1px solid rgba(107,74,43,.25); font-size:19px; align-items:baseline}
+.movers .h{grid-column:1/-1; font-family:var(--f-type); font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:4px}
+.movers .tk{font-family:var(--f-type); font-size:17px; letter-spacing:.08em}
+.movers .mv{font-family:var(--f-display); font-size:22px; text-align:right}
+.movers .mv.g{color:var(--green)} .movers .mv.r{color:var(--red)}
+.movers .why{font-family:var(--f-fell); font-style:italic; color:var(--ink-soft)}
+
+/* calm motion: kit v2 sets html.ll-rm; the kit's own families calm themselves, so only the page's art is listed here */
+html.ll-rm :is(#mist,#spot,#hud,.plate,.cash,.odo .wh > span,.baro .needle,.tile,.tile .own,.say,.slip,.floatnum,.rollslip,.card,.page .pc,#book,#post,.letter,#menu,.working,#loadveil,#loadveil span,#mutePip,#evLayer,.evm,.evm *,#street,#stCv,.stag){animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important}
+html.ll-rm .evm .ring{display:none}
 </style>
 </head>
 <body>
 <svg class="sr" aria-hidden="true" focusable="false">
   <defs>
-    <pattern id="hz" width="4" height="2.4" patternUnits="userSpaceOnUse"><rect width="4" height=".75" fill="#3a2a1e" opacity=".55"/></pattern>
-    <pattern id="hxl" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width=".6" height="3.2" fill="#2a1f16" opacity=".75"/></pattern>
-    <pattern id="hd" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="1.25" height="2.2" fill="#22180f"/></pattern>
-    <pattern id="hc" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".8" height="2.6" fill="#22180f"/><rect width="2.6" height=".8" fill="#22180f"/></pattern>
-    <pattern id="veil" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".45" height="3" fill="#1a130d"/><rect width="3" height=".45" fill="#1a130d"/></pattern>
-    <linearGradient id="lthr" x1="0" x2="1"><stop offset="0" stop-color="#3a2010"/><stop offset=".35" stop-color="#8a5a32"/><stop offset=".6" stop-color="#6e4224"/><stop offset="1" stop-color="#2a160a"/></linearGradient>
-    <radialGradient id="cupmouth" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#120a05"/><stop offset="1" stop-color="#3a2010"/></radialGradient>
+    <linearGradient id="pa-lthr" x1="0" x2="1"><stop offset="0" stop-color="#3a2010"/><stop offset=".35" stop-color="#8a5a32"/><stop offset=".6" stop-color="#6e4224"/><stop offset="1" stop-color="#2a160a"/></linearGradient>
+    <radialGradient id="pa-cupmouth" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#120a05"/><stop offset="1" stop-color="#3a2010"/></radialGradient>
   </defs>
 </svg>
-<div id="frame">
-<div id="stage">
+<div id="frame" class="ll-frame">
+<div id="stage" class="ll-stage" data-ll-stage>
   <div id="world" aria-label="The city of Porthaven. Drag to pan, scroll to zoom." role="img"><canvas id="worldCv"></canvas></div>
   <div id="mist"></div>
   <div id="vig"></div>
   <div id="spot"></div>
+  <div id="evLayer" role="group" aria-label="City events: click one to see the street"></div>
   <h1 class="sr">Lien &amp; Ledger: in game, Porthaven</h1>
 
   <div id="hud">
-    <button class="plate" id="youPlate" type="button" aria-label="You: open the Book on Money">
+    <button class="plate" id="youPlate" type="button" aria-label="You: open the Book on Money" data-tag="You · Stamp Red" data-tag-d="Cash in hand and your credit grade. Press for the Money chapter.">
       <div class="face">
-        <div class="seal" aria-hidden="true"><b>Y</b></div>
+        <span class="youpor" id="youPor" aria-hidden="true"></span>
         <div class="who"><span class="nm">You · <i>Stamp Red</i></span><span class="cash" id="cash"></span></div>
         <div class="rating" id="rating" aria-label="Credit rating A"><b>A</b></div>
       </div>
     </button>
 
-    <div class="plate" id="datePlate">
+    <div class="plate" id="datePlate" data-tag="Q3 · Year 1" data-tag-d="The round within this quarter: a table of four plays four rounds a quarter. The game has no set length; it runs until one magnate is left standing.">
       <div class="face">
         <div class="date"><b id="dateLine">Q3 · Year 1</b><span id="turnLine">Turn 2 of 4</span></div>
         <div class="baro" id="baro" aria-label="Economic cycle: Expansion, base rate 4.50%"></div>
       </div>
     </div>
-    <button class="brass" id="menuBtn" type="button" aria-label="Menu" title="Menu (Esc)">
-      <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M5 8 H25 M5 15 H25 M5 22 H25" stroke="#2a1c0a" stroke-width="3.2" stroke-linecap="round"/><path d="M5 7.2 H25 M5 14.2 H25 M5 21.2 H25" stroke="#fbe7a8" stroke-width=".8" stroke-linecap="round" opacity=".55"/></svg>
-    </button>
-    <div class="zoomgrp" id="zoomgrp">
-      <button class="brass" id="zIn" type="button" aria-label="Zoom in" title="Zoom in (+)"><span>+</span></button>
-      <button class="brass" id="zOut" type="button" aria-label="Zoom out" title="Zoom out (−)"><span>−</span></button>
-      <button class="brass" id="zFit" type="button" aria-label="Show the whole board" title="Whole board (0)"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3 L23 13 L13 23 L3 13Z" fill="none" stroke="#2a1c0a" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 8.5 L17.5 13 L13 17.5 L8.5 13Z" fill="#2a1c0a" opacity=".55"/></svg></button>
+    <button type="button" class="ll-ibtn ll-ibtn--l" id="menuBtn" aria-label="Menu" aria-expanded="false" data-tag="Menu" data-tag-d="Resume, sound and the way back to the title." data-tag-key="Esc"><svg class="ll-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-menu"/></svg></button>
+    <div class="ll-zoom" id="zoomgrp" role="group" aria-label="Map zoom" data-max="4">
+      <button type="button" class="ll-ibtn ll-ibtn--z" id="zIn" data-zoom="in" aria-label="Zoom in" data-tag="Zoom in" data-tag-key="+"><svg class="ll-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-plus"/></svg></button>
+      <button type="button" class="ll-ibtn ll-ibtn--z" id="zOut" data-zoom="out" aria-label="Zoom out" data-tag="Zoom out" data-tag-key="−"><svg class="ll-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-minus"/></svg></button>
+      <span class="ll-zoom__sep" aria-hidden="true"></span>
+      <button type="button" class="ll-ibtn ll-ibtn--z" id="zFind" data-zoom="find" aria-label="Find my token" data-tag="Find my token" data-tag-key="F"><svg class="ll-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-find"/></svg></button>
+      <button type="button" class="ll-ibtn ll-ibtn--z" id="zFit" data-zoom="whole" aria-label="Show the whole board" data-tag="Whole board" data-tag-key="0"><svg class="ll-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-whole"/></svg></button>
+      <span class="ll-zoom__win" aria-live="polite">1:1</span>
     </div>
 
     <div id="rivals"></div>
 
     <div class="rollgroup" id="rollgroup">
       <div class="plate" id="prompt"><div class="face"><div class="say" id="say" aria-live="polite">Your turn. Roll the dice.</div></div></div>
-      <button class="brass glow" id="act" type="button">
-        <span class="cup" id="cup" aria-hidden="true"><svg viewBox="0 0 60 66">
-          <path d="M8 14 L14 60 Q30 66 46 60 L52 14 Z" fill="url(#lthr)"/>
-          <path d="M11 30 Q30 35 49 30 M12 44 Q30 49 48 44" stroke="#d8b862" stroke-width="1" fill="none" stroke-dasharray="2 2" opacity=".8"/>
-          <path d="M20 22 l4 4 l-4 4 l-4 -4z M40 22 l4 4 l-4 4 l-4 -4z M30 36 l4 4 l-4 4 l-4 -4z" fill="#d8b862" opacity=".55"/>
-          <ellipse cx="30" cy="14" rx="22" ry="7" fill="#6e4224" stroke="#2a160a" stroke-width="1.4"/>
-          <ellipse cx="30" cy="14" rx="18" ry="5" fill="url(#cupmouth)"/>
-          <path d="M10 15 Q30 22 50 15" stroke="#d8b862" stroke-width=".9" fill="none" stroke-dasharray="2 1.6"/></svg></span>
-        <span class="word"><span id="actWord">ROLL</span><small id="actSub">SPACE</small></span>
-      </button>
+      <button class="ll-act ll-act--xl ll-act--lever" id="act" type="button" data-ll-primary></button>
     </div>
 
     <div class="plate" id="ribbon" role="group" aria-label="Route Ribbon: the forty squares in order"><div class="face"><div class="row" id="ribbonRow"></div></div></div>
 
-    <button class="brass door" id="doorBook" type="button" aria-label="The Book (B)">
-      <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 6 Q10 4 15 7 Q20 4 26 6 V24 Q20 22 15 25 Q10 22 4 24Z" fill="#5b2a1d" stroke="#2a1c0a" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 7 V25" stroke="#2a1c0a" stroke-width="1.4"/><path d="M7 10 Q10 9 12.5 10.5 M7 14 Q10 13 12.5 14.5 M17.5 10.5 Q20 9 23 10 M17.5 14.5 Q20 13 23 14" stroke="#e8cd83" stroke-width=".9" fill="none"/></svg>
-      <span class="lbl">Book <span class="kbd">B</span></span>
-    </button>
-    <button class="brass door" id="doorPost" type="button" aria-label="Post: 2 unread letters (P)">
-      <svg viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="7" width="23" height="16" rx="1.5" fill="#f1e8d0" stroke="#2a1c0a" stroke-width="1.6"/><path d="M4 8 L15 17 L26 8" fill="none" stroke="#2a1c0a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="15" cy="17" r="3" fill="#a3271f" stroke="#5e140e" stroke-width=".8"/></svg>
-      <span class="lbl">Post <span class="kbd">P</span></span>
-      <span class="badge" id="postBadge">2</span>
-    </button>
-    <button class="brass door" id="doorBourse" type="button" aria-label="The Bourse, locked: opens Q3 (T)">
-      <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 11 L15 4 L27 11Z" fill="#e8dfc8" stroke="#2a1c0a" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 12 V22 M11 12 V22 M15 12 V22 M19 12 V22 M24 12 V22" stroke="#2a1c0a" stroke-width="2.2"/><path d="M3 24 H27" stroke="#2a1c0a" stroke-width="2.4"/></svg>
-      <span class="lbl">Bourse <span class="kbd">T</span></span>
-      <span class="lock"><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6 V4 a3 3 0 0 1 6 0 V6" fill="none" stroke="#3d2b0e" stroke-width="1.6"/><rect x="1.5" y="6" width="9" height="7" rx="1.2" fill="#3d2b0e"/></svg>Opens Q3</span>
-    </button>
+    <!-- the three doors are built by LL.buttons.tpl.door (kit v2) at boot -->
+    <span id="doorsHost"></span>
+    <span class="sr" id="bourseNote">Trading from anywhere costs 1% commission and a 1% half-spread. Landing on the Bourse square, number 20, trades free and draws a Market Tip.</span>
   </div>
 
+  <section id="street" aria-label="Street view" role="dialog" aria-modal="true" aria-hidden="true">
+    <canvas id="stCv" width="480" height="270"></canvas>
+    <div id="stTags" class="stui" aria-hidden="true"></div>
+    <button type="button" class="ll-sec ll-sec--m stui" id="stBack" aria-label="Back to the city (Esc)" data-tag="Back to the city" data-tag-key="Esc"><svg class="ll-glyph ll-sec__i" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-back"/></svg><span class="ll-sec__t">Back to the city</span><span class="ll-keycap">Esc</span></button>
+    <div id="stCardHost"></div>
+  </section>
+
   <div id="moments"></div>
-  <div id="fx"></div>
+  <div id="juice"></div>
   <div id="dim"></div>
 
   <section id="book" aria-label="The Book" role="dialog" aria-modal="true">
-    <div class="tabs" id="tabs" role="tablist" aria-label="Chapters"></div>
+    <div id="tabs" aria-label="Chapters of the Book"></div>
     <div class="cover"></div>
     <div class="ribbonmark"></div>
-    <div class="pages"><div class="page l"><div class="pc" id="pageL"></div></div><div class="page r"><div class="pc" id="pageR"></div></div></div>
-    <button class="brass bookx" id="bookClose" type="button" aria-label="Close the Book">×</button>
+    <div class="pages" data-surface="paper"><div class="page l"><div class="pc" id="pageL"></div></div><div class="page r"><div class="pc" id="pageR"></div></div></div>
+    <button type="button" class="ll-ibtn ll-ibtn--s ll-ibtn--knob" id="bookClose" aria-label="Close the Book" data-tag="Close the Book" data-tag-key="Esc"><svg class="ll-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-close"/></svg></button>
   </section>
 
   <section id="post" aria-label="Post" role="dialog">
@@ -550,19 +580,24 @@ button.plate:focus-visible{box-shadow:var(--plate-shadow), 0 0 0 3px #12191c, 0 
   </section>
   <article class="letter" id="letter" role="dialog" aria-label="Letter"></article>
 
-  <section id="menu" aria-label="Menu" role="dialog">
+  <section id="menu" aria-label="Menu" role="dialog" data-surface="paper">
     <h2>Porthaven</h2>
-    <button class="brass" id="mResume" type="button">Resume <span class="kbd">Esc</span></button>
-    <button class="brass" id="mSound" type="button">Sound: on <span class="kbd">M</span></button>
-    <button class="brass" id="mTitle" type="button">Return to the title <span class="kbd">⏎</span></button>
-    <div class="keys"><span class="kbd">Space</span><span>the one action</span><span class="kbd">B · P · T</span><span>Book, Post, Bourse</span><span class="kbd">+ − 0</span><span>zoom, whole board</span><span class="kbd">Drag</span><span>pan the city</span></div>
+    <button class="ll-btn" id="mResume" type="button"><span>Resume</span><span class="ll-keycap">Esc</span></button>
+    <button class="ll-btn" id="mSound" type="button" aria-pressed="false"><span id="mSoundT">Sound: on</span><span class="ll-keycap">M</span></button>
+    <button class="ll-btn" id="mTitle" type="button"><span>Return to the title</span></button>
+    <div class="keys"><span class="ll-keycap">Space</span><span>the one action: hold to rattle the cup</span><span class="ll-keycap">B · P · T</span><span>Book, Post, Bourse</span><span class="ll-keycap">+ − 0 F</span><span>zoom, whole board, find your token</span><span class="ll-keycap">⌥</span><span>hold for the working on a tag</span></div>
   </section>
 
-  <div class="tag" id="tag"></div>
+  <span id="tagAnchor" data-tag=""></span>
+  <div class="ll-layer ll-layer--fx" id="tagLayer" aria-hidden="false"></div>
   <div id="loadveil" aria-hidden="true"><span>Porthaven</span></div>
   <div id="mutePip">SOUND OFF · M</div>
 </div>
 </div>
+<script src="ui/kit-v2.js"></script>
+<script src="art/portraits.js"></script>
+<script src="audio/audio.js"></script>
+<script src="street/street.js"></script>
 <script>
 (() => {
 "use strict";
@@ -1578,76 +1613,11 @@ function drawWorld(g,view){ // view:{x,y,w,h,scale}  (world-pixel rect)
   g.setTransform(1,0,0,1,0,0);
   return visibleSprites;}
 /* ====== END OF COPIED ENGINE ====== */
-/* engraved portraits: one parametric bust, many sitters */
-let porN=0;
-function portrait(p={}){
-  const n=++porN,ink="#2a1f16",pap="#f1e8d0";const F=!!p.f;
-  let s=`<svg viewBox="0 0 100 124" aria-hidden="true"><defs><clipPath id="pc${n}"><ellipse cx="50" cy="62" rx="46" ry="58"/></clipPath></defs>
-  <ellipse cx="50" cy="62" rx="46" ry="58" fill="${pap}"/><g clip-path="url(#pc${n})"><rect x="0" y="0" width="100" height="124" fill="url(#hz)" opacity="${p.dark?.95:.7}"/>`;
-  // coat / dress
-  if(F){s+=`<path d="M4 124 C6 101 24 90 41 87 Q50 95 59 87 C76 90 94 101 96 124Z" fill="url(#hd)" stroke="${ink}" stroke-width=".8"/>
-    <path d="M40 87 Q50 99 60 87 L58 92 Q50 103 42 92Z" fill="${pap}" stroke="${ink}" stroke-width=".5"/>`;
-    if(p.acc==="pearls"||p.pearls){for(let i=0;i<9;i++){const a=Math.PI*(.15+.7*i/8);s+=`<circle cx="${(50-Math.cos(a)*9).toFixed(1)}" cy="${(90+Math.sin(a)*6).toFixed(1)}" r="1.25" fill="${pap}" stroke="${ink}" stroke-width=".45"/>`;}}
-    if(p.brooch)s+=`<circle cx="50" cy="104" r="3" fill="${pap}" stroke="${ink}" stroke-width=".7"/>`;}
-  else{s+=`<path d="M2 124 C4 100 22 89 42 85 L50 97 L58 85 C78 89 96 100 98 124Z" fill="url(#hd)" stroke="${ink}" stroke-width=".8"/>
-    <path d="M42 85 L50 97 L58 85 L55.5 124 L44.5 124Z" fill="${pap}" stroke="${ink}" stroke-width=".6"/>
-    <path d="M44 86 L50 92 L56 86 L50 89Z" fill="${pap}" stroke="${ink}" stroke-width=".6"/>
-    ${p.tie==="bow"?`<path d="M44 91 L50 94 L56 91 L56 97 L50 94 L44 97Z" fill="${ink}"/>`:`<path d="M48.3 92.5 L51.7 92.5 L53 106 L50 110 L47 106Z" fill="${ink}"/>`}
-    <path d="M42 85 L46 112 M58 85 L54 112" stroke="${ink}" stroke-width=".7"/>`;
-    if(p.rosette)s+=`<circle cx="33" cy="104" r="4.5" fill="${pap}" stroke="${ink}" stroke-width=".7"/><circle cx="33" cy="104" r="2" fill="url(#hc)"/><path d="M31 108 l-2 8 M35 108 l2 8" stroke="${ink}" stroke-width="1.2"/>`;
-    if(p.chain)s+=`<path d="M38 112 Q44 118 52 114" fill="none" stroke="${ink}" stroke-width=".6" stroke-dasharray="1 .8"/>`;}
-  // neck and head
-  s+=`<path d="M43 68 L43 87 Q50 92 57 87 L57 68Z" fill="${pap}" stroke="${ink}" stroke-width=".6"/><path d="M52 70 L57 70 L57 87 Q54 89 52 89Z" fill="url(#hxl)"/>
-  <ellipse cx="34.6" cy="55" rx="2.4" ry="4.2" fill="${pap}" stroke="${ink}" stroke-width=".6"/><ellipse cx="65.4" cy="55" rx="2.4" ry="4.2" fill="${pap}" stroke="${ink}" stroke-width=".6"/>
-  <ellipse cx="50" cy="54" rx="15.5" ry="19.5" fill="${pap}" stroke="${ink}" stroke-width=".9"/>
-  <path d="M51 34.6 A15.5 19.5 0 0 1 51 73.4 Q60 54 51 34.6Z" fill="url(#hxl)"/>
-  <path d="M41 49 q3.5 -2 7 -.3 M52 48.7 q3.5 -1.7 7 .3" stroke="${ink}" stroke-width="${F?.8:1.2}" fill="none"/>
-  <ellipse cx="44.6" cy="52.6" rx="1.5" ry=".95" fill="${ink}"/><ellipse cx="55.4" cy="52.6" rx="1.5" ry=".95" fill="${ink}"/>
-  <path d="M50.5 53 q-1.2 6.5 -3 8.4 q2 1.4 4.4 .4" stroke="${ink}" stroke-width=".75" fill="none"/>
-  <path d="M45.5 ${p.smile?65:65.6} q4.5 ${p.smile?2.4:1.2} 9 0" stroke="${ink}" stroke-width=".9" fill="none"/>`;
-  if(F)s+=`<path d="M46.5 65.4 q3.5 1.8 7 0" stroke="${ink}" stroke-width="1.3" fill="none" opacity=".55"/>`;
-  // hair
-  const hair=p.hair||(F?"bun":"parted");
-  if(hair==="parted")s+=`<path d="M34.6 52 C32.5 36 41 30.5 50 30.5 C60 30.5 68 36 65.6 52 C64 42 59 37.5 52 37.4 C47 37.6 42 40 39 45 C37 46 35.8 49 34.6 52Z" fill="url(#hd)" stroke="${ink}" stroke-width=".6"/>`;
-  if(hair==="slick")s+=`<path d="M34.6 51 C33 35 42 30 50 30 C59 30 67.5 35 65.6 51 C64 41 58 36 50 36 C42 36 36.5 41 34.6 51Z" fill="${ink}"/><path d="M40 35 Q50 32 60 35" stroke="${pap}" stroke-width=".5" fill="none" opacity=".7"/>`;
-  if(hair==="bald")s+=`<path d="M34.8 53 q-1.2 -8 2.5 -11.5 M65.2 53 q1.2 -8 -2.5 -11.5" stroke="${ink}" stroke-width="2.2" fill="none"/><path d="M44 38 q4 -2 8 -1" stroke="${ink}" stroke-width=".5" fill="none" opacity=".6"/>`;
-  if(hair==="bun")s+=`<circle cx="50" cy="28" r="7.5" fill="url(#hd)" stroke="${ink}" stroke-width=".6"/><path d="M34 58 C30 36 40 29.5 50 29.5 C60 29.5 70 36 66 58 C64.5 46 61 40.5 50 40 C46 40 42 43 40 46 C37 48 35 52 34 58Z" fill="url(#hd)" stroke="${ink}" stroke-width=".6"/>`;
-  if(hair==="curls")s+=`<path d="M33 62 C27 38 39 28.5 50 28.5 C61 28.5 73 38 67 62 C66 47 62 40 50 39.5 C42 40 37 46 33 62Z" fill="url(#hd)" stroke="${ink}" stroke-width=".6"/>${[0,1,2,3].map(i=>`<circle cx="${32.5+i*.4}" cy="${44+i*5.5}" r="3" fill="url(#hd)"/><circle cx="${67.5-i*.4}" cy="${44+i*5.5}" r="3" fill="url(#hd)"/>`).join("")}`;
-  if(hair==="grey")s+=`<path d="M34.6 52 C32.5 36 41 30.5 50 30.5 C60 30.5 68 36 65.6 52 C64 42 59 37.5 52 37.4 C47 37.6 42 40 39 45 C37 46 35.8 49 34.6 52Z" fill="url(#hxl)" stroke="${ink}" stroke-width=".6"/>`;
-  // facial hair
-  const B=p.beard||"";
-  const mous=`<path d="M43.5 62 q3.3 -2.4 6.5 -.6 q3.2 -1.8 6.5 .6 q-3.3 2.8 -6.5 .8 q-3.2 2 -6.5 -.8Z" fill="${ink}"/>`;
-  if(B==="moustache")s+=mous;
-  if(B==="waxed")s+=`<path d="M41 60 q3 2.5 9 .4 q6 2.1 9 -.4 q-2 4 -9 2.6 q-7 1.4 -9 -2.6Z" fill="${ink}"/>`;
-  if(B==="mutton")s+=`<path d="M35 49 L38.2 49 Q40 61 46.5 65 Q40 69 36 62Z" fill="url(#hd)" stroke="${ink}" stroke-width=".5"/><path d="M65 49 L61.8 49 Q60 61 53.5 65 Q60 69 64 62Z" fill="url(#hd)" stroke="${ink}" stroke-width=".5"/>${mous}`;
-  if(B==="full")s+=`<path d="M35 52 Q35.5 72 50 78 Q64.5 72 65 52 Q62.5 63.5 56 66 Q50 68 44 66 Q37.5 63.5 35 52Z" fill="url(#hd)" stroke="${ink}" stroke-width=".5"/>${mous}`;
-  if(B==="goatee")s+=`<path d="M46.8 67.4 Q50 76 53.2 67.4 Q50 69.2 46.8 67.4Z" fill="${ink}"/><path d="M44.5 62.4 q5.5 -2 11 0" stroke="${ink}" stroke-width="1.1" fill="none"/>`;
-  if(B==="stubble")s+=`<path d="M36 58 Q37 71 50 74 Q63 71 64 58 Q60 68 50 69 Q40 68 36 58Z" fill="url(#hxl)" opacity=".55"/>`;
-  // hats
-  const H=p.hat||"";
-  if(H==="top")s+=`<path d="M37 37.5 L38.6 11 L61.4 11 L63 37.5Z" fill="url(#hd)" stroke="${ink}" stroke-width=".7"/><rect x="37.4" y="31" width="25.2" height="4.4" fill="${ink}"/><ellipse cx="50" cy="38" rx="22.5" ry="3.6" fill="${ink}"/><path d="M41 14 L40.6 30" stroke="${pap}" stroke-width=".6" opacity=".7"/>`;
-  if(H==="bowler")s+=`<path d="M35.5 39 C35.5 21 64.5 21 64.5 39Z" fill="url(#hd)" stroke="${ink}" stroke-width=".7"/><rect x="35.6" y="34.5" width="28.8" height="3.6" fill="${ink}"/><path d="M30 39.5 Q50 35 70 39.5 Q50 43.5 30 39.5Z" fill="${ink}"/><path d="M42 26 q3 -2.4 7 -2.8" stroke="${pap}" stroke-width=".6" fill="none" opacity=".7"/>`;
-  if(H==="cap")s+=`<path d="M33 43 C32 30 62 27 67.5 37 L75 40.5 Q62 47 33 45Z" fill="url(#hc)" stroke="${ink}" stroke-width=".7"/><path d="M50 30 L50 34" stroke="${ink}" stroke-width=".6"/>`;
-  if(H==="peaked")s+=`<path d="M34.5 41 C34 27 66 27 65.5 41Z" fill="url(#hd)" stroke="${ink}" stroke-width=".7"/><rect x="34.5" y="37" width="31" height="4" fill="${pap}" stroke="${ink}" stroke-width=".5"/><path d="M33.5 41 Q50 47 66.5 41 L66 43.5 Q50 50 34 43.5Z" fill="${ink}"/><circle cx="50" cy="34" r="2.2" fill="${pap}" stroke="${ink}" stroke-width=".5"/>`;
-  if(H==="boater")s+=`<path d="M35 37 L36.5 28.5 L63.5 28.5 L65 37Z" fill="${pap}" stroke="${ink}" stroke-width=".7"/><path d="M36 30.5 H64 M35.7 32.5 H64.3" stroke="${ink}" stroke-width=".35"/><rect x="35.3" y="33.4" width="29.4" height="3.4" fill="${ink}"/><ellipse cx="50" cy="37.6" rx="24" ry="3.4" fill="${pap}" stroke="${ink}" stroke-width=".7"/>`;
-  if(H==="wig")s+=`<path d="M33.5 56 C30 33 70 33 66.5 56 C65 44 60 38.5 50 38.5 C40 38.5 35 44 33.5 56Z" fill="${pap}" stroke="${ink}" stroke-width=".6"/>${[0,1,2,3,4].map(i=>`<ellipse cx="${32.8}" cy="${42+i*5}" rx="3.6" ry="2.6" fill="${pap}" stroke="${ink}" stroke-width=".55"/><ellipse cx="${67.2}" cy="${42+i*5}" rx="3.6" ry="2.6" fill="${pap}" stroke="${ink}" stroke-width=".55"/>`).join("")}<path d="M38 40 Q50 35 62 40" stroke="${ink}" stroke-width=".4" fill="none"/>`;
-  if(H==="cloche")s+=`<path d="M32.5 52 C29 26 71 26 67.5 52 Q66 46 62 44 Q50 41 38 44 Q34 46 32.5 52Z" fill="url(#hd)" stroke="${ink}" stroke-width=".7"/><path d="M34 45 Q50 39 66 45" stroke="${pap}" stroke-width="2" fill="none"/><circle cx="62" cy="42" r="2.4" fill="${pap}" stroke="${ink}" stroke-width=".5"/>`;
-  if(H==="veil")s+=`<path d="M38.5 35 L40.5 25 L59.5 25 L61.5 35Z" fill="${ink}"/><path d="M60 26 q8 -6 10 -14" stroke="${ink}" stroke-width=".8" fill="none"/><path d="M33 35 L67 35 L66 62 Q50 68 34 62Z" fill="url(#veil)" opacity=".75"/>`;
-  // accessories
-  const A=p.acc||"";
-  if(A==="monocle")s+=`<circle cx="55.4" cy="52.6" r="3.8" fill="none" stroke="${ink}" stroke-width="1"/><path d="M59 54 Q63 70 60 86" fill="none" stroke="${ink}" stroke-width=".45"/>`;
-  if(A==="specs")s+=`<circle cx="44.6" cy="52.6" r="3.6" fill="none" stroke="${ink}" stroke-width=".9"/><circle cx="55.4" cy="52.6" r="3.6" fill="none" stroke="${ink}" stroke-width=".9"/><path d="M48.2 52 q1.8 -1.2 3.6 0 M41 52 L35.5 51 M59 52 L64.5 51" stroke="${ink}" stroke-width=".8" fill="none"/>`;
-  if(A==="cigar")s+=`<path d="M54 66.5 L67 69 L66.6 71.4 L53.6 68.6Z" fill="${ink}"/><rect x="65.6" y="68.8" width="2" height="2.6" fill="${pap}" stroke="${ink}" stroke-width=".3" transform="rotate(11 66.6 70)"/><path d="M68 67 q3 -4 0 -8 q-3 -4 1 -9" fill="none" stroke="${ink}" stroke-width=".45" opacity=".7"/>`;
-  if(A==="pipe")s+=`<path d="M53 67 Q59 70 63 69" fill="none" stroke="${ink}" stroke-width="1.6"/><path d="M61.5 64 L67 64 L66.4 71.5 Q64 73 62 71.5Z" fill="url(#hd)" stroke="${ink}" stroke-width=".6"/><path d="M64 62 q2 -4 -1 -7 q-2 -3 1 -6" fill="none" stroke="${ink}" stroke-width=".45" opacity=".7"/>`;
-  if(A==="holder")s+=`<path d="M53.5 67 L73 61" stroke="${ink}" stroke-width="1.1"/><path d="M73 61 q3 -5 0 -10 q-2 -4 1 -8" fill="none" stroke="${ink}" stroke-width=".45" opacity=".7"/>`;
-  s+=`</g><ellipse cx="50" cy="62" rx="46" ry="58" fill="none" stroke="${ink}" stroke-width="1.4"/><ellipse cx="50" cy="62" rx="48.5" ry="60.5" fill="none" stroke="${ink}" stroke-width=".5"/></svg>`;
-  return s;
-}
-
 /* =====================================================================
    IN-GAME: the city is the board (INGAME_UI §1, §2, §3 shell, §6)
    ===================================================================== */
 let LIGHTS=0, LAMPS=0, NIGHTMIX=0, LASTDYN=[];
+const QS=new URLSearchParams(location.search), DEBUG=QS.has("debug");
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const later=(fn,ms)=>setTimeout(fn,ms);
@@ -1658,13 +1628,10 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const easeIO=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 const fl=n=>(n<0?"−":"")+"ƒ"+Math.abs(Math.round(n)).toLocaleString("en-GB");
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
-reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-document.documentElement.classList.toggle("rm",reduced);
-
-/* paper grain, generated once and shared by every paper surface */
-(()=>{const c=document.createElement("canvas");c.width=c.height=220;const g=c.getContext("2d");const im=g.createImageData(220,220),d=im.data;
-  for(let i=0;i<d.length;i+=4){const v=Math.random();const fib=(hash(i>>2,7,1,1)<.012)?1:0;d[i]=110;d[i+1]=86;d[i+2]=50;d[i+3]=Math.floor(v*v*20)+fib*38;}
-  g.putImageData(im,0,0);document.documentElement.style.setProperty("--grain",`url(${c.toDataURL()})`);})();
+/* kit v2 owns calm motion (html.ll-rm, LL.calm()), the paper grain (--grain) and the stage letterbox */
+const LLK=window.LL, PA=LLK.actions, LB=LLK.buttons, LST=LLK.stamps;
+reduced=LLK.calm();
+document.addEventListener("ll-calm",e=>{reduced=!!(e.detail&&e.detail.calm);});
 
 /* ---------- 1. the sample game (Q3 Year 1, Expansion, base rate 4.50%) ---------- */
 state.season="autumn"; state.time="day"; state.weather="fair"; state.power=false; state.q=3; state.ward.fill("normal");
@@ -1672,11 +1639,14 @@ lots.forEach(o=>{state.lot[o.sq]={lv:0,own:-1,build:0};});
 const SAMPLE={6:[0,0],21:[1,1],23:[1,2],37:[2,2],39:[2,3],16:[3,0],27:[3,0]};
 for(const k in SAMPLE)state.lot[k]={own:SAMPLE[k][0],lv:SAMPLE[k][1],build:0};
 const SOWN={5:0,15:3,24:1};                    // tram lines and utilities
-const NAMES=["You","Mrs. Vell","Baron Ashgrove","“Lucky” Corran"];
+const NAMES=["You","Mrs. Vell","Baron Ashgrove","“Lucky” Corran"],SHORT=["You","Vell","Ashgrove","Corran"];
 const INKN=["Stamp Red","Carbon Blue","Bottle Green","Brass"];
 const PCOL=OWN.map(o=>o.c);
 const G={q:3,year:1,turn:2,turns:4,phase:"boot",cash:[1126,1480,760,2310],grade:["A","AA","BBB","BB"],dice:rng(1909),base:4.5,cycle:"Expansion"};
-[1,24,31,10].forEach((sq,k)=>{state.tokens[k].sq=sq;state.tokens[k].s=sOf(sq);});
+/* a token resting on a corner stands just past it, on the road out, so the corner's brass disc is never covered */
+const CORNER_REST={0:.62,10:-1,20:.62,30:.62};     // 10 rests on the road in, clear of lot 11's disc
+const restOf=sq=>((sOf(sq)+(CORNER_REST[sq]||0))%PER+PER)%PER;
+[1,24,31,10].forEach((sq,k)=>{state.tokens[k].sq=sq;state.tokens[k].s=restOf(sq);});
 state.active=0; state.walk=null;
 
 const isStreet=i=>SQ[i].ward>=0, isTram=i=>/Tramway/.test(SQ[i].name), isUtil=i=>i===12||i===24||i===28;
@@ -1713,11 +1683,16 @@ function spr(o){if(o.sq===undefined)return spriteFor(o);PLINTH_NEXT=plinthFor(o.
 const PAD=200, LW=WW+PAD*2, LH=WH+PAD*2;
 const mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c;};
 const SAT=.5, HZ=[236,233,222], HA=.36;
-function muteData(d){for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const r=d[i],g=d[i+1],b=d[i+2],l=.3*r+.59*g+.11*b;
-  const R=l+(r-l)*SAT,G2=l+(g-l)*SAT,B=l+(b-l)*SAT;d[i]=R+(HZ[0]-R)*HA;d[i+1]=G2+(HZ[1]-G2)*HA;d[i+2]=B+(HZ[2]-B)*HA;}}
-const muteMap=new Map();
-function muted(src){let m=muteMap.get(src);if(m)return m;m=mk(src.width,src.height);const g=m.getContext("2d",{willReadFrequently:true});g.drawImage(src,0,0);
-  const im=g.getImageData(0,0,m.width,m.height);muteData(im.data);g.putImageData(im,0,0);muteMap.set(src,m);return m;}
+/* the old town inside the Ring is quieter still at the default zoom, so the forty squares read first */
+const SAT_IN=.34, HA_IN=.5, CON_IN=.8;
+function muteData(d,deep){const sa=deep?SAT_IN:SAT,ha=deep?HA_IN:HA,co=deep?CON_IN:1;
+  for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;let r=d[i],g=d[i+1],b=d[i+2];const l=.3*r+.59*g+.11*b,lm=128+(l-128)*co;
+  r=lm+(r-l)*sa;g=lm+(g-l)*sa;b=lm+(b-l)*sa;d[i]=r+(HZ[0]-r)*ha;d[i+1]=g+(HZ[1]-g)*ha;d[i+2]=b+(HZ[2]-b)*ha;}}
+const muteMap=new Map(),muteMapIn=new Map();
+function muted(src,deep){const M=deep?muteMapIn:muteMap;let m=M.get(src);if(m)return m;m=mk(src.width,src.height);const g=m.getContext("2d",{willReadFrequently:true});g.drawImage(src,0,0);
+  const im=g.getImageData(0,0,m.width,m.height);muteData(im.data,deep);g.putImageData(im,0,0);M.set(src,m);return m;}
+const INNER_KEEP=/^(townhall|fountain|cathedral|library|statue)/;
+function isInner(o){return o.sq===undefined&&!INNER_KEEP.test(o.id||"")&&o.cx>14.2&&o.cx<50.8&&o.cy>16.2&&o.cy<46.8;}
 /* sea beyond the survey edge and countryside beyond it (from title.html) */
 function drawBackdrop(g,v){
   const inv=(wx,wy)=>{const a=(wx-OX)/16,b=(wy-TOP)/8;return[(a+b)/2,(b-a)/2];};
@@ -1759,7 +1734,7 @@ function paintLayer(layer,mute,rect){const g=layer.getContext("2d");g.save();g.s
   g.drawImage(mute?groundM:groundV,-PAD,-PAD);g.drawImage(ringL,0,0);
   for(const o of order){if(o.onlyPower&&!state.power)continue;const s=o.sp;if(!s)continue;
     if(rect&&(o.rx>rect[0]+rect[2]||o.rx+o.rw<rect[0]||o.ry>rect[1]+rect[3]||o.ry+o.rh<rect[1]))continue;
-    g.drawImage(mute&&o.sq===undefined?muted(s.img):s.img,o.rx,o.ry);}
+    g.drawImage(mute&&o.sq===undefined?muted(s.img,o.inner):s.img,o.rx,o.ry);}
   g.restore();}
 function buildEmitters(){emitters=[];order.forEach(o=>{if(!o.sp||(o.onlyPower&&!state.power))return;o.sp.smoke.forEach(([sx,sy,k])=>emitters.push([o.rx+sx,o.ry+sy,k]));});}
 const CELL=64;let grid=new Map();
@@ -1768,10 +1743,10 @@ function buildGrid(){grid=new Map();order.forEach(o=>{if(!o.sp||(o.onlyPower&&!s
 function staticsIn(r){const set=new Set();for(let gy=Math.floor(r[1]/CELL);gy<=Math.floor((r[1]+r[3])/CELL);gy++)for(let gx=Math.floor(r[0]/CELL);gx<=Math.floor((r[0]+r[2])/CELL);gx++){const a=grid.get(gx*4096+gy);if(a)for(const o of a)set.add(o);}
   const out=[];for(const o of set){if(o.rx>r[0]+r[2]||o.rx+o.rw<r[0]||o.ry>r[1]+r[3]||o.ry+o.rh<r[1])continue;out.push(o);}return out.sort((a,b)=>a.ord-b.ord);}
 function buildStatic(){
-  order.forEach(o=>{if(o.onlyPower&&!state.power)return;place(o);if(o.sq!==undefined)boardO[o.sq]=o;});
+  order.forEach(o=>{o.inner=isInner(o);if(o.onlyPower&&!state.power)return;place(o);if(o.sq!==undefined)boardO[o.sq]=o;});
   layerV=mk(LW,LH);layerM=mk(LW,LH);paintLayer(layerV,false);paintLayer(layerM,true);buildGrid();buildEmitters();}
 /* a deed changed hands or was built: repaint only that corner of both cached layers */
-function refreshSquare(i){const o=boardO[i];if(!o)return;const r0=[o.rx,o.ry,o.rw,o.rh];place(o);
+function refreshSquare(i){const o=boardO[i];if(!o)return;o.topY=null;const r0=[o.rx,o.ry,o.rw,o.rh];place(o);
   const x0=Math.min(r0[0],o.rx),y0=Math.min(r0[1],o.ry),x1=Math.max(r0[0]+r0[2],o.rx+o.rw),y1=Math.max(r0[1]+r0[3],o.ry+o.rh);
   const rect=[x0-2,y0-2,x1-x0+4,y1-y0+4];paintLayer(layerV,false,rect);paintLayer(layerM,true,rect);buildGrid();buildEmitters();}
 
@@ -1782,7 +1757,6 @@ let INSPECT=false;
 function fit(){if(INSPECT)return;const W=innerWidth,H=innerHeight,s=Math.min(W/1920,H/1080);stageK=s;stageEl.style.transform=`translate(${Math.round((W-1920*s)/2)}px,${Math.round((H-1080*s)/2)}px) scale(${s})`;
   DS=Math.min(4096/1920,s*(window.devicePixelRatio||1));const w=Math.round(1920*DS),h=Math.round(1080*DS);if(wcv.width!==w||wcv.height!==h){wcv.width=w;wcv.height=h;}}
 addEventListener("resize",fit);fit();
-[document.scrollingElement,$("#frame"),stageEl].forEach(n=>n&&n.addEventListener("scroll",()=>{n.scrollTop=0;n.scrollLeft=0;},{passive:true}));
 const cam={cx:WW/2,cy:WH/2,z:1};let camTw=null,FOLLOW=null;const FIT={cx:0,cy:0,z:1};let EMPH=1;
 const BOARD_RECT={x:396,y:34,w:1410,h:836};
 function computeFit(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -1810,13 +1784,14 @@ const allPeds=peds.slice(), fewPeds=allPeds.filter((p,k)=>k%3===0);let pedMode="
 let hoverSq=-1, focusSq=-1, flagRise={}, lastFrame=performance.now();
 function setPeds(mode){if(mode===pedMode)return;pedMode=mode;peds.length=0;(mode==="few"?fewPeds:allPeds).forEach(p=>peds.push(p));}
 function inFront(o,d){const r=before(o,d);if(r===true)return false;if(r===false)return true;return!(o.cx+o.cy<d.cx+d.cy);}
-function drawStatic(o,e){const img=o.sp.img;if(o.sq!==undefined||e<=0){bg.drawImage(img,o.rx,o.ry);return;}const m=muted(img);if(e>=1){bg.drawImage(m,o.rx,o.ry);return;}
+function drawStatic(o,e){const img=o.sp.img;if(o.sq!==undefined||e<=0){bg.drawImage(img,o.rx,o.ry);return;}const m=muted(img,o.inner);if(e>=1){bg.drawImage(m,o.rx,o.ry);return;}
   bg.drawImage(img,o.rx,o.ry);bg.globalAlpha=e;bg.drawImage(m,o.rx,o.ry);bg.globalAlpha=1;}
 function dynRect(d){const H=d.boatSp?44:(d.x1-d.x0>1||d.y1-d.y0>1)?26:16;const[a]=P(d.x0,d.y1),[b]=P(d.x1,d.y0),[,t]=P(d.x0,d.y0,H),[,f]=P(d.x1,d.y1);return[a-3,t-3,b-a+6,f-t+6];}
 function emitP(v,f){if(reduced)return;
   if(particles.length<520){const rate=EMPH>.5?.55:1;
     for(const[x,y,k]of emitters){if(x<v.x-30||x>v.x+v.w+30||y<v.y-60||y>v.y+v.h+20)continue;if((k===1&&Math.random()<.22*f*rate)||(k===0&&Math.random()<.02*f*rate))particles.push({t:"smoke",x:x-1,y:y-2,vx:.12+Math.random()*.1,vy:-.28-Math.random()*.15,life:110,c:k?"#8a8480":"#cbc6ba",sz:k?3:2});}
     LASTDYN.forEach(d=>{const sp=d.boatSp;if(!sp||!sp.smoke.length)return;const[bx,by]=d.boatXY;const[a,b]=P(bx,by,-6);sp.smoke.forEach(([sx,sy])=>{if(Math.random()<.25*f)particles.push({t:"smoke",x:a-sp.ax+sx-1,y:b-sp.ay+sy-2,vx:-.06+Math.random()*.14,vy:-.32-Math.random()*.15,life:120,c:"#6f6a66",sz:3});});});
+    emitEventSmoke(f);
     if(Math.random()<.3*f)particles.push({t:"leaf",x:v.x+Math.random()*v.w,y:v.y+Math.random()*v.h*.6,vx:.5,vy:.35,life:200,c:pick(Math.random,["#c0642c","#d9a43c","#a8482a"])});}
   particles=particles.filter(p=>{p.x+=p.vx*f;p.y+=p.vy*f;const before=p.life;p.life-=f;if(p.t==="smoke"){p.vx*=Math.pow(1.01,f);if(Math.floor(before/20)!==Math.floor(p.life/20)&&p.sz<5)p.sz++;}
     return p.life>0&&p.y<v.y+v.h+40&&p.x>v.x-80&&p.x<v.x+v.w+80&&p.y>v.y-120;});}
@@ -1842,7 +1817,7 @@ function render(now){
   for(const d of live){d.draw(bg);const list=staticsIn(d.r);let clip=false;
     for(const o of list){if(!inFront(o,d))continue;if(!clip){bg.save();bg.beginPath();bg.rect(d.r[0],d.r[1],d.r[2],d.r[3]);bg.clip();clip=true;}drawStatic(o,e);}
     if(clip)bg.restore();}
-  particles.forEach(p=>{if(p.t==="smoke"){bg.globalAlpha=Math.min(.7,p.life/60);bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),p.sz,p.sz);}else if(p.t==="leaf"){bg.globalAlpha=1;bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),1,1);}});bg.globalAlpha=1;
+  particles.forEach(p=>{if(p.t==="smoke"){bg.globalAlpha=Math.min(.7,p.life/60);bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),p.sz,p.sz);}else if(p.t==="leaf"){bg.globalAlpha=1;bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),1,1);}else if(p.t==="ember"){bg.globalAlpha=Math.min(1,p.life/14);bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),1,1);}});bg.globalAlpha=1;
   gulls.forEach(gl=>{const x=gl.cx+Math.cos(gl.a)*gl.r,y=gl.cy+Math.sin(gl.a)*gl.r*.6;const[a,b]=P(x,y,gl.h);const f=Math.floor(now/180+gl.r)%2;bg.fillStyle="#f3eedf";bg.fillRect(a-2,b+(f?0:-1),2,1);bg.fillRect(a+1,b+(f?0:-1),2,1);bg.fillRect(a,b,1,1);});
   // tokens are game pieces: always on top of the city
   bg.setTransform(1,0,0,1,0,0);bg.imageSmoothingEnabled=true;drawPieces(bg,(wx,wy)=>[(wx-ox)*k,(wy-oy)*k],k/z,now);
@@ -1859,7 +1834,9 @@ function render(now){
 function frontOf(i){const p=PLOT[i];return p.o==="y"?{A:[p.x0,p.y0+3],B:[p.x0+3,p.y0+3],out:[0,1]}:{A:[p.x0+3,p.y0+3],B:[p.x0+3,p.y0],out:[1,0]};}
 const DISC_AT={0:[52.55,49.55],10:[12.45,47.55],20:[12.45,14.45],30:[50.55,16.45]};
 function boardPts(i){if(i%10===0)return{disc:DISC_AT[i]};const f=frontOf(i),A=f.A,B=f.B,o=f.out;const at=(u,d=0)=>[A[0]+(B[0]-A[0])*u+o[0]*d,A[1]+(B[1]-A[1])*u+o[1]*d];
-  return{disc:at(.68,.58),mark:at(.26,0)};}
+  /* the disc stands beside the tokens resting mid-lot, never behind their heads: on the x-facing sides "along" runs up the screen,
+     so there the disc takes the low end and the flag the high end (which also keeps 39's flag off the Customs House dome) */
+  return PLOT[i].o==="x"?{disc:at(.14,.58),mark:at(.8,0)}:{disc:at(.86,.58),mark:at(.2,0)};}
 function drawBoardLayer(now,v,Q){const g=dg,toD=(wx,wy)=>[(wx-v.x)*Q,(wy-v.y)*Q];
   // hover / focus glow on a plinth
   [[focusSq,.75+.25*Math.sin(now/320)],[hoverSq,1]].forEach(([i,a])=>{if(i<0)return;const p=PLOT[i],x0=p.x0,y0=p.y0,x1=x0+3,y1=y0+3;
@@ -1895,12 +1872,13 @@ function pipsV(g,X,Y,s,lv){const r=2.5*s,sp=7*s,w=sp*4+2*s,h=r*2+4*s;g.save();
   for(let k=0;k<4;k++){const cx=X-sp*1.5+k*sp;g.beginPath();g.arc(cx,Y,r,0,7);if(k<lv){g.fillStyle="#f0d27e";g.fill();}else{g.lineWidth=1*s;g.strokeStyle="rgba(240,220,170,.5)";g.stroke();}}g.restore();}
 
 /* ---------- 6. the frame loop ---------- */
-function loop(now){try{loopBody(now);}catch(e){window.__err=String(e&&e.stack||e);console.error(e);}requestAnimationFrame(loop);}
+function loop(now){try{loopBody(now);}catch(e){if(DEBUG)window.__err=String(e&&e.stack||e);console.error(e);}requestAnimationFrame(loop);}
 function loopBody(now){const dt=Math.min(100,now-lastFrame);lastFrame=now;const f=dt/66.7;
   updateWalk(now);updateCam(now,dt);
+  if(ST.full)return;                       // the street covers the city: let the city rest
   if(!reduced){stepMovers(f);}
   emitP(view(),reduced?0:f);
-  render(now);}
+  render(now);placeMarkers();}
 
 /* ---------- 7. input on the city: drag to pan, wheel to zoom, hover to highlight, click to fly ---------- */
 const worldEl=$("#world");let drag=null;
@@ -1909,39 +1887,42 @@ function pickSq(sx,sy){const[wx,wy]=s2w(sx,sy);
   for(let n=order.length-1;n>=0;n--){const o=order[n];if(o.sq===undefined||!o.sp)continue;if(wx<o.rx||wy<o.ry||wx>=o.rx+o.rw||wy>=o.ry+o.rh)continue;if(o.sp.hit(wx-o.rx,wy-o.ry))return o.sq;}
   // the brass discs on the Ring count too
   let best=-1,bd=1e9;for(let i=0;i<40;i++){const[dx,dy]=w2s(...P(...boardPts(i).disc,0));const d=(dx-sx)**2+(dy-sy)**2;if(d<bd){bd=d;best=i;}}return bd<16*16?best:-1;}
-worldEl.addEventListener("pointerdown",e=>{if(e.button!==0)return;audioStart();const[sx,sy]=stagePtOf(e);drag={x:sx,y:sy,cx:cam.cx,cy:cam.cy,moved:false,id:e.pointerId};});
+worldEl.addEventListener("pointerdown",e=>{if(e.button!==0)return;const[sx,sy]=stagePtOf(e);drag={x:sx,y:sy,cx:cam.cx,cy:cam.cy,moved:false,id:e.pointerId};});
 addEventListener("pointermove",e=>{const[sx,sy]=stagePtOf(e);
   if(drag){const dx=sx-drag.x,dy=sy-drag.y;if(!drag.moved&&dx*dx+dy*dy>25){drag.moved=true;worldEl.classList.add("drag");try{worldEl.setPointerCapture(drag.id);}catch(_){};camTw=null;FOLLOW=null;setHover(-1);}
     if(drag.moved){cam.cx=drag.cx-dx/cam.z;cam.cy=drag.cy-dy/cam.z;clampCam();zoomUI();}return;}
   if(e.target===worldEl||e.target===wcv){const i=pickSq(sx,sy);setHover(i,"city");worldEl.classList.toggle("overlot",i>=0);}});
 addEventListener("pointerup",e=>{if(!drag)return;const d=drag;drag=null;worldEl.classList.remove("drag");
-  if(!d.moved&&(e.target===worldEl||e.target===wcv)){const[sx,sy]=stagePtOf(e);const i=pickSq(sx,sy);if(i>=0){sfx.click();flyTo(i);}}});
+  if(!d.moved&&(e.target===worldEl||e.target===wcv)){const[sx,sy]=stagePtOf(e);const i=pickSq(sx,sy);if(i>=0){LLK.play("click",.7);flyTo(i);}}});
 worldEl.addEventListener("pointerleave",()=>{if(!drag)setHover(-1);});
-worldEl.addEventListener("wheel",e=>{e.preventDefault();audioStart();const[sx,sy]=stagePtOf(e);zoomAt(sx,sy,Math.exp(-clamp(e.deltaY,-120,120)*.0022));},{passive:false});
+worldEl.addEventListener("wheel",e=>{e.preventDefault();const[sx,sy]=stagePtOf(e);zoomAt(sx,sy,Math.exp(-clamp(e.deltaY,-120,120)*.0022));},{passive:false});
 function zoomAt(sx,sy,f){camTw=null;FOLLOW=null;const[wx,wy]=s2w(sx,sy);const z=clamp(cam.z*f,FIT.z,Z_MAX);cam.z=z;cam.cx=wx-(sx-960)/z;cam.cy=wy-(sy-540)/z;clampCam();zoomUI();}
-function zoomStep(f){const z=clamp(cam.z*f,FIT.z,Z_MAX);const c=view();camTo(c.x+c.w/2,c.y+c.h/2,z,380);later(zoomUI,400);sfx.click();}
-function zoomUI(){const at=Math.abs(cam.z-FIT.z)<.01&&Math.abs(cam.cx-FIT.cx)<4&&Math.abs(cam.cy-FIT.cy)<4;$("#zFit").classList.toggle("on",!at);}
+function zoomStep(f){const z=clamp(cam.z*f,FIT.z,Z_MAX);const c=view();camTo(c.x+c.w/2,c.y+c.h/2,z,380);later(zoomUI,400);}
+/* the kit's zoom group: its scale window and the disabled-with-a-reason ends; "whole board" stays live while the city is panned */
+function zoomUI(){const g=$("#zoomgrp"),z=cam.z/FIT.z,tw=camTw?camTw.b.z/FIT.z:z;g.dataset.max=(Z_MAX/FIT.z).toFixed(2);LB.zoom(g,tw);
+  const at=Math.abs(tw-1)<.01&&Math.abs(cam.cx-FIT.cx)<4&&Math.abs(cam.cy-FIT.cy)<4,fz=$("#zFit");
+  if(!at){fz.removeAttribute("aria-disabled");delete fz.dataset.reason;}else{fz.setAttribute("aria-disabled","true");fz.dataset.reason="Already showing the whole board";}}
+function findMe(){const[x,y]=tokenWorld(0);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,950);focusSq=state.tokens[0].sq;later(()=>{if(focusSq===state.tokens[0].sq)focusSq=-1;},2400);}
 function flyTo(i){const[x,y]=sqWorld(i,30);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,950);}
-$("#zIn").onclick=()=>zoomStep(1.45);$("#zOut").onclick=()=>zoomStep(1/1.45);$("#zFit").onclick=()=>{camHome(800);later(zoomUI,850);sfx.click();};
+$("#zIn").addEventListener("ll-commit",()=>zoomStep(1.45));$("#zOut").addEventListener("ll-commit",()=>zoomStep(1/1.45));
+$("#zFit").addEventListener("ll-commit",()=>{camHome(800);later(zoomUI,850);});$("#zFind").addEventListener("ll-commit",findMe);
 
-/* ---------- 8. tags (hover) ---------- */
-const tagEl=$("#tag");let tagFor=null;
-function showTag(html,x,y,opt={}){tagEl.className="tag"+(opt.cls?" "+opt.cls:"");tagEl.innerHTML=html;tagEl.style.left="0px";tagEl.style.top="0px";
-  const w=tagEl.offsetWidth,h=tagEl.offsetHeight;let L,Tp;
-  if(opt.side==="right"){L=x+18;Tp=y-h/2;}else{L=clamp(x-w/2,24,1896-w);Tp=y-h-14;tagEl.style.setProperty("--ax",(x-L)+"px");}
-  tagEl.style.left=L+"px";tagEl.style.top=Tp+"px";requestAnimationFrame(()=>tagEl.classList.add("on"));tagFor=opt.key||html;}
-function hideTag(){tagEl.classList.remove("on");tagFor=null;}
-function sqTagHTML(i){const q=SQ[i];let sub="";
-  if(isStreet(i)){const o=ownerOf(i);sub=`<span class="w" style="background:${WARDS[q.ward].c}"></span>${WARDS[q.ward].n}<br>`+(o<0?`For sale · ${fl(priceOf(i))}`:`${o===0?"Yours":NAMES[o]+"’s"} · ${LEVELS[levelOf(i)]} · rent ${fl(rentOf(i))}`);}
-  else if(ownable(i)){const o=ownerOf(i);sub=(isTram(i)?"Tram line":"Utility franchise")+"<br>"+(o<0?`For sale · ${fl(priceOf(i))}`:`${o===0?"Yours":NAMES[o]+"’s"}`);}
-  else sub=({0:"Start · collect the stipend",10:"Just visiting, or in for debt",20:"Trade commission-free",30:"Summoned before the Court",4:"Pay ƒ150 or 8% of net worth",38:"Pay ƒ100"}[i])||(/Gazette/.test(q.name)?"Draw a Gazette card":"Draw a Ministry Memo");
+/* ---------- 8. tags: the kit v2 hang tag (hover 300 ms, at once on Tab, ⌥ for the working) ---------- */
+/* an element trigger carries data-tag plus a live _tagSrc getter; a point on the city canvas borrows #tagAnchor */
+const tagAnchor=$("#tagAnchor");
+function liveTag(el,fn){el.setAttribute("data-tag",el.getAttribute("data-tag")||"");Object.defineProperty(el,"_tagSrc",{configurable:true,get:fn});}
+function tagAt(src,x,y,w=2,h=2){const a=tagAnchor;a.style.left=(x-w/2)+"px";a.style.top=(y-h/2)+"px";a.style.width=w+"px";a.style.height=h+"px";a._tagSrc=src;
+  if(LLK.tag.current()===a)LLK.tag.hide();LLK.tag.show(a,true);}
+function hideTag(){if(LLK.tag.current())LLK.tag.hide();}
+function sqTagSrc(i){const q=SQ[i];let v="",d="";
+  if(isStreet(i)){const o=ownerOf(i);d=`Ward ${ROMAN[q.ward]} · ${WARDS[q.ward].n}`;v=o<0?`For sale · ${fl(priceOf(i))}`:`Rent ${fl(rentOf(i))}`;if(o>=0)d+=` · ${o===0?"Yours":NAMES[o]+"’s"} ${LEVELS[levelOf(i)]}`;}
+  else if(ownable(i)){const o=ownerOf(i);d=isTram(i)?"Tram line":"Utility franchise";v=o<0?`For sale · ${fl(priceOf(i))}`:`${o===0?"Yours":NAMES[o]+"’s"}`;}
+  else d=({0:"Start · collect the stipend",10:"Just visiting, or in for debt",20:"No commission, no spread this turn, and a Market Tip",30:"Summoned before the Court",4:"Pay ƒ150 or 8% of net worth",38:"Pay ƒ100"}[i])||(/Gazette/.test(q.name)?"Draw a Gazette card":"Draw a Ministry Memo");
   const here=state.tokens.map((t,k)=>t.sq===i&&!(state.walk&&state.walk.k===k)?NAMES[k]:null).filter(Boolean);
-  return`<b>${i} · ${esc(q.name)}</b>${sub}${here.length?`<br><span style="color:var(--ink-faint)">Here: ${esc(here.join(", "))}</span>`:""}`;}
+  return{t:`${i} · ${q.name}`,v,d:d+(here.length?` · Here: ${here.join(", ")}`:"")};}
 function setHover(i,src){if(i===hoverSq&&src!=="ribbon")return;hoverSq=i;$$(".tile.hl").forEach(t=>t.classList.remove("hl"));
-  if(i<0){hideTag();return;}const t=$("#rt"+i);if(t&&src!=="ribbon")t.classList.add("hl");
-  if(src==="ribbon"){const r=t.getBoundingClientRect(),s=stageEl.getBoundingClientRect();showTag(sqTagHTML(i),(r.left+r.width/2-s.left)/stageK,(r.top-s.top)/stageK-6,{key:"sq"+i});}
-  else{const p=PLOT[i];const[x,y]=w2s(...P(p.x0+1.5,p.y0+1.5,PH));const top=w2s(boardO[i].rx+boardO[i].rw/2,boardO[i].ry)[1];showTag(sqTagHTML(i),x,Math.max(150,Math.min(y-40,top+40)),{key:"sq"+i});}
-  if(src)sfx.tick(.6);}
+  if(i<0){if(LLK.tag.current()===tagAnchor)hideTag();return;}const t=$("#rt"+i);if(t&&src!=="ribbon")t.classList.add("hl");
+  if(src==="city"){const p=PLOT[i];const[x,y]=w2s(...P(p.x0+1.5,p.y0+1.5,PH));const top=w2s(boardO[i].rx+boardO[i].rw/2,boardO[i].ry)[1];const ty=Math.max(150,Math.min(y-40,top+40));tagAt(sqTagSrc(i),x,ty+20,40,40);}}
 
 /* ---------- 9. the HUD ---------- */
 function odoHTML(str){return`<span class="odo">${[...str].map(ch=>/\d/.test(ch)?`<span class="wh"><span style="transform:translateY(-${+ch}em)">${[0,1,2,3,4,5,6,7,8,9].map(d=>`<i>${d}</i>`).join("")}</span></span>`:`<span>${ch}</span>`).join("")}</span>`;}
@@ -1957,20 +1938,26 @@ function baroSVG(){const PH6=["Recovery","Expansion","Boom","Overheating","Contr
   const idx=PH6.indexOf(G.cycle),ang=180-(idx+.5)*30;
   s+=`<g class="needle" style="transform:rotate(${90-ang}deg)"><path d="M${cx} ${cy} L${cx-2.4} ${cy-6} L${cx} ${cy-r+4} L${cx+2.4} ${cy-6}Z" fill="#2b2a26"/></g><circle cx="${cx}" cy="${cy}" r="5" fill="#b08d3c" stroke="#3d2b0e" stroke-width="1.2"/></svg>`;
   return s+`<small>${G.cycle} · ${G.base.toFixed(2)}%</small>`;}
-function renderDate(){$("#dateLine").textContent=`Q${G.q} · Year ${G.year}`;$("#turnLine").textContent=`Turn ${G.turn} of ${G.turns}`;}
-const RIV=[{k:1,line:"Value investor. Buys stocks in the busts and loathes debt.",por:{f:1,hair:"bun",acc:"specs",brooch:1}},
-  {k:2,line:"Land hoarder. Never sells a deed; borrows heavily to build.",por:{hat:"top",beard:"mutton",acc:"monocle",dark:1}},
-  {k:3,line:"Speculator. Margin, momentum, and a regular at the Harbourmaster’s.",por:{hat:"bowler",acc:"cigar",beard:"stubble",smile:1}}];
+/* the round within this quarter (16 rolls a quarter: 4 rounds at a table of four). The game has no length: it runs to the last magnate standing. */
+function renderDate(){$("#dateLine").textContent=`Q${G.q} · Year ${G.year}`;$("#turnLine").textContent=`Turn ${G.turn} of ${G.turns}`;$("#datePlate").dataset.tag=`Q${G.q} · Year ${G.year}`;}
+const RIV=[{k:1,line:"Value investor. Buys stocks in the busts and loathes debt.",por:"mrs-vell"},
+  {k:2,line:"Land hoarder. Never sells a deed; borrows heavily to build.",por:"baron-ashgrove"},
+  {k:3,line:"Speculator. Margin, momentum, and a regular at the Harbourmaster’s.",por:"lucky-corran"}];
+/* engraved portraits (art/portraits.js): each sitter is cut once into a canvas and the canvas is reused.
+   Solo only: in multiplayer a seat is an ink, a monogram and a name. */
+const YOU_POR="avatar-topper",POR=new Map();
+function portraitCanvas(id,size,frame,ring){const key=id+"|"+size+"|"+frame;let c=POR.get(key);const PP=window.PorthavenPortraits;
+  if(!c&&PP){try{c=PP.render(id,size,{frame,ink:"#2a1f16",ring,dpr:Math.max(2,window.devicePixelRatio||1)});c.setAttribute("aria-hidden","true");POR.set(key,c);}catch(e){c=null;}}
+  return c||null;}
 function renderRivals(){const host=$("#rivals");
-  if(!host.children.length){host.innerHTML=RIV.map(r=>`<button class="plate chip" type="button" id="chip${r.k}" aria-label="${esc(NAMES[r.k])}: dossier"><div class="face"><span class="por">${portrait(r.por)}</span>
+  if(!host.children.length){host.innerHTML=RIV.map(r=>`<button class="plate chip" type="button" id="chip${r.k}" aria-label="${esc(NAMES[r.k])}: dossier"><div class="face"><span class="por" id="por${r.k}"></span>
     <span><span class="nm"><i style="background:${PCOL[r.k]}"></i>${esc(NAMES[r.k])}</span><span class="band"></span></span><span class="gr"></span></div></button>`).join("");
-    RIV.forEach(r=>{const el=$("#chip"+r.k);
-      el.addEventListener("pointerenter",()=>{const rc=el.getBoundingClientRect(),s=stageEl.getBoundingClientRect();showTag(dossier(r),(rc.right-s.left)/stageK,(rc.top+rc.height/2-s.top)/stageK,{side:"right",cls:"wide left",key:"chip"+r.k});sfx.tick(.6);});
-      el.addEventListener("pointerleave",hideTag);el.addEventListener("focus",()=>el.dispatchEvent(new Event("pointerenter")));el.addEventListener("blur",hideTag);
-      el.onclick=()=>{sfx.click();slip(`Dossiers and <b>Propose a deal</b> open with the Deals chapter (section 5).`);};});}
+    RIV.forEach(r=>{const el=$("#chip"+r.k),c=portraitCanvas(r.por,52,"oval");if(c)$("#por"+r.k).appendChild(c);
+      liveTag(el,()=>dossier(r));
+      LLK.press(el,{sound:"click",onCommit:()=>slip(`Preview: dossiers and <b>Propose a deal</b> aren’t built yet.`)});});}
   RIV.forEach(r=>{const el=$("#chip"+r.k);el.querySelector(".band").textContent=`cash ${cashBand(G.cash[r.k])}`;el.querySelector(".gr").textContent=G.grade[r.k];el.classList.toggle("turn",state.active===r.k&&G.phase==="rivals");});}
 function dossier(r){const h=holdings(r.k).map(i=>SQ[i].name);const ch=[...new Set(h.map(n=>SQ.find(q=>q.name===n)).filter(q=>q.ward>=0&&hasCharter(r.k,q.ward)).map(q=>WARDS[q.ward].n))];
-  return`<b>${esc(NAMES[r.k])}</b><span style="font-family:var(--f-fell);font-style:italic;font-size:19px">${esc(r.line)}</span><br>Holds ${h.length?esc(h.join(", ")):"nothing yet"}.${ch.length?` Charter: ${esc(ch.join(", "))}.`:""}<br><span style="color:var(--ink-faint)">Rated ${G.grade[r.k]} · cash ${cashBand(G.cash[r.k])}</span>`;}
+  return{t:NAMES[r.k],v:`${G.grade[r.k]} · cash ${cashBand(G.cash[r.k])}`,d:`${r.line} Holds ${h.length?h.join(", "):"nothing yet"}.${ch.length?` Charter: ${ch.join(", ")}.`:""}`};}
 /* the Route Ribbon */
 const GLYPH={
   anchor:`<path d="M12 4 V19 M7 8 H17 M5 14 Q6 20 12 20 Q18 20 19 14" fill="none" stroke="#5a3d22" stroke-width="2"/><circle cx="12" cy="4" r="2" fill="none" stroke="#5a3d22" stroke-width="1.6"/>`,
@@ -1996,7 +1983,7 @@ function buildRibbon(){const row=$("#ribbonRow");let h="";
   for(let i=0;i<40;i++){const t=$("#rt"+i);tileX[i]=t.offsetLeft+t.offsetWidth/2;
     t.addEventListener("pointerenter",()=>{setHover(i,"ribbon");});t.addEventListener("pointerleave",()=>setHover(-1));
     t.addEventListener("focus",()=>setHover(i,"ribbon"));t.addEventListener("blur",()=>setHover(-1));
-    t.onclick=()=>{sfx.click();flyTo(i);};}
+    liveTag(t,()=>sqTagSrc(i));LLK.press(t,{sound:"click",onCommit:()=>flyTo(i)});}
   for(let i=0;i<40;i++)updateTile(i);}
 function updateTile(i,pop){const t=$("#rt"+i);if(!t)return;const o=ownable(i)?ownerOf(i):-1;t.classList.toggle("owned",o>=0);
   const own=t.querySelector(".own");if(o>=0){own.style.setProperty("--oc",PCOL[o]);own.className="own pat"+o;}
@@ -2007,51 +1994,24 @@ function placeRibbonTokens(){const at={};state.tokens.forEach((t,k)=>{let f=t.sq
   Object.values(at).forEach(list=>list.forEach((k,j)=>{const f=ribbonPos[k],i0=Math.floor(f)%40,i1=(i0+1)%40,fr=f-Math.floor(f);let x0=tileX[i0],x1=tileX[i1];if(i1===0)x1=tileX[39]+30;
     const x=lerp(x0,x1,fr)+(j-(list.length-1)/2)*9;const hop=WALK&&WALK.k===k?Math.sin(Math.PI*fr)*7:0;const el=$("#rtok"+k);el.style.transform=`translate(${x.toFixed(1)}px,${(-hop).toFixed(1)}px)`;el.classList.toggle("act",k===state.active);el.style.zIndex=k===state.active?3:2;}));}
 
-/* ---------- 10. sound: synthesised, gentle, started on the first input; M mutes ---------- */
-const prefs=Object.assign({muted:false},store.get("ll.ingame",{}));
-const AU={c:null};
-function audioStart(){if(AU.c){if(AU.c.state==="suspended")AU.c.resume();return;}
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;let c;try{c=new AC();}catch(e){return;}
-  AU.c=c;AU.master=c.createGain();AU.master.gain.value=0;AU.master.connect(c.destination);
-  AU.comp=c.createDynamicsCompressor();AU.comp.threshold.value=-14;AU.comp.ratio.value=3;AU.comp.connect(AU.master);
-  AU.sfx=c.createGain();AU.sfx.gain.value=.8;AU.sfx.connect(AU.comp);AU.amb=c.createGain();AU.amb.gain.value=.5;AU.amb.connect(AU.comp);
-  const len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;AU.noise=b;
-  const bb=c.createBuffer(1,len*2,c.sampleRate),dd=bb.getChannelData(0);let l=0;for(let i=0;i<dd.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;dd[i]=l*3.5;}AU.brown=bb;
-  applyVol();startAmbience();}
-function applyVol(){if(!AU.c)return;AU.master.gain.setTargetAtTime(prefs.muted?0:.8,AU.c.currentTime,.06);}
-function envl(g,t,a,peak,d){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);}
-function nz(t,dur,type,freq,q,peak,dest){const c=AU.c,s=c.createBufferSource();s.buffer=AU.noise;s.playbackRate.value=.85+Math.random()*.3;const f=c.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=c.createGain();envl(g,t,.002,peak,dur);s.connect(f).connect(g).connect(dest||AU.sfx);s.start(t,Math.random()*1.5);s.stop(t+dur+.06);return f;}
-function tn(t,type,f0,f1,dur,peak,dest,a=.003){const c=AU.c,o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=c.createGain();envl(g,t,a,peak,dur);o.connect(g).connect(dest||AU.sfx);o.start(t);o.stop(t+a+dur+.06);return o;}
-let lastTick=0;const T0=()=>AU.c.currentTime+.004;
+/* ---------- 10. sound: the game's sounds come from audio/audio.js (PorthavenAudio), the controls' from kit v2.
+   Both start on the first input and never before. One mute: the kit's (M, the menu, any kit mute knob) mutes them all. ---------- */
+const PAU=window.PorthavenAudio||null;
+const snd=(name,o)=>{if(PAU)try{return PAU.sfx(name,o);}catch(e){}return null;};
 const sfx={
-  stamp(){if(!AU.c)return;const t=T0();tn(t,"sine",150,40,.24,.9);nz(t,.08,"lowpass",900,.7,.7);nz(t+.003,.03,"bandpass",2600,1.4,.26);nz(t+.06,.05,"highpass",3000,.7,.05);},
-  click(v=1){if(!AU.c)return;const t=T0();nz(t,.016,"bandpass",3600+Math.random()*900,2.2,.18*v);tn(t,"triangle",2300+Math.random()*400,0,.035,.035*v);},
-  tick(v=1){if(!AU.c)return;const now=performance.now();if(now-lastTick<40)return;lastTick=now;const t=T0();nz(t,.011,"bandpass",2500+Math.random()*1600,3,.1*v);},
-  clunk(){if(!AU.c)return;const t=T0();tn(t,"sine",200,62,.16,.55);nz(t,.06,"lowpass",1300,.8,.4);tn(t+.012,"triangle",880,0,.2,.04);},
-  paper(){if(!AU.c)return;const t=T0(),f=nz(t,.26,"bandpass",700,.8,.13);f.frequency.setValueAtTime(600,t);f.frequency.exponentialRampToValueAtTime(2300,t+.24);nz(t+.1,.12,"highpass",3500,.7,.03);},
-  page(){if(!AU.c)return;const t=T0(),f=nz(t,.34,"bandpass",500,.7,.11);f.frequency.setValueAtTime(420,t);f.frequency.exponentialRampToValueAtTime(1800,t+.3);},
-  rattle(){if(!AU.c)return;const t=T0();for(let k=0;k<6;k++){const tt=t+k*.045+Math.random()*.02;nz(tt,.028,"bandpass",1700+Math.random()*1500,5,.24);tn(tt,"triangle",1500+Math.random()*900,0,.02,.025);}},
-  clack(v=1){if(!AU.c)return;const t=T0();nz(t,.025,"bandpass",2400+Math.random()*900,5,.32*v);tn(t,"triangle",1800+Math.random()*500,0,.03,.045*v);},
-  hop(){if(!AU.c)return;const t=T0();nz(t,.02,"bandpass",1300+Math.random()*300,3,.13);tn(t,"sine",420+Math.random()*60,260,.06,.06);},
-  coin(){if(!AU.c)return;const t=T0();tn(t,"triangle",1420,0,.16,.09);tn(t+.07,"triangle",2130,0,.14,.07);tn(t+.07,"sine",2840,0,.1,.03);nz(t+.02,.08,"highpass",4200,.7,.05);},
-  flutter(){if(!AU.c)return;const t=T0();for(let k=0;k<6;k++)nz(t+k*.05,.045,"bandpass",2200+Math.random()*1000,3,.1);},
-  bell(v=.08){if(!AU.c)return;const t=T0();[[1,1.6],[2.76,.8],[5.4,.4]].forEach(([m,d],i)=>tn(t,"sine",1180*m,0,d,v/(i+1)));},
-  whoosh(){if(!AU.c)return;const t=T0(),f=nz(t,.6,"bandpass",300,.8,.12);f.frequency.setValueAtTime(260,t);f.frequency.exponentialRampToValueAtTime(2400,t+.55);}};
-function startAmbience(){const c=AU.c;
-  const s1=c.createBufferSource();s1.buffer=AU.brown;s1.loop=true;const lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=420;const g1=c.createGain();g1.gain.value=0;s1.connect(lp).connect(g1).connect(AU.amb);s1.start();
-  const s2=c.createBufferSource();s2.buffer=AU.noise;s2.loop=true;const bp=c.createBiquadFilter();bp.type="bandpass";bp.frequency.value=950;bp.Q.value=.55;const g2=c.createGain();g2.gain.value=0;s2.connect(bp).connect(g2).connect(AU.amb);s2.start();
-  const swell=()=>{const t=c.currentTime,d=3.6+Math.random()*3.4;g1.gain.cancelScheduledValues(t);g1.gain.setTargetAtTime(.22+Math.random()*.12,t,d*.32);g1.gain.setTargetAtTime(.08,t+d*.55,d*.3);
-    g2.gain.cancelScheduledValues(t);g2.gain.setTargetAtTime(.018+Math.random()*.016,t+d*.25,d*.2);g2.gain.setTargetAtTime(.004,t+d*.62,d*.25);later(swell,d*1000);};swell();
-  const gullLoop=()=>later(()=>{gull();gullLoop();},5000+Math.random()*9000);gullLoop();}
-function gull(){const c=AU.c,t0=c.currentTime+.02,n=2+Math.floor(Math.random()*3),base=1300+Math.random()*450;
-  const out=c.createGain();out.gain.value=.03+Math.random()*.025;const bp=c.createBiquadFilter();bp.type="bandpass";bp.frequency.value=2100;bp.Q.value=1.1;bp.connect(out);out.connect(AU.amb);
-  for(let i=0;i<n;i++){const t=t0+i*(.2+Math.random()*.1),len=.16+Math.random()*.08;const o=c.createOscillator();o.type="triangle";const g=c.createGain();
-    o.frequency.setValueAtTime(base,t);o.frequency.linearRampToValueAtTime(base*1.38,t+len*.25);o.frequency.exponentialRampToValueAtTime(base*.72,t+len);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.025);g.gain.setValueAtTime(.8,t+len*.6);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(bp);o.start(t);o.stop(t+len+.05);}}
-function setMuted(m){prefs.muted=m;store.set("ll.ingame",prefs);applyVol();$("#mSound").firstChild.textContent=m?"Sound: off ":"Sound: on ";$("#mutePip").classList.toggle("on",m);}
+  stamp:()=>snd("stamp"), clunk:()=>snd("plaque"), paper:()=>snd("paper-slide",{volume:.8}), page:()=>snd("page-turn"),
+  rattle:()=>snd("dice-rattle",{duration:2.2}), tumble:()=>snd("dice-bounce"), hop:k=>snd("token-hop",{step:k}),
+  cashIn:()=>snd("cash-in"), cashOut:()=>snd("cash-out"), rent:()=>snd("thud"), deed:()=>snd("chime"), build:()=>{snd("hammer");later(()=>snd("chime"),420);},
+  quarter:()=>snd("printing-press",{duration:1.8}), dive:()=>snd("paper-slide",{volume:.6})};
+const cycleKey=()=>String(G.cycle||"expansion").toLowerCase();
+/* the city bed (harbour and market) and the desk music, which follows the market cycle */
+function cityAudio(level=1){if(!PAU)return;PAU.ambience({harbour:.7*level,market:.32*level});PAU.music("desk",cycleKey());}
+function muteUI(m){$("#mutePip").classList.toggle("on",m);const t=$("#mSoundT");if(t)t.textContent=m?"Sound: off":"Sound: on";$("#mSound").setAttribute("aria-pressed",String(m));}
+function applyMute(m){if(PAU)PAU.mute(m);if(UIO.street&&PS){try{PS.setSound(!m,.5);}catch(e){}}muteUI(m);}
+LLK.audio.adopt("ingame",{setMuted:applyMute});
 
 /* ---------- 11. juice: notes fly, numbers float, stamps thunk, slips drop ---------- */
-const fxEl=$("#fx");
+const fxEl=$("#juice");
 function stagePt(el){const r=el.getBoundingClientRect(),s=stageEl.getBoundingClientRect();return[(r.left+r.width/2-s.left)/stageK,(r.top+r.height/2-s.top)/stageK];}
 function lotStagePt(i){const[x,y]=w2s(...sqWorld(i,20));return[x,y];}
 function flyNotes(a,b,n){if(reduced)return;for(let k=0;k<n;k++){const el=document.createElement("div");el.className="note-fly";fxEl.appendChild(el);
@@ -2061,34 +2021,49 @@ function flyNotes(a,b,n){if(reduced)return;for(let k=0;k<n;k++){const el=documen
 function floatNum(txt,pt,plus){const el=document.createElement("div");el.className="floatnum "+(plus?"plus":"minus");el.textContent=txt;el.style.left=pt[0]+"px";el.style.top=(pt[1]-24)+"px";fxEl.appendChild(el);later(()=>el.remove(),1600);}
 let slipT=null;function slip(msg,ms=3600){$$(".slip").forEach(s=>s.remove());const el=document.createElement("div");el.className="slip";el.innerHTML=msg;stageEl.appendChild(el);sfx.paper();
   clearTimeout(slipT);slipT=later(()=>{el.classList.add("out");later(()=>el.remove(),320);},ms);}
-function impress(target,word,color="red",x=50,y=50,rot=-8){const s=document.createElement("span");s.className="stamp big impression"+(color==="red"?"":" "+color);s.style.setProperty("--r",rot+"deg");s.textContent=word;
-  s.style.left=x+"%";s.style.top=y+"%";s.style.marginLeft="-120px";s.style.marginTop="-36px";target.appendChild(s);sfx.stamp();return s;}
-function moneyIn(p,amt,fromPt){if(p===0){const cp=stagePt($("#cash"));flyNotes(fromPt,cp,Math.min(7,2+Math.round(amt/60)));later(()=>{setCash(0,G.cash[0]+amt,"plus");floatNum("+"+fl(amt),[cp[0],cp[1]+80],true);sfx.coin();},reduced?0:560);}
+/* decisions are stamped: the twelve canonical impressions (kit v2 stamps family), or a free-text one from the cards family */
+const INKC={red:"red",green:"green",blue:"blue"};
+function impress(target,word,color="red",x=50,y=50,rot){const k=String(word).toLowerCase(),at={x:x+"%",y:y+"%"};
+  if(LST.KINDS&&LST.KINDS[k])return LST.impress(target,k,{at,tilt:rot});
+  return LLK.cards.impress(target,{text:String(word).toUpperCase(),color:INKC[color]||"red",shape:"rect",at,tilt:rot});}
+function moneyIn(p,amt,fromPt){if(p===0){const cp=stagePt($("#cash"));flyNotes(fromPt,cp,Math.min(7,2+Math.round(amt/60)));later(()=>{setCash(0,G.cash[0]+amt,"plus");floatNum("+"+fl(amt),[cp[0],cp[1]+80],true);sfx.cashIn();},reduced?0:560);}
   else{G.cash[p]+=amt;renderRivals();}}
-function moneyOut(p,amt,toPt){if(p===0){const cp=stagePt($("#cash"));flyNotes(cp,toPt,Math.min(7,2+Math.round(amt/60)));setCash(0,G.cash[0]-amt,"minus");floatNum("−"+fl(amt),[cp[0],cp[1]+80],false);sfx.flutter();}
+function moneyOut(p,amt,toPt){if(p===0){const cp=stagePt($("#cash"));flyNotes(cp,toPt,Math.min(7,2+Math.round(amt/60)));setCash(0,G.cash[0]-amt,"minus");floatNum("−"+fl(amt),[cp[0],cp[1]+80],false);sfx.cashOut();}
   else{G.cash[p]-=amt;renderRivals();}}
 
 /* ---------- 12. the one action, the dice, the walk ---------- */
 const sayEl=$("#say"),actEl=$("#act"),hudEl=$("#hud"),grp=$("#rollgroup");
-function setPrompt(html,btn){sayEl.innerHTML=html;sayEl.classList.remove("swap");void sayEl.offsetWidth;sayEl.classList.add("swap");
-  if(btn){actEl.style.display="";$("#actWord").textContent=btn;$("#actSub").textContent="SPACE";actEl.classList.toggle("endturn",btn!=="ROLL");actEl.classList.toggle("glow",!reduced);actEl.disabled=false;actEl.setAttribute("aria-label",btn==="ROLL"?"Roll the dice (Space)":"End your turn (Space)");}
-  else{actEl.style.display="none";}}
+/* the one action is the kit v2 big key (PA): roll · throw · moving · end · waiting. Press shows on the way down with
+   its sound; holding the Roll key rattles the cup; the action commits on release inside. null hides it (a moment card is up). */
+function setPrompt(html,phase,o={}){sayEl.innerHTML=html;sayEl.classList.remove("swap");void sayEl.offsetWidth;sayEl.classList.add("swap");
+  if(phase){actEl.style.display="";PA.primary(actEl,phase,o);}else actEl.style.display="none";}
 function quiet(on){hudEl.classList.toggle("quiet",on);}
-actEl.onclick=()=>{audioStart();primary();};
+let rattleV=null;const rattleStop=()=>{if(rattleV&&rattleV.stop)try{rattleV.stop();}catch(e){}rattleV=null;};
+/* the Roll key's own cup rattle and throw are replaced by the game's: these listeners run before the kit's and keep the roll for the page */
+actEl.addEventListener("ll-press",e=>{if(actEl.dataset.phase!=="roll")return;e.stopImmediatePropagation();
+  actEl.classList.toggle("is-shaking",!reduced);PA.lever(actEl,22,150,"cubic-bezier(.2,.8,.2,1)");rattleStop();rattleV=sfx.rattle();});
+actEl.addEventListener("ll-cancel",()=>{rattleStop();actEl.classList.remove("is-shaking");});
+actEl.addEventListener("ll-commit",e=>{const ph=actEl.dataset.phase;
+  if(ph==="roll"){e.stopImmediatePropagation();rattleStop();actEl.classList.remove("is-shaking");PA.lever(actEl,0,240,"cubic-bezier(.34,1.32,.64,1)");primary();}
+  else if(ph==="end")primary();});
 function primary(){if(anyOpen())return;if(G.phase==="idle")roll();else if(G.phase==="after")endTurn();}
+/* Space anywhere on the board works the big key: down seats it (and rattles the cup), up commits it */
+let spaceHeld=false;
+function spaceDown(){const ok=actEl.style.display!=="none"&&!quietHud()&&!anyOpen();if(!ok)return false;spaceHeld=PA.press(actEl);return true;}
+const quietHud=()=>hudEl.classList.contains("quiet");
 const PIPS={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
 const FACE_XF={1:"rotateY(0deg)",6:"rotateY(180deg)",3:"rotateY(90deg)",4:"rotateY(-90deg)",2:"rotateX(90deg)",5:"rotateX(-90deg)"};
 const SHOW={1:[0,0],6:[0,180],3:[0,-90],4:[0,90],2:[-90,0],5:[90,0]};
 function makeDie(D){const d=document.createElement("div");d.className="die";d.style.setProperty("--d",D+"px");
   d.innerHTML=Object.keys(PIPS).map(v=>`<div class="f${v==1?" red":""}" style="transform:${FACE_XF[v]} translateZ(${D/2}px)">${PIPS[v].map(p=>`<i style="grid-row:${Math.ceil(p/3)};grid-column:${(p-1)%3+1}"></i>`).join("")}</div>`).join("");return d;}
 function throwDice(a,b){return new Promise(res=>{$$(".die,.dieshadow,.rollslip",fxEl).forEach(x=>x.remove());
-  const D=64,cupP=stagePt($("#cup")),box={l:1180,r:1600,t:640,b:740};
+  const D=64,cupP=stagePt($("#act .ll-act__icon")||actEl),box={l:1180,r:1600,t:620,b:720};sfx.tumble();
   const dice=[a,b].map((v,k)=>{const d=makeDie(D),sh=document.createElement("div");sh.className="dieshadow";sh.style.setProperty("--d",D+"px");fxEl.appendChild(sh);fxEl.appendChild(d);
     const[sx,sy]=SHOW[v];return{d,sh,v,x:cupP[0]-D/2-22*k,y:cupP[1]-D/2-30,vx:-(13+k*3)-Math.random()*3,vy:-(7+Math.random()*3)+k*2.4,z:46,vz:8,tx:sx,ty:sy,tz:(k?14:-12)+(Math.random()-.5)*16,spx:720+360*k,spy:1080-360*k,spz:360*(1+k)};});
   if(reduced){dice.forEach((o,k)=>{o.x=1300+k*90;o.y=680;o.d.style.transform=`translate(${o.x}px,${o.y}px) rotateZ(${o.tz}deg) rotateX(${o.tx}deg) rotateY(${o.ty}deg)`;o.sh.style.transform=`translate(${o.x+4}px,${o.y+8}px)`;});later(()=>{stampSlip(dice,a,b);res();},200);return;}
   const T=1300,t0=performance.now();let last=t0;const bounced=[0,0];
   const step=t=>{const dt=Math.min(32,t-last)/16.7;last=t;const k=clamp((t-t0)/T,0,1),e=1-Math.pow(1-k,3);
-    dice.forEach((o,i)=>{o.vz-=1.1*dt;o.z+=o.vz*dt;if(o.z<=0){o.z=0;if(o.vz<-1.5){o.vz=-o.vz*.42;o.vx*=.7;o.vy*=.7;if(bounced[i]++<4)sfx.clack(1-bounced[i]*.18);}else o.vz=0;}
+    dice.forEach((o,i)=>{o.vz-=1.1*dt;o.z+=o.vz*dt;if(o.z<=0){o.z=0;if(o.vz<-1.5){o.vz=-o.vz*.42;o.vx*=.7;o.vy*=.7;bounced[i]++;}else o.vz=0;}
       o.x+=o.vx*dt;o.y+=o.vy*dt;o.vx*=Math.pow(.982,dt);o.vy*=Math.pow(.982,dt);
       if(o.x<box.l){o.x=box.l;o.vx=-o.vx*.5;}if(o.x>box.r){o.x=box.r;o.vx=-o.vx*.5;}if(o.y<box.t){o.y=box.t;o.vy=-o.vy*.5;}if(o.y>box.b){o.y=box.b;o.vy=-o.vy*.5;}
       const rx=o.tx+(1-e)*o.spx,ry=o.ty+(1-e)*o.spy,rz=o.tz+(1-e)*o.spz,sc=1+o.z/140;
@@ -2097,36 +2072,34 @@ function throwDice(a,b){return new Promise(res=>{$$(".die,.dieshadow,.rollslip",
     if(k<1)requestAnimationFrame(step);else{stampSlip(dice,a,b);res();}};requestAnimationFrame(step);});}
 function stampSlip(dice,a,b){const s=document.createElement("div");s.className="rollslip";const x=Math.min(dice[0].x,dice[1].x)-10,y=Math.max(dice[0].y,dice[1].y)+84;
   s.style.left=x+"px";s.style.top=y+"px";s.style.setProperty("--r",((Math.random()-.5)*5).toFixed(1)+"deg");
-  s.innerHTML=`${a} + ${b} =<b>${a+b}</b><span class="stamp" style="--r:-10deg">${a===b?"Doubles":"Rolled"}</span>`;fxEl.appendChild(s);sfx.stamp();}
-function clearDice(){$$(".die,.dieshadow,.rollslip",fxEl).forEach(x=>{const an=x.animate([{opacity:1},{opacity:0}],{duration:reduced?1:450,fill:"forwards"});an.onfinish=()=>x.remove();});}
+  s.innerHTML=`${a} + ${b} =<b>${a+b}</b><span class="stamp" style="--r:-10deg">${a===b?"Doubles":"Rolled"}</span>`;fxEl.appendChild(s);LLK.play("stamp",.5);}
+function clearDice(){$$(".die,.dieshadow,.rollslip",fxEl).forEach(x=>{const an=x.animate([{opacity:1},{opacity:0}],{duration:reduced?1:450,fill:"forwards"});an.onfinish=()=>x.remove();later(()=>x.remove(),reduced?20:520);});}
 let WALK=null;
 function walk(k,n,opt={}){return new Promise(res=>{const t=state.tokens[k],from=t.sq;
-  if(reduced){if(from+n>=40)passGo(k);t.sq=(from+n)%40;t.s=sOf(t.sq);placeRibbonTokens();res();return;}
+  if(reduced){if(from+n>=40)passGo(k);t.sq=(from+n)%40;t.s=restOf(t.sq);placeRibbonTokens();res();return;}
   WALK={k,from,n,t0:performance.now()+120,step:opt.fast?200:300,i:0,res,f:from};state.walk={k,cur:t.s,hop:0};
   if(opt.follow){FOLLOW=()=>tokenWorld(k);const[x,y]=tokenWorld(k);camTo(x,y,FIT.z*1.42,700);later(()=>{if(WALK)camTw=null;},720);}});}
 function updateWalk(now){const W=WALK;if(!W)return;const t=state.tokens[W.k];if(now<W.t0)return;const el=(now-W.t0)/W.step;const i=Math.floor(el),f=el-i;
-  if(i>=W.n){t.sq=(W.from+W.n)%40;t.s=sOf(t.sq);state.walk=null;WALK=null;placeRibbonTokens();sfx.clack(.7);W.res();return;}
-  if(i>W.i){W.i=i;sfx.hop();if((W.from+i)%40===0)passGo(W.k);}
-  const a=sOf((W.from+i)%40);let b=sOf((W.from+i+1)%40);if(b<a)b+=PER;const e=f<.5?2*f*f:1-2*(1-f)*(1-f);
+  if(i>=W.n){t.sq=(W.from+W.n)%40;t.s=restOf(t.sq);state.walk=null;WALK=null;placeRibbonTokens();W.res();return;}
+  if(i>W.i){W.i=i;if(W.k===0)sfx.hop(i);else LLK.sfx.room(()=>sfx.hop(i));if((W.from+i)%40===0)passGo(W.k);}
+  const a=restOf((W.from+i)%40);let b=restOf((W.from+i+1)%40);if(b<a)b+=PER;const e=f<.5?2*f*f:1-2*(1-f)*(1-f);
   state.walk.cur=(a+(b-a)*e)%PER;state.walk.hop=Math.sin(Math.PI*f)*6;W.f=W.from+i+e;placeRibbonTokens();}
 function passGo(k){if(k===0){moneyIn(0,STIPEND,lotStagePt(0));slip(`Passed the Customs House: stipend <b>${fl(STIPEND)}</b>.`);}else{G.cash[k]+=STIPEND;renderRivals();}}
 
 async function roll(){if(G.phase!=="idle")return;G.phase="rolling";hideTag();setHover(-1);
   const a=1+Math.floor(G.dice()*6),b=1+Math.floor(G.dice()*6);
-  setPrompt("Rolling…",null);actEl.style.display="";actEl.disabled=true;actEl.classList.remove("glow");
-  const cup=$("#cup");cup.classList.toggle("shake",!reduced);sfx.rattle();const rt=setInterval(()=>sfx.rattle(),300);
-  await wait(reduced?60:640);clearInterval(rt);cup.classList.remove("shake");
+  setPrompt("Rolling…","throw");
   await throwDice(a,b);await wait(reduced?300:700);
-  G.phase="walking";const dest=(state.tokens[0].sq+a+b)%40;setPrompt(`${a} and ${b}. <em>${a+b} squares along the Ring.</em>`,null);clearDice();
+  G.phase="walking";setPrompt(`${a} and ${b}. <em>${a+b} squares along the Ring.</em>`,"moving");clearDice();
   await walk(0,a+b,{follow:true});FOLLOW=null;
   await wait(reduced?0:240);land(0);}
 function land(k){const i=state.tokens[k].sq,q=SQ[i];
   if(ownable(i)){const o=ownerOf(i);if(o<0)return deedMoment(i);if(o===0){camHome(1000);return afterTurn(`<b>${esc(q.name)}</b> is your own. No rent is due.`);}return rentMoment(i,o);}
   camHome(1000);
-  const msg={0:"The Customs House. The stipend is yours.",10:"Just visiting the Debtors’ Gaol.",20:"The Bourse square. Trading opens with the Bourse.",30:"Summoned to the Court of Chancery. The court arrives in a later section.",
-    4:"The Assessor waves you through this quarter.",38:"The Luxury Levy is waived this quarter."}[i]||(/Gazette/.test(q.name)?"A Gazette card. The cards arrive in section 3.":"A Ministry Memo. The memos arrive in section 3.");
+  const msg={0:"The Customs House. The stipend is yours.",10:"Just visiting the Debtors’ Gaol.",20:"The Bourse square. Trade free this turn (no commission, no spread) and draw a Market Tip.",30:"Summoned to the Court of Chancery. The court arrives in a later section.",
+    4:"The Assessor waves you through this quarter.",38:"The Luxury Levy is waived this quarter."}[i]||(/Gazette/.test(q.name)?"A Gazette card. Preview: the cards aren’t built yet.":"A Ministry Memo. Preview: the memos aren’t built yet.");
   afterTurn(esc(msg).replace(/^(.+?)\./,"<b>$1</b>."));}
-function afterTurn(html){G.phase="after";quiet(false);setPrompt(`${html} <em>End your turn when you’re ready.</em>`,"END TURN");}
+function afterTurn(html){G.phase="after";quiet(false);setPrompt(`${html} <em>End your turn when you’re ready.</em>`,"end");}
 
 /* ---------- 13. moments: the deed card (and stubs) over the city, the lot glowing behind it ---------- */
 const momEl=$("#moments");let card=null;
@@ -2153,55 +2126,81 @@ function deedHTML(i){const q=SQ[i],w=q.ward,b=baseRent(i),p=priceOf(i),mine=ward
   <div class="small"><span>Build ${fl(BUILD[w])} a level</span><span>Mortgage ${fl(p/2)}</span></div>
   <div class="wardline"><span class="pl">${minis}</span><p>${wardSay}</p></div>
   <div class="preview">Buy now: <b>−${fl(p)}</b>. You’d keep ${fl(G.cash[0]-p)}.</div>
-  <div class="cardbtns"><button class="brass" type="button" id="buyBtn">Buy · ${fl(p)} <span class="kbd">⏎</span></button><button class="brass sec" type="button" id="aucBtn">Auction</button></div></div><div class="inner"></div>`;}
-function showCard(html,cls,pos){if(card)card.remove();card=document.createElement("div");card.className="card "+cls;card.style.setProperty("--r",((Math.random()-.5)*1.4).toFixed(2)+"deg");card.innerHTML=html;
+  <div class="cardbtns">${moneyBtn({id:"buyBtn",label:`Buy · ${fl(p)}`,icon:"deed",cost:p,key:"ret",kind:"granted",verb:"BUY",tag:`Buy ${q.name}`,d:"Routine money: one press at the list price."})}${actHTML({id:"aucBtn",label:"Auction",cls:"ll-act--sec",tag:"Send it to auction",d:"Every seat may bid, you included."})}</div></div><div class="inner"></div>${stampTier(p)?`<div class="ll-target" id="deedTarget"><span class="ll-target__cap">Stamp here</span></div>`:""}`;}
+/* ---- money on paper (UI_INTERACTION §5.1): routine money is one press with a before → after in its tag;
+   a voluntary payment over half your cash is a decision, so it is held to stamp (800 ms) instead ---- */
+const stampTier=cost=>cost>G.cash[0]/2;
+const shortBy=cost=>Math.max(0,cost-G.cash[0]);
+function tagAttrs(o){return[o.tag&&`data-tag="${esc(o.tag)}"`,o.d&&`data-tag-d="${esc(o.d)}"`,o.ba&&`data-tag-ba="${esc(o.ba)}"`].filter(Boolean).join(" ");}
+function actHTML(o){const ic=o.icon&&PA.icons[o.icon]?PA.icons[o.icon].replace("<svg",'<svg class="ll-act__icon"'):"";
+  const kc=o.key?`<kbd class="ll-keycap">${o.key==="ret"?PA.icons.ret:esc(o.key)}</kbd>`:"";
+  return`<button type="button" class="ll-act${o.cls?" "+o.cls:""}" id="${o.id}"${o.cost?' data-money="out"':""} ${tagAttrs(o)}>${ic}<span class="ll-act__label">${esc(o.label)}</span>${kc}</button>`;}
+function moneyBtn(o){const ba=o.cost?`Cash|${fl(G.cash[0])}|${fl(G.cash[0]-o.cost)}`:"";
+  if(o.cost&&stampTier(o.cost)&&!shortBy(o.cost))return`<button type="button" class="ll-stamper--sm" id="${o.id}" data-kind="${o.kind||"paid"}" data-verb="${esc(o.verb||"PAY")}" data-amount="${esc(fl(o.cost))}" ${tagAttrs({tag:o.tag,d:"More than half your cash: hold to stamp.",ba})}></button>`;
+  return actHTML(Object.assign({},o,{ba}));}
+/* wire a control built by actHTML / moneyBtn: the big-money one becomes the kit's stamper aimed at its target box */
+function wireMoney(id,run,o={}){const el=$("#"+id);if(!el)return null;
+  if(el.classList.contains("ll-stamper--sm")){LST.stamper(el,{target:o.target,onStrike:()=>run(el,true)});return el;}
+  PA.build(el);if(o.cost&&shortBy(o.cost))PA.disable(el,`Short ${fl(shortBy(o.cost))}: raise funds first.`);
+  el.addEventListener("ll-commit",()=>run(el,false));return el;}
+function showCard(html,cls,pos){if(card)card.remove();card=document.createElement("div");card.className="card "+cls;card.dataset.surface="paper";card.setAttribute("data-focal","");card.style.setProperty("--r",((Math.random()-.5)*1.4).toFixed(2)+"deg");card.innerHTML=html;
   card.style.left=pos[0]+"px";card.style.top=pos[1]+"px";momEl.appendChild(card);sfx.paper();return card;}
-function showDeed(i){const c=showCard(deedHTML(i),"deed",[1100,0]);c.style.top=Math.max(184,Math.round(556-c.offsetHeight/2))+"px";
-  $("#buyBtn").onclick=()=>buy(i);$("#aucBtn").onclick=()=>auctionStub(i);later(()=>$("#buyBtn")&&$("#buyBtn").focus({preventScroll:true}),60);}
-async function buy(i){if(G.phase!=="deed")return;G.phase="buying";const p=priceOf(i);const c=card;$$("button",c).forEach(b=>b.disabled=true);
-  impress(c,"Granted","red",50,46,-9);await wait(reduced?200:620);
+function showDeed(i){const c=showCard(deedHTML(i),"deed",[1100,0]);
+  wireMoney("buyBtn",(el,stamped)=>buy(i,stamped),{cost:priceOf(i),target:"#deedTarget"});wireMoney("aucBtn",()=>auctionStub(i));
+  c.style.top=Math.max(150,Math.round(556-c.offsetHeight/2))+"px";
+  later(()=>$("#buyBtn")&&$("#buyBtn").focus({preventScroll:true}),60);}
+async function buy(i,stamped){if(G.phase!=="deed")return;G.phase="buying";const p=priceOf(i);const c=card;
+  $$(".ll-act",c).forEach(b=>PA.disable(b));if(!stamped)impress(c,"Granted","red",50,46,-6);await wait(reduced?200:620);
   moneyOut(0,p,lotStagePt(i));c.classList.add("out");later(()=>c.remove(),400);card=null;spotOff();
   await wait(reduced?0:520);
-  state.lot[i].own=0;refreshSquare(i);flagRise[i]=performance.now();updateTile(i,true);sfx.clunk();
+  state.lot[i].own=0;refreshSquare(i);flagRise[i]=performance.now();updateTile(i,true);sfx.deed();
   await wait(reduced?0:500);focusSq=-1;camHome(1100);later(zoomUI,1150);
   afterTurn(`<b>${esc(SQ[i].name)}</b> is yours.`);}
-function auctionStub(i){sfx.click();const c=showCard(`<div class="stub"><div class="eyebrow">The Auction Room</div><h2>Coming in section 3</h2><p>Sending <b>${esc(SQ[i].name)}</b> to auction opens the auction room: paddles, a bid button and a timer.</p><p style="color:var(--ink-soft);font-size:18px">That moment card is built in section 3. For now, come back to the deed.</p>
-  <div class="cardbtns"><button class="brass" type="button" id="backDeed">Back to the deed</button></div></div><div class="inner"></div>`,"stubc",[1150,330]);$("#backDeed").onclick=()=>{sfx.click();showDeed(i);};$("#backDeed").focus({preventScroll:true});}
+function auctionStub(i){const c=showCard(`<div class="stub"><div class="eyebrow">The Auction Room</div><h2>Not built yet in this preview</h2><p>Sending <b>${esc(SQ[i].name)}</b> to auction opens the auction room: paddles, a bid button and a timer.</p><p style="color:var(--ink-soft);font-size:18px">Preview: that moment card isn’t built yet. For now, come back to the deed.</p>
+  <div class="cardbtns">${actHTML({id:"backDeed",label:"Back to the deed",cls:"ll-act--sec",key:"Esc"})}</div></div><div class="inner"></div>`,"stubc",[1150,330]);wireMoney("backDeed",()=>showDeed(i));$("#backDeed").focus({preventScroll:true});}
+/* rent is compulsory routine money: one press, with the before → after in its tag */
 function rentMoment(i,o){G.phase="deed";quiet(true);setPrompt("",null);focusSq=i;frameLot(i);const amt=rentOf(i,7);
-  later(()=>{spotOn(i);const c=showCard(`<div class="stub"><div class="eyebrow">Invoice · rent due</div><h2>${fl(amt)} to ${esc(NAMES[o])}</h2><p>${esc(SQ[i].name)} is ${esc(NAMES[o])}’s ${LEVELS[levelOf(i)]||"line"}. The full invoice moment, with <b>Raise funds</b>, is built in section 3.</p>
-    <div class="preview">Pay now: <b>−${fl(amt)}</b>. You’d keep ${fl(G.cash[0]-amt)}.</div><div class="cardbtns"><button class="brass" type="button" id="payBtn">Pay · ${fl(amt)}</button></div></div><div class="inner"></div>`,"stubc",[1150,320]);
-    $("#payBtn").focus({preventScroll:true});$("#payBtn").onclick=async()=>{$("#payBtn").disabled=true;impress(c,"Paid","red",50,40,-7);await wait(reduced?100:520);moneyOut(0,amt,stagePt($("#chip"+o)));G.cash[o]+=amt;renderRivals();
-      c.classList.add("out");later(()=>c.remove(),400);card=null;spotOff();focusSq=-1;camHome(1000);afterTurn(`Rent paid to <b>${esc(NAMES[o])}</b>.`);};},reduced?0:620);}
+  later(()=>{spotOn(i);sfx.rent();const c=showCard(`<div class="stub"><div class="eyebrow">Invoice · rent due</div><h2>${fl(amt)} to ${esc(NAMES[o])}</h2><p>${esc(SQ[i].name)} is ${esc(NAMES[o])}’s ${LEVELS[levelOf(i)]||"line"}. The full invoice moment, with <b>Raise funds</b>, isn’t built yet in this preview.</p>
+    <div class="preview">Pay now: <b>−${fl(amt)}</b>. You’d keep ${fl(G.cash[0]-amt)}.</div><div class="cardbtns">${actHTML({id:"payBtn",label:`Pay ${fl(amt)}`,icon:"note",cost:amt,key:"ret",tag:`Pay ${NAMES[o]}`,ba:`Cash|${fl(G.cash[0])}|${fl(G.cash[0]-amt)}`})}</div></div><div class="inner"></div>`,"stubc",[1150,320]);
+    $("#payBtn").focus({preventScroll:true});
+    wireMoney("payBtn",async b=>{PA.disable(b);impress(c,"Paid","green",50,40,-5);await wait(reduced?100:520);moneyOut(0,amt,stagePt($("#chip"+o)));G.cash[o]+=amt;renderRivals();
+      c.classList.add("out");later(()=>c.remove(),400);card=null;spotOff();focusSq=-1;camHome(1000);afterTurn(`Rent paid to <b>${esc(NAMES[o])}</b>.`);});},reduced?0:620);}
 
 /* ---------- 14. turns: you, then the rivals (the ribbon and their chips show their moves) ---------- */
-async function endTurn(){if(G.phase!=="after")return;G.phase="rivals";sfx.clunk();setPrompt("",null);
+/* while the rivals move, the big key waits in bronze and says why (a disabled reason, not a blank) */
+const waitWhy=k=>`Not your turn: ${NAMES[k]} is rolling. Your desk stays open: the Book, the Bourse and Post all work.`;
+async function endTurn(){if(G.phase!=="after")return;G.phase="rivals";
   for(const k of[1,2,3]){state.active=k;renderRivals();placeRibbonTokens();
-    setPrompt(`<b>${esc(NAMES[k])}</b> is rolling…`,null);await wait(reduced?150:650);
-    const a=1+Math.floor(G.dice()*6),b=1+Math.floor(G.dice()*6);sfx.rattle();
-    setPrompt(`<b>${esc(NAMES[k])}</b> rolls ${a} and ${b}.`,null);await walk(k,a+b,{fast:true});
+    setPrompt(`<b>${esc(NAMES[k])}</b> is rolling…`,"waiting",{sub:`${SHORT[k]}’s turn`,why:waitWhy(k),aria:`Waiting: ${NAMES[k]} is rolling`});await wait(reduced?150:650);
+    const a=1+Math.floor(G.dice()*6),b=1+Math.floor(G.dice()*6);LLK.sfx.room(()=>snd("dice",{volume:.6}));
+    setPrompt(`<b>${esc(NAMES[k])}</b> rolls ${a} and ${b}.`,"waiting",{sub:`${SHORT[k]}’s turn`,why:waitWhy(k),instant:true});await walk(k,a+b,{fast:true});
     const i=state.tokens[k].sq,q=SQ[i];let msg=`<b>${esc(NAMES[k])}</b> lands on ${esc(q.name)}.`;
     if(ownable(i)){const o=ownerOf(i);
-      if(o<0&&G.cash[k]>priceOf(i)+150&&G.dice()<.65){if(isStreet(i)){state.lot[i].own=k;refreshSquare(i);}else SOWN[i]=k;flagRise[i]=performance.now();updateTile(i,true);G.cash[k]-=priceOf(i);sfx.stamp();msg=`<b>${esc(NAMES[k])}</b> buys ${esc(q.name)} for ${fl(priceOf(i))}.`;}
+      if(o<0&&G.cash[k]>priceOf(i)+150&&G.dice()<.65){if(isStreet(i)){state.lot[i].own=k;refreshSquare(i);}else SOWN[i]=k;flagRise[i]=performance.now();updateTile(i,true);G.cash[k]-=priceOf(i);LLK.sfx.room(()=>LLK.play("stamp",.6));msg=`<b>${esc(NAMES[k])}</b> buys ${esc(q.name)} for ${fl(priceOf(i))}.`;}
       else if(o===0){const amt=rentOf(i,a+b);moneyIn(0,amt,lotStagePt(i));G.cash[k]-=amt;msg=`<b>${esc(NAMES[k])}</b> pays you ${fl(amt)} rent for ${esc(q.name)}.`;}
       else if(o>=0&&o!==k){const amt=rentOf(i,a+b);G.cash[k]-=amt;G.cash[o]+=amt;msg=`<b>${esc(NAMES[k])}</b> pays ${esc(NAMES[o])} ${fl(amt)} rent.`;}}
-    setPrompt(msg,null);renderRivals();await wait(reduced?400:1250);}
-  state.active=0;G.turn++;if(G.turn>G.turns){G.turn=1;G.q++;if(G.q>4){G.q=1;G.year++;}slip(`Close of the quarter. The Gazette edition arrives in section 8.`,4200);}
-  renderDate();renderRivals();placeRibbonTokens();G.phase="idle";setPrompt("Your turn. Roll the dice.","ROLL");sfx.bell(.05);}
+    setPrompt(msg,"waiting",{sub:`${SHORT[k]}’s turn`,why:waitWhy(k),instant:true});renderRivals();await wait(reduced?400:1250);}
+  state.active=0;G.turn++;if(G.turn>G.turns){G.turn=1;G.q++;if(G.q>4){G.q=1;G.year++;}sfx.quarter();slip(`Close of the quarter. Preview: the Gazette edition isn’t built yet.`,4200);if(PAU)PAU.music("desk",cycleKey());}
+  renderDate();renderRivals();placeRibbonTokens();G.phase="idle";setPrompt("Your turn. Roll the dice.","roll");}
 
 /* ---------- 15. the Book: one ledger, five chapters, summary first ---------- */
-const CHAP=[{id:"estate",rn:"I",n:"Estate",sub:"what you own"},{id:"money",rn:"II",n:"Money",sub:"what you owe"},{id:"market",rn:"III",n:"Market",lock:"Opens Q3"},{id:"deals",rn:"IV",n:"Deals",lock:"Opens Year 2"},{id:"hall",rn:"V",n:"City Hall",lock:"Opens Year 2"}];
-const PADLOCK=`<svg class="pad" viewBox="0 0 16 20" aria-hidden="true"><path d="M4 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="#c9a24e" stroke-width="2"/><rect x="2" y="9" width="12" height="10" rx="1.6" fill="#c9a24e"/><circle cx="8" cy="13.5" r="1.6" fill="#3d2b0e"/></svg>`;
-let bookCh="estate";const UIO={book:false,post:false,letter:null,menu:false};
-const anyOpen=()=>UIO.book||UIO.post||UIO.menu||!!UIO.letter;
+/* nothing is ever locked: all five chapters are open from turn one, and early on they are simply quiet */
+const CHAP=[{id:"estate",rn:"I",n:"Estate",sub:"what you own"},{id:"money",rn:"II",n:"Money",sub:"what you owe"},{id:"market",rn:"III",n:"Market",sub:"shares and bonds"},{id:"deals",rn:"IV",n:"Deals",sub:"what you trade"},{id:"hall",rn:"V",n:"City Hall",sub:"the Council"}];
+let bookCh="estate";const UIO={book:false,post:false,letter:null,menu:false,street:false};
+const anyOpen=()=>UIO.book||UIO.post||UIO.menu||!!UIO.letter||UIO.street;
+const dimNeeded=()=>UIO.book||UIO.post||UIO.menu||!!UIO.letter;
 setInterval(()=>stageEl.classList.toggle("over",UIO.book||UIO.post||!!UIO.letter),120);
-function buildTabs(){$("#tabs").innerHTML=CHAP.map((c,k)=>`<button class="btab${c.lock?" locked":""}" role="tab" type="button" id="tab-${c.id}" aria-selected="false" aria-disabled="${!!c.lock}"><span class="rn">${c.rn}</span><span>${c.n}<small>${c.lock||c.sub}</small></span>${c.lock?PADLOCK:""}</button>`).join("");
-  CHAP.forEach(c=>{$("#tab-"+c.id).onclick=()=>{if(c.lock){sfx.clunk();slip(`<b>${c.n}</b> is padlocked. ${c.lock}.`);return;}if(c.id!==bookCh){sfx.page();renderBook(c.id);}};});}
-function openBook(ch){if(UIO.book){if(ch&&ch!==bookCh){sfx.page();renderBook(ch);}return;}closeAll();UIO.book=true;hideTag();renderBook(ch||bookCh,true);$("#book").classList.add("on");$("#dim").classList.add("on");sfx.paper();later(()=>sfx.page(),120);
+/* the chapter tabs are kit v2 .ll-chapter (LL.nav.chapters): press cycle, arrow keys, the page-stock join; the page turn makes the sound */
+let chapApi=null;
+function buildTabs(){$("#tabs").innerHTML=CHAP.map((c,k)=>`<button class="ll-chapter" type="button" id="tab-${c.id}" data-rn="${c.rn}" data-sub="${esc(c.sub)}" aria-keyshortcuts="${k+1}"${k===0?' aria-selected="true"':""}>${esc(c.n)}</button>`).join("");
+  chapApi=LLK.nav.chapters($("#tabs"),{turns:true,label:"Chapters of the Book",onSelect:(t,i)=>{if(CHAP[i].id!==bookCh){sfx.page();renderBook(CHAP[i].id);}}});}
+function openBook(ch){if(UIO.book){if(ch&&ch!==bookCh){sfx.page();renderBook(ch);doorsOpen();}return;}closeAll();UIO.book=true;hideTag();renderBook(ch||bookCh,true);$("#book").classList.add("on");$("#dim").classList.add("on");doorsOpen();sfx.page();
   later(()=>$("#tab-"+bookCh).focus({preventScroll:true}),80);}
-function closeBook(){if(!UIO.book)return;UIO.book=false;hideTag();$("#book").classList.remove("on");if(!anyOpen())$("#dim").classList.remove("on");sfx.paper();$("#doorBook").focus({preventScroll:true});}
-function numHTML(v,cap,work,cls=""){return`<div class="num"${work?` data-work="${esc(work)}"`:""}><b class="${cls}">${v}</b><span>${cap}</span></div>`;}
-function renderBook(ch,first){bookCh=ch;hideTag();CHAP.forEach(c=>$("#tab-"+c.id).setAttribute("aria-selected",String(c.id===ch)));
-  const L=$("#pageL"),R=$("#pageR");const[l,r]=ch==="estate"?estatePages():moneyPages();L.innerHTML=l;R.innerHTML=r;
+function closeBook(){if(!UIO.book)return;UIO.book=false;hideTag();$("#book").classList.remove("on");if(!dimNeeded())$("#dim").classList.remove("on");doorsOpen();sfx.paper();$("#doorBook").focus({preventScroll:true});}
+/* a figure in the Book explains itself on the hang tag; ⌥ unfolds the working where there is one */
+function numHTML(v,cap,work,cls="",rows){return`<div class="num" data-tag="${esc(cap[0].toUpperCase()+cap.slice(1))}"${work?` data-tag-d="${esc(work)}"`:""}${rows?` data-tag-work="${esc(rows)}"`:""}><b class="${cls}">${v}</b><span>${cap}</span></div>`;}
+function renderBook(ch,first){bookCh=ch;hideTag();if(chapApi)chapApi.select(CHAP.findIndex(c=>c.id===ch),"api",{quiet:true,silent:true});
+  const L=$("#pageL"),R=$("#pageR");const[l,r]=({estate:estatePages,money:moneyPages,market:marketPages,deals:dealsPages,hall:hallPages}[ch]||estatePages)();L.innerHTML=l;R.innerHTML=r;
   [L,R].forEach(p=>{p.classList.remove("turn");void p.offsetWidth;if(!first)p.classList.add("turn");});wireBook();}
 function estatePages(){const mine=holdings(0),streets=mine.filter(isStreet),rent=mine.reduce((a,i)=>a+rentOf(i),0);
   const charters=[...new Set(streets.map(i=>SQ[i].ward))].filter(w=>hasCharter(0,w)).length;
@@ -2212,35 +2211,73 @@ function estatePages(){const mine=holdings(0),streets=mine.filter(isStreet),rent
   const names=mine.map(i=>SQ[i].name);const list=names.length>1?names.slice(0,-1).join(", ")+" and "+names[names.length-1]:names[0];
   const l=`<div class="ch-k">Chapter I · Estate</div><h2>Your estate</h2><p class="lede">What you own on the board, and what it earns you.</p><div class="rule2"></div>
     <div class="nums">${numHTML(mine.length,"deeds held",names.join(", "))}${numHTML(fl(rent),"rent if a rival lands on each, once",work)}${numHTML(`${charters}<small>of 8</small>`,"ward charters","A charter is every street of one ward. It doubles lot rent and lets you build.")}</div>
-    <div class="minis">${mine.map(i=>`<div class="mini">${miniPlinth(isStreet(i)?WARDS[SQ[i].ward].c:"#857860",0,levelOf(i),{w:120})}<span>${esc(SQ[i].name)}</span><small>${isStreet(i)?esc(WARDS[SQ[i].ward].n):isTram(i)?"Tram line":"Utility"}</small></div>`).join("")}</div><div class="pagehint">ESC TO CLOSE · 1 AND 2 TURN THE CHAPTERS</div>`;
+    <div class="minis">${mine.map(i=>`<div class="mini">${miniPlinth(isStreet(i)?WARDS[SQ[i].ward].c:"#857860",0,levelOf(i),{w:120})}<span>${esc(SQ[i].name)}</span><small>${isStreet(i)?esc(WARDS[SQ[i].ward].n):isTram(i)?"Tram line":"Utility"}</small></div>`).join("")}</div><div class="pagehint">ESC TO CLOSE · 1–5 TURN THE CHAPTERS</div>`;
   const r=`<h3>In plain words</h3><div class="plain"><p>You hold <b>${esc(list)}</b>.</p>
     <p>When a rival lands on them you collect about <b>${fl(rent)}</b> in all. Lots earn little until they are built on.</p>
     <p><b>Best next build.</b> ${esc(best)}</p></div>
-    <div class="sugg"><span class="h">Suggested</span><div class="row"><button class="brass" type="button" id="sgWard">Show ${esc(WARDS[w1].n)} on the board</button><button class="brass" type="button" id="sgDeeds">Open the deeds →</button></div>
-    <span class="pv">The deed pages (build, mortgage, redeem, sell) are built in section 4.</span></div>`;
+    <div class="sugg"><span class="h">Suggested</span><div class="row"><button class="ll-btn" type="button" id="sgWard"><span>Show ${esc(WARDS[w1].n)} on the board</span></button><button class="ll-btn" type="button" id="sgDeeds"><span>Open the deeds →</span></button></div>
+    <span class="pv">Preview: the deed pages (build, mortgage, redeem, sell) aren’t built yet.</span></div>`;
   return[l,r];}
-const OWE=[["Loan instalment, Merchant Bank",150],["Interest at 5.25% (base 4.50% + 0.75%)",63],["Land tax on your deeds",54]];
-const COLLECT=[["Rents, if rivals land as the odds say",42],["Tram fees on the Harbour Tramway",38],["Customs House stipend, likely",100]];
+const OWE=[["Loan instalment, Merchant Bank",150,"Loan instalment"],["Interest at 5.25% (base 4.50% + 0.75%)",63,"Interest 5.25%"],["Land tax on your deeds",54,"Land tax"]];
+const COLLECT=[["Rents, if rivals land as the odds say",42,"Rents, likely"],["Tram fees on the Harbour Tramway",38,"Tram fees"],["Customs House stipend, likely",100,"Stipend"]];
 function moneyPages(){const owe=OWE.reduce((a,b)=>a+b[1],0),col=COLLECT.reduce((a,b)=>a+b[1],0),net=col-owe,cash=G.cash[0];
   const l=`<div class="ch-k">Chapter II · Money</div><h2>Your money</h2><p class="lede">Cash in hand, the quarter ahead, and what the bank thinks of you.</p><div class="rule2"></div>
-    <div class="nums">${numHTML(fl(cash),"cash in hand","Counted at the close of your last action.")}${numHTML(fl(net),"next quarter, most likely",`collect ${fl(col)} − owe ${fl(owe)}`,"r")}${numHTML(G.grade[0],"credit grade","Score 71 of 100. A is 68 and above.","g")}</div>
+    <div class="nums">${numHTML(fl(cash),"cash in hand","Counted at the close of your last action.")}${numHTML(fl(net),"next quarter, most likely",`collect ${fl(col)} − owe ${fl(owe)}`,"r",COLLECT.map(([,v,s])=>`>${s}|${fl(v)}`).join("\n")+`\nCollect|${fl(col)}\n`+OWE.map(([,v,s])=>`>${s}|−${fl(v)}`).join("\n")+`\nOwe|−${fl(owe)}\n=Next quarter|${fl(net)}`)}${numHTML(G.grade[0],"credit grade","Score 71 of 100. A is 68 and above.","g")}</div>
     <div style="margin-top:52px;padding-top:22px;border-top:1px solid rgba(107,74,43,.25)"><div class="eyebrow" style="margin-bottom:12px">The quarter ahead</div><div class="flowkey" style="margin-bottom:6px"><span>You owe ${fl(owe)}</span><span>You’ll probably collect ${fl(col)}</span></div>
     <div class="flowbar"><i class="o" style="width:${(owe/(owe+col)*100).toFixed(1)}%"></i><i class="c" style="width:${(col/(owe+col)*100).toFixed(1)}%"></i></div>
-    <div class="working" id="working"><span class="h">You owe</span>${OWE.map(([n,v])=>`<span>${n}</span><span>${fl(v)}</span>`).join("")}<span class="h">You’ll probably collect</span>${COLLECT.map(([n,v])=>`<span>${n}</span><span>${fl(v)}</span>`).join("")}</div></div><div class="pagehint">ESC TO CLOSE · 1 AND 2 TURN THE CHAPTERS</div>`;
+    <div class="working" id="working"><span class="h">You owe</span>${OWE.map(([n,v])=>`<span>${n}</span><span>${fl(v)}</span>`).join("")}<span class="h">You’ll probably collect</span>${COLLECT.map(([n,v])=>`<span>${n}</span><span>${fl(v)}</span>`).join("")}</div></div><div class="pagehint">ESC TO CLOSE · 1–5 TURN THE CHAPTERS</div>`;
   const r=`<h3>In plain words</h3><div class="plain"><p class="big">Next quarter you owe <b class="r">${fl(owe)}</b> and will probably collect <b class="g">${fl(col)}</b>.</p>
     <p>After the bills you would still hold about <b>${fl(cash+net)}</b>, so there is no squeeze this quarter.</p>
     <p>Your <b>${G.grade[0]}</b> grade lets the Merchant Bank lend you up to <b>ƒ800</b> more at 5.25%. A slip to BBB would add half a point.</p></div>
-    <div class="sugg"><span class="h">Suggested</span><div class="row"><button class="brass" type="button" id="sgBills">Show me the bills</button><button class="brass" type="button" id="sgLoan">Look at a loan →</button></div>
+    <div class="sugg"><span class="h">Suggested</span><div class="row"><button class="ll-btn" type="button" id="sgBills"><span>Show me the bills</span></button><button class="ll-btn" type="button" id="sgLoan"><span>Look at a loan →</span></button></div>
     <span class="pv" id="loanPv">A ƒ400 loan: +ƒ400 now, −ƒ21 interest a quarter, your grade unchanged.</span></div>`;
   return[l,r];}
-function wireBook(){$$("#book .num[data-work]").forEach(n=>{n.onpointerenter=()=>{const r=n.getBoundingClientRect(),s=stageEl.getBoundingClientRect();showTag(`<span style="color:var(--ink-soft)">The working</span><br>${esc(n.dataset.work)}`,(r.left+r.width/2-s.left)/stageK,(r.top-s.top)/stageK+4,{cls:"wide",key:"work"});};n.onpointerleave=hideTag;});
-  const b=id=>$("#"+id);
-  if(b("sgWard"))b("sgWard").onclick=()=>{sfx.click();closeBook();const w=SQ[6].ward,ws=wardStreets(w);const pts=ws.map(i=>sqWorld(i,20));const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
-    camTo(cx,cy,FIT.z*2.1,1000);later(zoomUI,1050);let n=0;const blink=()=>{focusSq=ws[n%ws.length];n++;if(n<ws.length*2+1)later(blink,520);else focusSq=-1;};later(blink,700);};
-  if(b("sgDeeds"))b("sgDeeds").onclick=()=>{sfx.click();slip("The deed pages arrive with the Book’s detail pages in <b>section 4</b>.");};
-  if(b("sgBills"))b("sgBills").onclick=()=>{sfx.page();const w=$("#working");w.classList.toggle("on");b("sgBills").firstChild.textContent=w.classList.contains("on")?"Hide the bills":"Show me the bills";};
-  if(b("sgLoan"))b("sgLoan").onclick=()=>{sfx.click();slip("Loan schedules open with the Money detail pages in <b>section 4</b>.");};}
-$("#bookClose").onclick=()=>closeBook();
+/* III. Market: open from turn one; quiet until you hold something */
+const MOVERS=[["GLC","Gas & Light Co.",-10,"the lights failed in Crown Heights"],["FSI","Foundry Steel & Iron",3.4,"the building boom buys steel"],["HSL","Harbour Shipping Line",1.2,"busy quays"],["CHR","Crown Heights Realty",-2.1,"a dark street on the Heights"]];
+function marketPages(){const glc=MOVERS[0];
+  const l=`<div class="ch-k">Chapter III · Market</div><h2>Your market</h2><p class="lede">Your shares and bonds, and the mood on the Bourse floor.</p><div class="rule2"></div>
+    <div class="nums">${numHTML(fl(0),"in shares","You hold no shares yet.")}${numHTML(fl(0),"in bonds","You hold no bonds yet.")}${numHTML(`${G.base.toFixed(2)}<small>%</small>`,"base rate · "+G.cycle,"The Merchant Bank's base rate. Bond yields and loan rates sit on top of it.")}</div>
+    <div class="movers"><span class="h">Today's movers</span>${MOVERS.map(([t,n,m,w])=>`<span class="tk">${t}</span><span><span>${esc(n)}</span> <span class="why">· ${esc(w)}</span></span><span class="mv ${m<0?"r":"g"}">${m<0?"−":"+"}${Math.abs(m).toFixed(1)}%</span>`).join("")}</div><div class="pagehint">ESC TO CLOSE · 1–5 TURN THE CHAPTERS</div>`;
+  const r=`<h3>In plain words</h3><div class="plain"><p>You hold <b>nothing on the Bourse yet</b>. It is open now, from anywhere.</p>
+    <p><b>From anywhere</b> a trade costs 1% commission plus a 1% half-spread. <b>On the Bourse square</b> (No. 20) you trade free that turn and draw a Market Tip.</p>
+    <p>${esc(glc[1])} is down <b>10%</b>: ${esc(glc[3])}. Outages pass; the franchise stays.</p></div>
+    <div class="sugg"><span class="h">Suggested</span><div class="row"><button class="ll-btn" type="button" id="sgBourseSq"><span>Show the Bourse square</span></button><button class="ll-btn" type="button" id="sgTerm"><span>Open the Terminal →</span></button></div>
+    <span class="pv">ƒ200 of GLC from here costs about ƒ4 in commission and spread. From the square: nothing.</span></div>`;
+  return[l,r];}
+/* IV. Deals */
+function dealsPages(){const vell=LETTERS.find(x=>x.id==="vell");
+  const l=`<div class="ch-k">Chapter IV · Deals</div><h2>Your deals</h2><p class="lede">Offers to and from you, and the contracts you have signed.</p><div class="rule2"></div>
+    <div class="nums">${numHTML(1,"open offer to you","Mrs. Vell: ƒ240 for your Harbour Tramway.")}${numHTML(0,"offers you have made","Draft one with the Notary.")}${numHTML(0,"contracts in force","Signed contracts and their next obligation appear here.")}</div>
+    <div class="minis"><div class="mini">${miniPlinth("#857860",1,0,{w:120})}<span>Harbour Tramway</span><small>Mrs. Vell offers ƒ240</small></div></div><div class="pagehint">ESC TO CLOSE · 1–5 TURN THE CHAPTERS</div>`;
+  const r=`<h3>In plain words</h3><div class="plain"><p><b>Mrs. Vell</b> offers <b>ƒ240</b> for your Harbour Tramway. You paid ƒ200 for it; it earns ${fl(rentOf(5))} each time a rival lands there.</p>
+    <p>The offer stands until the close of the quarter.${vell&&!vell.read?" Her letter is unread in your Post.":""}</p></div>
+    <div class="sugg"><span class="h">Suggested</span><div class="row"><button class="ll-btn" type="button" id="sgVell"><span>Read Mrs. Vell’s offer</span></button><button class="ll-btn" type="button" id="sgNotary"><span>Draft a contract →</span></button></div>
+    <span class="pv">Selling: +ƒ240 now, and no more tram fees from the Harbour line.</span></div>`;
+  return[l,r];}
+/* V. City Hall */
+function hallPages(){const out=EVS.find(e=>e.type==="outage");
+  const l=`<div class="ch-k">Chapter V · City Hall</div><h2>City Hall</h2><p class="lede">The Council, the motions that touch you, and your standing in each ward.</p><div class="rule2"></div>
+    <div class="nums">${numHTML(`Q${G.q}<small>close</small>`,"next sitting","The thirteen councillors sit at the close of every quarter.")}${numHTML(out?1:0,"motions that touch you",out?"A rate case against Gas & Light after the outage.":"Nothing on the agenda touches you.")}${numHTML(50,"reputation","Public, out of 100. Everyone starts at 50.")}</div>
+    <div class="movers"><span class="h">On the agenda</span>${(out?[["I","Rate case: Gas & Light","after the outage","yes"]]:[]).concat([["II","Quarterly land-tax review","every deed is assessed","yes"],["III","Tram fares on the Ring","no deed of yours","no"]]).map(([n,t,w,y])=>`<span class="tk">${n}</span><span><span>${esc(t)}</span> <span class="why">· ${esc(w)}</span></span><span class="mv ${y==="yes"?"r":""}" style="font-size:17px;font-family:var(--f-type)">${y==="yes"?"touches you":"—"}</span>`).join("")}</div><div class="pagehint">ESC TO CLOSE · 1–5 TURN THE CHAPTERS</div>`;
+  const r=`<h3>In plain words</h3><div class="plain"><p>The Council sits at the <b>close of Q${G.q}</b>, in the Town Hall on the Grand Plaza.</p>
+    <p>${out?`After the outage in ${esc(WARDS[SQ[out.sq].ward].n)}, a <b>rate case</b> against Gas &amp; Light is tabled. A cut would lower Mrs. Vell’s franchise income, not yours.`:"Nothing on the agenda touches your deeds."}</p>
+    <p>You have no councillors’ favour yet. Lobbying, donations and motions all start here.</p></div>
+    <div class="sugg"><span class="h">Suggested</span><div class="row"><button class="ll-btn" type="button" id="sgHall"><span>Show the Town Hall</span></button><button class="ll-btn" type="button" id="sgLobby"><span>Meet the Council →</span></button></div>
+    <span class="pv">Preview: the chamber, motions and lobbying aren’t built yet.</span></div>`;
+  return[l,r];}
+function wireBook(){const b=id=>$("#"+id),on=(id,fn,snd="click")=>{const el=b(id);if(el)LLK.press(el,{sound:snd,onCommit:fn});};
+  on("sgWard",()=>{closeBook();const w=SQ[6].ward,ws=wardStreets(w);const pts=ws.map(i=>sqWorld(i,20));const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+    camTo(cx,cy,FIT.z*2.1,1000);later(zoomUI,1050);let n=0;const blink=()=>{focusSq=ws[n%ws.length];n++;if(n<ws.length*2+1)later(blink,520);else focusSq=-1;};later(blink,700);});
+  on("sgDeeds",()=>slip("Preview: the deed pages aren’t built yet."));
+  on("sgBills",()=>{sfx.page();const w=$("#working");w.classList.toggle("on");b("sgBills").firstChild.textContent=w.classList.contains("on")?"Hide the bills":"Show me the bills";});
+  on("sgLoan",()=>slip("Preview: loan schedules aren’t built yet."));
+  on("sgBourseSq",()=>{closeBook();flyTo(20);focusSq=20;later(()=>{focusSq=-1;},3200);});
+  on("sgTerm",()=>slip("Preview: the Terminal and the order slip aren’t built yet."));
+  on("sgVell",()=>{closeBook();openPost();later(()=>openLetter("vell"),reduced?0:260);});
+  on("sgNotary",()=>slip("Preview: the Notary isn’t built yet."));
+  on("sgHall",()=>{closeBook();const[x,y]=P(30,28,30);camTo(x,y,FIT.z*2.2,1000);later(zoomUI,1050);});
+  on("sgLobby",()=>slip("Preview: the council chamber, motions and lobbying aren’t built yet."));}
+$("#bookClose").addEventListener("ll-commit",()=>closeBook());
 
 /* ---------- 16. Post: a tidy drawer of letters ---------- */
 const LETTERS=[
@@ -2248,58 +2285,254 @@ const LETTERS=[
    body:`<div class="lh"><div><span>Merchant Bank of Porthaven</span><b>Statement, Q3 Year 1</b></div><span>Loan No. 4471</span></div>
    <p>Dear Magnate, your account stands as follows at the opening of the quarter.</p>
    <table><tr><td>Principal outstanding</td><td>ƒ1,200</td></tr><tr><td>Rate: base 4.50% + 0.75%</td><td>5.25%</td></tr><tr><td>Instalment due at the close of Q3</td><td>ƒ150</td></tr><tr><td>Interest due with it</td><td>ƒ63</td></tr><tr><td>Principal after payment</td><td>ƒ1,050</td></tr></table>
-   <p>Your grade of <b>A</b> is unchanged. Further credit to ƒ800 is available on application.</p><p class="sig">E. Thorne</p><div class="foot"><span class="hint">Esc to put it back</span><button class="brass" type="button" data-act="money">Open Money in the Book</button></div><span class="stamp green" style="--r:8deg">Statement</span>`},
+   <p>Your grade of <b>A</b> is unchanged. Further credit to ƒ800 is available on application.</p><p class="sig">E. Thorne</p><div class="foot"><span class="hint">Esc to put it back</span><button class="ll-btn" type="button" data-act="money"><span>Open Money in the Book</span></button></div><span class="stamp green" style="--r:8deg">Statement</span>`},
   {id:"vell",from:"Mrs. H. Vell",title:"An offer for your tram line",sub:"By hand · from Canal Street",read:false,
    body:`<div class="lh"><div><span>From the desk of</span><b>Mrs. Henrietta Vell</b></div><span>Canal Street</span></div>
    <p>My dear neighbour,</p><p>I should like to buy your <b>Harbour Tramway</b> for <b>ƒ240</b>, paid at once in notes of the Merchant Bank. It earns you a modest fee; it would sit better with my Gas &amp; Light concern.</p>
-   <p>The offer stands until the close of the quarter.</p><p class="sig">H. Vell</p><div class="foot"><span class="hint">Replies, counters and the Notary arrive in section 5.</span><button class="brass" type="button" data-act="reply">Reply…</button></div><span class="stamp blue" style="--r:-6deg">Offer</span>`}];
+   <p>The offer stands until the close of the quarter.</p><p class="sig">H. Vell</p><div class="foot"><span class="hint">Preview: replies, counters and the Notary aren’t built yet.</span><button class="ll-btn" type="button" data-act="reply"><span>Reply…</span></button></div><span class="stamp blue" style="--r:-6deg">Offer</span>`}];
 function envSVG(seal){return`<svg viewBox="0 0 62 46" aria-hidden="true"><rect x="2" y="4" width="58" height="38" rx="2" fill="#e9dfc4" stroke="#6b4a2b" stroke-width="1.4"/><path d="M3 6 L31 27 L59 6" fill="none" stroke="#6b4a2b" stroke-width="1.4"/><circle cx="31" cy="27" r="6.5" fill="${seal}" stroke="#3a1a10" stroke-width="1"/></svg>`;}
-function renderPost(){const unread=LETTERS.filter(l=>!l.read).length;$("#letters").innerHTML=LETTERS.map(l=>`<button class="env${l.read?" read":""}" type="button" id="env-${l.id}">${envSVG(l.id==="mbp"?"#2f4f3a":"#2a3f6b")}<span><b>${esc(l.title)}</b><small>${esc(l.from)} · ${esc(l.sub)}</small></span><span class="st">${l.read?"Read":"New"}</span></button>`).join("");
-  LETTERS.forEach(l=>$("#env-"+l.id).onclick=()=>openLetter(l.id));
-  $("#postCount").textContent=unread?`${unread} UNREAD`:"ALL READ";const bd=$("#postBadge");bd.textContent=unread;bd.classList.toggle("zero",!unread);$("#doorPost").setAttribute("aria-label",`Post: ${unread} unread (P)`);}
-function openPost(){if(UIO.post)return;closeAll();UIO.post=true;hideTag();renderPost();$("#post").classList.add("on");$("#dim").classList.add("on");sfx.paper();later(()=>{const f=$(".env");f&&f.focus({preventScroll:true});},60);}
-function closePost(){closeLetter(true);if(!UIO.post)return;UIO.post=false;$("#post").classList.remove("on");if(!anyOpen())$("#dim").classList.remove("on");sfx.paper();$("#doorPost").focus({preventScroll:true});}
-function openLetter(id){const l=LETTERS.find(x=>x.id===id);UIO.letter=id;const el=$("#letter");el.innerHTML=l.body;el.classList.add("on");sfx.paper();
+function renderPost(){const unread=LETTERS.filter(l=>!l.read).length+EVS.filter(e=>!e.seen).length;$("#letters").innerHTML=LETTERS.map(l=>`<button class="env${l.read?" read":""}" type="button" id="env-${l.id}">${envSVG(l.id==="mbp"?"#2f4f3a":"#2a3f6b")}<span><b>${esc(l.title)}</b><small>${esc(l.from)} · ${esc(l.sub)}</small></span><span class="st">${l.read?"Read":"New"}</span></button>`).join("")+
+    (EVS.length?`<div class="sect">City events · this quarter</div>`+EVS.map(e=>{const I=evInfo(e),w=evWard(e);return`<button class="env evn${e.seen?" read":""}" type="button" id="nt-${e.id}" aria-label="${esc(I.title)} in ${esc(WARDS[w].n)}: see the street"><span class="mdl"><svg viewBox="0 0 34 34" aria-hidden="true">${EV_ICON[EV_KIND[e.type].i]}</svg></span><span><b>${esc(I.title)} · ${esc(WARDS[w].n)}</b><small>${esc(I.line)}</small></span><span class="go">See it ›</span></button>`;}).join(""):"");
+  LETTERS.forEach(l=>LLK.press($("#env-"+l.id),{sound:"paper",onCommit:()=>openLetter(l.id)}));
+  EVS.forEach(e=>LLK.press($("#nt-"+e.id),{sound:"paper",onCommit:()=>{closePost();later(()=>enterStreet(e.id),reduced?0:220);}}));
+  $("#postCount").textContent=unread?`${unread} NEW`:"ALL READ";LB.seal($("#doorPost"),unread);}
+function openPost(){if(UIO.post)return;closeAll();UIO.post=true;hideTag();renderPost();$("#post").classList.add("on");$("#dim").classList.add("on");doorsOpen();sfx.paper();later(()=>{const f=$(".env");f&&f.focus({preventScroll:true});},60);}
+function closePost(){closeLetter(true);if(!UIO.post)return;UIO.post=false;$("#post").classList.remove("on");if(!dimNeeded())$("#dim").classList.remove("on");doorsOpen();sfx.paper();$("#doorPost").focus({preventScroll:true});}
+function openLetter(id){const l=LETTERS.find(x=>x.id===id);UIO.letter=id;const el=$("#letter");el.innerHTML=l.body;el.dataset.surface="paper";el.classList.add("on");sfx.paper();
   if(!l.read){l.read=true;later(renderPost,350);}
-  $$("[data-act]",el).forEach(b=>b.onclick=()=>{sfx.click();if(b.dataset.act==="money"){closePost();openBook("money");}else slip("Replies, counters and the Notary open with Post and Deals in <b>section 5</b>.");});}
+  $$("[data-act]",el).forEach(b=>LLK.press(b,{sound:"click",onCommit:()=>{if(b.dataset.act==="money"){closePost();openBook("money");}else slip("Preview: replies, counters and the Notary aren’t built yet.");}}));}
 function closeLetter(silent){if(!UIO.letter)return;UIO.letter=null;$("#letter").classList.remove("on");if(!silent)sfx.paper();const f=$(".env");f&&f.focus({preventScroll:true});}
 
 /* ---------- 17. menu, doors, keys ---------- */
-function openMenu(){closeAll();UIO.menu=true;$("#menu").classList.add("on");$("#dim").classList.add("on");sfx.click();later(()=>$("#mResume").focus({preventScroll:true}),40);}
-function closeMenu(){if(!UIO.menu)return;UIO.menu=false;$("#menu").classList.remove("on");if(!anyOpen())$("#dim").classList.remove("on");}
-function closeAll(){if(UIO.book){UIO.book=false;$("#book").classList.remove("on");}if(UIO.letter)closeLetter(true);if(UIO.post){UIO.post=false;$("#post").classList.remove("on");}closeMenu();$("#dim").classList.remove("on");}
-$("#menuBtn").onclick=()=>{audioStart();UIO.menu?closeMenu():openMenu();};$("#mResume").onclick=()=>{sfx.click();closeMenu();};$("#mSound").onclick=()=>{setMuted(!prefs.muted);sfx.click();};
-$("#mTitle").onclick=()=>{sfx.clunk();location.href="title.html";};
-$("#doorBook").onclick=()=>{audioStart();sfx.click();UIO.book?closeBook():openBook();};
-$("#doorPost").onclick=()=>{audioStart();sfx.click();UIO.post?closePost():openPost();};
-$("#doorBourse").onclick=()=>{audioStart();sfx.clunk();slip("The Bourse is still padlocked. It <b>opens in Q3</b> on Guided games.");};
-$("#youPlate").onclick=()=>{audioStart();sfx.click();openBook("money");};
+/* the three doors are kit v2 .ll-door: the Book's ledger edge, the Post's letter slot and seal, the Bourse's live tape */
+$("#doorsHost").outerHTML=LB.tpl.door({id:"doorBook",kind:"book",cls:"door",attrs:'data-key="B"'})+LB.tpl.door({id:"doorPost",kind:"post",cls:"door",attrs:'data-key="P"'})+
+  LB.tpl.door({id:"doorBourse",kind:"bourse",cls:"door",attrs:'data-key="T" aria-describedby="bourseNote"',body:"Open now, from anywhere: 1% commission + 1% half-spread. Land on the Bourse square (No. 20) and you trade with no commission, no spread, and draw a Market Tip."});
+LB.init($("#hud"));
+function doorsOpen(){$("#doorBook").setAttribute("aria-expanded",String(UIO.book));$("#doorPost").setAttribute("aria-expanded",String(UIO.post));$("#doorBourse").setAttribute("aria-expanded",String(UIO.book&&bookCh==="market"));$("#menuBtn").setAttribute("aria-expanded",String(UIO.menu));}
+function openMenu(){closeAll();UIO.menu=true;$("#menu").classList.add("on");$("#dim").classList.add("on");doorsOpen();later(()=>$("#mResume").focus({preventScroll:true}),40);}
+function closeMenu(){if(!UIO.menu)return;UIO.menu=false;$("#menu").classList.remove("on");if(!dimNeeded())$("#dim").classList.remove("on");doorsOpen();}
+function closeAll(){if(UIO.book){UIO.book=false;$("#book").classList.remove("on");}if(UIO.letter)closeLetter(true);if(UIO.post){UIO.post=false;$("#post").classList.remove("on");}closeMenu();$("#dim").classList.remove("on");doorsOpen();}
+$("#menuBtn").addEventListener("ll-commit",()=>{UIO.menu?closeMenu():openMenu();});
+LLK.press($("#mResume"),{sound:"click",onCommit:()=>closeMenu()});
+LLK.press($("#mSound"),{sound:"click",onCommit:()=>LLK.audio.toggle()});
+LLK.press($("#mTitle"),{sound:"clunk",onCommit:()=>{location.href="title.html";}});
+$("#doorBook").addEventListener("ll-commit",()=>{UIO.book?closeBook():openBook();});
+$("#doorPost").addEventListener("ll-commit",()=>{UIO.post?closePost():openPost();});
+$("#doorBourse").addEventListener("ll-commit",()=>{hideTag();UIO.book&&bookCh==="market"?closeBook():openBook("market");});
+LLK.press($("#youPlate"),{sound:"click",onCommit:()=>openBook("money")});
 $("#dim").addEventListener("pointerdown",()=>{if(UIO.letter&&UIO.post){closeLetter();return;}if(UIO.book)closeBook();else if(UIO.post)closePost();else closeMenu();});
-document.addEventListener("pointerdown",e=>{audioStart();if(UIO.menu&&!e.target.closest("#menu,#menuBtn"))closeMenu();},true);
-addEventListener("keydown",e=>{audioStart();if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key;
-  if(k==="Escape"){e.preventDefault();if(UIO.letter){closeLetter();return;}if(UIO.post){closePost();return;}if(UIO.book){closeBook();return;}if(UIO.menu){closeMenu();return;}if(card&&$("#backDeed")){$("#backDeed").click();return;}openMenu();return;}
-  if(k==="m"||k==="M"){setMuted(!prefs.muted);return;}
-  if(UIO.book&&(k==="1"||k==="2")){openBook(k==="1"?"estate":"money");return;}
-  if(UIO.book&&(k==="ArrowLeft"||k==="ArrowRight")){openBook(bookCh==="estate"?"money":"estate");return;}
-  if(k==="b"||k==="B"){e.preventDefault();UIO.book?closeBook():openBook();return;}
-  if(k==="p"||k==="P"){e.preventDefault();UIO.post?closePost():openPost();return;}
-  if(k==="t"||k==="T"){$("#doorBourse").click();return;}
+document.addEventListener("pointerdown",e=>{if(UIO.menu&&!e.target.closest("#menu,#menuBtn"))closeMenu();},true);
+/* back: Esc, or a right-click on the stage (the kit sends ll-back when no kit document is open) */
+function goBack(menuIfNothing){if(UIO.letter){closeLetter();return true;}if(UIO.post){closePost();return true;}if(UIO.book){closeBook();return true;}if(UIO.menu){closeMenu();return true;}if(UIO.street){exitStreet();return true;}if(card&&$("#backDeed")){$("#backDeed").click();return true;}if(menuIfNothing)openMenu();return false;}
+document.addEventListener("ll-back",()=>goBack(false));
+/* keyboard grammar: M (mute) and the focus voice belong to the kit; the screen keys are this page's */
+const pressKey=el=>{if(el)LB.press(el,"key");};
+addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key;
+  if(k==="Escape"){e.preventDefault();goBack(true);return;}
+  if(UIO.book&&/^[1-5]$/.test(k)){openBook(CHAP[+k-1].id);return;}
+  if(UIO.book&&(k==="ArrowLeft"||k==="ArrowRight")){const n=CHAP.findIndex(c=>c.id===bookCh);openBook(CHAP[(n+(k==="ArrowRight"?1:4))%5].id);return;}
+  if(e.repeat&&/^[bptBPT+=\-_0fF]$/.test(k))return;
+  if(k==="b"||k==="B"){e.preventDefault();pressKey($("#doorBook"));return;}
+  if(k==="p"||k==="P"){e.preventDefault();pressKey($("#doorPost"));return;}
+  if(k==="t"||k==="T"){pressKey($("#doorBourse"));return;}
+  if(UIO.street&&!dimNeeded()&&(k==="-"||k==="_"||k==="0"||k==="Home")){exitStreet();return;}
   if(anyOpen())return;
-  if(k===" "){const a=document.activeElement;if(a&&a.tagName==="BUTTON"&&a!==actEl&&!a.classList.contains("tile"))return;e.preventDefault();if(card&&$("#buyBtn")&&!$("#buyBtn").disabled){$("#buyBtn").click();return;}primary();return;}
-  if(k==="Enter"&&card&&$("#buyBtn")&&document.activeElement===document.body){$("#buyBtn").click();return;}
-  if(k==="+"||k==="="){zoomStep(1.45);return;}if(k==="-"||k==="_"){zoomStep(1/1.45);return;}if(k==="0"||k==="Home"){camHome(800);later(zoomUI,850);return;}});
+  if(k===" "){const a=document.activeElement;if(a&&a!==document.body&&a!==actEl&&a.matches&&a.matches("button,[role=button],[role=tab]")&&!a.classList.contains("tile"))return;e.preventDefault();if(e.repeat)return;
+    const buy=card&&$("#buyBtn");if(buy){if(buy.classList.contains("ll-act")){spaceHeld=PA.press(buy);spaceTarget=buy;}else buy.focus({preventScroll:true});return;}
+    spaceTarget=actEl;spaceDown();return;}
+  if(k==="Enter"&&card&&$("#buyBtn")&&document.activeElement===document.body){const buy=$("#buyBtn");if(buy.classList.contains("ll-act"))buy.click();else buy.focus({preventScroll:true});return;}
+  if(k==="+"||k==="="){pressKey($("#zIn"));return;}if(k==="-"||k==="_"){pressKey($("#zOut"));return;}if(k==="0"||k==="Home"){pressKey($("#zFit"));return;}if(k==="f"||k==="F"){pressKey($("#zFind"));return;}});
+let spaceTarget=null;
+addEventListener("keyup",e=>{if(e.key!==" "||!spaceHeld)return;e.preventDefault();const t=spaceTarget||actEl;spaceHeld=false;spaceTarget=null;PA.release(t,true);});
+
+/* ---------- 19. city events: brass markers over the wards, and the street view (INGAME_UI §4.1) ---------- */
+const PS=window.PorthavenStreet||null;
+/* engraved glyphs, 34 x 34; each moves a little, and stops under reduced motion */
+const EV_ICON={
+  picket:`<path class="ev-ink" d="M6 31 H28" style="opacity:.45"/><g class="a-bob"><path class="ev-ink" d="M17 30 V14" style="stroke-width:2.2"/><rect class="ev-paper" x="6.5" y="4.5" width="21" height="11.5" rx="1"/><path class="ev-ink" d="M10 8.6 H24 M10 12.2 H20.5" style="stroke-width:1.5"/></g>`,
+  flame:`<g class="a-puff"><circle cx="21" cy="8" r="3.4" fill="#5f5650"/></g><g class="a-puff d2"><circle cx="14" cy="9" r="2.8" fill="#7d746c"/></g>
+    <g transform="translate(17 31) scale(1.16) translate(-17 -31)"><path class="a-flick" d="M17 31 C10 30.4 7.6 24 10.8 18.6 C11.8 21.4 13.8 21.6 14 19.4 C13.4 14.4 16.6 11.2 19 8.4 C19 13.6 25.4 15.6 24.4 22.8 C23.8 27.6 21 31 17 31Z" fill="#a3271f" stroke="#2a1c0a" stroke-width="1.4" stroke-linejoin="round"/>
+    <path class="a-flick" d="M17 29.6 C14.2 29.2 13.6 25.8 15.6 23.2 C16.1 24.8 17.6 24.8 17.6 22.6 C19.2 24.2 21.1 26.2 20.2 28.2 C19.6 29.2 18.4 29.6 17 29.6Z" fill="#f2c55c"/></g>`,
+  bulb:`<path d="M17 4.5 C11 4.5 7.8 9 7.8 13.4 C7.8 17 10.4 19 11.8 21 V24.2 H22.2 V21 C23.6 19 26.2 17 26.2 13.4 C26.2 9 23 4.5 17 4.5Z" fill="#2c2219" stroke="#2a1c0a" stroke-width="1.5"/>
+    <path d="M12.6 8.6 Q14.4 6.8 17 6.6" stroke="#8a7a5a" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+    <path class="ev-ink" d="M12.4 26.6 H21.6 M13.6 29.4 H20.4"/><path class="a-blink" d="M13.6 15.4 L16.6 11.6 L15.8 15.8 L20.2 13.2" stroke="#f6dc8c" stroke-width="1.5" fill="none" stroke-linejoin="round"/>`,
+  boards:`<rect x="7.5" y="5.5" width="19" height="23" rx="1" fill="#3a2a1e" stroke="#2a1c0a" stroke-width="1.5"/><path d="M17 5.5 V28.5 M7.5 17 H26.5" stroke="#6b5a44" stroke-width="1"/>
+    <rect x="4.5" y="18.5" width="25" height="4.6" rx="1" fill="#b98a55" stroke="#2a1c0a" stroke-width="1.1" transform="rotate(17 17 20.8)"/>
+    <g class="a-swing"><rect x="5" y="9.5" width="24" height="4.6" rx="1" fill="#c99a62" stroke="#2a1c0a" stroke-width="1.1" transform="rotate(-14 7 11.8)"/></g>
+    <circle cx="7.4" cy="11.6" r="1" fill="#2a1c0a"/><circle cx="7.6" cy="17.6" r="1" fill="#2a1c0a"/>`,
+  crane:`<path class="ev-ink" d="M10 31 V5.5 M5.5 6 H29 M10 11 L16 6 M10 11 L5.5 6 M7 31 H13" style="stroke-width:1.9"/><path class="ev-ink" d="M10 15 L12.6 12.4 M10 19 L12.6 16.4 M10 23 L12.6 20.4 M10 27 L12.6 24.4" style="stroke-width:1.1"/>
+    <rect x="5" y="6.4" width="3.6" height="3.4" class="ev-fill"/><g class="a-hook"><path class="ev-ink" d="M24 6 V17" style="stroke-width:1.1"/><rect x="21.4" y="17" width="5.2" height="4.2" rx=".6" fill="#b98a55" stroke="#2a1c0a" stroke-width="1"/></g>`,
+  crowd:`<g class="a-jos1"><circle cx="8" cy="15" r="3.2" class="ev-fill"/><path d="M2.6 30 C3 22.4 13 22.4 13.4 30Z" class="ev-fill"/></g>
+    <g class="a-jos3"><circle cx="26" cy="15" r="3.2" class="ev-fill"/><path d="M20.6 30 C21 22.4 31 22.4 31.4 30Z" class="ev-fill"/></g>
+    <g class="a-jos2"><path d="M20.6 25 L23.2 13.6 L24.6 9.4" fill="none" stroke="#4a3a2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.8" cy="8.4" r="2.3" fill="#4a3a2a" stroke="#2a1c0a" stroke-width=".9"/><circle cx="17" cy="16.4" r="3.8" fill="#4a3a2a" stroke="#2a1c0a" stroke-width="1"/><path d="M10.4 31.5 C10.8 22.6 23.2 22.6 23.6 31.5Z" fill="#4a3a2a" stroke="#2a1c0a" stroke-width="1"/></g>`,
+  cross:`<circle cx="17" cy="17" r="12.6" fill="#f1e8d0" stroke="#2a1c0a" stroke-width="1.4"/><path class="a-pulse" d="M14 8.6 H20 V14 H25.4 V20 H20 V25.4 H14 V20 H8.6 V14 H14Z" fill="#a3271f" stroke="#5e140e" stroke-width=".9"/>`,
+  coat:`<path d="M11.2 10.8 Q11.6 5.4 17 5.4 Q22.4 5.4 22.8 10.8Z" class="ev-fill"/><path d="M6.8 11.6 Q17 8.4 27.2 11.6 Q17 13.4 6.8 11.6Z" class="ev-fill"/><path d="M11.6 10 Q17 8.8 22.4 10" stroke="#8a7a5a" stroke-width=".9" fill="none"/>
+    <path d="M13 12.6 Q17 16.4 21 12.6 L21.6 15 Q17 17.6 12.4 15Z" fill="#3a2f26"/><path d="M11.4 15.4 Q17 18.6 22.6 15.4 L26.4 31.5 H7.6Z" class="ev-fill"/>
+    <path d="M17 18 V31 M13 18 L15.4 23 M21 18 L18.6 23 M9.6 25.6 H14 M20 25.6 H24.4" stroke="#7a6a4a" stroke-width=".9" fill="none"/><circle class="a-glow" cx="24.4" cy="15.2" r="1.4" fill="#f0a040"/>`};
+const SCENE={
+  strike:l=>`The picket is out in front of ${l}: placards, a brazier, a speaker on a soapbox, and a constable watching.`,
+  fire:l=>`Smoke pours from ${l}. The brigade’s engine is on its way, bell ringing.`,
+  arson:l=>`A figure runs from the door of ${l}; then the smoke. The brigade is on its way.`,
+  outage:l=>`The lights are out on ${l}: windows dark, the tram stalled, and the Gas & Light linemen up the poles.`,
+  blight:l=>`Boarded windows and TO LET boards along ${l}. Litter blows down the gutter.`,
+  construction:l=>`Scaffolding is up on ${l}: a crane, a cement mixer and a lorry of bricks.`,
+  riot:l=>`A crowd fills the street outside ${l}. A bottle flies, a cart burns, and police whistles sound.`,
+  typhoid:l=>`Yellow flags and TYPHOID notices on ${l}. The doctor’s carriage waits at the kerb.`,
+  harbourmaster:l=>`A black car idles outside ${l}. Two men in raincoats knock, and the street goes quiet.`};
+const EV_KIND={strike:{t:"Tenants’ strike",i:"picket"},fire:{t:"Fire",i:"flame"},arson:{t:"Arson",i:"flame"},outage:{t:"Utility outage",i:"bulb"},blight:{t:"Blight",i:"boards"},
+  construction:{t:"Construction",i:"crane"},riot:{t:"Riot",i:"crowd"},typhoid:{t:"Typhoid scare",i:"cross"},harbourmaster:{t:"The Harbourmaster’s visit",i:"coat"}};
+/* three sample events of this sitting; ?debug&events=riot@13,typhoid@14 seeds others for review */
+let EVS=[{id:"strike-6",type:"strike",sq:6},{id:"fire-23",type:"fire",sq:23},{id:"outage-39",type:"outage",sq:39}];
+if(DEBUG&&QS.get("events")){const v=QS.get("events").split(",").map(t=>{const[ty,n]=t.split("@");return{id:ty+"-"+n,type:ty,sq:+n};}).filter(e=>EV_KIND[e.type]&&SQ[e.sq]&&SQ[e.sq].ward>=0);if(v.length)EVS=v;}
+EVS.forEach(e=>{e.seen=false;});
+const evWard=ev=>SQ[ev.sq].ward;
+const HM_OWED=640;   /* sample: what you owe the Harbourmaster when he calls on you (?debug&events=harbourmaster@6) */
+const nameList=a=>a.length>1?a.slice(0,-1).join(", ")+" and "+a[a.length-1]:(a[0]||"");
+const whose=o=>o===0?"your":o>0?NAMES[o]+"’s":"the unowned";
+function rentAtLevel(i,lv){const b=baseRent(i),o=ownerOf(i);return lv===0?b*(o>=0&&hasCharter(o,SQ[i].ward)?2:1):b*MULT[lv];}
+function touchesYou(ev){const w=evWard(ev);if(ev.type==="outage")return holdings(0).some(isStreet);return wardStreets(w).some(j=>ownerOf(j)===0);}
+/* what the event means for you, in plain words, and the brass actions that answer it */
+function evInfo(ev){const w=evWard(ev),wn=WARDS[w].n,i=ev.sq,lot=SQ[i].name,o=ownerOf(i),lv=levelOf(i),K=EV_KIND[ev.type],LV=n=>LEVELS[n].toLowerCase();
+  const mine=wardStreets(w).filter(j=>ownerOf(j)===0),ins={id:"insure",label:"Insure your buildings",pv:"Fire &amp; Casualty costs about 1% of a building’s value a quarter and pays <b>80%</b> of a rebuild.",run:()=>leaveTo(()=>{openBook("estate");slip("Preview: the insurance page isn’t built yet.");})};
+  const noted=(word="Noted",col="blue")=>({id:"noted",label:"Noted",pv:"Nothing to pay. Back to the board.",run:async()=>{stampCard(word,col);await wait(reduced?150:900);exitStreet();}});
+  let you="",line="",acts=[];
+  if(ev.type==="strike"){const lost=mine.reduce((a,j)=>a+rentOf(j),0);
+    you=mine.length?`<b>No rent</b> from your ${esc(nameList(mine.map(j=>SQ[j].name)))} for 1–2 rounds: ${fl(lost)} lost each time a rival lands there. Mood in the ward −3.`
+      :`You hold nothing in ${esc(wn)}, so it costs you nothing. Its landlords collect no rent here for 1–2 rounds.`;
+    line=mine.length?`No rent from your ${nameList(mine.map(j=>SQ[j].name))}`:`No rent in ${wn} for 1–2 rounds`;
+    acts=mine.length?[{id:"concede",label:"Concede fair rents",pv:`Ends the strike at once. Fair rents in ${esc(wn)} for 4 quarters; reputation <b>+2</b>.`,run:async b=>{stampCard("Conceded","green");await wait(reduced?100:700);resolveEvent(ev,"The strike is over","The tenants fold their placards and go home. Fair rents hold in "+wn+" for four quarters, and your reputation rises by 2.");}},
+      {id:"breakers",label:"Strikebreakers · ƒ150",cls:"ll-act--sec",cost:150,verb:"HIRE",kind:"paid",pv:"<b>−ƒ150</b> now. Even odds it ends; scandal +5 and mood −3 either way.",run:async b=>{payStreet(150,b);await wait(reduced?100:600);
+        if(G.dice()<.5){stampCard("Broken","red");await wait(reduced?100:700);resolveEvent(ev,"The picket is broken","Hired men clear the pavement. Rent flows again from "+lot+", but the Gazette will have the story: scandal +5, mood −3.");}
+        else{stampCard("Held","red");b.dataset.spent="1";setPv("The picket holds. You paid ƒ150; scandal +5, mood −3. You can still concede, or wait it out.");}}},
+      {id:"wait",label:"Wait it out",cls:"ll-act--sec",pv:"The picket stays 1–2 rounds. Nothing to pay.",run:async()=>{stampCard("Noted","blue");await wait(reduced?150:900);exitStreet();}}]:[noted()];}
+  else if(ev.type==="fire"||ev.type==="arson"){const nl=Math.max(0,lv-1);
+    if(o===0){you=`Your ${LV(lv)} on ${esc(lot)} drops to ${nl?"a "+LV(nl):"an empty lot"}: rent falls from <b>${fl(rentOf(i))}</b> to <b>${fl(rentAtLevel(i,nl))}</b>.`;line=`Your ${lot} is burning`;
+      acts=[{id:"repair",label:`Pay for repairs · ${fl(BUILD[w])}`,cost:BUILD[w],verb:"PAY",kind:"paid",pv:`<b>−${fl(BUILD[w])}</b> now; the ${LV(lv)} stands again next quarter.`,run:async(b,stamped)=>{payStreet(BUILD[w],b);if(!stamped)stampCard("Paid");sfx.build();await wait(reduced?100:700);resolveEvent(ev,"Repairs are ordered","The brigade rolls up its hoses. The builders start on "+lot+" in the morning.");}},ins];}
+    else if(o>0){you=`${esc(NAMES[o])}’s ${LV(lv)} on ${esc(lot)} drops to ${nl?"a "+LV(nl):"an empty lot"}. When you land there, rent falls from <b>${fl(rentOf(i))}</b> to <b>${fl(rentAtLevel(i,nl))}</b>.`;line=`${NAMES[o]}’s ${lot} is burning`;
+      acts=[ins,{id:"offer",label:`Make ${NAMES[o]} an offer`,cls:"ll-act--sec",pv:`An offer for the ruin goes to ${esc(NAMES[o])}’s Post. Preview: the Notary isn’t built yet.`,run:()=>{slip("Preview: offers and the Notary aren’t built yet.");}}];}
+    else{you=`Nobody owns ${esc(lot)} yet. The shell still sells at ${fl(priceOf(i))}.`;line=`${lot} is burning`;acts=[noted()];}}
+  else if(ev.type==="outage"){const h=ownerOf(24),my=holdings(0).filter(isStreet),m=my[0];
+    you=(m!==undefined?`Rents in every ward fall <b>30%</b> for one round: a rival on your ${esc(SQ[m].name)} pays ${fl(Math.round(rentOf(m)*.7))}, not ${fl(rentOf(m))}. `:`Rents in every ward fall 30% for one round. `)+`Gas &amp; Light shares fall 10%, and a tenants’ class action is filed against ${h>=0?esc(NAMES[h]):"the franchise holder"}.`;
+    line="Rents fall 30% everywhere for a round";
+    acts=[{id:"glc",label:"Buy Gas & Light shares",pv:"GLC is down <b>10%</b>. From here: 1% commission + 1% spread. On the Bourse square: free.",run:()=>leaveTo(()=>openBook("market"))}];}
+  else if(ev.type==="blight"){const fs=wardStreets(w).filter(j=>ownerOf(j)<0);
+    you=`Rents in ${esc(wn)} fall to <b>×0.85</b> and crime rises each quarter while it lasts.${mine.length?` That includes your ${esc(nameList(mine.map(j=>SQ[j].name)))}.`:""}${fs.length?` For sale here: ${esc(nameList(fs.map(j=>SQ[j].name+" ("+fl(priceOf(j))+")")))}.`:""}`;line=`Rents ×0.85 in ${wn}`;
+    acts=fs.length?[{id:"sale",label:"Show the lots for sale",pv:"Back to the board, with the unowned lots of this ward lit.",run:()=>leaveTo(()=>blinkSquares(fs))}]:[noted()];}
+  else if(ev.type==="construction"){const nl=Math.min(4,lv+1);
+    you=`${o<0?"The":esc(whose(o)[0].toUpperCase()+whose(o).slice(1))} ${LV(lv)} on ${esc(lot)} becomes a <b>${LV(nl)}</b> next quarter: rent rises from ${fl(rentOf(i))} to ${fl(rentAtLevel(i,nl))}.`;line=`${lot} rises to a ${LV(nl)}`;
+    acts=[{id:"inspect",label:"Inspect the works",pv:"A look round the scaffold. Nothing to pay.",run:async()=>{stampCard("Inspected","green");sfx.build();await wait(reduced?150:900);exitStreet();}}];}
+  else if(ev.type==="riot"){you=`Buildings in ${esc(wn)} may lose a level.${mine.length?` Yours here: ${esc(nameList(mine.map(j=>SQ[j].name)))}.`:" You hold nothing here."} Fire &amp; Casualty pays 80% of riot damage.`;line=`Buildings in ${wn} may lose a level`;acts=[ins];}
+  else if(ev.type==="typhoid"){const h=ownerOf(12);you=`Quarantine notices on ${esc(lot)}. Public mood falls, and ${h>=0?esc(NAMES[h])+", who holds the Waterworks,":"the Waterworks holder"} is sued if upkeep was skipped.`;line=`Quarantine on ${lot}`;
+    acts=[{id:"ww",label:"Show the Waterworks",pv:"Back to the board, over square 12.",run:()=>leaveTo(()=>{flyTo(12);focusSq=12;later(()=>{focusSq=-1;},3200);})}];}
+  else if(ev.type==="harbourmaster"){
+    if(o===0){you=`They are calling on <b>you</b>. Pay what you owe, or the next rung is arson on your best building.`;line="Two men in raincoats, at your door";acts=[{id:"pay",label:`Pay in full · ${fl(HM_OWED)}`,cost:HM_OWED,verb:"PAY",kind:"paid",pv:`Your Harbourmaster balance, <b>−${fl(HM_OWED)}</b>, settled tonight.`,run:async(b,stamped)=>{payStreet(HM_OWED,b);if(!stamped)stampCard("Paid");await wait(reduced?100:700);resolveEvent(ev,"Settled","The raincoats tip their hats and the black car pulls away.");}}];}
+    else if(o<0){you=`Nobody owns ${esc(lot)}; they are calling on a tenant. A Harbourmaster rung in a ward raises its crime by 1 next quarter.`;line=`Raincoats on ${lot}`;acts=[noted("Noted","blue")];}
+    else{you=`${esc(NAMES[o])} is behind with the Harbourmaster. Pressed for cash, they may sell quickly: watch for <b>${esc(lot)}</b> at auction.`;line=`Raincoats at ${o>0?NAMES[o]+"’s":"a"} door`;acts=[noted("Noted","blue")];}}
+  return{title:K.t,you,line,acts};}
+function blinkSquares(list){if(!list.length)return;const pts=list.map(i=>sqWorld(i,20));const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+  camTo(cx,cy,FIT.z*2.1,1000);later(zoomUI,1050);let n=0;const blink=()=>{focusSq=list[n%list.length];n++;if(n<list.length*2+1)later(blink,520);else focusSq=-1;};later(blink,700);}
+
+/* the markers float over the event's lot, pinned to its roof */
+const evLayer=$("#evLayer");
+function spriteTop(o){if(o.topY!=null)return o.topY;const s=o.sp,a=s.alpha||(s.hit(0,0),s.alpha);let top=0;
+  outer:for(let y=0;y<s.ih;y++)for(let x=0;x<s.iw;x+=2)if(a[(y*s.iw+x)*4+3]>40){top=y;break outer;}return o.topY=top;}
+function evAnchor(ev){const o=boardO[ev.sq],p=PLOT[ev.sq];return[P(p.x0+1.5,p.y0+1.5)[0],o.ry+spriteTop(o)];}
+function buildMarkers(){evLayer.innerHTML=EVS.map(ev=>{const K=EV_KIND[ev.type],w=evWard(ev),you=touchesYou(ev);
+  return`<button class="evm" type="button" id="evm-${ev.id}" aria-label="${esc(K.t)} in ${esc(WARDS[w].n)}${you?", which touches you":""}: see the street"><span class="bob">${you&&!ev.seen?`<span class="ring"></span>`:""}<span class="md"><svg viewBox="0 0 34 34" aria-hidden="true">${EV_ICON[K.i]}</svg></span>${you?`<span class="you" aria-hidden="true"></span>`:""}<span class="pin"></span></span></button>`;}).join("");
+  EVS.forEach(ev=>{const el=$("#evm-"+ev.id);ev.el=el;ev.px=null;
+    liveTag(el,()=>{if(anyOpen()||ST.busy||ST.quiet)return{};const I=evInfo(ev);return{t:I.title,v:`${WARDS[evWard(ev)].n} · ${SQ[ev.sq].name}`,d:`${I.line}. Press to see the street.`};});
+    LLK.press(el,{sound:"click",onCommit:()=>{hideTag();enterStreet(ev.id);}});});
+  placeMarkers(true);}
+function placeMarkers(force){for(const ev of EVS){const el=ev.el;if(!el)continue;const[wx,wy]=evAnchor(ev);let[sx,sy]=w2s(wx,wy+9);
+  const k=Math.round(sx*2)+":"+Math.round(sy*2);if(!force&&k===ev.px)continue;ev.px=k;
+  const off=sx<-40||sx>1960||sy<20||sy>1140;el.classList.toggle("off",off);el.style.setProperty("--t",`translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`);el.style.transform=`translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;}}
+/* the burning lot smokes in the city, too */
+function emitEventSmoke(f){for(const ev of EVS){if(ev.type!=="fire"&&ev.type!=="arson")continue;const[x,y]=evAnchor(ev);
+  if(Math.random()<.42*f)particles.push({t:"smoke",x:x-5+Math.random()*10,y:y+6+Math.random()*6,vx:.08+Math.random()*.12,vy:-.34-Math.random()*.16,life:120,c:Math.random()<.5?"#5a514b":"#776e66",sz:3});
+  if(Math.random()<.3*f)particles.push({t:"ember",x:x-4+Math.random()*8,y:y+10,vx:(Math.random()-.5)*.2,vy:-.45-Math.random()*.3,life:26,c:Math.random()<.5?"#f0a040":"#e0582c"});}}
+
+/* the street view */
+const streetEl=$("#street"),stCv=$("#stCv");const ST={on:false,full:false,busy:false,ev:null,w:-1,wheel:0,hov:-1,lots:[]};
+function lotFor(j){const o=ownerOf(j),L=state.lot[j]||{};return{name:SQ[j].name,level:levelOf(j),owner:o>=0?PCOL[o]:null,mortgaged:!!L.mort,underConstruction:!!L.build};}
+function streetState(w){const ws=wardStreets(w);
+  return{ward:w+1,lots:ws.map(lotFor),season:state.season,timeOfDay:({morning:"day",evening:"dusk"})[state.time]||state.time||"day",weather:state.weather==="fair"?"auto":(state.weather||"auto"),
+    events:EVS.filter(e=>evWard(e)===w).map(e=>({type:e.type,lot:ws.indexOf(e.sq),id:e.id}))};}
+function enterStreet(id){const ev=EVS.find(e=>e.id===id);if(!ev||ST.busy||UIO.street)return;
+  if(!PS){slip("The street view could not be loaded.");return;}
+  if(!["idle","after","rivals"].includes(G.phase)){slip("Finish this move first; then the street.");return;}
+  closeAll();hideTag();setHover(-1);ST.busy=true;ST.ev=ev;ST.w=evWard(ev);ST.wheel=0;UIO.street=true;ev.seen=true;renderPost();
+  sfx.dive();cityAudio(.3);
+  FOLLOW=null;const[x,y]=evAnchor(ev);camTo(x,y+60,Math.min(Z_MAX,FIT.z*5.2),reduced?0:1150);
+  stageEl.classList.add("diving");hudEl.inert=true;evLayer.inert=true;
+  later(()=>{mountStreet(ev);streetEl.setAttribute("aria-hidden","false");streetEl.classList.add("on");},reduced?0:640);
+  later(()=>{ST.full=true;},reduced?0:1300);
+  later(()=>{streetEl.classList.add("ready");showStreetCard(ev);ST.busy=false;ST.on=true;},reduced?0:1050);}
+function mountStreet(ev){const w=evWard(ev),st=streetState(w);ST.lots=wardStreets(w);
+  PS.mount(stCv,{state:st,sound:!LLK.audio.muted,volume:.5,onLotHover:i=>stHover(i),onLotClick:i=>stHover(i,true)});PS.setState({});
+  const rects=PS.lotRects(),k=ST.lots.indexOf(ev.sq);ST.focalX=rects[k]?rects[k].plaqueX:.5;stCv.style.setProperty("--ox",(ST.focalX*100).toFixed(1)+"%");
+  $("#stTags").innerHTML=rects.map((r,n)=>{const j=ST.lots[n],o=ownerOf(j),lv=levelOf(j);
+    return`<div class="stag${j===ev.sq?" focal":""}" id="stag${n}" data-x="${(r.plaqueX*1920).toFixed(0)}" data-y="${Math.max(70,r.y*1080-14).toFixed(0)}" style="left:${(r.plaqueX*1920).toFixed(0)}px;top:${Math.max(70,r.y*1080-14).toFixed(0)}px;--wc:${WARDS[w].c}"><b>${esc(SQ[j].name)}</b><span>${o>=0?`<i class="sw" style="background:${PCOL[o]}"></i>${o===0?"Yours":esc(NAMES[o])}`:"For sale · "+fl(priceOf(j))}<span class="pp">${[0,1,2,3].map(q=>`<i class="${q<lv?"on":""}"></i>`).join("")}</span></span></div>`;}).join("");}
+function stHover(i,click){if(i===ST.hov&&!click)return;ST.hov=i;$$(".stag.hov").forEach(t=>t.classList.remove("hov"));if(i>=0){const t=$("#stag"+i);t&&t.classList.add("hov");}try{PS.setHighlight(i);}catch(e){}}
+let stCard=null;
+function stCardHTML(ev,I){const w=evWard(ev),ws=wardStreets(w);
+  const minis=ws.map(j=>`<span title="${esc(SQ[j].name)}">${miniPlinth(WARDS[w].c,ownerOf(j),levelOf(j),{w:50,hl:j===ev.sq})}</span>`).join("");
+  const scene=SCENE[ev.type]?SCENE[ev.type](SQ[ev.sq].name):"";
+  const tod=EVS.some(e=>evWard(e)===w&&e.type==="harbourmaster")?"night":state.time;
+  return`<div class="ek"><span>Ward ${ROMAN[w]} · ${esc(WARDS[w].n)} · ${esc(cap(state.season))}, ${esc(tod)}</span><span class="hold">You hold<span id="stCash"></span></span></div><h2 id="stTitle">${esc(I.title)}</h2><p class="scene">${esc(scene)}</p>
+    <div class="foryou"><span class="pl">${minis}</span><p><b>For you.</b> ${I.you}</p></div>
+    <div class="preview" id="stPv"></div>
+    <div class="cardbtns">${I.acts.map((a,n)=>moneyBtn({id:"sta-"+a.id,label:a.label,cls:n?"ll-act--sec ll-act--sm":(I.acts.length>2?"ll-act--sm":""),cost:a.cost,verb:a.verb,kind:a.kind,tag:a.label})).join("")}</div>
+    <div class="ll-target" id="stTarget"><span class="ll-target__cap">Stamp here</span></div>
+    <div class="inner"></div>`;}
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+function setPv(html){const p=$("#stPv");if(p)p.innerHTML=html;}
+function showStreetCard(ev){const I=evInfo(ev);if(stCard)stCard.remove();stCard=document.createElement("div");stCard.className="card stui"+(ST.focalX>.56?" lft":"");stCard.id="stCard";if(I.acts.length>2)stCard.classList.add("acts3");stCard.dataset.surface="paper";stCard.setAttribute("data-focal","");stCard.setAttribute("role","group");stCard.setAttribute("aria-labelledby","stTitle");
+  stCard.innerHTML=stCardHTML(ev,I);$("#stCardHost").appendChild(stCard);sfx.paper();$("#stCash").dataset.s="";setOdo($("#stCash"),fl(G.cash[0]));
+  setPv(I.acts[0]?I.acts[0].pv:"");
+  const acts=()=>$$("#stCard .cardbtns .ll-act");
+  I.acts.forEach(a=>{const b=$("#sta-"+a.id);if(!b)return;const pv=()=>setPv(a.pv);b.addEventListener("pointerenter",pv);b.addEventListener("focus",pv);
+    wireMoney("sta-"+a.id,async(el,stamped)=>{if(ST.busy||stCard.dataset.running)return;stCard.dataset.running="1";acts().forEach(x=>PA.disable(x,"One thing at a time: the last decision is still being filed."));
+      try{await a.run(el,stamped);}finally{if(stCard){delete stCard.dataset.running;if(!stCard.dataset.done)acts().forEach(x=>{if(x.dataset.spent)PA.disable(x,"Done: you have already paid for this.");else if(!(a.cost&&shortBy(a.cost)&&x===el))PA.enable(x);});}}},{cost:a.cost,target:"#stTarget"});});
+  placeStreetTags();
+  later(()=>{const f=$("#stCard .cardbtns > button");f&&f.focus({preventScroll:true});},reduced?0:420);}
+/* a name tag that would sit under the caption card drops to just below it */
+function placeStreetTags(){if(!stCard)return;const cw=stCard.offsetWidth,ch=stCard.offsetHeight,L=stCard.classList.contains("lft"),cx0=L?48:1920-48-cw,cx1=cx0+cw,cy1=(L?136:48)+ch;
+  $$(".stag").forEach(t=>{const x=+t.dataset.x,y=+t.dataset.y,w=t.offsetWidth,h=t.offsetHeight;let ty=y;
+    if(x+w/2>cx0-12&&x-w/2<cx1+12&&y-h<cy1+12)ty=cy1+16+h;t.style.top=ty+"px";});}
+function stampCard(word,col){if(!stCard)return;impress(stCard,word,col,72,82,-6);}
+function payStreet(amt,b){b.dataset.spent="1";const r=b.getBoundingClientRect(),s=stageEl.getBoundingClientRect();floatNum("−"+fl(amt),[(r.left+r.width/2-s.left)/stageK,(r.top-s.top)/stageK],false);sfx.cashOut();
+  setCash(0,G.cash[0]-amt,"minus");setOdo($("#stCash"),fl(G.cash[0]));}
+function resolveEvent(ev,title,text){EVS=EVS.filter(e=>e!==ev);if(DEBUG&&window.__ig)window.__ig.EVS=EVS;
+  if(ev.el){const el=ev.el;el.classList.add("gone");later(()=>el.remove(),480);ev.el=null;}
+  try{PS.setState({events:EVS.filter(e=>evWard(e)===ST.w).map(e=>({type:e.type,lot:ST.lots.indexOf(e.sq),id:e.id}))});}catch(e){}
+  renderPost();if(!stCard)return;stCard.dataset.done="1";
+  $("#stTitle").textContent=title;stCard.querySelector(".scene").textContent=text;stCard.querySelector(".foryou").style.display="none";setPv("");
+  stCard.querySelector(".cardbtns").innerHTML=actHTML({id:"staBack",label:"Back to the city",key:"Esc"});wireMoney("staBack",()=>exitStreet());$("#staBack").focus({preventScroll:true});}
+function leaveTo(fn){exitStreet(()=>later(fn,reduced?0:250));}
+function exitStreet(then){if(!UIO.street||ST.busy)return;ST.busy=true;ST.on=false;ST.full=false;hideTag();sfx.dive();cityAudio(1);
+  if(stCard){stCard.classList.add("out");}streetEl.classList.remove("ready");streetEl.classList.add("leaving");streetEl.classList.remove("on");
+  camHome(reduced?0:1150);later(()=>{stageEl.classList.remove("diving");hudEl.inert=false;evLayer.inert=false;},reduced?0:520);
+  later(()=>{try{PS.destroy();}catch(e){}if(stCard){stCard.remove();stCard=null;}$("#stTags").innerHTML="";streetEl.classList.remove("leaving");streetEl.setAttribute("aria-hidden","true");
+    const ev=ST.ev;UIO.street=false;ST.busy=false;ST.ev=null;ST.hov=-1;buildMarkers();later(zoomUI,reduced?0:520);
+    if(typeof then==="function")then();else{const m=ev&&EVS.includes(ev)&&ev.el;ST.quiet=true;(m||actEl).focus({preventScroll:true});ST.quiet=false;}},reduced?0:720);}
+streetEl.addEventListener("wheel",e=>{e.preventDefault();if(!ST.on)return;if(e.deltaY>0){ST.wheel+=e.deltaY;if(ST.wheel>90)exitStreet();}else ST.wheel=0;},{passive:false});
+$("#stBack").addEventListener("ll-commit",()=>exitStreet());
 
 /* ---------- 18. boot ---------- */
 function boot(){
   buildGround();buildStatic();computeFit();Object.assign(cam,{cx:FIT.cx,cy:FIT.cy,z:FIT.z});clampCam();
-  $("#baro").innerHTML=baroSVG();renderDate();renderRivals();buildRibbon();placeRibbonTokens();setOdo($("#cash"),fl(G.cash[0]));buildTabs();renderPost();setMuted(!!prefs.muted);
-  G.phase="idle";setPrompt("Your turn. Roll the dice.","ROLL");zoomUI();
+  $("#baro").innerHTML=baroSVG();renderDate();renderRivals();buildRibbon();placeRibbonTokens();setOdo($("#cash"),fl(G.cash[0]));buildTabs();renderPost();applyMute(LLK.audio.muted);buildMarkers();cityAudio();
+  {const c=portraitCanvas(YOU_POR,72,"chip",PCOL[0]);if(c)$("#youPor").appendChild(c);}
+  LB.tape($("#doorBourse"),MOVERS.map(([t,,m],k)=>({sym:t,px:[18.05,42.5,27.3,33.1][k],chg:m})));
+  G.phase="idle";setPrompt("Your turn. Roll the dice.","roll",{instant:true});zoomUI();
   requestAnimationFrame(loop);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(let i=0;i<40;i++)tileX[i]=$("#rt"+i).offsetLeft+$("#rt"+i).offsetWidth/2;placeRibbonTokens();});
   const v=$("#loadveil");if(v){v.classList.add("out");later(()=>v.remove(),700);}}
-function inspect(x,y,s){if(s===0){INSPECT=false;fit();return;}INSPECT=true;stageK=s;DS=Math.min(4096/1920,s*(window.devicePixelRatio||1));const w=Math.round(1920*DS),h=Math.round(1080*DS);wcv.width=w;wcv.height=h;stageEl.style.transform=`translate(${-x*s}px,${-y*s}px) scale(${s})`;}
-window.__ig={inspect,fit,G,state,cam,FIT,roll,openBook,openPost,closeAll,camHome,flyTo,setHover,LETTERS,get phase(){return G.phase;}};
-requestAnimationFrame(()=>later(()=>{try{boot();}catch(e){window.__err=String(e&&e.stack||e);console.error(e);}},30));
+function inspect(x,y,s){if(!DEBUG)return;if(s===0){INSPECT=false;fit();return;}INSPECT=true;stageK=s;DS=Math.min(4096/1920,s*(window.devicePixelRatio||1));const w=Math.round(1920*DS),h=Math.round(1080*DS);wcv.width=w;wcv.height=h;stageEl.style.transform=`translate(${-x*s}px,${-y*s}px) scale(${s})`;}
+/* review hooks exist only with ?debug in the address; ordinary play exposes nothing on window. ?debug&cash=300 sets your purse. */
+if(DEBUG&&QS.get("cash")){const v=+QS.get("cash");if(v>=0)G.cash[0]=v;}
+if(DEBUG)window.__ig={inspect,fit,G,state,cam,FIT,roll,openBook,openPost,closeAll,camHome,flyTo,setHover,LETTERS,EVS,enterStreet,exitStreet,evAnchor,w2s,boardO,spriteTop,render,get street(){return ST;},get phase(){return G.phase;}};
+requestAnimationFrame(()=>later(()=>{try{boot();}catch(e){if(DEBUG)window.__err=String(e&&e.stack||e);console.error(e);}},30));
 
 })();
 </script>

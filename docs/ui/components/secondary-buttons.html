@@ -188,9 +188,9 @@
   --sh:inset 0 1px 0 rgba(255,248,215,.55), inset 0 0 0 1px rgba(80,56,16,.6), inset 0 2px 4px rgba(60,40,10,.35), var(--rim-out), 0 1px 0 var(--plinth-b,#2a1c08), 0 2px 3px rgba(0,0,0,.45);
   transition-duration:var(--m-press)}
 .ll-ibtn.is-up,.ll-arrowplate.is-up{transition:transform var(--m-release) var(--e-settle), box-shadow var(--m-release) var(--e-out), filter var(--m-release)}
-.ll-ibtn[aria-disabled="true"],.ll-arrowplate[aria-disabled="true"]{cursor:not-allowed; filter:saturate(.35) brightness(.82);
+.ll-ibtn[aria-disabled="true"],.ll-arrowplate[aria-disabled="true"]{cursor:not-allowed; filter:sepia(.28) saturate(.72) brightness(.7) contrast(1.1);
   --sh:inset 0 1px 0 rgba(255,248,215,.4), inset 0 0 0 1px rgba(80,56,16,.6), inset 0 0 0 40px rgba(110,90,48,.30), var(--rim-out), 0 1px 0 var(--plinth-b,#2a1c08)}
-.ll-ibtn[aria-disabled="true"] > svg,.ll-arrowplate[aria-disabled="true"] > svg{opacity:.7}
+.ll-ibtn[aria-disabled="true"] > svg,.ll-arrowplate[aria-disabled="true"] > svg{opacity:.92}
 /* latched square key (a follow / lock toggle) */
 .ll-ibtn:not(.ll-ibtn--knob)[aria-pressed="true"]{--lift:1px; --face:var(--brass-face-dn);
   --sh:inset 0 2px 4px rgba(60,40,10,.5), inset 0 0 0 1px rgba(80,56,16,.65), inset 0 -3px 0 #a3271f, var(--rim-out), 0 1px 0 var(--plinth-b,#2a1c08)}
@@ -233,8 +233,8 @@
   --lift:0px; --face:var(--brass-face);
   --sh:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), inset 0 0 18px rgba(61,43,14,.22), var(--rim-out), 0 3px 0 var(--plinth-b,#2a1c08), 0 8px 12px rgba(0,0,0,.45);
   --ring:0 0 #0000;
-  position:relative; display:inline-flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:4px; flex:none;
-  width:136px; height:104px; margin:0; padding:0 0 9px; border:0; border-radius:4px; cursor:pointer; outline:0 solid transparent; isolation:isolate; vertical-align:bottom;
+  position:relative; display:inline-flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:1px; flex:none;
+  width:136px; height:104px; margin:0; padding:0 0 8px; border:0; border-radius:4px; cursor:pointer; outline:0 solid transparent; isolation:isolate; vertical-align:bottom;
   color:var(--engrave); font-family:var(--f-display); font-size:24px; font-weight:400; line-height:1; letter-spacing:.04em;
   text-shadow:0 1px 0 rgba(255,238,185,.6), 0 -1px 0 rgba(60,40,10,.35);
   background:
@@ -249,7 +249,7 @@
   -webkit-tap-highlight-color:transparent; touch-action:manipulation; user-select:none; -webkit-user-select:none}
 .ll-door::before{content:""; position:absolute; inset:5px; border:1px solid rgba(70,48,12,.36); border-radius:2px; box-shadow:0 1px 0 rgba(255,240,190,.4); pointer-events:none}
 .ll-door > :not(.ll-sheen){position:relative; z-index:2}
-.ll-door__pict{width:30px; height:30px; flex:none; filter:drop-shadow(0 1px 0 rgba(255,238,185,.5))}
+.ll-door__pict{width:36px; height:36px; flex:none; filter:drop-shadow(0 1px 0 rgba(255,238,185,.55)) drop-shadow(0 -.5px 0 rgba(60,40,10,.35))}
 .ll-door__lbl{display:flex; align-items:center; gap:8px; height:26px; white-space:nowrap}
 /* the window band: bronze-framed, flush, information only */
 .ll-door__win{position:absolute!important; left:22px; right:22px; top:9px; height:22px; border-radius:3px; overflow:hidden; border:2px solid transparent;
@@ -276,11 +276,11 @@
 /* Bourse: a phosphor tape set into the brass (live data, information) */
 .ll-door--bourse .ll-door__win{background:radial-gradient(120% 140% at 50% 0%, #12301a, #0b160d 70%) padding-box, var(--bronze-rim) border-box}
 .ll-door__tape{position:absolute; inset:0; display:flex; align-items:center; white-space:nowrap; overflow:hidden}
-.ll-door__run{display:inline-block; padding-left:100%; font:22px/18px var(--f-crt); letter-spacing:.02em; color:#9dff9b; text-shadow:0 0 5px rgba(124,255,122,.55); will-change:transform;
+.ll-door__run{display:inline-block; padding-left:0; font:22px/18px var(--f-crt); letter-spacing:.02em; color:#9dff9b; text-shadow:0 0 5px rgba(124,255,122,.55); will-change:transform;
   animation:ll-tape var(--tape-dur,24s) linear infinite}
 .ll-door__run b{font-weight:400; color:#e9ffe6}
 .ll-door__run i{font-style:normal; color:#ffb347; text-shadow:0 0 5px rgba(255,179,71,.5)}
-@keyframes ll-tape{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@keyframes ll-tape{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .ll-door__tape::after{content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(180deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px), linear-gradient(180deg, rgba(255,255,255,.08), transparent 45%)}
 /* states */
 .ll-door:where(:hover,.is-hover,:focus-visible,.is-focus):not(.is-down,.is-active,[aria-expanded="true"]){--lift:-2px; --face:var(--brass-face-hi);
@@ -301,15 +301,15 @@
 /* the Post unread seal: red enamel, pops once when the count rises, never loops */
 .ll-seal{position:absolute!important; top:-11px; right:-11px; z-index:4!important; min-width:30px; height:30px; padding:0 8px; border-radius:15px; display:grid; place-items:center;
   font:16px/1 var(--f-type); letter-spacing:0; color:#fff3e6; text-shadow:0 -1px 0 rgba(0,0,0,.45); font-variant-numeric:tabular-nums;
-  background:linear-gradient(180deg, rgba(255,255,255,.22) 0 40%, transparent 40%), radial-gradient(circle at 38% 30%, #e06a5a, #a3271f 55%, #6a140e);
+  background:linear-gradient(180deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,.1) 38%, rgba(255,255,255,0) 52%), radial-gradient(circle at 38% 30%, #e06a5a, #a3271f 55%, #6a140e);
   box-shadow:0 0 0 2px #efe0b8, 0 0 0 3px rgba(42,28,10,.65), 0 3px 5px rgba(0,0,0,.45), inset 0 -2px 3px rgba(0,0,0,.25);
   transition:transform var(--m-small) var(--e-out)}
 .ll-seal.is-zero{transform:scale(0)}
 .ll-seal.is-pop{animation:ll-pop var(--m-small) var(--e-back)}
 /* FLOOR: green enamel badge clipped to the Bourse door while your token stands on the Bourse square */
-.ll-door__floor{position:absolute!important; top:-14px; left:50%; z-index:4!important; padding:5px 10px 4px calc(10px + .14em); border-radius:3px;
+.ll-door__floor{position:absolute!important; top:-19px; left:50%; z-index:4!important; padding:5px 10px 4px calc(10px + .14em); border-radius:3px;
   font:16px/1 var(--f-type); letter-spacing:.14em; text-transform:uppercase; color:var(--enamel-white); text-shadow:none;
-  background:linear-gradient(180deg, rgba(255,255,255,.25) 0 40%, transparent 40%), var(--enamel-green);
+  background:linear-gradient(180deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,.1) 38%, rgba(255,255,255,0) 52%), var(--enamel-green);
   box-shadow:0 0 0 1.5px #d9c48a, 0 0 0 2.5px rgba(30,20,6,.75), 0 3px 5px rgba(0,0,0,.45), inset 0 -2px 3px rgba(0,0,0,.25);
   transform:translateX(-50%) scale(0); transition:transform var(--m-small) var(--e-settle)}
 .ll-door.is-floor .ll-door__floor{transform:translateX(-50%) scale(1)}
@@ -361,9 +361,9 @@
 .ll-chip__new{position:absolute; right:-14px; top:-18px; width:44px; height:44px; text-transform:uppercase; z-index:4; display:none; place-items:center; border-radius:50%;
   font:16px/1 var(--f-type); letter-spacing:.06em; color:var(--red); background:rgba(251,246,230,.9);
   box-shadow:inset 0 0 0 2px var(--red), inset 0 0 0 4px rgba(251,246,230,.9), inset 0 0 0 5px var(--red), 0 1px 2px rgba(0,0,0,.25); transform:rotate(-10deg); opacity:.92}
-.ll-chip__away{position:absolute; right:118px; top:4px; display:none; font:28px/1 var(--f-pencil); color:var(--graphite); transform:rotate(-7deg); pointer-events:none}
-.ll-chip__void{position:absolute; left:84px; top:50%; z-index:4; display:none; padding:4px 14px 2px calc(14px + .22em); border:3px solid #1a1816; border-radius:2px;
-  font:28px/1 var(--f-type); letter-spacing:.22em; text-transform:uppercase; color:#1a1816; opacity:.82; transform:translateY(-50%) rotate(-7deg); pointer-events:none;
+.ll-chip__away{position:absolute; right:116px; top:2px; display:none; font:32px/1 var(--f-pencil); color:var(--graphite); transform:rotate(-7deg); pointer-events:none}
+.ll-chip__void{position:absolute; right:60px; top:50%; z-index:4; display:none; padding:4px 10px 2px calc(10px + .22em); border:3px double #1a1816; border-radius:2px;
+  font:24px/1 var(--f-type); letter-spacing:.22em; text-transform:uppercase; color:#1a1816; opacity:.82; transform:translateY(-50%) rotate(-7deg); pointer-events:none;
   -webkit-mask-image:radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.7) 100%); mask-image:radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.7) 100%)}
 .ll-chip__void::after{content:""; position:absolute; left:-10px; right:-10px; top:50%; height:3px; background:#1a1816; transform:rotate(-14deg)}
 .ll-chip > .ll-arrowplate{position:absolute; right:13px; top:50%; margin-top:-16px; z-index:3}
@@ -374,7 +374,8 @@
 .ll-chip__slip:is(.is-down,.is-active){--lift:-1px; --tilt:0deg; transition-duration:var(--m-press)}
 .ll-chip__slip[aria-pressed="true"]{--lift:-2px; --tilt:0deg; --tint:rgba(220,197,144,.34);
   --sh:0 0 0 1px rgba(107,74,43,.6), inset 0 0 0 5px rgba(246,241,227,.0), inset 0 0 0 6px rgba(42,63,107,.75), inset 0 0 0 8px rgba(246,241,227,.0), inset 0 0 0 9px rgba(42,63,107,.4), 3px 6px 10px rgba(0,0,0,.24), 0 12px 20px rgba(0,0,0,.3)}
-.ll-chip__slip[aria-pressed="true"] .ll-chip__body::after{content:"✓"; position:absolute; left:8px; bottom:2px; font:30px/1 var(--f-pencil); color:var(--red); transform:rotate(-8deg)}
+.ll-chip__slip[aria-pressed="true"] .ll-chip__body{position:relative}
+.ll-chip__slip[aria-pressed="true"] .ll-chip__body::after{content:"✓"; position:absolute; right:2px; top:-8px; font:32px/1 var(--f-pencil); color:var(--red); transform:rotate(-8deg); pointer-events:none}
 .ll-chip.is-acting{transform:translateX(12px)}
 .ll-chip.is-acting::before{content:""; position:absolute; left:-27px; top:50%; width:16px; height:24px; margin-top:-12px; z-index:2;
   background:linear-gradient(180deg,#fae7a8,#d2ad58 30%,#a88330 60%,#7d5e20); clip-path:polygon(0 0,100% 50%,0 100%)}
@@ -394,6 +395,7 @@
 .ll-chip.is-out .ll-chip__void{display:block}
 .ll-chip.is-out .ll-chip__lamp{background:#3a3631; box-shadow:0 0 0 1.5px #6e5a30, 0 0 0 2.5px rgba(30,20,6,.6)}
 .ll-chip.is-out > .ll-arrowplate{display:none}
+.ll-chip.is-out .ll-chip__rate{visibility:hidden}
 
 /* ---------- 8. LINKS IN DOCUMENTS (.ll-link) · ink, never brass ---------- */
 .ll-link{--lk:var(--blue); --dot:rgba(42,63,107,.62);
@@ -423,6 +425,8 @@
 /* ---------- 9. MANILA TAG (.ll-tagx) · §9.6 stand-in until kit .ll-tag v2 ---------- */
 .ll-tagx{position:absolute; z-index:900; left:0; top:0; pointer-events:auto; filter:drop-shadow(0 3px 6px rgba(0,0,0,.35)) drop-shadow(0 10px 18px rgba(0,0,0,.25)); transform-origin:50% 100%}
 .ll-tagx.is-below{transform-origin:50% 0}
+.ll-tagx:not(.is-below) .ll-tagx__card{padding-bottom:30px}
+.ll-tagx.is-below .ll-tagx__card{padding-top:30px}
 .ll-tagx__card{position:relative; min-width:260px; max-width:420px; width:max-content; padding:13px 20px 14px; color:var(--ink);
   background:radial-gradient(circle at 82% 8%, rgba(255,255,255,.32), transparent 45%), repeating-linear-gradient(0deg, rgba(107,74,43,.05) 0 1px, transparent 1px 3px), var(--ll-grain), #dcc590;
   clip-path:polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px)}
@@ -731,9 +735,11 @@ LL2.floor = (door, on) => {
 const fmtQ = q => q.text ? q.text : `${q.sym} ƒ${q.px.toFixed(2)} ${q.chg >= 0 ? "▲" : "▼"}${Math.abs(q.chg).toFixed(1)}%`;
 LL2.tape = (door, items) => {
   const run = door.querySelector(".ll-door__run"); if (!run) return; door._tape = items; door._ti = 0;
-  run.innerHTML = items.map(q => q.own ? `<b>${fmtQ(q)}</b>` : fmtQ(q)).join("  ·  ");
+  const loop = items.map(q => q.own ? `<b>${fmtQ(q)}</b>` : fmtQ(q)).join("\u2002·\u2002") + "\u2002·\u2002";
   if (LL2.calm()) { run.innerHTML = fmtQ(items[0]); return; }
-  requestAnimationFrame(() => run.style.setProperty("--tape-dur", (run.scrollWidth / 24).toFixed(1) + "s"));
+  /* two copies side by side, scrolled by half: the tape is full from the first frame and never jumps */
+  run.innerHTML = `<span style="padding-left:6px">${loop}</span><span>${loop}</span>`;
+  requestAnimationFrame(() => run.style.setProperty("--tape-dur", (run.scrollWidth / 2 / 24).toFixed(1) + "s"));
 };
 setInterval(() => { if (!LL2.calm()) return; $$(".ll-door--bourse").forEach(d => { if (!d._tape) return; d._ti = (d._ti + 1) % d._tape.length; const r = d.querySelector(".ll-door__run"); const q = d._tape[d._ti]; r.innerHTML = q.own ? `<b>${fmtQ(q)}</b>` : fmtQ(q); }); }, 3000);
 document.addEventListener("ll-calm", () => $$(".ll-door--bourse").forEach(d => d._tape && LL2.tape(d, d._tape)));
@@ -851,7 +857,7 @@ button{font:inherit; color:inherit}
 .mx .rh span{font:16px/1.2 var(--f-type); color:rgba(239,230,207,.6); letter-spacing:.04em}
 .mx .cell{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:10px 0}
 .mx .cell.live{background:radial-gradient(60% 70% at 50% 50%, rgba(255,214,120,.06), transparent 70%)}
-.mx .why{font:16px/1.15 var(--f-type); color:rgba(239,200,180,.82); text-align:center; white-space:nowrap}
+.mx .why{position:absolute; left:50%; bottom:3px; transform:translateX(-50%); font:16px/1.15 var(--f-type); color:rgba(239,200,180,.86); text-align:center; white-space:nowrap}
 .mx .why::before{content:"⚠ "; font-family:var(--f-body)}
 .mx .why.plain{color:rgba(239,230,207,.75)} .mx .why.plain::before{content:none}
 
@@ -916,7 +922,8 @@ button{font:inherit; color:inherit}
 
 /* ---------- sheet I ---------- */
 #s1 .mx{grid-template-columns:132px 1fr 1fr 1fr 1fr 1fr 1.38fr 1fr; row-gap:0}
-#s1 .mx .cell{padding:3px 0; gap:4px}
+#s1 .mx .cell{padding:3px 0 26px; gap:4px}
+#s1 .mx .rh,#s2 .mx .rh,#s3 .mx .rh{padding-bottom:23px}
 .mx .rh span{white-space:nowrap}
 .lab{position:absolute; left:0; right:0; top:0; bottom:0}
 .lab-row{display:flex; align-items:center; gap:18px; min-height:68px}
@@ -926,13 +933,13 @@ button{font:inherit; color:inherit}
 .anat svg.lead{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none}
 .anat .callout{position:absolute; font:16px/1.25 var(--f-type); color:rgba(239,230,207,.82); letter-spacing:.03em; width:190px}
 .anat .callout b{display:block; font:400 20px/1.1 var(--f-display); color:#efd590; letter-spacing:.04em; margin-bottom:2px}
-.anat .big{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(1.8); transform-origin:50% 50%}
+.anat .big{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(1.5); transform-origin:50% 50%}
 .anat .callout{width:170px}
 .board .bh + .anat{margin-top:-4px}
 
 /* ---------- sheet II ---------- */
-#s2 .mx{grid-template-columns:150px 1fr 1fr 1fr 1fr 1fr 1.3fr 1fr; row-gap:0}
-#s2 .mx .cell{padding:3px 0; gap:4px}
+#s2 .mx{grid-template-columns:150px 1fr 1fr 1fr 1fr 1fr 1.3fr 1fr; row-gap:12px}
+#s2 .mx .cell{padding:3px 0 26px; gap:4px}
 .glyphs{display:grid; grid-template-columns:repeat(3,1fr); gap:18px 14px}
 .glyphs .g{display:flex; align-items:center; gap:14px}
 .glyphs .g div{display:flex; flex-direction:column; gap:5px}
@@ -958,14 +965,25 @@ button{font:inherit; color:inherit}
 .ghostact{width:300px; height:104px; border-radius:8px; border:2px dashed rgba(217,184,102,.3); display:grid; place-items:center; font:16px/1.3 var(--f-type); letter-spacing:.12em; color:rgba(217,184,102,.55); text-align:center}
 .dirs{display:flex; flex-wrap:wrap; gap:14px; align-items:center}
 #s3 .mx{grid-template-columns:150px repeat(6, minmax(0,1fr)); row-gap:6px}
-#s3 .mx .cell{min-height:128px; gap:6px}
+#s3 .mx .cell{min-height:146px; padding:6px 0 28px; gap:6px}
 .tagwall{display:flex; flex-direction:column; gap:26px; align-items:flex-start}
 .statictag{position:relative; filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 .statictag .ll-tagx__card{transform:rotate(-.8deg)}
 .statictag .ll-tagx__eye{left:34px; bottom:8px}
+.statictag .ll-tagx__card{padding-bottom:30px}
 .sealrow{display:flex; gap:34px; align-items:center}
-.sealbox{position:relative; width:76px; height:56px; border-radius:4px; background:var(--brass-face); box-shadow:var(--sh-btn)}
-.sealbox .ll-seal{top:-11px; right:-11px}
+.sealrow{gap:30px; align-items:flex-start}
+.sealcol{display:flex; flex-direction:column; align-items:center; gap:8px}
+.sealcol .capt{letter-spacing:.08em; text-transform:none; color:rgba(239,230,207,.7)}
+/* a cut-down corner of the Post door, so the seal is always shown on brass it belongs to */
+.sealbox{position:relative; width:84px; height:58px; border-radius:4px; display:grid; place-items:end center; padding-bottom:8px;
+  background:var(--ll-screw) 6px 6px / 9px 9px no-repeat, var(--ll-screw) right 6px top 6px / 9px 9px no-repeat,
+    linear-gradient(180deg,#050302,#1a120b) 50% 22px / 46px 6px no-repeat,
+    radial-gradient(58% 52% at 46% 64%, rgba(255,246,214,.24), transparent 64%), var(--brass-face);
+  box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), inset 0 0 18px rgba(61,43,14,.22), var(--rim-out), 0 3px 0 #2a1c08, 0 8px 12px rgba(0,0,0,.45)}
+.sealbox::before{content:""; position:absolute; inset:4px; border:1px solid rgba(70,48,12,.36); border-radius:2px; box-shadow:0 1px 0 rgba(255,240,190,.4); pointer-events:none}
+.sealbox .ll-door__pict{width:26px; height:26px}
+.sealbox .ll-seal{top:-11px; right:-11px; cursor:default}
 
 /* ---------- sheet IV ---------- */
 .rail{display:flex; flex-direction:column; gap:20px; padding-left:30px}
@@ -1055,7 +1073,7 @@ button{font:inherit; color:inherit}
 .cost .r s{color:var(--graphite); margin-right:10px}
 .cost .tot{border-bottom:3px double var(--ink); margin-top:2px}
 .cost .fl{color:var(--gain)}
-.badge-fl{display:inline-block; padding:5px 10px 4px; border-radius:3px; font:16px/1 var(--f-type); letter-spacing:.14em; color:#f4f1e8; background:linear-gradient(180deg, rgba(255,255,255,.25) 0 40%, transparent 40%), #2e6b3e; box-shadow:0 0 0 1.5px #d9c48a, 0 0 0 2.5px rgba(30,20,6,.75)}
+.badge-fl{display:inline-block; padding:5px 10px 4px; border-radius:3px; font:16px/1 var(--f-type); letter-spacing:.14em; color:#f4f1e8; background:linear-gradient(180deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,.1) 38%, rgba(255,255,255,0) 52%), #2e6b3e; box-shadow:0 0 0 1.5px #d9c48a, 0 0 0 2.5px rgba(30,20,6,.75)}
 .envrow{display:grid; grid-template-columns:44px 1fr 44px; gap:16px; align-items:center; height:64px; border-bottom:1px solid rgba(107,74,43,.3)}
 .envrow .wax{width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #d4574a, #a3271f 60%, #5e140e); box-shadow:0 1px 2px rgba(0,0,0,.4)}
 .envrow b{display:block; font:400 22px/1 var(--f-display)}
@@ -1262,7 +1280,7 @@ function layoutAnatomy() {
   $$(".callout", box).forEach(c => { const r = c.getBoundingClientRect(), key = c.dataset.c, [tx2, ty2] = tgt[key]; const top = r.top < br.top + 40 * k;
     const [ax, ay] = P(r.left + r.width * (key === "txt" || key === "plinth" ? .5 : c.style.right ? .7 : .3), top ? r.bottom + 2 * k : r.top - 2 * k);
     d += `M${ax.toFixed(1)} ${ay.toFixed(1)} L${tx2.toFixed(1)} ${ty2.toFixed(1)} `; dots += `<circle cx="${tx2.toFixed(1)}" cy="${ty2.toFixed(1)}" r="3" fill="#efd590"/>`; });
-  $("#anatLead").innerHTML = `<path d="${d}" stroke="rgba(239,213,144,.55)" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>${dots}`;
+  $("#anatLead").innerHTML = `<path d="${d}" stroke="rgba(239,213,144,.8)" stroke-width="1.4" fill="none" stroke-dasharray="3 3"/>${dots}`;
 }
 
 /* =====================================================================================
@@ -1301,7 +1319,7 @@ $("#s2").innerHTML =
      <div class="rule-g" style="margin:22px 0 18px"></div>
      <div class="glyphs">${[["arrow", "Arrow plate", "opens a row", ""], ["swap", "Deal plate", "propose a deal", ""], ["arrow", "Disabled", "still clearing", 'aria-disabled="true" data-reason="Still clearing at the exchange"']].map(([g, n, d, a], i) => `<div class="g" style="padding-left:10px">${PLATE({id: "s2p-" + i, glyph: g, label: n, attrs: `${a} ${TA(n, d)}`})}<div style="margin-left:4px"><b>${n}</b><span>${d}</span></div></div>`).join("")}</div>`) +
   board(48, 748, 1180, 188, "Close × in its homes", "Top-right, inset 16 px, on every document, card and drawer", `<div class="homes" style="height:98px">
-     <div class="home paperh ll-surface-paper"><div class="hl">A deed</div><div class="hb">Engrave rim; carbon-blue ring.</div>${KEY({id: "s2h-paper", size: "s", knob: 1, glyph: "close", label: "Close the deed", cls: "xpos", attrs: TA("Close", "Files it away.", "Esc")})}</div>
+     <div class="home paperh ll-surface-paper"><div class="hl">A deed</div><div class="hb">Engrave rim, ink ring.</div>${KEY({id: "s2h-paper", size: "s", knob: 1, glyph: "close", label: "Close the deed", cls: "xpos", attrs: TA("Close", "Files it away.", "Esc")})}</div>
      <div class="home leather"><div class="hl">The Book</div><div class="hb">The brass ring.</div>${KEY({id: "s2h-book", size: "m", knob: 1, glyph: "close", label: "Close the Book", cls: "xpos", attrs: TA("Close the Book", "The cover settles shut.", "Esc B")})}</div>
      <div class="home onion ll-surface-paper"><div class="hl" style="font-size:26px">Post drawer</div><div class="hb">Square key, S.</div>${KEY({id: "s2h-post", size: "s", glyph: "close", label: "Close the Post drawer", cls: "xpos", attrs: TA("Close the drawer", null, "Esc P")})}</div></div>`);
 $$("#s2 .cell.live .ll-ibtn, #s2 .glyphs .ll-ibtn, #s2 .glyphs .ll-arrowplate, #s2 .homes .ll-ibtn").forEach(b => on(b, "ll-commit", () => { if (b.querySelector('use[href="#g-close"]')) S.slideOut(.7); pnote(b, b.hasAttribute("aria-pressed") ? (b.getAttribute("aria-pressed") === "true" ? "on" : "off") : "✓", 2, 0, 1100); }));
@@ -1328,17 +1346,17 @@ const s3 = matrix(C3, R3, (st, r) => {
   return DOOR({id, kind: r.k, cls: FORCE[st], attrs: 'tabindex="-1"'});
 });
 $("#s3").innerHTML =
-  board(48, 24, 1180, 316, "The three doors, live", "Same size, same construction. Book left, Bourse beside the action, Post right.", `
-    <div class="deskstrip" style="height:150px;padding-bottom:20px">${DOOR({id: "s3-live-book", kind: "book", cls: "live-door"})}
+  board(48, 24, 1180, 334, "The three doors, live", "Same size, same construction. Book left, Bourse beside the action, Post right.", `
+    <div class="deskstrip" style="height:166px;padding-bottom:26px">${DOOR({id: "s3-live-book", kind: "book", cls: "live-door"})}
       <div class="mid"><div class="ghostact">the primary<br>action</div>${DOOR({id: "s3-live-bourse", kind: "bourse", cls: "live-door"})}</div>${DOOR({id: "s3-live-post", kind: "post", cls: "live-door"})}</div>
     <div class="dirs" style="margin-top:14px"><span class="capt">Cues</span>
       ${SEC({id: "s3-d-letter", size: "s", label: "Letter arrives"})}${SEC({id: "s3-d-read", size: "s", label: "Read the post"})}
       ${SEC({id: "s3-d-ready", size: "s", label: "Decision waits", attrs: 'data-toggle aria-pressed="false"'})}${SEC({id: "s3-d-floor", size: "s", label: "On the Bourse", attrs: 'data-toggle aria-pressed="false"'})}</div>`) +
-  board(1252, 24, 620, 316, "Seal and tags", "", `<div class="sealrow">
-      <div class="sealbox"><span class="ll-seal">1</span></div><div class="sealbox"><span class="ll-seal">3</span></div><div class="sealbox"><span class="ll-seal">12</span></div><div class="sealbox" style="display:grid;place-items:center"><span class="capt" style="color:#3d2b0e">0</span></div></div>
-    <p class="gnote" style="margin:12px 0 12px">Red enamel, double rim; at 0 it is gone. Pops once when the count rises, never loops.</p>
-    <div class="statictag" aria-hidden="true"><div class="ll-tagx__card"><div class="ll-tagx__t">The Bourse</div><div class="ll-tagx__b"><b>On the floor:</b> no commission, no spread, and a Market Tip waits on the counter.</div><div class="ll-tagx__k">Shortcut <span class="ll-cap">T</span></div><i class="ll-tagx__eye"></i></div></div>`) +
-  board(48, 364, 1824, 572, "Every state", "The window band tells the doors apart before the words do: gilt page edges, a letter slot, a phosphor tape.", s3);
+  board(1252, 24, 620, 334, "Seal and tags", "", `<div class="sealrow">
+      ${[1, 3, 12, 0].map(n => `<div class="sealbox" aria-hidden="true">${PICT.post}${n ? `<span class="ll-seal">${n}</span>` : ""}</div>`).join("")}</div>
+    <p class="gnote" style="margin:12px 0 12px">Red enamel, double rim. At 0 it is gone, as on the last plate. Pops once when the count rises, never loops.</p>
+    <div class="statictag" aria-hidden="true"><div class="ll-tagx__card"><div class="ll-tagx__t">The Bourse</div><div class="ll-tagx__b"><b>On the floor:</b> no commission, no spread, and a Market Tip waits on the counter.</div><i class="ll-tagx__eye"></i></div></div>`) +
+  board(48, 374, 1824, 590, "Every state", "The window band tells the doors apart before the words do: gilt page edges, a letter slot, a phosphor tape.", s3);
 const TAPE = [{text: "NO SHARES YET"}, {sym: "HARB·RAIL", px: 31.2, chg: .4}, {sym: "PORT·GAS", px: 12.05, chg: -1.1}, {sym: "ASHGROVE·SHIP", px: 48.6, chg: 2.3}, {sym: "CITY·TRAM", px: 8.4, chg: -.2}, {sym: "OLD·BANK", px: 22.75, chg: .9}];
 $$(".ll-door--bourse").forEach(d => LL2.tape(d, TAPE));
 $$(".ll-door--post").forEach(d => { if (d.classList.contains("has-mail")) { LL2.seal(d, 2); } });
@@ -1369,7 +1387,7 @@ $("#s4").innerHTML =
     <div class="dirs" style="margin:30px 0 0 0;gap:12px"><span class="capt" style="width:100%">Stage directions</span>
       ${SEC({id: "c4-next", size: "s", label: "Next player"})}${SEC({id: "c4-drop", size: "s", label: "Drop a line"})}${SEC({id: "c4-away", size: "s", label: "Away"})}
       ${SEC({id: "c4-offer", size: "s", label: "An offer"})}${SEC({id: "c4-bust", size: "s", danger: 1, label: "Bankrupt"})}${SEC({id: "c4-reset", size: "s", label: "Reset"})}</div>
-    <div class="rule-g" style="margin:28px 0 22px"></div>
+    <div class="rule-g" style="margin:22px 0 16px"></div>
     <span class="capt">Solo against the AI only</span>
     <div style="margin:16px 0 0 30px">${CHIP({id: "c4-solo", name: "Mrs. Vell", ink: "blue", portrait: 1, tag: "Value investor. Buys in the busts and loathes debt. (Solo only: in multiplayer a player is an ink, a monogram, a token and a name.)"})}</div>
     <p class="gnote" style="margin:16px 0 0">With a friend seated, portraits, personality lines, backgrounds and dossiers are <b>absent</b>, not greyed. The layout closes up around them.</p>`) +
@@ -1574,6 +1592,8 @@ cxRivals.forEach(c => { on(c.querySelector(".ll-chip__slip"), "ll-commit", e => 
 on($("#cxDim"), "pointerdown", () => closeDoc());
 on($("#s6"), "contextmenu", e => { e.preventDefault(); if (DOC) closeDoc(); });
 on($("#s6"), "pointerdown", e => { if (e.target === $("#cxMist") || e.target === $("#cxHud") || e.target.id === "cxWorld") S.knock(); });
+/* the folio's own desk is wood too: a bare click on it, or on a board's walnut rim, answers with the desk knock (§3.4) */
+on($("#stage"), "pointerdown", e => { const t = e.target; if (t.matches && t.matches("#stage, main, #head, .sheet:not(#s6), .board, .board > .in, .deskstrip, .mx, .mx .cell, .mx .rh, .bh")) S.knock(); });
 /* the harbour (pixel world), painted once at 4 px per pixel */
 function drawHarbour(cv) {
   const W = 480, H = 246, g = cv.getContext("2d"); let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ri = (a, b) => a + Math.floor(R() * (b - a + 1));

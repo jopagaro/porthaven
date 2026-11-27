@@ -6,6 +6,7 @@
  * (tariffBp, landTaxRateBp, zoningCap, rentControlFactorBp, reputationOf, pPass, ...)
  * and act on it through the internal actions in POLITICS_INTERNAL_ACTIONS.
  */
+import { isGrievingPublic as eventsGrievingPublic } from "../events/queries";
 import { WARDS, type UtilityId, type WardId } from "../../core/board";
 import { defineModule, type ModuleContext, type RngFactory } from "../../core/module";
 import { setLotLevel, addLotBuildSpend } from "../../core/tables";
@@ -85,7 +86,7 @@ import {
   windfallLevyBp,
 } from "./utilities";
 import { addMotion, defaultSeatPolitics, emptyPoliticsState, isSeat, pol, polR, seatPol, seatPolR, startingReputation, untilAfter, UTILITY_IDS } from "./util";
-import { notice, present } from "./outbound";
+import { notice, present, safeDispatch } from "./outbound";
 import { settle } from "./sync";
 import { pardonProblem, playerActionProblem } from "./validate";
 
@@ -157,6 +158,8 @@ function handlePlayer(state: GameState, a: PoliticsPlayerAction, ctx: ModuleCont
       const m = p.agenda.find((x) => x.id === a.motion)!;
       m.stances[seat] = a.stance;
       ctx.emit({ type: "politics/stanceDeclared", motion: m.id, seat, stance: a.stance });
+      // A declared stance is the seat's vote on that item for vote_with clauses (GAME_DESIGN §13).
+      safeDispatch(ctx, { type: "contracts/voteCast", party: seat, item: m.id, vote: a.stance > 0 ? "yes" : a.stance < 0 ? "no" : "abstain" });
       return;
     }
     case "politics/lobby": {
@@ -528,8 +531,9 @@ export const politicsModule = defineModule({
     return v;
   },
   availableActions,
+  docketLines: (state, seat) => politicsDocket(state, seat),
   victoryCheck(state) {
-    if (state.config.victory !== "mayor") return null;
+    if (!state.config.instantVictories.includes("mayor")) return null;
     let best: SeatId | null = null;
     let bestN = -1;
     for (const s of state.seats) {
@@ -634,7 +638,7 @@ export function mood(state: R): number {
   return polR(state).mood;
 }
 export function grievingPublic(state: R): boolean {
-  return state.clock.quarter < polR(state).grievingUntil;
+  return state.clock.quarter < polR(state).grievingUntil || eventsGrievingPublic(state);
 }
 /** Did this utility have an outage this quarter (strike chance +25% in every ward)? */
 export function outageThisQuarter(state: R, id?: UtilityId): boolean {

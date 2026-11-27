@@ -7,15 +7,13 @@
 <meta name="description" content="Review bench for the 2D side-on street renderer: every ward, season, time of day, weather and city event.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="../ui/kit-v2.css">
 <style>
+/* the bench's own art: the stage, the title plate, the lot tags and the caption strip. Every control is kit v2. */
 :root{
   --paper:#efe6cf; --paper-2:#e4d7b6; --paper-3:#d9c9a3; --onion:#f3eedf;
   --ink:#2b2a26; --ink-soft:#5a5446; --ink-faint:#8a8270; --red:#a3271f; --green:#2f4f3a; --blue:#2a3f6b;
-  --brass:#b08d3c; --brass-hi:#e8cd83; --brass-lo:#7a5c22; --engrave:#2a1c0a;
-  --brass-face:linear-gradient(180deg,#f0d892 0%,#d2ad58 14%,#b38c38 40%,#a88330 52%,#c9a24e 70%,#9a7629 88%,#7d5e20 100%);
-  --brass-face-hi:linear-gradient(180deg,#fae7a8 0%,#dfbb63 14%,#c19a43 40%,#b58e39 52%,#d6b05a 70%,#a8822f 88%,#86652a 100%);
-  --brass-sunk:linear-gradient(180deg,#7d5e20 0%,#9a7629 30%,#a88330 60%,#c9a24e 100%);
   --wood:#3a2a1e; --wood-2:#2a1e15;
   --f-display:"IM Fell English SC","Iowan Old Style",Georgia,serif;
   --f-fell:"IM Fell English","Iowan Old Style",Georgia,serif;
@@ -26,8 +24,6 @@
 /* the page is the walnut desk in every theme: the stage is a fixed composition */
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --wood:#2e2118; --wood-2:#20170f; } }
 :root[data-theme="dark"]{ --wood:#2e2118; --wood-2:#20170f; }
-*{box-sizing:border-box}
-html,body{margin:0; height:100%}
 body{background:var(--wood); background-image:repeating-linear-gradient(92deg,rgba(0,0,0,.08) 0 3px,transparent 3px 11px),radial-gradient(120% 90% at 50% 30%,#4a3524,var(--wood-2));
   color:var(--ink); font-family:var(--f-body); overflow:hidden; display:flex; flex-direction:column}
 #bench{flex:1; position:relative; min-height:0}
@@ -42,96 +38,90 @@ body{background:var(--wood); background-image:repeating-linear-gradient(92deg,rg
 #title .eyebrow{display:block; font-family:var(--f-type); font-size:16px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-soft)}
 #title b{display:block; font-family:var(--f-display); font-weight:400; font-size:44px; line-height:1.05; letter-spacing:.01em}
 #title small{display:block; font-family:var(--f-type); font-size:16px; color:var(--ink-soft); margin-top:4px; letter-spacing:.06em}
-/* back to the city */
-.brass{font:inherit; border:0; cursor:pointer; border-radius:8px; padding:12px 22px 11px; background:var(--brass-face); color:var(--engrave); font-family:var(--f-display); font-size:22px; letter-spacing:.03em;
-  box-shadow:inset 0 1px 0 rgba(255,250,225,.9), inset 0 -2px 0 rgba(70,48,12,.5), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 4px 0 #2a1c08, 0 10px 18px rgba(0,0,0,.4);
-  text-shadow:0 1px 0 rgba(255,238,185,.6); transition:transform .12s var(--ease-out), background .12s; white-space:nowrap}
-.brass:hover,.brass:focus-visible{transform:translateY(-2px); background:var(--brass-face-hi)}
-.brass:active{transform:translateY(2px); box-shadow:inset 0 1px 0 rgba(255,250,225,.6), inset 0 0 0 1px rgba(80,56,16,.6), 0 0 0 1px rgba(34,22,6,.9), 0 1px 0 #2a1c08}
-.brass:focus-visible{outline:0; box-shadow:inset 0 1px 0 rgba(255,250,225,.95), 0 0 0 3px rgba(18,25,28,.9), 0 0 0 6px var(--brass-hi), 0 4px 0 #2a1c08}
+/* back to the city: the kit's japanned secondary plate */
 #back{position:absolute; left:48px; top:48px}
-#back .kbd{display:inline-block; margin-left:10px; font-family:var(--f-type); font-size:14px; padding:2px 6px; border-radius:4px; background:rgba(42,28,10,.72); color:#f3e7c6; vertical-align:2px}
 /* lot tags along the kerb */
 #tags{position:absolute; inset:0; pointer-events:none}
 .tag{position:absolute; transform:translate(-50%,0); background:var(--onion); border-radius:5px; padding:6px 12px 7px; font-family:var(--f-type); font-size:16px; letter-spacing:.04em; white-space:nowrap;
-  box-shadow:0 4px 10px rgba(0,0,0,.35); border-left:6px solid var(--ink-soft); color:var(--ink); transition:transform .15s var(--ease-out)}
+  box-shadow:0 4px 10px rgba(0,0,0,.35); border-left:6px solid var(--ink-soft); color:var(--ink); transition:transform .15s var(--ease-out), opacity .25s ease}
 .tag b{font-family:var(--f-display); font-weight:400; font-size:21px; letter-spacing:.01em; margin-right:6px}
 .tag i{font-style:normal; color:var(--ink-soft)}
 .tag .sw{display:inline-block; width:12px; height:12px; border-radius:50%; margin-left:8px; vertical-align:-1px; box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 .tag.on{transform:translate(-50%,-4px); box-shadow:0 8px 16px rgba(0,0,0,.4)}
-/* the paper caption card */
-#card{position:absolute; left:48px; bottom:48px; width:600px; background:var(--paper); border-radius:10px; padding:26px 30px 24px; box-shadow:0 2px 0 rgba(255,250,235,.7) inset, 0 18px 40px rgba(0,0,0,.45);
-  transition:opacity .3s var(--ease-out), transform .3s var(--ease-out)}
-#card.hide{opacity:0; transform:translateY(20px); pointer-events:none}
-#card::after{content:""; position:absolute; inset:9px; border:1px solid rgba(107,74,43,.45); border-radius:6px; pointer-events:none}
-#card .eyebrow{font-family:var(--f-type); font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:var(--red)}
-#card h2{margin:4px 0 8px; font-family:var(--f-display); font-weight:400; font-size:40px; line-height:1.05}
-#card p{margin:0 0 18px; font-size:20px; line-height:1.45; color:var(--ink)}
-#card .acts{display:flex; gap:14px; flex-wrap:wrap; position:relative; z-index:1}
-#card .acts .brass{font-size:20px; padding:10px 18px 9px}
-#stamp{position:absolute; right:34px; top:22px; font-family:var(--f-display); font-size:30px; color:var(--red); border:3px solid var(--red); border-radius:6px; padding:2px 12px; transform:rotate(-9deg) scale(1.6); opacity:0; pointer-events:none; letter-spacing:.06em}
-#stamp.on{animation:thunk .32s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes thunk{from{opacity:0; transform:rotate(-9deg) scale(1.8)} to{opacity:.88; transform:rotate(-9deg) scale(1)}}
-/* the review desk */
-#deck{flex:none; background:var(--paper); border-top:3px solid #1b130c; box-shadow:0 -8px 24px rgba(0,0,0,.4); padding:12px 18px 14px; display:grid; grid-template-columns:1fr; gap:8px; max-height:46vh; overflow:auto}
-.row{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
-.lbl{font-family:var(--f-type); font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft); min-width:88px}
-.seg{display:flex; flex-wrap:wrap; gap:4px}
-.seg button,.mini{font-family:var(--f-type); font-size:13px; letter-spacing:.04em; border:0; border-radius:5px; padding:6px 10px 5px; cursor:pointer; color:var(--engrave); background:var(--brass-face);
-  box-shadow:inset 0 1px 0 rgba(255,250,225,.8), inset 0 0 0 1px rgba(80,56,16,.55), 0 2px 0 #3d2b0e; white-space:nowrap}
-.seg button:hover,.mini:hover{background:var(--brass-face-hi)}
-.seg button[aria-pressed="true"]{background:var(--brass-sunk); color:#fbf0d0; box-shadow:inset 0 2px 3px rgba(40,26,6,.6), inset 0 0 0 1px rgba(60,40,10,.7); transform:translateY(1px)}
-.seg button:focus-visible,.mini:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
-.lots{display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:8px 18px}
-.lotctl{display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 8px; border:1px dashed rgba(107,74,43,.45); border-radius:6px}
-.lotctl .nm{font-family:var(--f-display); font-size:18px; min-width:140px}
-.lotctl label{font-family:var(--f-type); font-size:13px; display:flex; align-items:center; gap:4px; cursor:pointer}
-.ink{width:20px; height:20px; border-radius:50%; border:0; cursor:pointer; box-shadow:0 0 0 1px rgba(0,0,0,.35); padding:0}
-.ink[aria-pressed="true"]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
+/* while an event plays the tags step aside so they never hide the action; hover or select a building to see its tag */
+#tags.busy .tag{opacity:0}
+#tags.busy .tag.on,#tags.busy .tag.hov{opacity:1}
+/* the paper caption strip, where the in-game bottom bar sits */
+#card{position:absolute; left:48px; right:48px; bottom:28px; min-height:112px; background:var(--paper); border-radius:10px; padding:18px 30px 18px; box-shadow:0 2px 0 rgba(255,250,235,.7) inset, 0 18px 40px rgba(0,0,0,.45);
+  display:grid; grid-template-columns:minmax(300px,auto) 1fr auto; align-items:center; gap:30px; transition:opacity .3s var(--ease-out), transform .3s var(--ease-out)}
+#card::after{content:""; position:absolute; inset:8px; border:1px solid rgba(107,74,43,.45); border-radius:6px; pointer-events:none}
+#card .eyebrow{font-family:var(--f-type); font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:var(--red); white-space:nowrap}
+#card h2{margin:2px 0 0; font-family:var(--f-display); font-weight:400; font-size:38px; line-height:1.05; white-space:nowrap}
+#card p{margin:0; font-size:20px; line-height:1.4; color:var(--ink); max-width:880px}
+#card .acts{display:flex; gap:12px; align-items:center; position:relative; z-index:1}
+#card .ll-impress,#card .ll-imp{z-index:2; pointer-events:none}
+/* the review desk: kit v2 register keys, ballots and secondary plates, packed small enough to fit a laptop screen */
+#deck{flex:none; background:var(--paper); border-top:3px solid #1b130c; box-shadow:0 -8px 24px rgba(0,0,0,.4); padding:12px 18px 14px; display:grid; grid-template-columns:1fr; gap:8px; max-height:36vh; overflow:auto; user-select:none}
+.row{display:flex; align-items:center; gap:10px 12px; flex-wrap:wrap}
+.lbl{font-family:var(--f-type); font-size:14px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft); min-width:88px}
+#deck .ll-regkeys{flex-wrap:wrap; padding:4px 4px 6px}
+#deck .ll-regkey{height:32px; min-width:0; padding:0 10px; font-size:14px; letter-spacing:.05em}
+#deck .ll-regkey::after{bottom:4px; width:20px; left:calc(50% - 10px)}
+#deck .ll-sec{--h:34px; --px:12px; --fs:16px; --gap:8px}
+.lots{display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:8px 18px}
+.lotctl{display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; padding:8px 10px; border:1px dashed rgba(107,74,43,.45); border-radius:6px}
+.lotctl .nm{font-family:var(--f-display); font-size:19px; min-width:140px}
+.lotctl .ll-ballot{min-height:32px; padding:2px 8px 2px 4px; font-size:15px}
+.inks{display:flex; gap:6px; align-items:center}
+.ink{width:22px; height:22px; border-radius:50%; border:0; cursor:pointer; box-shadow:0 0 0 1px rgba(0,0,0,.35); padding:0; transition:transform .1s}
+.ink.is-down{transform:scale(.88)}
+.ink[aria-checked="true"]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
+.ink:is(:focus-visible,.is-focus){outline:3px solid var(--blue); outline-offset:3px}
 .ink.none{background:repeating-linear-gradient(45deg,#d9c9a3 0 3px,#efe6cf 3px 6px)}
-.hint{font-family:var(--f-type); font-size:13px; color:var(--ink-soft); letter-spacing:.03em}
-.hint kbd{font-family:var(--f-type); background:var(--paper-2); border-radius:3px; padding:0 5px; box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.hint{font-family:var(--f-type); font-size:14px; color:var(--ink-soft); letter-spacing:.03em; display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap}
+.hint .ll-keycap{font-size:12px}
+html.ll-rm :is(#street,.hud,.tag,#card){transition:none!important}
 @media (max-width:700px){ .lbl{min-width:0; width:100%} #deck{max-height:55vh; padding:10px 16px} }
 </style>
 </head>
 <body>
 <div id="bench">
-  <div id="stage">
+  <div id="stage" data-ll-stage>
     <canvas id="street" width="480" height="270"></canvas>
     <div class="hud" id="tags"></div>
     <div class="hud" id="title"><span class="eyebrow" id="titleEyebrow">Ward I</span><b id="titleName">The Docks</b><small id="titleSub">Summer · Day</small></div>
-    <button class="brass hud" id="back" type="button">← Back to the city <span class="kbd">Esc</span></button>
-    <div class="hud" id="card">
-      <div class="eyebrow" id="cardEyebrow">The street</div>
-      <h2 id="cardTitle">An ordinary day</h2>
+    <button type="button" class="ll-sec ll-sec--m hud" id="back" aria-label="Back to the city (Esc)" data-tag="Back to the city" data-tag-key="Esc"><svg class="ll-glyph ll-sec__i" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-back"/></svg><span class="ll-sec__t">Back to the city</span><span class="ll-keycap">Esc</span></button>
+    <div class="hud" id="card" data-surface="paper" data-focal>
+      <div><div class="eyebrow" id="cardEyebrow">The street</div><h2 id="cardTitle">An ordinary day</h2></div>
       <p id="cardText">Nothing is happening here.</p>
       <div class="acts" id="cardActs"></div>
-      <div id="stamp">Noted</div>
     </div>
   </div>
 </div>
 
-<div id="deck" role="region" aria-label="Review controls">
-  <div class="row"><span class="lbl">Ward</span><div class="seg" id="segWard"></div></div>
-  <div class="row"><span class="lbl">Event</span><div class="seg" id="segEvent"></div>
-    <span class="lbl" style="min-width:0;margin-left:8px">On lot</span><div class="seg" id="segTarget"></div>
-    <button class="mini" id="replay" type="button">Replay ↺</button></div>
-  <div class="row"><span class="lbl">Season</span><div class="seg" id="segSeason"></div>
-    <span class="lbl" style="min-width:0;margin-left:8px">Time</span><div class="seg" id="segTime"></div>
-    <span class="lbl" style="min-width:0;margin-left:8px">Weather</span><div class="seg" id="segWeather"></div></div>
-  <div class="row"><span class="lbl">Lots</span><div class="seg" id="segPreset"></div>
-    <button class="mini" id="tour" type="button" aria-pressed="false">Tour every event</button>
-    <button class="mini" id="sound" type="button" aria-pressed="false">Sound: off</button>
-    <span class="hint"><kbd>1</kbd>–<kbd>8</kbd> ward · <kbd>E</kbd> next event · <kbd>R</kbd> replay · <kbd>T</kbd> time · <kbd>S</kbd> season · click a building to select it</span></div>
+<div id="deck" role="region" aria-label="Review controls" data-surface="paper">
+  <div class="row"><span class="lbl">Ward</span><div class="ll-regkeys" id="segWard" aria-label="Ward"></div></div>
+  <div class="row"><span class="lbl">Event</span><div class="ll-regkeys" id="segEvent" aria-label="City event"></div>
+    <span class="lbl" style="min-width:0;margin-left:8px">On lot</span><div class="ll-regkeys" id="segTarget" aria-label="Event on lot"></div>
+    <button type="button" class="ll-sec ll-sec--s" id="replay" data-tag="Replay the event" data-tag-key="R"><span class="ll-sec__t">Replay ↺</span></button></div>
+  <div class="row"><span class="lbl">Season</span><div class="ll-regkeys" id="segSeason" aria-label="Season"></div>
+    <span class="lbl" style="min-width:0;margin-left:8px">Time</span><div class="ll-regkeys" id="segTime" aria-label="Time of day"></div>
+    <span class="lbl" style="min-width:0;margin-left:8px">Weather</span><div class="ll-regkeys" id="segWeather" aria-label="Weather"></div></div>
+  <div class="row"><span class="lbl">Lots</span><div class="ll-regkeys" id="segPreset" aria-label="Lot preset"></div>
+    <button type="button" class="ll-sec ll-sec--s" id="tour" aria-pressed="false" data-tag="Tour every event" data-tag-d="Steps through every event, a new ward each lap, every 14 seconds."><span class="ll-sec__t">Tour every event</span></button>
+    <button type="button" class="ll-sec ll-sec--s" id="sound" aria-pressed="false" data-tag="Street sound" data-tag-d="The street's own sound bed and effects. M mutes every sound at once." data-tag-key="M"><span class="ll-sec__t">Sound: off</span></button>
+    <span class="hint"><span class="ll-keycap">1</span>–<span class="ll-keycap">8</span> ward · <span class="ll-keycap">E</span> next event · <span class="ll-keycap">R</span> replay · <span class="ll-keycap">T</span> time · <span class="ll-keycap">S</span> season · click a building to select it</span></div>
   <div class="lots" id="lots"></div>
 </div>
 
+<script src="../ui/kit-v2.js"></script>
 <script src="street.js"></script>
 <script>
 (() => {
 "use strict";
 const $=s=>document.querySelector(s);
-const PS=window.PorthavenStreet;
+const PS=window.PorthavenStreet, LLK=window.LL, TG=LLK.toggles, PA=LLK.actions;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const INKS=[[null,"Unowned"],["#a3271f","Stamp Red"],["#2a3f6b","Carbon Blue"],["#2f4f3a","Bottle Green"],["#c09a3c","Brass"],["#5a3f7a","Violet Ink"]];
 const LEVELS=["Lot","Terrace","Tenement","Block","Tower"];
 const SEASONS=[["spring","Spring"],["summer","Summer"],["autumn","Autumn"],["winter","Winter"]];
@@ -143,16 +133,23 @@ const PRESETS={
   mid:{label:"Mid-game",make:n=>[{level:1,owner:"#a3271f"},{level:2,owner:"#2a3f6b",mortgaged:true},{level:0,owner:null}].slice(0,n)},
   boom:{label:"Boom",make:n=>[{level:4,owner:"#a3271f"},{level:3,owner:"#2f4f3a"},{level:2,owner:"#c09a3c",underConstruction:true}].slice(0,n)},
   ladder:{label:"Every level",make:n=>[{level:0,owner:null},{level:2,owner:"#2a3f6b"},{level:4,owner:"#a3271f"}].slice(0,n)}};
-const S={ward:2,season:"summer",time:"day",weather:"auto",event:"strike",target:"auto",lots:[],sound:false};
+const S={ward:2,season:"summer",time:"day",weather:"auto",event:"strike",target:"auto",preset:"mid",lots:[],sound:false};
 const wardInfo=w=>PS.WARDS[w-1];
 function freshLots(w,preset){ const st=wardInfo(w).streets; const made=PRESETS[preset||"mid"].make(st.length); return st.map((name,i)=>Object.assign({name,level:0,owner:null,mortgaged:false,underConstruction:false},made[i]||{})); }
 /* stable state in the URL hash so a combination can be shared */
-function readHash(){ const h=new URLSearchParams(location.hash.slice(1)); if(h.has("ward")) S.ward=Math.min(8,Math.max(1,+h.get("ward")||1)); ["season","time","weather","event","target"].forEach(k=>{ if(h.has(k)) S[k]=h.get(k); }); }
-function writeHash(){ const h=new URLSearchParams({ward:S.ward,season:S.season,time:S.time,weather:S.weather,event:S.event,target:S.target}); try{ history.replaceState(null,"","#"+h.toString()); }catch(e){} }
+function readHash(){ const h=new URLSearchParams(location.hash.slice(1)); if(h.has("ward")) S.ward=Math.min(8,Math.max(1,+h.get("ward")||1)); const ok={season:SEASONS,time:TIMES,weather:WEATHERS,event:EVENTS}; ["season","time","weather","event","target"].forEach(k=>{ if(!h.has(k)) return; const v=h.get(k); if(k==="target"){ if(v==="auto"||/^[0-3]$/.test(v)) S.target=v; } else if(ok[k].some(x=>x[0]===v)) S[k]=v; }); }
+/* debounced: Safari refuses more than 100 replaceState calls in 10 s, and the tour or a held key can get there */
+let hashT=0;
+function writeHash(){ clearTimeout(hashT); hashT=setTimeout(()=>{ const h=new URLSearchParams({ward:S.ward,season:S.season,time:S.time,weather:S.weather,event:S.event,target:S.target}); try{ history.replaceState(null,"","#"+h.toString()); }catch(e){} },250); }
 readHash(); S.lots=freshLots(S.ward);
 
 const canvas=$("#street");
-PS.mount(canvas,{state:stateFor(),sound:false,onLotClick:(i)=>{ selected=i===selected?-1:i; PS.setHighlight(selected); placeTags(); },onLotHover:(i)=>{ canvas.style.cursor=i>=0?"pointer":"default"; }});
+/* the street's sound obeys the one kit mute (M, or any kit mute knob) as well as the bench's own switch */
+const streetSound=()=>S.sound&&!LLK.audio.muted;
+PS.mount(canvas,{state:stateFor(),sound:false,onLotClick:(i)=>{ selected=i===selected?-1:i; PS.setHighlight(selected); placeTags(); },onLotHover:(i)=>{ canvas.style.cursor=i>=0?"pointer":"default"; hovered=i; document.querySelectorAll(".tag").forEach(t=>t.classList.toggle("hov",t.id==="tag-"+i)); }});
+LLK.audio.adopt("street",{setMuted:()=>{ try{ PS.setSound(streetSound(),.6); }catch(e){} }});
+let hovered=-1;
+canvas.addEventListener("pointerleave",()=>{ hovered=-1; canvas.style.cursor="default"; document.querySelectorAll(".tag.hov").forEach(t=>t.classList.remove("hov")); });
 let selected=-1;
 function stateFor(){ const ev=S.event==="none"?[]:[{type:S.event,lot:S.target==="auto"?undefined:+S.target}]; return {ward:S.ward,season:S.season,timeOfDay:S.time,weather:S.weather,lots:S.lots,events:ev}; }
 
@@ -160,58 +157,74 @@ function stateFor(){ const ev=S.event==="none"?[]:[{type:S.event,lot:S.target===
 function fit(){ const b=$("#bench").getBoundingClientRect(); const sc=Math.min(b.width/1920,b.height/1080); const st=$("#stage"); st.style.transform=`translate(${-960*sc}px,${-540*sc}px) scale(${sc})`; }
 addEventListener("resize",fit); new ResizeObserver(fit).observe($("#bench"));
 
-/* ---------- controls ---------- */
-function seg(el,items,key,onPick){ el.innerHTML=""; items.forEach(([v,l])=>{ const b=document.createElement("button"); b.type="button"; b.id=el.id+"-"+v; b.textContent=l; b.dataset.v=v; b.setAttribute("aria-pressed",String(String(S[key])===String(v))); b.onclick=()=>onPick(v); el.appendChild(b); }); }
-function pressed(el,v){ el.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v)))); }
+/* ---------- controls: kit v2 register keys (radio groups) and paper ballots ---------- */
+/* a register-key group: the kit draws and wires it; a change from the player arrives as ll-change */
+function seg(el,items,key,onPick){ el.innerHTML=items.map(([v,l])=>`<button role="radio" type="button" id="${el.id}-${v}" data-value="${esc(v)}" aria-checked="${String(String(S[key])===String(v))}">${esc(l)}</button>`).join("");
+  el._tg=null; TG.hydrate(el.parentNode); el.addEventListener("ll-change",e=>{ if(e.target!==el) return; onPick(e.detail.value); }); }
+/* set a group from a key press or the tour: no sound, no ll-change (the key's own action has run) */
+function pressed(el,v){ TG.set(el,String(v)); }
 seg($("#segWard"),PS.WARDS.map(w=>[w.ward,w.roman+" · "+w.name]),"ward",v=>setWard(+v));
-seg($("#segEvent"),EVENTS,"event",v=>{ S.event=v; pressed($("#segEvent"),v); apply(true); });
-seg($("#segSeason"),SEASONS,"season",v=>{ S.season=v; pressed($("#segSeason"),v); apply(); });
-seg($("#segTime"),TIMES,"time",v=>{ S.time=v; pressed($("#segTime"),v); apply(); });
-seg($("#segWeather"),WEATHERS,"weather",v=>{ S.weather=v; pressed($("#segWeather"),v); apply(); });
-seg($("#segPreset"),Object.entries(PRESETS).map(([k,p])=>[k,p.label]),"_",v=>{ S.lots=freshLots(S.ward,v); buildLots(); apply(); });
-function buildTargets(){ const n=S.lots.length; seg($("#segTarget"),[["auto","Auto"]].concat(S.lots.map((l,i)=>[String(i),String(i+1)])),"target",v=>{ S.target=v; pressed($("#segTarget"),v); apply(true); }); }
-function setWard(w){ S.ward=w; S.lots=freshLots(w); if(S.target!=="auto"&&+S.target>=S.lots.length) S.target="auto"; pressed($("#segWard"),w); selected=-1; PS.setHighlight(-1); buildLots(); buildTargets(); apply(); }
+seg($("#segEvent"),EVENTS,"event",v=>{ S.event=v; apply(true); });
+seg($("#segSeason"),SEASONS,"season",v=>{ S.season=v; apply(); });
+seg($("#segTime"),TIMES,"time",v=>{ S.time=v; apply(); });
+seg($("#segWeather"),WEATHERS,"weather",v=>{ S.weather=v; apply(); });
+seg($("#segPreset"),Object.entries(PRESETS).map(([k,p])=>[k,p.label]),"preset",v=>{ S.preset=v; S.lots=freshLots(S.ward,v); buildLots(); apply(); });
+function buildTargets(){ const box=$("#segTarget"),n=box.cloneNode(false); box.replaceWith(n);
+  seg(n,[["auto","Auto"]].concat(S.lots.map((l,i)=>[String(i),String(i+1)])),"target",v=>{ S.target=v; apply(true); }); }
+function setWard(w){ S.ward=w; S.lots=freshLots(w,S.preset); if(S.target!=="auto"&&+S.target>=S.lots.length) S.target="auto"; pressed($("#segWard"),w); selected=-1; PS.setHighlight(-1); buildLots(); buildTargets(); apply(); }
 function buildLots(){ const box=$("#lots"); box.innerHTML="";
   S.lots.forEach((L,i)=>{ const d=document.createElement("div"); d.className="lotctl"; d.id="lot-"+i;
-    d.innerHTML=`<span class="nm">${L.name}</span><div class="seg" id="lotlv-${i}"></div><span class="inks" id="lotink-${i}"></span>
-      <label><input type="checkbox" id="lotm-${i}" ${L.mortgaged?"checked":""}> mortgaged</label><label><input type="checkbox" id="lotc-${i}" ${L.underConstruction?"checked":""}> building</label>`;
+    d.innerHTML=`<span class="nm">${esc(L.name)}</span><div class="ll-regkeys" id="lotlv-${i}" aria-label="${esc(L.name)}: level"></div>
+      <span class="inks" id="lotink-${i}" role="radiogroup" aria-label="${esc(L.name)}: owner's ink"></span>
+      <button type="button" class="ll-ballot" role="checkbox" id="lotm-${i}" aria-checked="${L.mortgaged}"><span class="ll-ballot__txt">mortgaged</span></button>
+      <button type="button" class="ll-ballot" role="checkbox" id="lotc-${i}" aria-checked="${L.underConstruction}"><span class="ll-ballot__txt">building</span></button>`;
     box.appendChild(d);
-    const lv=d.querySelector("#lotlv-"+i); LEVELS.forEach((nm,k)=>{ const b=document.createElement("button"); b.type="button"; b.id=`lotlv-${i}-${k}`; b.textContent=k+" "+nm; b.dataset.v=k; b.setAttribute("aria-pressed",String(L.level===k)); b.onclick=()=>{ L.level=k; pressed(lv,k); apply(); }; lv.appendChild(b); });
-    const ink=d.querySelector("#lotink-"+i); INKS.forEach(([c,nm],k)=>{ const b=document.createElement("button"); b.type="button"; b.className="ink"+(c?"":" none"); b.id=`lotink-${i}-${k}`; if(c) b.style.background=c; b.title=nm; b.setAttribute("aria-label",nm); b.setAttribute("aria-pressed",String(L.owner===c)); b.onclick=()=>{ L.owner=c; ink.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); apply(); }; ink.appendChild(b); });
-    d.querySelector("#lotm-"+i).onchange=e=>{ L.mortgaged=e.target.checked; apply(); };
-    d.querySelector("#lotc-"+i).onchange=e=>{ L.underConstruction=e.target.checked; apply(); };
-  }); }
+    const lv=d.querySelector("#lotlv-"+i); lv.innerHTML=LEVELS.map((nm,k)=>`<button role="radio" type="button" id="lotlv-${i}-${k}" data-value="${k}" aria-checked="${L.level===k}">${k} ${nm}</button>`).join("");
+    lv.addEventListener("ll-change",e=>{ if(e.target!==lv) return; L.level=+e.detail.value; apply(); });
+    /* the owner's ink: small swatches pressed with the kit's press cycle (a full ink-bottle rack would not fit three lots on a laptop) */
+    const ink=d.querySelector("#lotink-"+i); INKS.forEach(([c,nm],k)=>{ const b=document.createElement("button"); b.type="button"; b.className="ink"+(c?"":" none"); b.id=`lotink-${i}-${k}`; if(c) b.style.background=c;
+      b.setAttribute("role","radio"); b.setAttribute("aria-label",nm); b.dataset.tag=nm; b.setAttribute("aria-checked",String(L.owner===c)); b.tabIndex=L.owner===c?0:-1;
+      LLK.press(b,{sound:"click",onCommit:()=>{ L.owner=c; ink.querySelectorAll("button").forEach(x=>{ const on=x===b; x.setAttribute("aria-checked",String(on)); x.tabIndex=on?0:-1; }); apply(); }}); ink.appendChild(b); });
+    d.querySelector("#lotm-"+i).addEventListener("ll-change",e=>{ L.mortgaged=e.target.getAttribute("aria-checked")==="true"; apply(); });
+    d.querySelector("#lotc-"+i).addEventListener("ll-change",e=>{ L.underConstruction=e.target.getAttribute("aria-checked")==="true"; apply(); });
+  });
+  TG.hydrate(box); }
 
 /* ---------- the stage furniture ---------- */
-function placeTags(){ const box=$("#tags"); box.innerHTML=""; PS.lotRects().forEach(r=>{ const L=S.lots[r.index]; const t=document.createElement("div"); t.className="tag"+(r.index===selected?" on":""); t.id="tag-"+r.index;
-    t.style.left=(r.plaqueX*1920)+"px"; t.style.top=(r.plaqueY*1080+26)+"px"; t.style.borderLeftColor=wardInfo(S.ward).ink;
-    t.innerHTML=`<b>${L.name}</b><i>${LEVELS[L.level]}${L.mortgaged?" · Mortgaged":""}${L.underConstruction?" · Building":""}</i>${L.owner?`<span class="sw" style="background:${L.owner}"></span>`:""}`; box.appendChild(t); }); }
+function placeTags(){ const box=$("#tags"); box.innerHTML=""; box.classList.toggle("busy",S.event!=="none"); PS.lotRects().forEach(r=>{ const L=S.lots[r.index]; if(!L) return; const t=document.createElement("div"); t.className="tag"+(r.index===selected?" on":"")+(r.index===hovered?" hov":""); t.id="tag-"+r.index;
+    t.style.left=(r.plaqueX*1920)+"px"; t.style.top=(r.plaqueY*1080+4)+"px"; t.style.borderLeftColor=wardInfo(S.ward).ink;
+    t.innerHTML=`<b>${esc(L.name)}</b><i>${LEVELS[L.level]}${L.mortgaged?" · Mortgaged":""}${L.underConstruction?" · Building":""}</i>${L.owner?`<span class="sw" style="background:${L.owner}"></span>`:""}`; box.appendChild(t); }); }
 function updateTitle(){ const w=wardInfo(S.ward); $("#titleEyebrow").textContent="Ward "+w.roman; $("#titleName").textContent=w.name; $("#title").style.borderColor=w.ink;
   const tl=TIMES.find(t=>t[0]===S.time)[1], sl=SEASONS.find(t=>t[0]===S.season)[1]; $("#titleSub").textContent=`${sl} · ${S.event==="harbourmaster"?"Night":tl}${S.weather!=="auto"?" · "+WEATHERS.find(t=>t[0]===S.weather)[1]:""}`; }
-function updateCard(){ const card=$("#card"); const acts=$("#cardActs"); acts.innerHTML=""; $("#stamp").classList.remove("on");
+/* the caption's answers are kit v2 paper actions: the first is the brass one, the rest japanned; a decision is stamped */
+function updateCard(){ const acts=$("#cardActs"); acts.innerHTML=""; $("#card").querySelectorAll(".ll-impress,.ll-imp").forEach(x=>x.remove());
   if(S.event==="none"){ $("#cardEyebrow").textContent="The street"; $("#cardTitle").textContent=wardInfo(S.ward).streets.join(" & "); $("#cardText").textContent="An ordinary day on the street. Click a building to select it; owners' inks show on doors, awnings and flags."; return; }
   const d=PS.describe({type:S.event,lot:S.target==="auto"?undefined:+S.target},stateFor());
   $("#cardEyebrow").textContent="City event · "+d.ward; $("#cardTitle").textContent=d.title; $("#cardText").textContent=d.caption;
-  d.actions.forEach((a,k)=>{ const b=document.createElement("button"); b.type="button"; b.className="brass"; b.id="act-"+k; b.textContent=a; b.onclick=()=>{ const s=$("#stamp"); s.classList.remove("on"); void s.offsetWidth; s.textContent=k===0?"Noted":"Filed"; s.classList.add("on"); }; acts.appendChild(b); }); }
+  d.actions.forEach((a,k)=>{ const b=document.createElement("button"); b.type="button"; b.className="ll-act ll-act--sm"+(k?" ll-act--sec":""); b.id="act-"+k; b.dataset.tag=a; b.innerHTML=`<span class="ll-act__label">${esc(a)}</span>`; acts.appendChild(b); PA.build(b);
+    b.addEventListener("ll-commit",()=>{ const card=$("#card"); card.querySelectorAll(".ll-impress,.ll-imp").forEach(x=>x.remove());
+      if(k===0) LLK.cards.impress(card,{text:"NOTED",color:"blue",shape:"rect",at:{x:"88%",y:"-6%"},tilt:-7}); else LLK.stamps.impress(card,"filed",{at:{x:"88%",y:"-10%"},width:200}); }); }); }
 function apply(replay){ PS.setState(stateFor()); if(replay) PS.replay(); updateTitle(); updateCard(); placeTags(); writeHash(); }
 
 /* ---------- back to the city: demonstrates the zoom transition ---------- */
-function backToCity(){ const st=$("#stage"); st.classList.add("out"); setTimeout(()=>{ st.classList.remove("out"); PS.replay(); },matchMedia("(prefers-reduced-motion: reduce)").matches?60:900); }
-$("#back").onclick=backToCity;
-$("#replay").onclick=()=>PS.replay();
-$("#sound").onclick=()=>{ S.sound=!S.sound; PS.setSound(S.sound,.6); $("#sound").setAttribute("aria-pressed",String(S.sound)); $("#sound").textContent="Sound: "+(S.sound?"on":"off"); };
+function backToCity(){ const st=$("#stage"); st.classList.add("out"); setTimeout(()=>{ st.classList.remove("out"); PS.replay(); },LLK.calm()?60:900); }
+$("#back").addEventListener("ll-commit",backToCity);
+$("#replay").addEventListener("ll-commit",()=>PS.replay());
+$("#sound").addEventListener("ll-commit",()=>{ S.sound=!S.sound; PS.setSound(streetSound(),.6); $("#sound").setAttribute("aria-pressed",String(S.sound)); $("#sound .ll-sec__t").textContent="Sound: "+(S.sound?"on":"off"); });
 let tour=null;
-$("#tour").onclick=()=>{ if(tour){ clearInterval(tour); tour=null; $("#tour").setAttribute("aria-pressed","false"); $("#tour").textContent="Tour every event"; return; }
-  $("#tour").setAttribute("aria-pressed","true"); $("#tour").textContent="Stop the tour"; let n=EVENTS.findIndex(e=>e[0]===S.event);
+$("#tour").addEventListener("ll-commit",()=>{ const t=$("#tour"); if(tour){ clearInterval(tour); tour=null; t.setAttribute("aria-pressed","false"); t.querySelector(".ll-sec__t").textContent="Tour every event"; return; }
+  t.setAttribute("aria-pressed","true"); t.querySelector(".ll-sec__t").textContent="Stop the tour"; let n=EVENTS.findIndex(e=>e[0]===S.event);
   const step=()=>{ n=(n+1)%EVENTS.length; if(n===0) n=1; if(n===1) setWard(S.ward%8+1); S.event=EVENTS[n][0]; pressed($("#segEvent"),S.event); apply(true); };
-  step(); tour=setInterval(step,14000); };
-document.addEventListener("keydown",e=>{ if(e.target.closest&&e.target.closest("input,select,textarea")) return; const k=e.key;
+  step(); tour=setInterval(step,14000); });
+/* the bench's keys; M (mute every sound) and Tab's focus voice belong to the kit */
+document.addEventListener("keydown",e=>{ if(e.metaKey||e.ctrlKey||e.altKey||e.repeat) return; if(e.target.closest&&e.target.closest("input,select,textarea")) return; const k=e.key;
   if(k>="1"&&k<="8"){ setWard(+k); }
   else if(k==="e"||k==="E"){ const i=EVENTS.findIndex(x=>x[0]===S.event); S.event=EVENTS[(i+(e.shiftKey?-1:1)+EVENTS.length)%EVENTS.length][0]; pressed($("#segEvent"),S.event); apply(true); }
-  else if(k==="r"||k==="R"){ PS.replay(); }
+  else if(k==="r"||k==="R"){ LLK.buttons.press($("#replay"),"key"); }
   else if(k==="t"||k==="T"){ const i=TIMES.findIndex(x=>x[0]===S.time); S.time=TIMES[(i+1)%4][0]; pressed($("#segTime"),S.time); apply(); }
   else if(k==="s"||k==="S"){ const i=SEASONS.findIndex(x=>x[0]===S.season); S.season=SEASONS[(i+1)%4][0]; pressed($("#segSeason"),S.season); apply(); }
-  else if(k==="Escape"){ backToCity(); } });
+  else if(k==="Escape"){ LLK.buttons.press($("#back"),"key"); } });
+document.addEventListener("ll-back",backToCity);
 
 pressed($("#segWard"),S.ward); buildLots(); buildTargets(); fit(); apply(true);
 })();

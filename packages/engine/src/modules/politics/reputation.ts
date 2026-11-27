@@ -1,6 +1,7 @@
 /**
  * Reputation and the scandal meter (GAME_DESIGN §12) and audits (§4.2, §12.2).
  */
+import { fineMultiplierBp as eventsFineMultiplierBp } from "../events/queries";
 import { roundHalfEven, type Cents } from "../../math/money";
 import { LISTED_COMPANIES } from "../../core/config";
 import { square, wardOfSquare } from "../../core/board";
@@ -107,20 +108,27 @@ export function auditBase(state: Readonly<GameState>, seat: SeatId): Cents {
   return v;
 }
 
-/** Audit fine = max(25% of hidden flows, 10% of net worth). */
-export function auditFine(state: Readonly<GameState>, seat: SeatId): Cents {
+/**
+ * Audit fine = max(25% of hidden flows, 10% of net worth). `netWorth` is the
+ * full liquidation-basis net worth (ctx.netWorth) when the caller has it;
+ * otherwise auditBase's approximation is used.
+ */
+export function auditFine(state: Readonly<GameState>, seat: SeatId, netWorth?: Cents): Cents {
   const sp = state.modules.politics.seats[seat];
   const c = (state.modules as unknown as Record<string, Record<string, unknown> | undefined>)["contracts"]?.["undeclaredFlows"] as Record<string, unknown> | undefined;
   const fromContracts = c && typeof c[seat] === "number" && Number.isSafeInteger(c[seat]) ? (c[seat] as number) : 0;
   const hidden = Math.max(sp?.hiddenFlows ?? 0, fromContracts);
   const a = roundHalfEven((hidden * AUDIT_HIDDEN_BP) / 10000);
-  const b = roundHalfEven((Math.max(0, auditBase(state, seat)) * AUDIT_NET_WORTH_BP) / 10000);
+  const base = netWorth ?? auditBase(state, seat);
+  const b = roundHalfEven((Math.max(0, base) * AUDIT_NET_WORTH_BP) / 10000);
   return Math.max(a, b);
 }
 
 export function audit(state: GameState, ctx: ModuleContext, seat: SeatId, reason: string): void {
   const sp = seatPol(state, seat);
-  const fine = auditFine(state, seat);
+  const full = ctx.hasModule?.("property") && ctx.hasModule("bourse") ? ctx.netWorth(seat) : undefined;
+  // Directors & Officers insurance (events) halves fines from audits and investigations (GAME_DESIGN §11.5).
+  const fine = roundHalfEven((auditFine(state, seat, full) * eventsFineMultiplierBp(state, seat)) / 10000);
   if (fine > 0) ctx.transfer(seat, "EXCHEQUER", fine, "politics:auditFine", { allowNegative: true, ref: seat });
   sp.hiddenFlows = 0;
   sp.auditedUntil = Math.max(sp.auditedUntil, untilAfter(state, AUDIT_QUARTERS));

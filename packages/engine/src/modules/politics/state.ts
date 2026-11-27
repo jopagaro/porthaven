@@ -159,6 +159,14 @@ export interface UtilityPolitics {
   rateRiseBpThisTerm: number;
   /** Tender-promised maximum T (bp), or null. */
   promisedCapBp: number | null;
+  /**
+   * What the current holder paid for the franchise when it came from a tender (cents),
+   * or null for a deed bought or traded on the board. Revocation compensation is 60% of
+   * list, capped at 60% of this, so a franchise won cheaply can't be revoked for profit.
+   */
+  compBasisCents: number | null;
+  /** Quarter of the last franchise extension (one per 12-quarter term), or null. */
+  lastExtensionQuarter: number | null;
   /** Consecutive quarters of skipped upkeep. */
   skipped: number;
   /** True if upkeep was skipped at the last utilities step. */
@@ -204,7 +212,7 @@ export interface Notice {
     | "lviShock" //          { ward, pctBp }                 → property/adjustLvi
     | "crimeShock" //        { ward, delta }                 → events/adjustCrime
     | "priceShock" //        { ticker, pctBp }               → bourse/shock (price)
-    | "earningsShock" //     { ticker, pctBp }               → bourse/shock (earnings)
+    | "earningsShock" //     { ticker, pctBp }               → the bourse reads earningsMultBp (no dispatch)
     | "gaol" //              { seat, turns, reason }         → events/sendToGaol
     | "chartersSuspended" // { seat, quarters }              → property/suspendCharters
     | "typhoidScare" //      { utility }

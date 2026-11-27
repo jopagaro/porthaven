@@ -4,8 +4,8 @@ import { nextInt, createRng } from "../../../src/math/rng";
 
 /** Politics together with every other registered module (the real registry). */
 describe("politics in the full engine", () => {
-  it("a sprint game with random legal actions keeps every invariant", () => {
-    let s: GameState = engine.newGame(makeConfig({ seatCount: 4, seed: 2026, length: "sprint" }));
+  it("a 1,500-action game with random legal actions keeps every invariant", () => {
+    let s: GameState = engine.newGame(makeConfig({ seatCount: 4, seed: 2026 }));
     const r = createRng(3, "integration");
     let politicsActions = 0;
     for (let i = 0; i < 1500 && s.status === "playing"; i++) {

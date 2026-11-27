@@ -83,6 +83,8 @@ export interface LoanTerms {
   rungTurn: number;
   /** Off-books until an audit discovers it (ECONOMY_MATH §6.3). */
   discovered: boolean;
+  /** The Harbourmaster has already been reported over this loan (one report per loan). */
+  reported: boolean;
 }
 
 export interface CreditFile {
@@ -133,6 +135,11 @@ export interface HmSeat {
   nextLoanExtraQBp: number;
   /** Turn number on which a smuggling crate was offered (landing on 1 or 3), or null. */
   smugglingOfferTurn: number | null;
+  /**
+   * A report to the police failed: he remembers, and the seat never gets another report
+   * (otherwise repay, re-borrow and report again is a risk-free loop to a free loan; audit).
+   */
+  reportFailed?: boolean;
 }
 
 export interface Shortfall {
@@ -215,6 +222,8 @@ export interface BankingState {
   /** Margin maintenance in bp (30%; the MBP "bank run" card raises it to 40%). */
   maintenanceBp: number;
   maintenanceUntilQuarter: number | null;
+  /** Turn-limited override (the Bank-run card: "this turn"); null when none. */
+  maintenanceUntilTurn?: number | null;
   /** MBP principal written off (for MBP's linked earnings: −0.5 × principalDefaulted). */
   principalDefaultedThisQuarter: Cents;
   principalDefaultedTotal: Cents;
@@ -224,4 +233,10 @@ export interface BankingState {
   harbourmasterWards: number[];
   /** Last quarter each entity missed a payment, was foreclosed on or entered receivership. */
   lastDefaultQuarter: Record<string, number>;
+  /**
+   * Shares banking itself sold into the jobber this turn, by ticker (only when no Bourse
+   * module prices the sale): later slices start from the price earlier slices pushed
+   * down (ECONOMY_MATH §8.5), so splitting an order never avoids impact.
+   */
+  jobberSold: Record<string, { turn: number; qty: number }>;
 }

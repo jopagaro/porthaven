@@ -36,7 +36,7 @@ export type PropertyAction =
   | {
       type: "property/liquidate";
       square: number;
-      reason: "foreclosure" | "receivership" | "bankruptcy" | "other";
+      reason: "foreclosure" | "receivership" | "bankruptcy" | "landSale" | "other";
       claims: Array<{ to: EntityId; cents: Cents; ref: string | null }>;
       proceedsTo: EntityId | null;
       ifUnsold: "keep" | "city" | "creditor";
@@ -54,6 +54,7 @@ export type PropertyEvent =
   | { type: "property/bidderOut"; auction: string; seat: SeatId; why: "passed" | "limit" | "cash" }
   | { type: "property/sealedBidSubmitted"; auction: string; seat: SeatId }
   | { type: "property/auctionWon"; auction: string; seat: SeatId; price: Cents; subject: AuctionSubject; bids: Record<string, Cents> | null }
+  | { type: "property/landSaleOffered"; square: number; holder: EntityId; reserve: Cents }
   | { type: "property/auctionUnsold"; auction: string; subject: AuctionSubject; bids: Record<string, Cents> | null }
   | {
       type: "property/liquidationSettled";

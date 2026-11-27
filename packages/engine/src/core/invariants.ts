@@ -1,6 +1,6 @@
 /**
  * Engine invariants (ECONOMY_MATH §2.2, §13): M (cash sums to zero), S (shares),
- * B (bonds), integer cents, no non-finite numbers anywhere in state.
+ * B (bonds), L (loans are single well-formed positions), integer cents, no non-finite numbers anywhere in state.
  * The reducer checks these after every action unless told not to.
  */
 import { fail } from "./errors";
@@ -45,10 +45,19 @@ export function checkInvariants(state: GameState): string[] {
   }
   for (const b of Object.keys(units)) if (!state.bonds.issues[b]) errs.push(`invariant B: holdings of unknown bond ${b}`);
 
-  // Positions, lots, seats
+  // L: every loan is one Position object referenced by both sides, so the
+  // lender's receivable and the borrower's liability are the same number by
+  // construction. Check that each position is well formed: a known creditor
+  // and debtor (both with cash accounts), distinct, and a non-negative
+  // integer principal keyed by its own id.
   for (const id of Object.keys(state.positions)) {
     const p = state.positions[id]!;
+    if (p.id !== id) errs.push(`invariant L: position keyed ${id} has id ${p.id}`);
     if (!Number.isSafeInteger(p.principal)) errs.push(`position ${id} principal not integer cents: ${p.principal}`);
+    else if (p.principal < 0) errs.push(`invariant L: position ${id} principal negative: ${p.principal}`);
+    if (p.creditor === p.debtor) errs.push(`invariant L: position ${id} owed by ${p.debtor} to itself`);
+    if (!Object.prototype.hasOwnProperty.call(state.ledger.cash, p.creditor)) errs.push(`invariant L: position ${id} creditor ${p.creditor} unknown`);
+    if (!Object.prototype.hasOwnProperty.call(state.ledger.cash, p.debtor)) errs.push(`invariant L: position ${id} debtor ${p.debtor} unknown`);
   }
   for (const l of state.lots) {
     if (!Number.isInteger(l.level) || l.level < 0 || l.level > 4) errs.push(`lot ${l.square} bad level ${l.level}`);

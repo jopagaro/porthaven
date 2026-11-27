@@ -124,6 +124,11 @@ export function refPriceCents(state: Readonly<GameState>, ticker: string): numbe
   return listed ? listed.listingPrice : 0;
 }
 
+/** The Bourse has municipalised the ticker (bourse.companies[t].municipalised): its shares no longer trade. */
+export function bourseMunicipal(state: Readonly<GameState>, ticker: string): boolean {
+  return obj(lookup(moduleState(state, "bourse").companies, ticker))?.municipalised === true;
+}
+
 // ---------------------------------------------------------------- Reputation, conditions, politics
 
 /**

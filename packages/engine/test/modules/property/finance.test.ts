@@ -57,6 +57,7 @@ describe("mortgages (§6.1, ECONOMY_MATH §5.1)", () => {
     (s.modules.macro as unknown as Loose)["baseRateBp"] = 500;
     const p = mortgageOn(s, 1)!;
     mortgageTerms(p).accrualStartPpm = 500_000;
+    s.clock.quarter += 1; // debt service runs once per quarter
     const ev2 = withCtx(eng, s, (ctx) => serviceMortgages(s, ctx));
     expect(ofType(ev2, "property/mortgageServiced")[0]!.paid).toBe(26); // 3000 × 1.75% × ½ = 26.25
   });
@@ -92,6 +93,7 @@ describe("mortgages (§6.1, ECONOMY_MATH §5.1)", () => {
     expect(ofType(ev, "property/mortgageServiced")[0]).toMatchObject({ due: 45, paid: 0, missed: true, misses: 1 });
     const t = mortgageTerms(mortgageOn(s, 1)!);
     expect(t).toMatchObject({ arrears: 45, fees: 2, misses: 1 });
+    s.clock.quarter += 1;
     const ev2 = withCtx(eng, s, (ctx) => serviceMortgages(s, ctx));
     // arrears 45 accrue at 8% p.a. (0.90 → 1) → 46; due = 2 + 46 + 45
     expect(ofType(ev2, "property/mortgageServiced")[0]).toMatchObject({ due: 93, paid: 0, misses: 2 });
@@ -105,6 +107,7 @@ describe("mortgages (§6.1, ECONOMY_MATH §5.1)", () => {
     setCash(s, "s0", 0);
     withCtx(eng, s, (ctx) => serviceMortgages(s, ctx));
     setCash(s, "s0", 50);
+    s.clock.quarter += 1;
     withCtx(eng, s, (ctx) => serviceMortgages(s, ctx));
     // due 93, paid 50: fees 2, then 48 of arrears 46 + 2 of the current 45
     expect(mortgageTerms(mortgageOn(s, 1)!)).toMatchObject({ fees: 2, arrears: 43, misses: 2 });

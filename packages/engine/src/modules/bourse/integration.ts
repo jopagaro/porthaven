@@ -16,6 +16,8 @@ import { EngineError } from "../../core/errors";
 import type { ModuleContext } from "../../core/module";
 import type { Action, GameState, ModuleName, SeatId, Ticker } from "../../core/types";
 import type { UtilityId } from "../../core/board";
+import { contractEncumberedShares } from "../contracts/assets";
+import { isBlocked as contractsIsBlocked } from "../contracts/queries";
 import {
   boardBanned,
   capitalGainsTaxBp,
@@ -149,6 +151,27 @@ export function bankingPledged(state: Readonly<GameState>, seat: SeatId, ticker:
     if (p.terms.loan === "marginLoan" && p.terms.ticker === ticker) n += Number(p.terms.qty) || 0;
   }
   return n;
+}
+
+/** Shares encumbered by the contracts module (escrow pledges, liens): not sellable through the jobber. */
+export function contractsEncumbered(state: Readonly<GameState>, seat: SeatId, ticker: Ticker): number {
+  const c = (state.modules as unknown as Loose).contracts as Loose | undefined;
+  if (!c || typeof c.contracts !== "object" || c.contracts === null) return 0;
+  return contractEncumberedShares(state, seat, ticker);
+}
+
+/** A registered no_sell clause or a court injunction forbids `seat` selling `ticker`. */
+export function contractsForbidSale(state: Readonly<GameState>, seat: SeatId, ticker: Ticker): boolean {
+  const c = (state.modules as unknown as Loose).contracts as Loose | undefined;
+  if (!c || typeof c.contracts !== "object" || c.contracts === null) return false;
+  return contractsIsBlocked(state, seat, "sell", null, ticker);
+}
+
+/** Report a sale to the contracts module (handshake no_sell breaches, injunction contempt). */
+export function reportSaleToContracts(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker): void {
+  const c = (state.modules as unknown as Loose).contracts as Loose | undefined;
+  if (!ctx.hasModule("contracts") || !c || typeof c.contracts !== "object" || c.contracts === null) return;
+  ctx.dispatch({ type: "contracts/performed", party: seat, act: "sell", square: null, ticker });
 }
 
 export function inReceivership(state: Readonly<GameState>, seat: SeatId): boolean {

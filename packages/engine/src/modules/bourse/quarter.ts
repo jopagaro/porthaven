@@ -21,7 +21,6 @@ import {
   LOG,
   MINORITY_OPPRESSION_REP,
   RECALL_CHANCE,
-  SHORT_FEE_PER_QUARTER,
   TIP_DECK,
   TIP_PGZ_BONUS,
   TIP_TRUE,
@@ -29,10 +28,10 @@ import {
   TIP_TRUE_SPECULATOR,
 } from "./params";
 import { macroView, totalBuildSpend } from "./readers";
-import { bourseOf, mustCompany, outstanding, quarterEndUpdate, refCents, tickCompany } from "./market";
+import { bourseOf, outstanding, quarterEndUpdate, refCents, tickCompany } from "./market";
 import { billEarningsMult, corporateTax, fairValueCents, mbpLinked, pnlInputs, quarterPnl, utilityPolicy } from "./company";
 import { cureDefaults, ensureCitySeries, serviceBonds } from "./bonds";
-import { addReputation, controllerOf, fundCompany, fundMbp, pgzControlledBy, shortQty } from "./ops";
+import { PPM, addReputation, controllerOf, fundCompany, fundMbp, pgzControlledBy, settleCarry, shortQty } from "./ops";
 import { inReceivership, politicsMunicipalised, tryDispatch } from "./integration";
 import { cover } from "./trading";
 import { closeOffer } from "./corporate";
@@ -48,18 +47,10 @@ export function debtService(state: GameState, ctx: ModuleContext): void {
     return false;
   });
   const base = macroView(state).baseBp;
-  const mbp = bourseOf(state).companies.MBP;
+  // Margin interest and short fees for the rest of the quarter (pro rata since the last change).
   for (const p of Object.values(state.positions)) {
     if (p.module !== "bourse" || p.status !== "open") continue;
-    if (p.kind === "margin" && p.principal > 0) {
-      const spread = typeof p.terms.spreadBp === "number" ? p.terms.spreadBp : 300;
-      const interest = roundHalfEven((p.principal * (base + spread)) / 40000);
-      ctx.transfer(p.debtor, "MBP", interest, "bourse:marginInterest", { allowNegative: true, ref: p.id });
-    } else if (p.kind === "short") {
-      const fee = roundHalfEven(SHORT_FEE_PER_QUARTER * refCents(mustCompany(state, String(p.terms.ticker))) * Number(p.terms.qty));
-      ctx.transfer(p.debtor, "MBP", fee, "bourse:shortFee", { allowNegative: true, ref: p.id });
-      if (mbp) mbp.feesThisQuarter += fee;
-    }
+    if (p.kind === "margin" || p.kind === "short") settleCarry(state, ctx, p, PPM);
   }
   // MBP pays the base rate on its Exchequer refinancing, then repays it from surplus cash.
   const refi = positionsOf(state, "MBP", "debtor", { module: "bourse", kind: "mbpRefinance" })[0];

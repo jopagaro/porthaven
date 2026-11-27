@@ -131,6 +131,20 @@ export interface TripBook {
   /** Last turn this seat bought (or covered) / sold (or shorted) this ticker: no crowd absorption after an opposite trade in the same turn. */
   lastBuyTurn: number | null;
   lastSellTurn: number | null;
+  /** Closing trades matched against `buys` / `shorts` within the window: with the open lots they size the episode (§8.12 q). */
+  closedBuys?: BuyLot[];
+  closedShorts?: BuyLot[];
+  /**
+   * Permanent log impact (× 1e9, signed) this seat's own trades put into P_ref during quarter
+   * `selfPermQuarter`. Net worth values the seat's own position without it (ECONOMY_MATH §8.7:
+   * "your own position is valued as if you dumped it into your own impact"), so a large holder
+   * cannot raise its score by buying on the last turn (§13.9; audit).
+   */
+  selfPermE9?: number;
+  selfPermQuarter?: number;
+  /** Shares traded in this ticker during turn `insiderTurn` (the insider rule counts the whole turn, however split). */
+  insiderTurn?: number | null;
+  insiderQty?: number;
 }
 
 export interface RumourState {
@@ -164,8 +178,8 @@ export interface BourseState {
   /** Margin calls outstanding: margin position id → turn the call was issued. */
   marginCalls: Record<string, number>;
   offers: Record<string, TenderOffer>;
-  /** Last completed offer price per ticker (for the 90% squeeze-out). */
-  lastOfferPrice: Record<Ticker, { bidder: SeatId; priceCents: Cents }>;
+  /** Last completed offer per ticker (for the 90% squeeze-out, open until the end of the quarter after `quarter`). */
+  lastOfferPrice: Record<Ticker, { bidder: SeatId; priceCents: Cents; quarter: number }>;
   bondMeta: Record<BondId, BondMeta>;
   tips: Partial<Record<SeatId, TipState[]>>;
   rumours: RumourState[];

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { detPowInt } from "../../../src/math/det";
+import { roundHalfEven } from "../../../src/math/money";
 import { contractsNetWorth, reputationDelta } from "../../../src/modules/contracts";
 import { loanTerms } from "../../../src/modules/contracts/loans";
 import type { GameState } from "../../../src/index";
@@ -138,11 +140,19 @@ describe("contract loans (ECONOMY_MATH §5)", () => {
     expect(cst(p.state).contracts[r.id]!.status).toBe("completed");
   });
 
-  it("net worth: the loan is + for the lender and − for the borrower, summing to zero", () => {
+  it("net worth (§11): the borrower owes par; the lender holds the PV of the instalments at base + the borrower's spread, capped at the payoff", () => {
     let s = fresh();
     const r = signAll(s, loanDraft());
-    expect(contractsNetWorth(r.state, "s0")).toBe(100_000);
     expect(contractsNetWorth(r.state, "s1")).toBe(-100_000);
+    // Default host: base 400 bp, borrower BBB (+250 bp) → 650 bp; instalments at the ends of Q2..Q5 (n = 1..4).
+    const pv = [26_262, 26_262, 26_262, 26_264].reduce((a, c, i) => a + roundHalfEven(c * detPowInt(1 + 650 / 40000, -(i + 1))), 0);
+    expect(pv).toBeGreaterThan(100_000); // an 8% loan to a 6.5% credit has a PV above par…
+    // …but the borrower may prepay at par at any time, so the lender is owed at most the payoff
+    // (audit: otherwise a usurious loan between two seats conjures net worth from nothing).
+    expect(contractsNetWorth(r.state, "s0")).toBe(Math.min(pv, 100_000));
+    // A 0% loan is worth less than par to the lender: lending cheaply to a friend is not free net worth.
+    const z = signAll(fresh(), loanDraft({ rate: 0 }));
+    expect(contractsNetWorth(z.state, "s0")).toBeLessThan(100_000);
   });
 
   it("a lender who cannot advance the principal breaches", () => {

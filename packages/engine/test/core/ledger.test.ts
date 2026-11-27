@@ -6,7 +6,6 @@ import {
   checkInvariants,
   invariantM,
   moneySupply,
-  newGame,
   nextInt,
   post,
   sumCash,
@@ -16,7 +15,7 @@ import {
   type GameState,
   type ModuleContext,
 } from "../../src/index";
-import { defineModule, engineWith } from "./helpers";
+import { defineModule, engineWith, newGame } from "./helpers";
 
 describe("ledger", () => {
   it("opens accounts for seats, sectors and the 8 listed companies; M holds at start", () => {
@@ -104,7 +103,7 @@ describe("invariant M under a random action fuzz", () => {
   const pick = (ctx: ModuleContext, n: number) => nextInt(ctx.rng("events"), 0, n - 1);
   const shuffleMoney = defineModule({
     name: "events",
-    initState: () => ({}),
+    initState: () => ({}) as never,
     handle(_s, action, ctx) {
       const a = action as unknown as { type: string; seat: EntityId; to: EntityId; cents: number };
       if (a.type !== "events/testPay") ctx.fail("UNKNOWN_ACTION", a.type);
@@ -135,7 +134,7 @@ describe("invariant M under a random action fuzz", () => {
   it("Σ cash = 0 and all invariants hold after every action", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 0xffffffff }), fc.array(fc.nat(), { minLength: 50, maxLength: 400 }), (seed, choices) => {
-        let s: GameState = eng.newGame({ seatCount: 5, seed, length: "sprint" });
+        let s: GameState = eng.newGame({ seatCount: 5, seed });
         for (const c of choices) {
           if (s.status !== "playing") break;
           const legal = eng.legalActions(s, s.turn.active);

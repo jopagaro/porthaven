@@ -123,8 +123,11 @@ function cyclicalPnl(state: Readonly<GameState>, c: CompanyState, prm: CyclicalP
       break;
     case "FSI": {
       const build = Math.max(0, totalBuildSpend(state) - k.buildSpendSnapshot);
+      // Politics records each project's spend in its own book *and* delivers the same
+      // spend here as `bourse/publicWorks`, so with politics running the counter is the
+      // whole of it. Adding politics' book on top would count every project twice.
       const pol = politicsPublicWorks(state);
-      const works = pol !== null ? pol + k.publicWorks : k.publicWorks > 0 ? k.publicWorks : publicWorksFlows(state);
+      const works = pol !== null || k.publicWorks > 0 ? k.publicWorks : publicWorksFlows(state);
       revenueCash = prm.H * demand + 0.6 * build + 0.4 * works;
       break;
     }

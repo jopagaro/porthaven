@@ -28,7 +28,13 @@ export interface WardState {
   /** Rent policy chosen by the charter holder (§11.1). Applies only while `policySetBy` still holds the charter. */
   policy: RentPolicy;
   policySetBy: EntityId | null;
-  /** Counters for this quarter's ΔLVI (reset after cityIndices). */
+  /**
+   * A change the holder asked for, in force from `fromQuarter` (the next quarter). Changes never
+   * apply mid-quarter, so the policy that earned the quarter's rents is the one strikes and mood
+   * are judged on (no gouge-all-quarter, benevolent-at-the-bell round trip).
+   */
+  nextPolicy?: { policy: RentPolicy; by: EntityId; fromQuarter: number } | null;
+  /** Counters for this quarter's ΔLVI (reset after cityIndices). newLevelsThisQuarter is net of demolitions (may go negative; ΔLVI counts max(0, n)). */
   newLevelsThisQuarter: number;
   towersBuiltThisQuarter: number;
   foreclosuresThisQuarter: number;
@@ -94,6 +100,11 @@ export interface EnglishAuction {
   /** The seat whose decline opened the auction. */
   initiator: SeatId | null;
   pendingId: string | null;
+  /**
+   * The standing high bid, held in ESCROW while the auction waits on human bidders, so the
+   * leader cannot spend it away and void the sale. Released when outbid or at the hammer.
+   */
+  escrow?: { seat: SeatId; cents: Cents } | null;
 }
 
 export interface LiquidationClaim {
@@ -108,9 +119,9 @@ export interface SealedAuction {
   id: string;
   kind: "sealed";
   subject: AuctionSubject;
-  reason: "foreclosure" | "receivership" | "bankruptcy" | "other";
+  reason: "foreclosure" | "receivership" | "bankruptcy" | "landSale" | "other";
   seller: EntityId;
-  /** 40% of assessed value at the start of the auction, in cents. */
+  /** 40% of assessed value at the start of the auction (a land sale sets its own), in cents. */
   reserve: Cents;
   /** Submitted bids; 0 = no bid. Hidden from the Docket until the reveal. */
   bids: Record<string, Cents>;

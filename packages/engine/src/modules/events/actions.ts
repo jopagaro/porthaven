@@ -42,7 +42,23 @@ export type EventsInternalAction =
   | { type: "events/setInputs"; inputs: Partial<CityInputs> }
   | { type: "events/policePayoff"; seat: SeatId; throughQuarter: number | null }
   | { type: "events/triggerDisaster"; kind: DisasterKind }
-  | { type: "events/startStrike"; ward: number; rounds: number; cause: string };
+  | { type: "events/startStrike"; ward: number; rounds: number; cause: string }
+  /** Banking's receiver paid `paidCents` toward an events-owned position (Clerical Error repayment) — §15 waterfall. */
+  | { type: "events/settleClaim"; position: string; paidCents: Cents; claimCents: Cents };
+
+/** Every player action type (anything else that is not internal is unknown). */
+export const PLAYER_ACTIONS: readonly EventsPlayerAction["type"][] = [
+  "events/assessorChoice",
+  "events/setAssessorPreference",
+  "events/payBail",
+  "events/lawyerAppeal",
+  "events/buyInsurance",
+  "events/cancelInsurance",
+  "events/concedeStrike",
+  "events/hireStrikebreakers",
+  "events/tenderBid",
+  "events/sendFlowers",
+];
 
 export type EventsAction = EventsPlayerAction | EventsInternalAction;
 
@@ -63,11 +79,13 @@ export const INTERNAL_ACTIONS: readonly EventsInternalAction["type"][] = [
   "events/policePayoff",
   "events/triggerDisaster",
   "events/startStrike",
+  "events/settleClaim",
 ];
 
 export type EventsEvent =
   | { type: "events/cardDrawn"; seat: SeatId; deck: "gazette" | "memo"; card: number; title: string; text: string }
-  | { type: "events/tipReceived"; seat: SeatId; tip: TipCard }
+  /** Public event: the tip without its `truthful` flag (which only the engine may know). */
+  | { type: "events/tipReceived"; seat: SeatId; tip: Omit<TipCard, "truthful"> }
   | { type: "events/deckShuffled"; deck: DeckName; cards: number }
   | { type: "events/effect"; effect: Effect }
   | { type: "events/conditionAdded"; seat: SeatId; condition: Condition }

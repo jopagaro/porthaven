@@ -20,7 +20,7 @@ import {
 } from "./helpers";
 
 describe("activation, registration fee and immediate clauses", () => {
-  it("pays immediately, charges ƒ10 + 1% of face to the proposer, completes and rewards both parties", () => {
+  it("pays immediately, charges ƒ10 + 1% of face to the proposer and completes (a swap at signing earns no Reputation)", () => {
     const s0 = fresh();
     const d = draft(["s0", "s1"], [clause("c1", { kind: "pay", from: "s1", to: "s0", cents: 100_000 })]);
     const before = { s0: s0.ledger.cash.s0!, s1: s0.ledger.cash.s1!, ex: s0.ledger.cash.EXCHEQUER! };
@@ -31,8 +31,8 @@ describe("activation, registration fee and immediate clauses", () => {
     expect(state.ledger.cash.s1).toBe(before.s1 - 100_000);
     expect(state.ledger.cash.EXCHEQUER).toBe(before.ex + 2_000);
     expect(c.status).toBe("completed");
-    expect(reputationDelta(state, "s0")).toBe(2);
-    expect(reputationDelta(state, "s1")).toBe(2);
+    expect(reputationDelta(state, "s0")).toBe(0);
+    expect(reputationDelta(state, "s1")).toBe(0);
     expect(ofType(events, "contracts/activated")).toHaveLength(1);
     expect(cst(state).notices.some((n) => n.ref === id && n.kind === "registered")).toBe(true);
   });

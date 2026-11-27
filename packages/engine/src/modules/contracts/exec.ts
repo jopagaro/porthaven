@@ -28,6 +28,8 @@ import {
   pct,
   pledge,
   release,
+  returnSurplus,
+  seizeCollateral,
 } from "./assets";
 import {
   clauseBeneficiary,
@@ -44,6 +46,7 @@ import { COND_RECEIVERSHIP, getHost, ratingQuality } from "./host";
 import type { BreachRecord, ClauseRuntime, ContractRecord, ContractsState, DueObligation } from "./state";
 import { openAutoCase } from "./court";
 import { openLoan, openOption } from "./loans";
+import { clauseValue, giftTaxDue } from "./validate";
 import { moveDeed, sendToGaol } from "./bridge";
 
 type Rd = Readonly<GameState>;
@@ -57,9 +60,7 @@ export const REP_FRIVOLOUS = -5;
 export const SCANDAL_FRIVOLOUS = 5;
 /** Fixer credential: 5 handshake deals honoured → handshakes count as registered for Reputation gains. */
 export const FIXER_HANDSHAKES = 5;
-/** Anti-gift rule (§5.3): a contract share transfer more than ±25% from P_ref is taxed: 50% of the difference. */
-export const GIFT_BAND_BP = 2500;
-export const GIFT_TAX_BP = 5000;
+export { GIFT_BAND_BP, GIFT_TAX_BP } from "./validate";
 
 export function C(state: Rd): ContractsState {
   return cs(state);
@@ -111,9 +112,13 @@ function isStanding(a: ClauseAction): boolean {
   return (STANDING_KINDS as readonly string[]).includes(a.kind);
 }
 
+export function inReceivership(state: Rd, seat: string): boolean {
+  return getHost().hasCondition(state, seat as SeatId, COND_RECEIVERSHIP);
+}
+
 /** A contract is frozen while any party is in receivership (§15.1). */
-function frozen(state: Rd, c: ContractRecord): boolean {
-  return c.draft.parties.some((p) => getHost().hasCondition(state, p, COND_RECEIVERSHIP));
+export function frozen(state: Rd, c: ContractRecord): boolean {
+  return c.draft.parties.some((p) => inReceivership(state, p));
 }
 
 // ------------------------------------------------------------------ Activation
@@ -136,7 +141,7 @@ export function activate(ctx: ModuleContext, c: ContractRecord, fee: Cents): voi
   }
   ctx.emit({ type: "contracts/activated", contract: c.id, registered: c.draft.registered, feeCents: fee, faceValueCents: c.faceValueCents });
   for (const cl of c.draft.clauses) if (cl.trigger.kind === "immediately") fireClause(ctx, c, cl, "immediately", true);
-  maybeFinish(ctx, c);
+  maybeFinish(ctx, c, true);
 }
 
 function noticeText(c: ContractRecord): string {
@@ -400,13 +405,12 @@ export function consumeSharePledges(c: ContractRecord, from: SeatId, ticker: str
  * mispricing favours pays (the buyer when cheap, the seller when dear).
  */
 export function giftTax(ctx: ModuleContext, c: ContractRecord, clause: string, from: SeatId, to: SeatId, qty: number, price: Cents, pRef: Cents): Cents {
-  if (pRef <= 0) return 0;
+  const g = giftTaxDue(pRef, qty, price);
+  if (g.cents <= 0) return 0;
   const market = pRef * qty;
   const paid = price * qty;
-  const diff = Math.abs(market - paid);
-  if (diff * 10000 <= market * GIFT_BAND_BP) return 0;
-  const tax = roundHalfEven((diff * GIFT_TAX_BP) / 10000);
-  const payer = paid < market ? to : from;
+  const tax = g.cents;
+  const payer = g.payer === "to" ? to : from;
   ctx.transfer(payer, "EXCHEQUER", tax, "contracts:giftTax", { ref: `${c.id}/${clause}`, allowNegative: true });
   ctx.emit({ type: "contracts/giftTax", contract: c.id, clause, payer, cents: tax, marketCents: market, priceCents: paid });
   return tax;
@@ -518,39 +522,55 @@ export function openLienPosition(
   });
 }
 
-/** Liens unpaid for a full quarter foreclose: the asset passes to the lienholder (strict foreclosure). */
+/**
+ * Liens unpaid for a full quarter foreclose (ECONOMY_MATH §12.2): the lienholder
+ * receives the asset up to what is still owed. Shares are taken only as far as
+ * the debt needs; a deed passes whole and the lienholder pays back the surplus
+ * over the debt; any shortfall stays owed as a judgment debt.
+ */
 export function foreclosePenaltyLiens(ctx: ModuleContext): void {
   const st = ctx.state;
   const q = st.clock.quarter;
   for (const p of contractsPositions(st, "lien")) {
     if (p.openedQuarter >= q) continue;
     const col = p.collateral!;
-    let moved = false;
+    const owed = p.principal;
+    const creditor = p.creditor as SeatId;
+    const debtor = p.debtor as SeatId;
+    const contract = (p.terms["contract"] as string | null) ?? null;
+    let applied = 0;
     if (col.kind === "lot") {
       const lot = st.lots[col.square]!;
-      if (lot.owner === p.debtor && !lot.mortgaged) {
+      if (lot.owner === debtor && deedEncumbrance(st, col.square, null, p.id) === null) {
+        const value = getHost().assessedValue(st, col.square);
         p.status = "closed";
-        moveDeed(ctx, col.square, p.creditor);
-        moved = true;
+        moveDeed(ctx, col.square, creditor);
+        applied = Math.min(value, owed);
+        returnSurplus(ctx, creditor, debtor, value - applied, p.id);
       }
     } else if (col.kind === "shares") {
-      const have = Math.min(col.qty, sharesOf(st, p.debtor, col.ticker));
-      if (have > 0) {
+      const px = getHost().refPrice(st, col.ticker);
+      const free = Math.min(sharesOf(st, debtor, col.ticker), freeShares(st, debtor, col.ticker, null, p.id));
+      const n = Math.min(col.qty, free, px > 0 ? Math.ceil(owed / px) : col.qty);
+      if (n > 0) {
         p.status = "closed";
-        transferShares(st, p.debtor, p.creditor, col.ticker, have);
-        moved = true;
+        transferShares(st, debtor, creditor, col.ticker, n);
+        applied = Math.min(n * px, owed);
+        returnSurplus(ctx, creditor, debtor, n * px - applied, p.id);
       }
     }
-    const owed = p.principal;
     p.principal = 0;
     p.status = "closed";
-    if (!moved) openJudgmentDebt(ctx, p.creditor as SeatId, p.debtor as SeatId, owed, { contract: (p.terms["contract"] as string) ?? null, case: null, reason: "lien unsatisfied" });
-    ctx.emit({ type: "contracts/foreclosed", contract: (p.terms["contract"] as string) ?? "", clause: (p.terms["clause"] as string) ?? "", position: p.id, recoveredCents: moved ? owed : 0, deficiencyCents: moved ? 0 : owed });
+    const deficiency = owed - applied;
+    if (deficiency > 0) openJudgmentDebt(ctx, creditor, debtor, deficiency, { contract, case: null, reason: "lien unsatisfied" });
+    ctx.emit({ type: "contracts/foreclosed", contract: contract ?? "", clause: (p.terms["clause"] as string) ?? "", position: p.id, recoveredCents: applied, deficiencyCents: deficiency });
   }
 }
 
 /** Collect judgment debts, liens and loan deficiencies from a debtor's cash (at their close of business). */
 export function collectDebtsOf(ctx: ModuleContext, seat: SeatId): void {
+  // In receivership the Receiver distributes by the §15.1 waterfall; collecting here would jump the queue.
+  if (inReceivership(ctx.state, seat)) return;
   for (const p of contractsPositions(ctx.state)) {
     if (p.debtor !== seat) continue;
     if (p.kind === "judgment" || p.kind === "lien") collectDebt(ctx, p);
@@ -736,8 +756,8 @@ function openPositionsOf(state: Rd, c: ContractRecord): Position[] {
   return contractsPositions(state).filter((p) => (p.kind === "contract_loan" || p.kind === "option") && p.terms["contract"] === c.id);
 }
 
-/** End the contract if nothing remains to happen. */
-export function maybeFinish(ctx: ModuleContext, c: ContractRecord): void {
+/** End the contract if nothing remains to happen. `atSigning`: called from activate. */
+export function maybeFinish(ctx: ModuleContext, c: ContractRecord, atSigning = false): void {
   if (c.status !== "active") return;
   const st = ctx.state;
   for (const cl of c.draft.clauses) {
@@ -747,25 +767,55 @@ export function maybeFinish(ctx: ModuleContext, c: ContractRecord): void {
   }
   if (c.dues.some((d) => d.status === "open")) return;
   if (openPositionsOf(st, c).length) return;
-  finish(ctx, c);
+  finish(ctx, c, atSigning);
 }
 
-function finish(ctx: ModuleContext, c: ContractRecord): void {
+/** Did `seat` perform something under the contract (an obligation it was bound by, or advancing a loan / paying a premium)? */
+function performedBy(c: ContractRecord, seat: SeatId): boolean {
+  for (const cl of c.draft.clauses) {
+    const rt = c.clauseState[cl.id]!;
+    if (rt.fired === 0) continue;
+    const a = cl.action;
+    if (clauseObligor(a) === seat) return true;
+    if (a.kind === "loan" && a.lender === seat) return true;
+    if (a.kind === "option" && a.holder === seat && a.premiumCents > 0) return true;
+    if (a.kind === "transfer_shares" && a.to === seat && a.priceCents > 0) return true;
+  }
+  return c.dues.some((d) => d.obligor === seat && d.status === "performed");
+}
+
+/**
+ * Reputation +2 for a contract fulfilled on time (§12.1). Anti-farming: nothing is
+ * earned for a contract that completed in the act of signing (a swap, not a promise
+ * kept), only a party that performed earns it, and at most one award per seat per
+ * quarter, so trivial self-dealing contracts cannot pump Reputation (which moves court
+ * odds, loan spreads and the Pillar fee waiver).
+ */
+function awardFulfilled(ctx: ModuleContext, seat: SeatId, reason: string): void {
+  const st = C(ctx.state);
+  const q = ctx.state.clock.quarter;
+  const last = (st.repAwardQuarter ??= {});
+  if (last[seat] === q) return;
+  last[seat] = q;
+  adjustRep(ctx, seat, REP_REGISTERED_FULFILLED, reason);
+}
+
+function finish(ctx: ModuleContext, c: ContractRecord, atSigning: boolean): void {
   const st = ctx.state;
   for (const e of c.escrow) release(ctx, c, e);
   c.status = c.breaches.length ? "closed" : "completed";
   c.endedQuarter = st.clock.quarter;
   const executed = c.draft.clauses.some((cl) => c.clauseState[cl.id]!.fired > 0);
-  if (executed) {
+  if (executed && !atSigning) {
     for (const p of c.draft.parties) {
-      if (c.breaches.some((b) => b.party === p)) continue;
+      if (c.breaches.some((b) => b.party === p) || !performedBy(c, p)) continue;
       const s = stats(ctx, p);
       if (c.draft.registered) {
         s.contractsFulfilled += 1;
-        adjustRep(ctx, p, REP_REGISTERED_FULFILLED, `fulfilled registered contract ${c.id} on time`);
+        awardFulfilled(ctx, p, `fulfilled registered contract ${c.id} on time`);
       } else {
         s.handshakesHonoured += 1;
-        if (s.handshakesHonoured > FIXER_HANDSHAKES) adjustRep(ctx, p, REP_REGISTERED_FULFILLED, `honoured handshake ${c.id} (Fixer)`);
+        if (s.handshakesHonoured > FIXER_HANDSHAKES) awardFulfilled(ctx, p, `honoured handshake ${c.id} (Fixer)`);
       }
     }
   }
@@ -817,6 +867,27 @@ function counterpartyOf(c: ContractRecord, seat: SeatId): SeatId {
   return c.draft.parties.find((p) => p !== seat)!;
 }
 
+/**
+ * What `seat` still owed under a contract when it was voided: unperformed one-shot
+ * obligations it is bound by (each remaining occurrence) plus breach losses not yet
+ * recovered. Its pledges secure only this much (§12.1: secured claims "up to the claim").
+ */
+function outstandingObligations(state: Rd, c: ContractRecord, seat: SeatId): Cents {
+  const q = state.clock.quarter;
+  let v = 0;
+  for (const cl of c.draft.clauses) {
+    const a = cl.action;
+    const rt = c.clauseState[cl.id]!;
+    if (a.kind === "loan" || a.kind === "option" || isStanding(a) || clauseObligor(a) !== seat) continue;
+    if (rt.status !== "waiting" && rt.status !== "due") continue;
+    const t = cl.trigger;
+    const left = t.kind === "every_quarter" ? Math.max(0, t.to - Math.max(t.from, q) + 1 - (rt.lastFiredQuarter === q ? 1 : 0)) : 1;
+    v += clauseValue(state, a) * left;
+  }
+  for (const b of c.breaches) if (b.party === seat) v += Math.max(0, b.lossCents - b.recoveredCents);
+  return v;
+}
+
 function voidContract(ctx: ModuleContext, c: ContractRecord, bankrupt: SeatId): void {
   const st = ctx.state;
   for (const p of openPositionsOf(st, c)) {
@@ -825,7 +896,7 @@ function voidContract(ctx: ModuleContext, c: ContractRecord, bankrupt: SeatId): 
       let recovered = 0;
       for (const i of idx) {
         const e = c.escrow[i];
-        if (e && e.status === "held") recovered += forfeit(ctx, c, e, p.creditor as SeatId);
+        if (e && e.status === "held") recovered += seizeCollateral(ctx, c, e, p.creditor as SeatId, p.principal - recovered);
       }
       const deficiency = Math.max(0, p.principal - recovered);
       p.principal = deficiency;
@@ -838,9 +909,11 @@ function voidContract(ctx: ModuleContext, c: ContractRecord, bankrupt: SeatId): 
     }
     // A bankrupt lender's loan stays a claim of its estate: the borrower keeps paying.
   }
+  let claim = outstandingObligations(st, c, bankrupt);
+  const to = counterpartyOf(c, bankrupt);
   for (const e of c.escrow) {
     if (e.status !== "held") continue;
-    if (e.party === bankrupt) forfeit(ctx, c, e, counterpartyOf(c, bankrupt));
+    if (e.party === bankrupt) claim -= seizeCollateral(ctx, c, e, to, claim);
     else release(ctx, c, e);
   }
   for (const d of c.dues) if (d.status === "open") d.status = "broken";

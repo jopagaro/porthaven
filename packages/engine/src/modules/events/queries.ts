@@ -127,7 +127,8 @@ export function restrictions(state: R, seat: SeatId): SeatRestrictions {
   return {
     mayRoll: !injured && !hiding,
     telephoneOnly: telephone,
-    canTradeStocks: free,
+    // In Hiding: "payments by telephone only" (Injured may still phone in stock orders).
+    canTradeStocks: free && !hiding,
     stockCommissionExtraBp: gaol ? 100 : 0,
     canDraftContracts: free && !fingers && !gaol && !telephone,
     canSignContracts: free && !fingers && !telephone,
@@ -139,7 +140,8 @@ export function restrictions(state: R, seat: SeatId): SeatRestrictions {
     canDevelop: free && !gaol && !telephone,
     canSellBuildings: free && !gaol && !telephone,
     canBorrowBank: free && !gaol && !telephone,
-    canBorrowHarbourmaster: free && !hiding && !has("audited") && !has("personaNonGrata"),
+    // Injured / In Hiding are limited to payments (and, Injured, stock orders) by telephone.
+    canBorrowHarbourmaster: free && !telephone && !has("audited") && !has("personaNonGrata"),
     canBidAtAuction: free && !gaol && !telephone,
     canMakePayments: true,
     collectsRent: !hiding,
@@ -180,6 +182,7 @@ export function activeModifiers(state: R, kind?: Modifier["kind"]): readonly Mod
 }
 
 export function strikeActive(state: R, s: Readonly<Strike>): boolean {
+  if (s.untilTurn !== null && s.untilTurn !== undefined) return state.turn.turnNumber <= s.untilTurn;
   return absRound(state) < s.untilRound;
 }
 

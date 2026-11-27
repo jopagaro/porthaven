@@ -61,9 +61,105 @@ describe("money", () => {
         const out = proRata(amount, claims);
         const total = claims.reduce((a, b) => a + b, 0);
         const paid = out.reduce((a, b) => a + b, 0);
-        return paid === Math.min(amount, total) && out.every((o) => o >= 0);
+        return paid === Math.min(amount, total) && out.every((o, i) => o >= 0 && o <= claims[i]!);
       },
     ));
+  });
+});
+
+describe("proRata (largest remainder, ECONOMY_MATH §12.1)", () => {
+  /** Exact quota pay × c / Σ as a rational, compared without floats: floor and ceil. */
+  const quota = (pay: number, c: number, total: number) => {
+    const num = BigInt(pay) * BigInt(c);
+    const T = BigInt(total);
+    const lo = Number(num / T);
+    return { lo, hi: num % T === BigInt(0) ? lo : lo + 1, rem: num % T };
+  };
+  const claimsArb = fc.array(fc.integer({ min: 0, max: 5_000_000 }), { minLength: 1, maxLength: 12 });
+
+  it("the reported bug: ƒ0.03 over five equal claims gives 1,1,1,0,0 (never negative)", () => {
+    expect(proRata(3, [5, 5, 5, 5, 5])).toEqual([1, 1, 1, 0, 0]);
+    expect(proRata(1, [1, 1, 1])).toEqual([1, 0, 0]);
+    expect(proRata(2, [1, 1, 1])).toEqual([1, 1, 0]);
+  });
+
+  it("worked examples: exact splits, ties to the larger claim, residual to the largest remainder", () => {
+    expect(proRata(100, [50, 50])).toEqual([50, 50]);
+    expect(proRata(10, [1, 2, 3])).toEqual([1, 2, 3]); // pay is capped at Σclaims
+    expect(proRata(5, [1, 2, 3])).toEqual([1, 2, 2]); // quotas 0.83, 1.67, 2.5 → remainders .83 > .67 > .5
+    expect(proRata(7, [3, 3, 4])).toEqual([2, 2, 3]); // quotas 2.1, 2.1, 2.8
+    expect(proRata(1, [2, 3])).toEqual([0, 1]); // remainders .4 < .6
+    expect(proRata(1, [3, 3])).toEqual([1, 0]); // a perfect tie: the earlier claim
+    expect(proRata(0, [5, 5])).toEqual([0, 0]);
+    expect(proRata(-5, [5, 5])).toEqual([0, 0]);
+    expect(proRata(9, [0, 0])).toEqual([0, 0]);
+    expect(proRata(9, [-4, 3])).toEqual([0, 3]); // a non-positive claim gets nothing
+    expect(proRata(9, [])).toEqual([]);
+  });
+
+  it("is exact for amounts whose products exceed 2^53", () => {
+    const big = 4_000_000_000_000; // ƒ40bn in cents
+    const out = proRata(big - 1, [big, big, 7]);
+    expect(out.reduce((a, b) => a + b, 0)).toBe(big - 1);
+    expect(out.every((o) => Number.isSafeInteger(o) && o >= 0)).toBe(true);
+  });
+
+  it("property: non-negative, never over the claim, sums exactly to min(amount, Σclaims)", () => {
+    fc.assert(fc.property(fc.integer({ min: -1_000, max: 20_000_000 }), claimsArb, (amount, claims) => {
+      const out = proRata(amount, claims);
+      const total = claims.reduce((a, b) => a + b, 0);
+      expect(out).toHaveLength(claims.length);
+      expect(out.reduce((a, b) => a + b, 0)).toBe(amount <= 0 || total === 0 ? 0 : Math.min(amount, total));
+      out.forEach((o, i) => {
+        expect(Number.isSafeInteger(o)).toBe(true);
+        expect(o).toBeGreaterThanOrEqual(0);
+        expect(o).toBeLessThanOrEqual(claims[i]!);
+      });
+    }), { numRuns: 500 });
+  });
+
+  it("property: as fair as possible: every share is its exact quota rounded down or up", () => {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 20_000_000 }), claimsArb, (amount, claims) => {
+      const total = claims.reduce((a, b) => a + b, 0);
+      fc.pre(total > 0);
+      const pay = Math.min(amount, total);
+      const out = proRata(amount, claims);
+      out.forEach((o, i) => {
+        const q = quota(pay, claims[i]!, total);
+        expect(o === q.lo || o === q.hi).toBe(true);
+      });
+    }), { numRuns: 500 });
+  });
+
+  it("property: the leftover cents go to the largest remainders (Hamilton)", () => {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 20_000_000 }), claimsArb, (amount, claims) => {
+      const total = claims.reduce((a, b) => a + b, 0);
+      fc.pre(total > 0);
+      const pay = Math.min(amount, total);
+      const out = proRata(amount, claims);
+      const q = claims.map((c) => quota(pay, c, total));
+      // No claim that was rounded down has a strictly larger remainder than one rounded up.
+      for (let i = 0; i < claims.length; i++)
+        for (let j = 0; j < claims.length; j++)
+          if (out[i] === q[i]!.lo + 1 && out[j] === q[j]!.lo && q[j]!.rem > BigInt(0)) expect(q[j]!.rem <= q[i]!.rem).toBe(true);
+    }), { numRuns: 300 });
+  });
+
+  it("property: order-equivariant up to ties, and equal claims differ by at most one cent", () => {
+    fc.assert(fc.property(fc.integer({ min: 0, max: 1_000_000 }), fc.integer({ min: 1, max: 10_000 }), fc.integer({ min: 1, max: 12 }), (amount, c, n) => {
+      const out = proRata(amount, Array.from({ length: n }, () => c));
+      expect(Math.max(...out) - Math.min(...out)).toBeLessThanOrEqual(1);
+      // Ties go to the earlier claim: the shares are non-increasing.
+      for (let i = 1; i < n; i++) expect(out[i]!).toBeLessThanOrEqual(out[i - 1]!);
+    }), { numRuns: 300 });
+  });
+
+  it("property: a larger claim never receives less than a smaller one", () => {
+    fc.assert(fc.property(fc.integer({ min: 0, max: 20_000_000 }), claimsArb, (amount, claims) => {
+      const out = proRata(amount, claims);
+      for (let i = 0; i < claims.length; i++)
+        for (let j = 0; j < claims.length; j++) if (claims[i]! > claims[j]!) expect(out[i]!).toBeGreaterThanOrEqual(out[j]!);
+    }), { numRuns: 300 });
   });
   it("formats florins", () => {
     expect(formatFlorins(123456)).toBe("ƒ1,234.56");

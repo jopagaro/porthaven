@@ -3,8 +3,8 @@ import { nextInt, createRng } from "../../../src/math/rng";
 import { pEngine, game } from "./helpers";
 
 describe("smoke", () => {
-  it("random legal actions through a full sprint game", () => {
-    let s = game({ length: "sprint", seed: 3 });
+  it("random legal actions through a 4,000-action game", () => {
+    let s = game({ seed: 3 });
     const r = createRng(1, "test");
     let n = 0;
     while (s.status === "playing" && n < 4000) {

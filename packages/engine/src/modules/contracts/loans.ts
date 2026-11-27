@@ -8,21 +8,22 @@
  * the contract rate + 200 bp, with a 5% late fee and Reputation −3. Payments are
  * applied fees → arrears interest → arrears principal → current interest →
  * current principal. Two consecutive misses on a secured loan foreclose
- * automatically: the escrowed collateral passes to the lender (strict
- * foreclosure, no surplus), any deficiency stays as an unsecured claim.
+ * automatically (ECONOMY_MATH §12.2): the lender receives the collateral up to
+ * the claim, any surplus goes back to the borrower, and any deficiency stays as
+ * an unsecured claim.
  *
  * Options (ECONOMY_MATH §9): settled at P_ref at expiry (European, automatic if
  * in the money) or on exercise (American). Physical or cash, as written.
  */
 import { interestCents, roundHalfEven, type Cents } from "../../math/money";
-import { amortizationSchedule, payoffAmount } from "../../finance/finance";
+import { amortizationSchedule, blackScholes, payoffAmount } from "../../finance/finance";
 import { cashOf } from "../../core/ledger";
 import type { ModuleContext } from "../../core/module";
 import { getPosition, openPosition, transferShares } from "../../core/tables";
 import type { Position, SeatId } from "../../core/types";
-import { contractsPositions, forfeit, freeShares, release, toCollateral } from "./assets";
+import { contractsPositions, freeShares, release, seizeCollateral, toCollateral } from "./assets";
 import type { Clause, ClauseAction } from "./dsl";
-import { adjustRep, applyPenalty, consumeSharePledges, maybeFinish, recordBreach, REP_MISSED_PAYMENT, C, clauseOf } from "./exec";
+import { adjustRep, applyPenalty, consumeSharePledges, frozen, inReceivership, maybeFinish, recordBreach, REP_MISSED_PAYMENT, C, clauseOf } from "./exec";
 import { getHost } from "./host";
 import type { ContractRecord } from "./state";
 
@@ -64,6 +65,33 @@ export function loanTerms(p: Position): LoanTerms {
 function syncPrincipal(p: Position): void {
   const t = loanTerms(p);
   p.principal = t.bal + t.arrPrin + t.arrInt + t.arrFees;
+}
+
+/**
+ * The receiver (banking's insolvency waterfall) paid `cents` toward this
+ * contracts-owned position directly to the creditor. Apply it in the §5.3
+ * order (fees → arrears interest → arrears principal → balance) and close the
+ * position when nothing is left. Other contracts positions (judgments, liens,
+ * deficiencies) simply reduce principal.
+ */
+export function settleReceiverPayment(p: Position, cents: Cents): Cents {
+  if (p.status !== "open" || cents <= 0) return 0;
+  let left = cents;
+  if (p.kind === "contract_loan") {
+    const t = loanTerms(p);
+    for (const k of ["arrFees", "arrInt", "arrPrin", "bal"] as const) {
+      const x = Math.min(left, t[k]);
+      t[k] -= x;
+      left -= x;
+    }
+    syncPrincipal(p);
+  } else {
+    const x = Math.min(left, p.principal);
+    p.principal -= x;
+    left -= x;
+  }
+  if (p.principal === 0) p.status = "closed";
+  return cents - left;
 }
 
 export function arrearsOf(t: LoanTerms): Cents {
@@ -136,8 +164,10 @@ export function loanDebtService(ctx: ModuleContext): void {
   for (const p of contractsPositions(st, "contract_loan")) {
     const t = loanTerms(p);
     if (q <= t.startQuarter || t.lastPaidQuarter === q) continue;
-    t.lastPaidQuarter = q;
     const c = C(st).contracts[t.contract]!;
+    // §15.1: every contract with a seat in receivership is frozen (the schedule pauses).
+    if (frozen(st, c)) continue;
+    t.lastPaidQuarter = q;
     // 1. Default interest on arrears: contract rate + 200 bp.
     const arrBase = t.arrPrin + t.arrInt;
     if (arrBase > 0) t.arrInt += interestCents(arrBase, t.rateBp + DEFAULT_INTEREST_BP);
@@ -178,7 +208,8 @@ export function loanDebtService(ctx: ModuleContext): void {
     t.arrPrin += curPrin - r.cPrin;
     const missed = paid < due;
     if (missed) {
-      const fee = roundHalfEven(((instalment > 0 ? instalment : due - paid) * LATE_FEE_BP) / 10000);
+      // §5.3: the late fee is 5% of the instalment; after maturity there is none (default interest still runs).
+      const fee = roundHalfEven((instalment * LATE_FEE_BP) / 10000);
       t.arrFees += fee;
       t.misses += 1;
       t.consecutive += 1;
@@ -196,6 +227,7 @@ export function loanDebtService(ctx: ModuleContext): void {
 /** Pay arrears / deficiency from cash at the borrower's close of business (cures the arrears). */
 export function cureArrears(ctx: ModuleContext, seat: SeatId): void {
   const st = ctx.state;
+  if (inReceivership(st, seat)) return;
   for (const p of contractsPositions(st, "contract_loan")) {
     if (p.debtor !== seat) continue;
     const t = loanTerms(p);
@@ -239,7 +271,7 @@ export function foreclose(ctx: ModuleContext, c: ContractRecord, p: Position): v
   let recovered = 0;
   for (const i of t.collateral) {
     const e = c.escrow[i];
-    if (e && e.status === "held" && e.party === p.debtor) recovered += forfeit(ctx, c, e, p.creditor as SeatId);
+    if (e && e.status === "held" && e.party === p.debtor) recovered += seizeCollateral(ctx, c, e, p.creditor as SeatId, claim - recovered);
   }
   const deficiency = Math.max(0, claim - recovered);
   t.bal = deficiency;
@@ -288,7 +320,35 @@ export function repayLoan(ctx: ModuleContext, c: ContractRecord, clause: string,
   maybeCloseLoan(ctx, c, p);
 }
 
-/** Value of a loan to the lender (+) / borrower (−): principal + arrears + accrued interest. */
+/**
+ * The scheduled instalments still to come on a loan, assuming they are paid:
+ * [{ quarter, cents }], computed exactly as loanDebtService would post them.
+ */
+export function remainingSchedule(p: Position): Array<{ quarter: number; cents: Cents }> {
+  const t = loanTerms(p);
+  const out: Array<{ quarter: number; cents: Cents }> = [];
+  if (t.schedule === "deficiency") return out;
+  let bal = t.bal;
+  for (let kk = t.k + 1; kk <= t.term; kk++) {
+    const interest = interestCents(bal, t.rateBp);
+    let pay = 0;
+    if (t.schedule === "annuity") {
+      pay = kk < t.term ? t.apay : bal + interest;
+      bal -= Math.min(bal, pay - interest);
+    } else if (t.schedule === "interest_only") {
+      pay = interest + (kk === t.term ? bal : 0);
+      if (kk === t.term) bal = 0;
+    } else if (kk < t.term) bal += interest;
+    else {
+      pay = bal + interest;
+      bal = 0;
+    }
+    if (pay > 0) out.push({ quarter: t.startQuarter + kk, cents: pay });
+  }
+  return out;
+}
+
+/** Value of a loan to the borrower (a liability): principal + arrears + accrued interest (ECONOMY_MATH §11). */
 export function loanValue(state: ModuleContext["state"], p: Position, tau: number): Cents {
   const t = loanTerms(p);
   if (t.schedule === "deficiency") return p.principal;
@@ -411,7 +471,32 @@ export function settleOption(ctx: ModuleContext, p: Position, exercise: boolean)
 /** European options expire (auto-exercised if in the money) in the quarter-end after the price update. */
 export function expireOptions(ctx: ModuleContext): void {
   const q = ctx.state.clock.quarter;
-  for (const p of contractsPositions(ctx.state, "option")) if (optionTerms(p).expiryQuarter <= q) settleOption(ctx, p, true);
+  for (const p of contractsPositions(ctx.state, "option")) {
+    const c = C(ctx.state).contracts[optionTerms(p).contract];
+    if (optionTerms(p).expiryQuarter <= q && !(c && frozen(ctx.state, c))) settleOption(ctx, p, true);
+  }
+}
+
+/** σ_phase per quarter by macro phase (ECONOMY_MATH §8.4), in bp. */
+export { SIGMA_BP as SIGMA_PHASE_BP } from "./host";
+
+/**
+ * The Notary's fair-value hint per share (ECONOMY_MATH §9): Black–Scholes with time
+ * in quarters to the expiry quarter's end, σ = σ_phase (per quarter) and r = base/4.
+ * Display and AI only: it never moves money. `sigmaBp` overrides the host's σ_phase.
+ */
+export function optionFairValueCents(
+  state: ModuleContext["state"],
+  o: { right: "call" | "put"; ticker: string; strikeCents: Cents; expiryQuarter: number },
+  sigmaBp: number | null = null,
+): Cents {
+  const host = getHost();
+  const S = host.refPrice(state, o.ticker);
+  const T = o.expiryQuarter - state.clock.quarter;
+  if (T <= 0 || S <= 0) return intrinsicPerShare(o, S);
+  const sigma = (sigmaBp ?? host.sigmaPerQuarterBp(state)) / 10000;
+  const r = host.baseRateBp(state) / 40000;
+  return roundHalfEven(Math.max(0, blackScholes(o.right, S, o.strikeCents, T, sigma, r)));
 }
 
 /** Option value (intrinsic at P_ref) for net worth. */

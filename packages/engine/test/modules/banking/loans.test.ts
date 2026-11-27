@@ -226,3 +226,23 @@ describe("MBP lending gates and capacity (ECONOMY_MATH §5.4, §6.3)", () => {
     expect(s.positions[p!.id]!.status).toBe("closed");
   });
 });
+
+describe("an unsecured debt left unpaid sends the debtor into receivership (§15.1)", () => {
+  it("three missed quarter-ends in a row on an unsecured MBP loan call in the Receiver", () => {
+    let s = fresh();
+    own(s, "s0", BIG_ESTATE); // assets to lend against, none pledged
+    s = act(bankOnly, s, { type: "banking/takeLoan", seat: "s0", cents: 50_000, quarters: 8 }).state;
+    const [loan] = bankingPositions(s, { debtor: "s0", loan: "termLoan" });
+    expect(loan!.seniority).toBe("unsecured");
+    const events: string[] = [];
+    for (let q = 0; q < 4 && !s.modules.banking.receiverships.s0; q++) {
+      s = playUntil(bankOnly, s, (x) => x.clock.round === x.clock.roundsPerQuarter && x.turn.active === "s1" && x.turn.phase === "desk").state;
+      setCash(s, "s0", 0); // nothing to pay the instalment with (not negative: no shortfall)
+      const r = toNextQuarter(bankOnly, s);
+      s = r.state;
+      events.push(...r.events.map((e) => e.type));
+    }
+    expect(events).toContain("banking/unpaidDebtReceivership");
+    expect(events.filter((t) => t.startsWith("banking/receiv")).length, events.filter((t) => t.startsWith("banking/")).join(",")).toBeGreaterThan(0);
+  });
+});

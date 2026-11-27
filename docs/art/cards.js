@@ -14,7 +14,8 @@
      renderBack(container, deck)      -> a card back element ("gazette"|"memo"|"tip")
      renderFlip(container, id, opts)  -> a flippable card (back first)
      flip(flipEl, faceUp?)     turns a renderFlip card; returns the new state
-     fit(root)                 re-runs text fitting (after fonts load / resize)
+     fit(root)                 re-runs text fitting; normally automatic (each card's
+                               text box is watched for size changes and web-font loads)
      vignette(id)              the bare engraved SVG markup for a card
 
    opts: { ticker:"GLC" }      fills the [ticker] blank on tips 9, 11, 12
@@ -130,7 +131,7 @@ const TP = [
  ["tp-pgz-circulation","PGZ","PGZ circulation is surging.","PGZ earnings +20% next quarter.","a newsboy on the Parade"],
  ["tp-chr-land-bank","CHR","CHR's land bank will be revalued upward.","CHR earnings +20% next quarter.","a surveyor's apprentice"],
  ["tp-takeover-bid","?","A takeover bid for {T} is being prepared.","{T} +15% when the bid is announced.","a solicitor's clerk"],
- ["tp-exchequer-surprise","EXQ","The Exchequer will surprise markets next quarter.","Base rate {D} 1 point next quarter.","someone at the Exchequer"],
+ ["tp-exchequer-surprise","EXQ","The Exchequer will surprise markets next quarter.","Base rate {D}1 point next quarter.","someone at the Exchequer"],
  ["tp-someone-short","?","Someone at this table is short {T}.","Reveals whether any seat holds a short position in {T}.","the shoeshine on the Bourse steps"],
  ["tp-harbourmaster-buying","?","The Harbourmaster is buying {T} with dirty money.","{T} +10%, then a 30% chance of a −25% crash when the police raid.","a friend on the night watch"]
 ];
@@ -172,7 +173,9 @@ const rect = (x, y, w, h, a = "") => `<rect x="${n(x)}" y="${n(y)}" width="${n(w
 const circ = (x, y, r, a = "") => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" ${a}/>`;
 const ell = (x, y, rx, ry, a = "") => `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" ${a}/>`;
 const ln = (x1, y1, x2, y2, a = "") => `<path d="M${n(x1)} ${n(y1)}L${n(x2)} ${n(y2)}" ${a}/>`;
-const T = (x, y, s, c, mirror) => `<g transform="translate(${n(x)} ${n(y)}) scale(${n(mirror ? -s : s)} ${n(s)})">${c}</g>`;
+// a mirrored figure must not mirror its lettering: flip each <text> back about its own anchor
+const unmirror = c => c.replace(/<text x="(-?[\d.]+)"([^>]*)>/g, (m, x, rest) => /transform=/.test(rest) ? m : `<text x="${n(-x)}"${rest} transform="scale(-1 1)">`);
+const T = (x, y, s, c, mirror) => `<g transform="translate(${n(x)} ${n(y)}) scale(${n(mirror ? -s : s)} ${n(s)})">${mirror ? unmirror(c) : c}</g>`;
 const rot = (x, y, a, c) => `<g transform="rotate(${n(a)} ${n(x)} ${n(y)})">${c}</g>`;
 const txt = (x, y, s, size, a = "") => `<text x="${n(x)}" y="${n(y)}" font-size="${size}" class="vt" ${a}>${esc(s)}</text>`;
 const txtP = (x, y, s, size, a = "") => `<text x="${n(x)}" y="${n(y)}" font-size="${size}" class="vt pf" ${a}>${esc(s)}</text>`;
@@ -318,21 +321,32 @@ function chimney(x, b, w, h, o = {}) {
   return s;
 }
 function smoke(x, y, o = {}) {
-  let s = "", k = o.k || 9, dx = o.dx != null ? o.dx : 4, dy = o.dy != null ? o.dy : -5, r = o.r || 3, cx = x, cy = y;
+  // puffs are merged into one billow: a dark rim pass, then the fills on top hide every inner outline
+  let k = o.k || 9, dx = o.dx != null ? o.dx : 4, dy = o.dy != null ? o.dy : -5, r = o.r || 3, cx = x, cy = y;
   const tones = o.tones || ["t4", "t3", "t4", "t5"];
   const pts = [];
-  for (let i = 0; i < k; i++) { pts.push([cx, cy, r]); cx += dx * rr(.7, 1.3); cy += dy * rr(.7, 1.2); r *= o.grow || 1.16; }
-  for (let i = k - 1; i >= 0; i--) { const [px, py, pr] = pts[i]; s += circ(px + rr(-1, 1), py, pr, fl(tones[i % tones.length]) + " " + sw(.35)); s += pth(`M${n(px - pr * .7)} ${n(py - pr * .45)}A${n(pr)} ${n(pr)} 0 0 1 ${n(px + pr * .5)} ${n(py - pr * .8)}`, `class="ps" ${NF} ${sw(.8)}`); }
-  return s;
+  for (let i = 0; i < k; i++) { pts.push([cx + rr(-1, 1), cy + rr(-.6, .6), r]); cx += dx * rr(.7, 1.3); cy += dy * rr(.7, 1.2); r *= o.grow || 1.16; }
+  // a few satellite puffs break the bead-on-a-string outline
+  const extra = []; pts.forEach(([px, py, pr], i) => { if (i > 1 && R() < .7) extra.push([px + rr(-.6, .6) * pr, py - pr * rr(.35, .7), pr * rr(.5, .72), i]); });
+  const all = pts.map((p, i) => [...p, i]).concat(extra).sort((a, b) => b[3] - a[3]);
+  let rim = "", body = "", hi = "";
+  all.forEach(([px, py, pr]) => { rim += circ(px, py, pr + .5, INK + ' stroke="none"'); });
+  all.forEach(([px, py, pr, i]) => { body += circ(px, py, pr, fl(tones[Math.min(tones.length - 1, Math.floor(i / k * tones.length))]) + ' stroke="none"'); });
+  pts.forEach(([px, py, pr], i) => { if (i % 2 === 0 && pr < 7.5) hi += pth(`M${n(px - pr * .72)} ${n(py - pr * .3)}A${n(pr)} ${n(pr)} 0 0 1 ${n(px + pr * .35)} ${n(py - pr * .86)}`, `class="ps" ${NF} ${sw(n(Math.min(.85, .45 + pr * .03)))}`); });
+  return rim + body + hi;
 }
-function tongue(x, b, w, h, lean = 0) {
-  const d = `M${n(x - w / 2)} ${n(b)}C${n(x - w / 2)} ${n(b - h * .42)} ${n(x + lean - w * .32)} ${n(b - h * .62)} ${n(x + lean)} ${n(b - h)}C${n(x + lean + w * .08)} ${n(b - h * .6)} ${n(x + w / 2)} ${n(b - h * .38)} ${n(x + w / 2)} ${n(b)}Z`;
-  const di = `M${n(x - w * .22)} ${n(b)}C${n(x - w * .22)} ${n(b - h * .3)} ${n(x + lean * .6 - w * .1)} ${n(b - h * .45)} ${n(x + lean * .6)} ${n(b - h * .66)}C${n(x + lean * .6 + w * .05)} ${n(b - h * .4)} ${n(x + w * .22)} ${n(b - h * .22)} ${n(x + w * .22)} ${n(b)}`;
-  return pth(d, PP + " " + sw(.5)) + pth(di, NF + " " + sw(.35));
+function tonguePath(x, b, w, h, lean) {
+  return `M${n(x - w / 2)} ${n(b)}C${n(x - w / 2)} ${n(b - h * .38)} ${n(x + lean * .2 - w * .46)} ${n(b - h * .52)} ${n(x + lean * .5 - w * .14)} ${n(b - h * .76)}Q${n(x + lean * .78 - w * .04)} ${n(b - h * .9)} ${n(x + lean)} ${n(b - h)}Q${n(x + lean * .58 + w * .1)} ${n(b - h * .78)} ${n(x + lean * .3 + w * .26)} ${n(b - h * .58)}C${n(x + w * .52)} ${n(b - h * .4)} ${n(x + w / 2)} ${n(b - h * .2)} ${n(x + w / 2)} ${n(b)}Z`;
 }
 function fire(x0, x1, b, hmin, hmax) {
+  const F = [];
+  for (let x = x0; x < x1; x += rr(3.4, 5.6)) { const k = (x - x0) / Math.max(1, x1 - x0), env = .45 + .55 * Math.sin(Math.PI * (.1 + .8 * k)); F.push([x, b, rr(6, 10.5), (hmin + (hmax - hmin) * rr(.55, 1)) * env, rr(-6, 6)]); }
   let s = "";
-  for (let x = x0; x < x1; x += rr(4, 7)) s += tongue(x, b, rr(6, 11), rr(hmin, hmax), rr(-4, 5));
+  F.forEach(t => { s += pth(tonguePath(...t), `${NF} ${sw(1.1)}`); });
+  F.forEach(t => { s += pth(tonguePath(...t), `${PP} stroke="none"`); });
+  // engraved flicker: a curling hairline up the middle of each tongue
+  F.forEach(([x, , w, h, l]) => { s += pth(`M${n(x - w * .12)} ${n(b)}C${n(x - w * .2)} ${n(b - h * .3)} ${n(x + l * .2 + w * .12)} ${n(b - h * .42)} ${n(x + l * .45)} ${n(b - h * .7)}`, `${NF} ${sw(.35)}`); });
+  for (let i = 0; i < Math.round((x1 - x0) / 5); i++) s += circ(rr(x0, x1) + rr(-4, 8), b - hmax * rr(.95, 1.6), rr(.3, .65), `${PP} stroke="none"`);
   return s;
 }
 function tree(x, b, r, o = {}) {
@@ -513,6 +527,14 @@ function ledger(x, y, w, h) {
 }
 
 /* --- scene helpers used by several cards ----------------------------- */
+function gear(cx, cy, r, k, tone = "t4") {
+  const pts = []; for (let i = 0; i < k * 4; i++) { const a = (i + .5) / (k * 4) * Math.PI * 2, rad = i % 4 < 2 ? r : r - 2.2; pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]); }
+  let s = poly(pts, fl(tone) + " " + sw(.5)) + circ(cx, cy, r * .66, PP + " " + sw(.45));
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; s += ln(cx + Math.cos(a) * r * .2, cy + Math.sin(a) * r * .2, cx + Math.cos(a) * r * .64, cy + Math.sin(a) * r * .64, sw(n(Math.max(.7, r * .09)))); }
+  return s + circ(cx, cy, r * .22, INK) + circ(cx, cy, r * .08, PP + ' stroke="none"');
+}
+function band(d, w) { return pth(d, `${NF} ${sw(n(w + 1))}`) + pth(d, `class="ps" ${NF} ${sw(n(w))}`); }
+
 function bunting(x0, y0, x1, y1, sag, k) {
   let s = pth(`M${x0} ${y0}Q${(x0 + x1) / 2} ${(y0 + y1) / 2 + sag * 2} ${x1} ${y1}`, NF + " " + sw(.4));
   for (let i = 0; i < k; i++) {
@@ -565,12 +587,14 @@ const ART = {};
 /* ---- 3.1 Gazette ---------------------------------------------------- */
 ART["gz-harbour-fire"] = () => {
   let s = sky(86, { dark: true }) + stars(36, 12);
+  // the blaze lights the night: a glow behind the quay, and its reflection below
+  for (let i = 0; i < 6; i++) s += ell(110, 66, 30 + i * 11, 18 + i * 6.5, `class="pp" stroke="none" opacity=".07"`);
   s += street(162, 246, 86, { hmin: 9, hmax: 20, wmin: 7, wmax: 13, shades: ["t5"], night: true, lit: .3 });
   s += T(204, 88, .6, crane({ h: 56, jib: 38, hook: -26 }));
   s += smoke(120, 46, { k: 8, dx: 10, dy: -4.2, r: 9, grow: 1.12, tones: ["t5", "t4", "t5", "t3"] });
   s += smoke(90, 50, { k: 7, dx: 8, dy: -5, r: 7, grow: 1.14, tones: ["t4", "t5"] });
   s += house(60, 88, 34, 24, { gable: "pitch", shade: "t5", night: true, lit: .9 }) + house(93, 88, 44, 30, { gable: "step", shade: "t4", night: true, lit: .95 }) + house(136, 88, 24, 20, { gable: "pitch", shade: "t5", night: true, lit: .8 });
-  s += fire(62, 92, 68, 14, 30) + fire(96, 136, 60, 18, 40) + fire(140, 158, 70, 8, 18);
+  s += fire(60, 94, 68, 16, 34) + fire(94, 138, 60, 22, 46) + fire(138, 160, 70, 10, 22);
   s += water(91, 131, { dark: true, glow: [{ x: 108, w: 30 }] });
   s += rect(40, 88, 172, 3.6, fl("t4") + " " + sw(.5));
   for (let x = 44; x < 212; x += 9) s += rect(x, 91.6, 1.6, 8, INK);
@@ -679,7 +703,11 @@ ART["gz-speculative-mania"] = () => {
   const q = [["PTC", 61], ["PWW", 66], ["GLC", 59], ["FSI", 52], ["HSL", 57], ["MBP", 77], ["PGZ", 47], ["CHR", 92]];
   q.forEach(([t, v], i) => { const x = 38 + (i % 4) * 43, y = 28 + Math.floor(i / 4) * 18; s += txtP(x + 10, y, t, 7, 'text-anchor="middle"') + txtP(x + 28, y, v + "▲", 6); });
   s += circ(120, 7, 5, PP + " " + sw(.6)) + ln(120, 7, 120, 3.6, sw(.5)) + ln(120, 7, 122.4, 7, sw(.5));
-  for (let i = 0; i < 9; i++) { const x = rr(10, 230); let d = `M${n(x)} ${n(rr(-6, 20))}`; for (let y = 0; y < rr(60, 120); y += 10) d += `q${n(rr(-6, 6))} 5 ${n(rr(-3, 3))} 10`; s += pth(d, `${NF} ${sw(2)}`) + pth(d, `class="ps" ${NF} ${sw(1.1)}`); }
+  [25, 78, 121, 164, 215, 100, 142].forEach((x, i) => {
+    let y = i > 4 ? rr(62, 66) : rr(-6, 4), d = `M${n(x)} ${n(y)}`; const end = rr(84, 118);
+    for (; y < end; y += 8) { const amp = y < 62 ? 1.6 : 4.5; d += `q${n(rr(-amp, amp))} 4 ${n(rr(-amp, amp) * .4)} 8`; }
+    s += band(d, 1.1);
+  });
   s += crowd(-6, 246, 131, { rows: 4, s: 1.55, arms: .55, hats: ["top", "bowler", "bowler", "cap", "top"] });
   return s;
 };
@@ -817,14 +845,24 @@ ART["mm-public-works-tender"] = () => {
   return s;
 };
 ART["mm-capital-gains-bill"] = () => {
-  let s = rect(0, 0, VW, VH, fl("t1") + ' stroke="none"');
-  s += rect(100, 0, 40, 40, fl("v1") + " " + sw(.5)) + pth("M100 40A20 18 0 0 1 140 40", NF + " " + sw(.5)) + circ(120, 18, 7, PP + " " + sw(.5)) + ln(120, 18, 120, 13, sw(.5)) + ln(120, 18, 124, 18, sw(.5));
-  for (let k = 0; k < 3; k++) { const y = 48 + k * 14; s += pth(`M-2 ${y}Q120 ${y - 10} 242 ${y}V${y + 6}Q120 ${y - 4} -2 ${y + 6}Z`, fl(k % 2 ? "t3" : "t4") + " " + sw(.5)); s += crowd(-4, 246, y + 1, { rows: 1, s: .9 + k * .18 }); }
-  s += rect(-2, 92, 244, 40, fl("t4") + " " + sw(.6)) + rect(-2, 92, 244, 4, PP + " " + sw(.5));
-  s += poly([[64, 112], [96, 94], [180, 96], [160, 116]], PP + " " + sw(.6));
-  s += txt(116, 102, "A BILL", 5) + txt(118, 106.6, "to levy a tax on", 2.6) + txt(118, 110.4, "CAPITAL GAINS", 3.4);
-  s += rot(196, 110, -24, rect(186, 106, 22, 8, fl("t3") + " " + sw(.6)) + rect(194, 114, 4, 16, fl("t4") + " " + sw(.4))) + ell(206, 122, 10, 2.6, fl("t5") + " " + sw(.4));
-  s += rect(28, 104, 10, 8, INK) + ln(33, 104, 46, 86, sw(.6)) + pth("M46 86Q52 80 50 92Q48 88 46 86Z", PP + " " + sw(.35));
+  // the Council chamber from the bar: benches rake back to the President's canopy, the Bill lies on the Table
+  let s = rect(0, 0, VW, VH, fl("v1") + ' stroke="none"') + rect(-2, 50, 244, 3, fl("t4") + " " + sw(.4));
+  for (let x = 6; x < 240; x += 22) s += rect(x, 6, 16, 40, NF + " " + sw(.35));
+  // canopy and chair
+  s += pth("M100 74V22L106 14L120 4L134 14L140 22V74Z", fl("t4") + " " + sw(.7)) + pth("M104 74V26L120 12L136 26V74Z", fl("t1") + " " + sw(.4)) + rect(110, 50, 20, 24, fl("t5") + " " + sw(.5)) + circ(120, 30, 6.5, PP + " " + sw(.5)) + ln(120, 30, 120, 26, sw(.5)) + ln(120, 30, 123, 30, sw(.5));
+  s += T(120, 70, .9, bust("", "t5"));
+  // three raked rows of benches each side, members seated along them
+  for (let k = 2; k >= 0; k--) for (const side of [-1, 1]) {
+    const bx = 120 + side * (26 + k * 10), by = 76 - k * 8, fx = 120 + side * (118 + k * 26), fy = 120 - k * 14;
+    s += poly([[bx, by], [fx, fy], [fx, fy + 7], [bx, by + 3]], fl(k % 2 ? "t3" : "t4") + " " + sw(.5)) + ln(bx, by, fx, fy, `class="ps" ${sw(.6)}`);
+    const hats = ["", "top", "", "bowler", ""];
+    for (let i = 0, m = 7 + k; i < m; i++) { const t = (i + .5) / m, x = bx + (fx - bx) * t, y = by + (fy - by) * t; s += T(x, y, .55 + t * .9, bust(hats[(i + k) % hats.length], (i + k) % 3 ? null : "t3"), side > 0); }
+  }
+  // the Table, the mace and the Bill
+  s += poly([[100, 80], [140, 80], [176, 131], [64, 131]], fl("t3") + " " + sw(.6)) + poly([[102, 82], [138, 82], [170, 128], [70, 128]], NF + " " + sw(.3));
+  s += rot(120, 106, -4, rect(98, 98, 44, 18, PP + " " + sw(.6)) + txt(120, 105, "A BILL", 4.6) + txt(120, 109.4, "to levy a tax upon", 2.4) + txt(120, 113.6, "CAPITAL GAINS", 3.4));
+  s += rot(120, 90, -8, ln(104, 90, 136, 90, sw(1.6)) + circ(138, 90, 2.6, fl("t4") + " " + sw(.5)) + pth("M136 87.6l2 -2.4l2 2.4", NF + " " + sw(.5)));
+  s += rect(80, 116, 10, 7, fl("t5") + " " + sw(.4)) + rect(150, 116, 10, 7, fl("t5") + " " + sw(.4)) + ln(155, 116, 162, 104, sw(.5)) + pth("M162 104q3 -5 1 2z", PP + " " + sw(.3));
   return s;
 };
 ART["mm-census-reassessment"] = () => {
@@ -850,12 +888,21 @@ ART["mm-civic-commendation"] = () => {
   return s;
 };
 ART["mm-summons-to-chancery"] = () => {
-  let s = sky(96) + cloud(18, 30, 30, 7) + cloud(196, 40, 34, 7);
-  s += classical(40, 114, 160, 54, { cols: 8, label: "COURT OF CHANCERY" });
-  s += T(118, 33, 1.1, person({ skirt: true, coat: "t1", pose: "armup", hat: "bonnet" }));
-  s += ln(110, 8, 134, 8, sw(.7)) + ln(122.4, 7, 122.4, 9.6, sw(.6)) + pth("M111 8L108 16M111 8L114 16M133 8L130 17M133 8L136 17", NF + " " + sw(.3)) + pth("M106.5 16Q111 19 115.5 16Z", fl("t3") + " " + sw(.35)) + pth("M128.5 17Q133 20 137.5 17Z", fl("t3") + " " + sw(.35));
-  s += ground(114, 131, {});
-  s += T(214, 126, 1.5, person({ hat: "bowler", pose: "walk", hold: "paper", coat: "t5" }), true);
+  let s = sky(98) + cloud(18, 40, 30, 7);
+  s += classical(40, 116, 160, 44, { cols: 8, label: "COURT OF CHANCERY" });
+  // Justice on her plinth at the apex: blindfold, raised scales, lowered sword
+  const jx = 120, jy = 40, k = 1.45;
+  s += rect(jx - 7, jy, 14, 4.6, PP + " " + sw(.5)) + rect(jx - 9, jy + 4, 18, 2, fl("t4") + " " + sw(.4));
+  s += T(jx, jy, k, person({ skirt: true, coat: "t1", pose: "armup", hat: "" }));
+  s += pth(`M${n(jx - 2.2 * k)} ${n(jy - 19.6 * k)}Q${n(jx)} ${n(jy - 21.4 * k)} ${n(jx + 2.2 * k)} ${n(jy - 19.6 * k)}`, NF + " " + sw(.6)) + ln(jx - 2.1 * k, jy - 17.9 * k, jx + 2.1 * k, jy - 17.9 * k, sw(1.1)) + ln(jx - 2.1 * k, jy - 17.9 * k, jx - 3.4 * k, jy - 16 * k, sw(.5));
+  const hx = jx + 3.95 * k, hy = jy - 22.6 * k;
+  s += ln(hx - 12, hy, hx + 12, hy, sw(.8)) + circ(hx, hy, .9, INK) + pth(`M${n(hx - 11)} ${n(hy)}L${n(hx - 14)} ${n(hy + 8)}M${n(hx - 11)} ${n(hy)}L${n(hx - 8)} ${n(hy + 8)}M${n(hx + 11)} ${n(hy)}L${n(hx + 8)} ${n(hy + 9)}M${n(hx + 11)} ${n(hy)}L${n(hx + 14)} ${n(hy + 9)}`, NF + " " + sw(.35)) + pth(`M${n(hx - 15)} ${n(hy + 8)}Q${n(hx - 11)} ${n(hy + 11.5)} ${n(hx - 7)} ${n(hy + 8)}Z`, fl("t3") + " " + sw(.4)) + pth(`M${n(hx + 7)} ${n(hy + 9)}Q${n(hx + 11)} ${n(hy + 12.5)} ${n(hx + 15)} ${n(hy + 9)}Z`, fl("t3") + " " + sw(.4));
+  s += ln(jx - 4.8 * k, jy - 9 * k, jx - 6.2 * k, jy + .5, sw(1)) + ln(jx - 6.4 * k, jy - 9.4 * k, jx - 3.4 * k, jy - 9.4 * k, sw(.8));
+  // broad steps, a lamp each side, and the bailiff arriving with the writ
+  s += ground(116, 131, {});
+  s += lamp(30, 118, 30) + lamp(210, 118, 30);
+  s += T(186, 128, 1.55, person({ hat: "bowler", pose: "walk", hold: "paper", coat: "t5" }), true);
+  s += T(58, 128, 1.4, person({ hat: "top", pose: "behind", hold: "case" }));
   return s;
 };
 ART["mm-import-tariff"] = () => {
@@ -925,11 +972,14 @@ ART["tp-pww-pipe-audit"] = () => {
   s += classical(30, 92, 110, 44, { cols: 5, label: "WATERWORKS PUMPING STATION", pediment: true }) + chimney(160, 92, 10, 76);
   s += smoke(165, 12, { k: 5, dx: 8, dy: -2, r: 3, tones: ["t4"] });
   s += ground(92, 131, {});
-  s += rect(-2, 100, 244, 16, fl("t3") + " " + sw(.7)) + ln(-2, 103, 242, 103, `class="ps" ${sw(1.2)}`);
-  [30, 90, 150, 210].forEach(x => s += rect(x, 98, 5, 20, fl("t4") + " " + sw(.5)));
-  s += pth("M118 100l3 -3l2 4l3 -5l2 5", NF + " " + sw(.6));
-  for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * .22; s += pth(`M122 98Q${n(122 + Math.cos(a) * 14)} ${n(98 + Math.sin(a) * 26)} ${n(122 + Math.cos(a) * 26)} ${n(102 + Math.sin(a) * 10)}`, NF + " " + sw(.4) + ' stroke-dasharray="1.4 1.2"'); }
-  s += T(184, 128, 1.6, person({ hat: "bowler", pose: "offer", hold: null, coat: "t5" }), true) + rect(168, 104, 6, 8, PP + " " + sw(.4));
+  // the main, cast in sections, with a split that is plainly spraying
+  s += rect(-2, 100, 244, 16, fl("t3") + " " + sw(.7)) + ln(-2, 103, 242, 103, `class="ps" ${sw(1.2)}`) + ln(-2, 113, 242, 113, sw(.8));
+  [30, 90, 150, 210].forEach(x => s += rect(x, 98, 5, 20, fl("t4") + " " + sw(.5)) + circ(x + 2.5, 100.5, .7, PP + ' stroke="none"') + circ(x + 2.5, 115.5, .7, PP + ' stroke="none"'));
+  s += pth("M112 100l3 3l2 -2l3 4l3 -3l2 3l3 -2l2 2", NF + " " + sw(.8)) + ell(120, 101, 9, 2, INK);
+  for (let i = 0; i < 9; i++) { const dx = -36 + i * 9 + rr(-2, 2), h = 30 - Math.abs(dx) * .35 + rr(-3, 3); s += band(`M${n(120 + dx * .08)} 100Q${n(120 + dx * .5)} ${n(100 - h * 1.6)} ${n(120 + dx)} ${n(104 + Math.abs(dx) * .1)}`, Math.abs(dx) < 15 ? 1.4 : 1); }
+  for (let i = 0; i < 26; i++) { const a = rr(Math.PI * 1.05, Math.PI * 1.95), r = rr(14, 42); s += circ(120 + Math.cos(a) * r, 100 + Math.sin(a) * r * .9, rr(.4, .9), PP + " " + sw(.25)); }
+  s += ell(118, 124, 34, 3.4, PP + " " + sw(.45)) + pth("M96 124h10M124 125h14M110 122.6h8", NF + " " + sw(.3));
+  s += T(184, 128, 1.6, person({ hat: "bowler", pose: "point", coat: "t5" }), true) + rect(186, 104, 6, 8, PP + " " + sw(.4)) + ln(187, 106.5, 191, 106.5, sw(.25)) + ln(187, 108.5, 190, 108.5, sw(.25));
   return s;
 };
 ART["tp-glc-directors-selling"] = () => {
@@ -978,14 +1028,26 @@ ART["tp-mbp-bad-loans"] = () => {
   return s;
 };
 ART["tp-pgz-circulation"] = () => {
+  // the press hall at full tilt: reel, rotary press, folder and a newsboy already running with the Extra
   let s = rect(0, 0, VW, VH, fl("t1") + ' stroke="none"');
-  s += circ(48, 52, 30, fl("t4") + " " + sw(.7)) + circ(48, 52, 12, fl("t5") + " " + sw(.5)) + circ(110, 66, 22, fl("t4") + " " + sw(.7)) + circ(110, 66, 8, fl("t5") + " " + sw(.5)) + rect(10, 82, 140, 30, fl("t5") + " " + sw(.6));
-  s += pth("M78 52Q110 30 150 40L152 46Q112 38 80 58Z", PP + " " + sw(.4));
-  for (let i = 0; i < 7; i++) s += sheet(150 + i * 10 + rr(-3, 3), 18 + rr(-10, 26), 12, 9, rr(-30, 30));
-  s += ground(112, 131, { tone: "t2" });
-  for (let k = 0; k < 3; k++) s += rect(20 + k * 6, 106 - k * 7, 40, 7, PP + " " + sw(.5)) + ln(40 + k * 6, 106 - k * 7, 40 + k * 6, 113 - k * 7, sw(.8));
-  s += T(186, 128, 2.2, person({ hat: "cap", pose: "armup", hold: null }));
-  s += rot(196, 70, 10, rect(188, 62, 18, 14, PP + " " + sw(.5)) + txt(197, 68, "EXTRA", 4) + ln(190, 71, 204, 71, sw(.3)) + ln(190, 73, 204, 73, sw(.3)));
+  [34, 86, 138, 190].forEach(x => { s += pth(`M${x} 66V16A13 11 0 0 1 ${x + 26} 16V66Z`, PP + " " + sw(.6)) + pth(`M${x + 13} 66V6M${x} 30H${x + 26}M${x} 48H${x + 26}`, NF + " " + sw(.45)); });
+  s += rect(-2, 66, 244, 3, fl("t4") + " " + sw(.4));
+  s += rect(-2, 108, 244, 24, fl("t2") + " " + sw(.5)); let fb = ""; for (let i = -8; i <= 8; i++) fb += `M${120 + i * 14} 108L${120 + i * 30} 131`; s += pth(fb, NF + " " + sw(.3));
+  // paper reel on its stand
+  s += pth("M32 108L44 86L56 108", NF + " " + sw(1.2)) + circ(44, 84, 19, PP + " " + sw(.7)); for (let r = 15; r > 5; r -= 2.6) s += circ(44, 84, r, NF + " " + sw(.25)); s += circ(44, 84, 4, INK);
+  // the web of paper threading the cylinders
+  s += band("M44 65L68 72L82 74L150 74Q160 74 162 84", 3);
+  // the press: a cast side frame with six cylinder ends, a drive cog and oil cups
+  s += pth("M66 110V54Q66 44 76 42H136Q146 44 146 54V110Z", fl("t4") + " " + sw(.7)) + pth("M70 108V56Q70 47 78 46H134Q142 47 142 56V108Z", NF + ` class="ps" ${sw(.5)}`);
+  [[84, 60], [106, 60], [128, 60], [84, 89], [106, 89], [128, 89]].forEach(([x, y]) => { s += circ(x, y, 10.4, fl("t1") + " " + sw(.6)) + circ(x, y, 7, PP + " " + sw(.35)) + circ(x, y, 2.4, INK); });
+  s += band("M70 74H146", 3);
+  s += gear(60, 98, 13, 12, "t5") + rect(78, 36, 4, 6, INK) + rect(130, 36, 4, 6, INK);
+  // folder and delivery table with the stacked run
+  s += rect(150, 82, 22, 14, fl("t3") + " " + sw(.5)) + rect(146, 96, 46, 3, fl("t4") + " " + sw(.4)) + ln(150, 99, 150, 110, sw(1)) + ln(188, 99, 188, 110, sw(1));
+  for (let k = 0; k < 6; k++) s += rect(172 + k * .4, 92 - k * 2, 16, 2, PP + " " + sw(.35));
+  for (let i = 0; i < 6; i++) s += sheet(150 + i * 9 + rr(-3, 3), 30 + rr(-14, 16), 10, 8, rr(-35, 35));
+  s += T(206, 126, 2, person({ hat: "cap", pose: "armup", coat: "t3" }));
+  s += rot(214, 68, 10, rect(206, 60, 18, 14, PP + " " + sw(.5)) + txt(215, 66, "EXTRA", 4) + ln(208, 69, 222, 69, sw(.3)) + ln(208, 71, 222, 71, sw(.3)));
   return s;
 };
 ART["tp-chr-land-bank"] = () => {
@@ -1064,11 +1126,12 @@ function crest(cls = "") {
   return s;
 }
 function stamp(label, sub, rotDeg, seed, P) {
-  const long = label.length > 9, fs = long ? 11 : 15.5;
+  // IM Fell SC capitals run about .78em wide; keep the word inside the 100-unit inner frame
+  const fs = n(Math.min(15.5, Math.max(10.5, 90 / (label.length * .84)))), long = fs < 13;
   return `<svg class="pc-stamp" viewBox="0 0 130 54" style="--rot:${rotDeg}deg" aria-hidden="true" focusable="false">
 <defs><filter id="${P}rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="3" seed="${seed % 89}" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.4 0 0 0 1.9" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs>
 <g filter="url(#${P}rough)" fill="none" stroke="currentColor"><rect x="3" y="3" width="124" height="48" rx="5" stroke-width="3"/><rect x="8" y="8" width="114" height="38" rx="2.5" stroke-width="1"/>
-<text x="65" y="${long ? 32 : 34}" text-anchor="middle" font-size="${fs}" fill="currentColor" stroke="none" class="pc-stamp-t">${esc(label)}</text>
+<text x="65" y="${n(29 + fs * .34)}" text-anchor="middle" font-size="${fs}" fill="currentColor" stroke="none" class="pc-stamp-t"${label.length * fs * .84 > 96 ? ' textLength="96" lengthAdjust="spacingAndGlyphs"' : ""}>${esc(label)}</text>
 <text x="65" y="17" text-anchor="middle" font-size="5.2" fill="currentColor" stroke="none" class="pc-stamp-s">${esc(sub)}</text>
 <path d="M22 39h86" stroke-width=".8"/></g></svg>`;
 }
@@ -1099,12 +1162,15 @@ function backGazette(P, r) {
   return s + `</g></svg>`;
 }
 function backMemo(P) {
-  let s = `<svg class="pc-backsvg" viewBox="0 0 250 350" aria-hidden="true" focusable="false"><defs><path id="${P}mt" d="M14 14H236V336H14Z"/></defs><g fill="none" stroke="currentColor">`;
+  let s = `<svg class="pc-backsvg" viewBox="0 0 250 350" aria-hidden="true" focusable="false"><defs><path id="${P}mt0" d="M22 15.4H228"/><path id="${P}mt1" d="M234.6 22V328"/><path id="${P}mt2" d="M228 334.6H22"/><path id="${P}mt3" d="M15.4 328V22"/></defs><g fill="none" stroke="currentColor">`;
   let w = "";
   for (let y = 20; y < 334; y += 3.4) { w += `M18 ${n(y)}`; for (let x = 18; x <= 232; x += 6) w += `L${x} ${n(y + Math.sin(x / 9 + y / 14) * 1.5)}`; }
   s += `<path d="${w}" stroke-width=".22" opacity=".55"/>`;
   s += `<rect x="9" y="9" width="232" height="332" stroke-width="2"/><rect x="18" y="18" width="214" height="314" stroke-width=".7"/>`;
-  s += `<text font-size="3.3" class="vt" letter-spacing=".4" fill="currentColor" stroke="none"><textPath href="#${P}mt">${"MINISTRY OF THE FREE CITY OF PORTHAVEN ✦ OFFICIAL MEMORANDUM ✦ NOT NEGOTIABLE ✦ ".repeat(7)}</textPath></text>`;
+  const fine = "MINISTRY OF THE FREE CITY OF PORTHAVEN ✦ OFFICIAL MEMORANDUM ✦ NOT NEGOTIABLE";
+  const fineLong = fine + " ✦ OFFICIAL MEMORANDUM ✦ NOT NEGOTIABLE";
+  [[0, 206, fine], [1, 306, fineLong], [2, 206, fine], [3, 306, fineLong]].forEach(([k, len, t]) => { s += `<text font-size="3.3" class="vt" text-anchor="start" fill="currentColor" stroke="none"><textPath href="#${P}mt${k}" textLength="${len}" lengthAdjust="spacing">${t}</textPath></text>`; });
+  [[14, 14], [236, 14], [14, 336], [236, 336]].forEach(([x, y]) => { s += `<path d="M${x} ${y - 2.6}L${x + 2.6} ${y}L${x} ${y + 2.6}L${x - 2.6} ${y}Z" fill="currentColor" stroke="none"/>`; });
   const rose = (cx, cy, A, B, k, rotA, sw0) => { let d = ""; for (let i = 0; i <= 900; i++) { const t = i / 900 * Math.PI * 2; const x = cx + A * Math.cos(t + rotA) + B * Math.cos(k * t), y = cy + A * Math.sin(t + rotA) - B * Math.sin(k * t); d += (i ? "L" : "M") + n(x) + " " + n(y); } return `<path d="${d}" stroke-width="${sw0}"/>`; };
   let band = ""; for (let j = 0; j < 9; j++) { let d = ""; for (let i = 0; i <= 720; i++) { const t = i / 720 * Math.PI * 2, rr0 = 86 + 7 * Math.sin(26 * t + j * .7); d += (i ? "L" : "M") + n(125 + Math.cos(t) * rr0) + " " + n(175 + Math.sin(t) * rr0 * 1.18); } band += `<path d="${d}" stroke-width=".3"/>`; }
   s += band + rose(125, 175, 52, 26, 13, 0, .32) + rose(125, 175, 46, 30, 19, .1, .25);
@@ -1134,6 +1200,8 @@ function backTip(P, r) {
    5. CARD LAYOUTS
    --------------------------------------------------------------------- */
 const pad2 = k => String(k).padStart(2, "0");
+// keep a figure on the same line as the word before it ("PTC −10%", "LVI +8%", "Collect ƒ100")
+const tie = html => html.replace(/ (?=[+−±–]?ƒ?\d)/g, "&nbsp;");
 function cutEdge(r, jag) {
   // a scissor-cut or torn outline as a clip-path polygon
   const p = [];
@@ -1155,7 +1223,7 @@ function frontGazette(c, o) {
 <h3 class="gz-head${headCls}">${esc(c.title)}</h3>
 <p class="gz-deck">${esc(c.flavour)}</p>
 <figure class="gz-fig">${vignette(c.id, o)}<figcaption class="gz-cap">${esc(c.caption)}</figcaption></figure>
-<div class="gz-fx pc-fit" data-fit-max="1.42"><span class="gz-k">Stop Press</span><span class="gz-e">${esc(c.effect)}</span>${c.note ? `<span class="gz-note">${esc(c.note)}</span>` : ""}</div>
+<div class="gz-fx pc-fit" data-fit-max="1.7"><span class="gz-k">Stop Press</span><span class="gz-e">${tie(esc(c.effect))}</span>${c.note ? `<span class="gz-note">${tie(esc(c.note))}</span>` : ""}</div>
 <div class="gz-foot"><span>Gazette · ${c.n} of ${c.of}</span><span>Public news · read to the table</span></div>
 </div>`;
 }
@@ -1163,7 +1231,7 @@ function frontMemo(c, o) {
   const r = mulberry(hash(c.id) ^ 131), P = "pcs" + (++UID) + "-";
   const initials = c.dept.split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).join("");
   const rotD = n(-11 + r() * 15);
-  const body = c.id === "mm-cycle-advisory" && (o.direction === "up" || o.direction === "down") ? c.effect.replace("±15%", o.direction === "up" ? "+15%" : "−15%").replace(" Only you know which way.", " Only you know it is " + (o.direction === "up" ? "faster." : "slower.")) : c.effect;
+  const body = c.id === "mm-cycle-advisory" && (o.direction === "up" || o.direction === "down") ? c.effect.replace("±15%", o.direction === "up" ? "+15%" : "−15%").replace(" Only you know which way.", " Only you know which way: " + (o.direction === "up" ? "higher." : "lower.")) : c.effect;
   return `<div class="pc-sheet">
 <div class="mm-holes" aria-hidden="true"><i></i><i></i></div>
 <div class="mm-no">No. M/${pad2(c.n)}</div>
@@ -1174,7 +1242,7 @@ function frontMemo(c, o) {
 <div class="mm-row mm-subj"><span class="k">Subject</span><span class="v">${esc(c.title)}</span></div>
 </div>
 <div class="mm-fig">${vignette(c.id, o)}</div>
-<div class="mm-body pc-fit" data-fit-max="1.3"><span class="mm-pre">You are hereby notified:</span><span class="mm-e">${esc(body)}</span>${c.note ? `<span class="mm-note">${esc(c.note)}</span>` : ""}</div>
+<div class="mm-body pc-fit" data-fit-max="1.5"><span class="mm-pre">You are hereby notified:</span><span class="mm-e">${tie(esc(body))}</span>${c.note ? `<span class="mm-note">${tie(esc(c.note))}</span>` : ""}</div>
 <footer class="mm-sign"><div><div class="mm-sig">${["J. Aldous Penrose", "for the Minister", "H. Quill, Clerk"][c.n % 3]}</div><div class="mm-cap">For the Minister · Memo ${c.n} of ${c.of}</div></div>${stamp(c.stamp, "THE MINISTRY · PORTHAVEN", rotD, hash(c.id), P)}</footer>
 </div>`;
 }
@@ -1194,7 +1262,7 @@ function frontTip(c, o) {
 <div class="tp-oval">${vignette(c.id, o)}</div>
 <div class="tp-co">${esc(company)}</div>
 <div class="tp-text pc-fit" data-fit-max="1.7"><p class="tp-hand">“${hand}”</p><p class="tp-src">— ${esc(c.source)}</p>
-<div class="tp-fx"><b>If true:</b> ${fill(c.effect, o)}</div></div>
+<div class="tp-fx"><b>If true:</b> ${tie(fill(c.effect, o))}</div></div>
 <div class="tp-foot"><span>Market Tip · ${c.n} of ${c.of}</span><span>Private · seven in ten are true</span></div>
 </div>`;
 }
@@ -1207,7 +1275,8 @@ const CSS = `
 .pc-card{position:relative;display:block;width:100%;aspect-ratio:5/7;container-type:inline-size;box-sizing:border-box;-webkit-user-select:none;user-select:none;color:var(--pc-ink);text-align:left;line-height:1.2;font-family:"Libre Caslon Text",Georgia,serif}
 .pc-card *,.pc-card *::before,.pc-card *::after{box-sizing:border-box}
 .pc-card .pp{fill:var(--pc-paper)}.pc-card .ps{stroke:var(--pc-paper)}
-.pc-card text.vt{font-family:"IM Fell English SC","Iowan Old Style",Georgia,serif;fill:currentColor;stroke:none;text-anchor:middle}
+.pc-card text.vt{font-family:"IM Fell English SC","Iowan Old Style",Georgia,serif;fill:currentColor;stroke:none}
+.pc-card text.vt:not([text-anchor]){text-anchor:middle}
 .pc-card text.pf{fill:var(--pc-paper)}
 .pc-card .sil *{fill:currentColor!important}
 .pc-card .pc-bl{font-family:"UnifrakturMaguntia","IM Fell English SC",Georgia,serif}
@@ -1229,7 +1298,7 @@ const CSS = `
 .gz-cap{margin-top:.9cqw;font:italic 2.6cqw/1.2 "IM Fell English",Georgia,serif;text-align:center;color:#3a362d}
 .gz-fx{margin-top:2.4cqw;padding-top:1.5cqw;border-top:.55cqw solid;font-size:calc(4.15cqw * var(--fit,1));line-height:1.28}
 .gz-k{display:block;font:2.7cqw/1 "IM Fell English SC",Georgia,serif;letter-spacing:.16em;margin-bottom:1cqw}
-.gz-e{display:block}
+.gz-e{display:block;text-wrap:pretty}
 .gz-note{display:block;margin-top:.9cqw;font-size:.8em;font-style:italic;color:#433e34}
 .gz-foot{display:flex;justify-content:space-between;margin-top:1.2cqw;padding-top:1cqw;border-top:.2cqw solid;font:2.3cqw/1 "IM Fell English SC",Georgia,serif;letter-spacing:.05em}
 
@@ -1253,12 +1322,12 @@ const CSS = `
 .mm-fig .pc-vig{--pc-art:#2a4733}
 .mm-body{font:calc(3.7cqw * var(--fit,1))/1.36 "Special Elite","Courier New",monospace;color:#1f1e1b;text-shadow:0 0 .1cqw rgba(30,30,30,.4)}
 .mm-pre{display:block;font:italic .82em/1.2 "IM Fell English",Georgia,serif;color:var(--pc-ink);margin-bottom:.6cqw}
-.mm-e{display:block}
+.mm-e{display:block;text-wrap:pretty}
 .mm-note{display:block;margin-top:.8cqw;font-size:.8em;color:#22314f}
-.mm-sign{position:relative;display:flex;align-items:flex-end;justify-content:space-between;min-height:13cqw;margin-top:1cqw;padding-top:1cqw;border-top:.2cqw solid var(--pc-ink)}
+.mm-sign{position:relative;display:flex;align-items:flex-end;justify-content:space-between;min-height:17cqw;margin-top:1cqw;padding-top:1cqw;border-top:.2cqw solid var(--pc-ink)}
 .mm-sig{font:6.4cqw/1 "Pinyon Script","Snell Roundhand",cursive;color:#1f2b4a;transform:rotate(-3deg);transform-origin:left bottom}
 .mm-cap{font:2.3cqw/1.2 "IM Fell English SC",Georgia,serif;letter-spacing:.08em;color:var(--pc-ink);margin-top:.6cqw}
-.pc-stamp{position:absolute;right:-1cqw;bottom:1.6cqw;width:40cqw;height:auto;color:#a3271f;opacity:.86;mix-blend-mode:multiply;transform:rotate(var(--rot))}
+.pc-stamp{position:absolute;right:-1.5cqw;bottom:.8cqw;width:37cqw;height:auto;color:#a3271f;opacity:.86;mix-blend-mode:multiply;transform:rotate(var(--rot))}
 .pc-stamp-t{font-family:"IM Fell English SC",Georgia,serif;letter-spacing:1px}.pc-stamp-s{font-family:"IM Fell English SC",Georgia,serif;letter-spacing:1.2px}
 
 /* Market Tip: a pencilled note on a Bourse call-slip */
@@ -1276,7 +1345,7 @@ const CSS = `
 .tp-hand{margin:0;font:calc(7.8cqw * var(--fit,1))/.98 "Reenie Beanie","Bradley Hand",cursive;color:#3f3d3a;text-align:center;transform:rotate(-1.4deg);text-wrap:balance}
 .tp-hand u{text-decoration-thickness:.35cqw;text-underline-offset:.6cqw}
 .tp-blank{display:inline-block;min-width:9cqw;border-bottom:.35cqw solid currentColor;text-align:center}
-.tp-src{margin:.6cqw 0 0;font:calc(5.2cqw * var(--fit,1))/1 "Reenie Beanie","Bradley Hand",cursive;color:#55514a;text-align:right}
+.tp-src{margin:.6cqw 0 0;font:calc(5.2cqw * var(--fit,1))/1 "Reenie Beanie","Bradley Hand",cursive;color:#55514a;text-align:right;text-wrap:balance}
 .tp-fx{margin-top:auto;padding:1.3cqw 1.8cqw;border:.25cqw dashed rgba(91,59,32,.7);font:calc(3.25cqw * var(--fit,1))/1.32 "Special Elite","Courier New",monospace;color:#2b2a26;background:rgba(255,250,235,.35)}
 .tp-fx b{font-weight:400;font-family:"IM Fell English SC",Georgia,serif;letter-spacing:.06em;color:#6b4a2b}
 .tp-foot{display:flex;justify-content:space-between;margin-top:1.4cqw;padding-top:1cqw;border-top:.2cqw solid #6b4a2b;font:2.25cqw/1 "IM Fell English SC",Georgia,serif;letter-spacing:.06em;color:#6b4a2b}
@@ -1323,21 +1392,38 @@ function ensureStyles() {
     l.href = "https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&family=UnifrakturMaguntia&display=swap";
     document.head.appendChild(l);
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fit(document));
+  if (document.fonts) {
+    let t = 0; const later = () => { clearTimeout(t); t = setTimeout(() => fit(document), 30); };
+    if (document.fonts.ready) document.fonts.ready.then(later);
+    if (document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", later);
+  }
 }
 
 /* ---------------------------------------------------------------------
    7. PUBLIC API
    --------------------------------------------------------------------- */
+function fitOne(el) {
+  const h = el.clientHeight; if (!h) return;
+  // binary search for the largest size that fits; cheap enough to rerun on every resize or font swap
+  const max = +(el.dataset.fitMax || 1.18), min = .6, set = f => el.style.setProperty("--fit", f.toFixed(3));
+  set(max); if (el.scrollHeight <= h + 1) { el.dataset.fitW = el.clientWidth; return; }
+  let lo = min, hi = max;
+  for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; set(mid); if (el.scrollHeight <= h + 1) lo = mid; else hi = mid; }
+  set(lo); el.dataset.fitW = el.clientWidth;
+}
 function fit(root) {
   const scope = root && root.querySelectorAll ? root : document;
   const els = [...scope.querySelectorAll(".pc-fit")]; if (scope.classList && scope.classList.contains("pc-fit")) els.push(scope);
-  els.forEach(el => {
-    if (!el.clientHeight) return;
-    // start generous, then shrink until the text sits inside its box
-    let f = +(el.dataset.fitMax || 1.18); el.style.setProperty("--fit", String(f));
-    for (let i = 0; i < 24 && el.scrollHeight > el.clientHeight + 1 && f > .6; i++) { f -= .03; el.style.setProperty("--fit", f.toFixed(3)); }
-  });
+  els.forEach(fitOne);
+}
+// Refit automatically: when any card changes size (shown, resized, re-laid out) and whenever a web font arrives.
+let RO = null;
+function watch(el) {
+  if (typeof ResizeObserver === "undefined") return;
+  // fitting is deferred a frame so the observer never sees its own size changes (no "loop" warnings)
+  if (!RO) RO = new ResizeObserver(list => { const due = list.map(e => e.target).filter(t => t.isConnected && t.clientWidth && String(t.clientWidth) !== t.dataset.fitW); if (due.length) requestAnimationFrame(() => due.forEach(fitOne)); });
+  const els = el.classList && el.classList.contains("pc-fit") ? [el] : [...el.querySelectorAll(".pc-fit")];
+  els.forEach(f => RO.observe(f));
 }
 function build(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 function frontHTML(id, opts = {}) {
@@ -1355,7 +1441,7 @@ function backHTML(deck) {
   const cls = { gazette: "pc-back-gz", memo: "pc-back-mm", tip: "pc-back-tp" }[deck];
   return `<div class="pc-card pc-back ${cls}" data-deck="${deck}" aria-label="${name} card, face down"><div class="pc-sheet">${svg}</div></div>`;
 }
-function place(container, el) { if (container) { container.appendChild(el); requestAnimationFrame(() => fit(el)); } return el; }
+function place(container, el) { if (container) { container.appendChild(el); watch(el); requestAnimationFrame(() => fit(el)); } return el; }
 const API = {
   ids: LIST.map(c => c.id),
   decks: { gazette: LIST.filter(c => c.deck === "gazette").map(c => c.id), memo: LIST.filter(c => c.deck === "memo").map(c => c.id), tip: LIST.filter(c => c.deck === "tip").map(c => c.id) },

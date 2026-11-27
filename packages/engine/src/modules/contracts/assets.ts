@@ -82,11 +82,11 @@ function heldEscrow(state: Rd): Array<{ c: ContractRecord; e: EscrowEntry }> {
 }
 
 /** Open positions (any module) that use an asset as collateral, except contract loans (counted via escrow). */
-function collateralPositions(state: Rd): Position[] {
+function collateralPositions(state: Rd, exceptPosition: string | null = null): Position[] {
   const out: Position[] = [];
   for (const id of Object.keys(state.positions)) {
     const p = state.positions[id]!;
-    if (p.status !== "open" || !p.collateral) continue;
+    if (p.status !== "open" || !p.collateral || p.id === exceptPosition) continue;
     if (p.module === "contracts" && p.kind === "contract_loan") continue;
     out.push(p);
   }
@@ -94,23 +94,41 @@ function collateralPositions(state: Rd): Position[] {
 }
 
 /** Why a deed cannot be transferred, sold, mortgaged or pledged; null if it is free. `exceptContract` ignores that contract's own pledge. */
-export function deedEncumbrance(state: Rd, sq: number, exceptContract: string | null = null): string | null {
+export function deedEncumbrance(state: Rd, sq: number, exceptContract: string | null = null, exceptPosition: string | null = null): string | null {
   const lot = state.lots[sq];
   if (!lot) return "no such square";
   if (lot.mortgaged) return "it is mortgaged";
   for (const { c, e } of heldEscrow(state))
     if (e.asset.kind === "deed" && e.asset.square === sq && c.id !== exceptContract) return `it is pledged under contract ${c.id}`;
-  for (const p of collateralPositions(state))
+  for (const p of collateralPositions(state, exceptPosition))
     if (p.collateral!.kind === "lot" && p.collateral!.square === sq) return `it secures ${p.module} ${p.kind} ${p.id}`;
   return null;
 }
 
+/**
+ * Shares of `ticker` held by `seat` that the contracts module has tied up: held
+ * in contract escrow (pledged in place) or under a contracts-module lien or
+ * collateral position. Other modules use this to keep such shares off the
+ * market (they cannot be sold or tendered while encumbered).
+ */
+export function contractEncumberedShares(state: Rd, seat: EntityId, ticker: Ticker): number {
+  let n = 0;
+  for (const { e } of heldEscrow(state)) if (e.party === seat && e.asset.kind === "shares" && e.asset.ticker === ticker) n += e.asset.qty;
+  for (const id of Object.keys(state.positions)) {
+    const p = state.positions[id]!;
+    if (p.status !== "open" || p.module !== "contracts" || p.debtor !== seat || !p.collateral) continue;
+    if (p.kind === "contract_loan") continue; // counted via escrow
+    if (p.collateral.kind === "shares" && p.collateral.ticker === ticker) n += p.collateral.qty;
+  }
+  return n;
+}
+
 /** Shares of `ticker` held by `seat` that are not pledged, liened or securing a position. */
-export function freeShares(state: Rd, seat: EntityId, ticker: Ticker, exceptContract: string | null = null): number {
+export function freeShares(state: Rd, seat: EntityId, ticker: Ticker, exceptContract: string | null = null, exceptPosition: string | null = null): number {
   let n = sharesOf(state as GameState, seat, ticker);
   for (const { c, e } of heldEscrow(state))
     if (e.party === seat && e.asset.kind === "shares" && e.asset.ticker === ticker && c.id !== exceptContract) n -= e.asset.qty;
-  for (const p of collateralPositions(state))
+  for (const p of collateralPositions(state, exceptPosition))
     if (p.debtor === seat && p.collateral!.kind === "shares" && p.collateral!.ticker === ticker) n -= p.collateral!.qty;
   return Math.max(0, n);
 }
@@ -209,6 +227,79 @@ export function forfeit(ctx: ModuleContext, c: ContractRecord, e: EscrowEntry, t
   return recovered;
 }
 
+/**
+ * The creditor of a foreclosed claim was handed an asset worth more than the
+ * claim: it pays the surplus back to the pledgor (ECONOMY_MATH §12.2, "any surplus
+ * goes back to the borrower") from cash, and owes the rest as a judgment debt.
+ */
+export function returnSurplus(ctx: ModuleContext, creditor: SeatId, pledgor: SeatId, surplus: Cents, ref: string): void {
+  if (surplus <= 0) return;
+  const pay = Math.min(surplus, Math.max(0, cashOf(ctx.state, creditor)));
+  if (pay > 0) ctx.transfer(creditor, pledgor, pay, "contracts:foreclosureSurplus", { ref });
+  if (surplus > pay) openJudgmentDebt(ctx, pledgor, creditor, surplus - pay, { contract: null, case: null, reason: "foreclosure surplus" });
+}
+
+/**
+ * Seize a held pledge toward a claim of `claim` cents (ECONOMY_MATH §12.2): the
+ * creditor receives at most the claim and any surplus goes back to the pledgor.
+ * Cash, shares and bonds are taken only as far as the claim needs (the rest is
+ * released); a deed is indivisible, so it passes whole and the creditor pays the
+ * surplus back (returnSurplus). A pledged asset that is no longer there becomes a
+ * judgment debt, up to the claim. Returns the value applied to the claim.
+ * (Contrast `forfeit`, the contractual penalty, which takes the whole pledge.)
+ */
+export function seizeCollateral(ctx: ModuleContext, c: ContractRecord, e: EscrowEntry, to: SeatId, claim: Cents): Cents {
+  if (e.status !== "held") return 0;
+  if (claim <= 0) {
+    release(ctx, c, e);
+    return 0;
+  }
+  const st = ctx.state;
+  const a = e.asset;
+  let applied = 0;
+  let missing = 0;
+  e.status = "forfeited";
+  switch (a.kind) {
+    case "cash": {
+      const take = Math.min(claim, a.cents);
+      ctx.transfer("ESCROW", to, take, "contracts:forfeit", { ref: c.id });
+      if (a.cents > take) ctx.transfer("ESCROW", e.party, a.cents - take, "contracts:escrowRelease", { ref: c.id });
+      applied = take;
+      break;
+    }
+    case "deed": {
+      const lot = st.lots[a.square]!;
+      const value = assetValue(st, a);
+      if (lot.owner === e.party && !lot.mortgaged) {
+        moveDeed(ctx, a.square, to);
+        applied = Math.min(value, claim);
+        returnSurplus(ctx, to, e.party, value - applied, c.id);
+      } else missing = Math.min(value, claim);
+      break;
+    }
+    case "shares":
+    case "bonds": {
+      const unit = a.kind === "shares" ? getHost().refPrice(st, a.ticker) : getBond(st, a.bond).faceCents;
+      const want = a.kind === "shares" ? a.qty : a.units;
+      const held = a.kind === "shares" ? sharesOf(st, e.party, a.ticker) : bondsOf(st, e.party, a.bond);
+      const need = unit > 0 ? Math.min(want, Math.ceil(claim / unit)) : want;
+      const n = Math.min(need, held);
+      if (n > 0) {
+        if (a.kind === "shares") transferShares(st, e.party, to, a.ticker, n);
+        else transferBonds(st, e.party, to, a.bond, n);
+      }
+      const value = n * unit;
+      applied = Math.min(value, claim);
+      returnSurplus(ctx, to, e.party, value - applied, c.id);
+      missing = Math.min((need - n) * unit, claim - applied);
+      break;
+    }
+  }
+  ctx.emit({ type: "contracts/collateralForfeited", contract: c.id, from: e.party, to, asset: a, valueCents: applied });
+  if (missing > 0) openJudgmentDebt(ctx, to, e.party, missing, { contract: c.id, case: null, reason: "missing collateral" });
+  return applied + missing;
+}
+
 // ------------------------------------------------------------------ Judgment debts & liens
 
 export function openJudgmentDebt(
@@ -219,7 +310,7 @@ export function openJudgmentDebt(
   info: { contract: string | null; case: string | null; reason: string; garnishBp?: number },
 ): string | null {
   if (cents <= 0) return null;
-  const terms: JsonObject = { contract: info.contract, case: info.case, reason: info.reason, garnishBp: info.garnishBp ?? 0 };
+  const terms: JsonObject = { contract: info.contract, case: info.case, reason: info.reason, garnishBp: info.garnishBp ?? 0, originalCents: cents };
   const id = openPosition(ctx.state, { kind: "judgment", module: "contracts", creditor, debtor, principal: cents, seniority: "judgment", terms });
   ctx.emit({ type: "contracts/judgmentDebt", position: id, creditor, debtor, cents, reason: info.reason });
   return id;

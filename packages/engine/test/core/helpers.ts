@@ -1,5 +1,5 @@
 import {
-  MODULES,
+  MODULE_NAMES,
   createEngine,
   defineModule,
   type Action,
@@ -8,6 +8,30 @@ import {
   type GameState,
   type ModuleName,
 } from "../../src/index";
+
+/**
+ * The core tests exercise the core in isolation: every subsystem module is
+ * replaced by a no-op double (empty state, no hooks, no Docket), so only the
+ * core's own cash flows (starting cash, stipend) and phases are observed. The
+ * real registry is exercised by test/integration and each module's own suite.
+ */
+export function noopModule(name: ModuleName): EngineModule<ModuleName> {
+  return defineModule({
+    name,
+    initState: () => ({}) as never,
+    handle(_s, action, ctx) {
+      ctx.fail("UNKNOWN_ACTION", `no-op ${name} module does not handle ${(action as { type: string }).type}`);
+    },
+  }) as EngineModule<ModuleName>;
+}
+
+export const NOOP_MODULES: readonly EngineModule<ModuleName>[] = MODULE_NAMES.map(noopModule);
+
+/** The core-only engine (every module a no-op double). */
+export const engine: Engine = createEngine(NOOP_MODULES);
+export const newGame = engine.newGame;
+export const apply = engine.apply;
+export const replay = engine.replay;
 
 /** Take the first legal action for the active seat (roll if possible, else end turn). */
 export function step(engine: Engine, s: GameState): GameState {
@@ -35,10 +59,10 @@ export function playUntil(
   return { state: s, actions };
 }
 
-/** Replace some registry modules with test doubles. */
+/** The core-only engine with some no-op modules replaced by test doubles. */
 export function engineWith(overrides: EngineModule<ModuleName>[]): Engine {
   const byName = new Map(overrides.map((m) => [m.name, m]));
-  return createEngine(MODULES.map((m) => byName.get(m.name) ?? m));
+  return createEngine(NOOP_MODULES.map((m) => byName.get(m.name) ?? m));
 }
 
 export { defineModule };

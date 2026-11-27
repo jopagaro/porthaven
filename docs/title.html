@@ -280,6 +280,28 @@ input{font:inherit}
 .alm-page .memo{margin:18px 0; padding:14px 18px; background:var(--onion); border-left:4px solid var(--red); font-family:var(--f-type); font-size:calc(17px * var(--ts)); box-shadow:2px 3px 0 rgba(0,0,0,.1); transform:rotate(-.4deg); max-width:70ch}
 .alm-page .memo b{font-weight:400; color:var(--red)}
 .alm-page ol{padding-left:1.4em; margin:6px 0 12px} .alm-page li{margin-bottom:6px}
+/* the full book (content/ALMANAC.md): a long, compact index and the book's own furniture */
+.alm-index{position:relative; min-height:0; overflow-x:hidden; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#9a7629 transparent; padding-right:12px}
+.alm-index.full{gap:4px}
+.alm-index.full button{display:grid; grid-template-columns:52px 1fr; align-items:baseline; padding:6px 12px 6px 16px; font-size:19px; line-height:1.15}
+.alm-index.full button em{font-style:normal; font-family:var(--f-type); font-size:14px; color:var(--c,#6b4a2b); letter-spacing:.06em}
+.alm-index.full button[aria-selected="true"]{transform:translateX(8px)}
+.alm-page ul{padding-left:1.3em; margin:6px 0 12px; max-width:70ch}
+.alm-page h5{font-family:var(--f-display); font-weight:400; font-size:22px; margin:20px 0 6px; color:var(--sepia); border-top:1px dashed rgba(107,74,43,.45); padding-top:12px; max-width:70ch}
+.alm-page .lede{margin:2px 0 14px; font-size:calc(20px * var(--ts))}
+.alm-page code{font-family:var(--f-type); font-size:.86em; background:rgba(107,74,43,.1); padding:0 4px; border-radius:2px}
+.alm-page .memo p,.alm-page .aside p,.alm-page .formula p,.alm-page .motto p{margin:0 0 6px}
+.alm-page .memo p:last-child,.alm-page .aside p:last-child,.alm-page .formula p:last-child,.alm-page .motto p:last-child{margin-bottom:0}
+.alm-page .memo ol{margin:6px 0 0}
+.alm-page .aside{margin:16px 0; padding:12px 18px; background:var(--onion); border-left:4px solid var(--blue); box-shadow:2px 3px 0 rgba(0,0,0,.08); max-width:70ch}
+.alm-page .aside ol{margin:6px 0 0}
+.alm-page .formula{margin:14px 0; padding:10px 16px; font-family:var(--f-type); font-size:calc(17px * var(--ts)); border:1px solid rgba(107,74,43,.45); border-width:1px 0; max-width:70ch; text-align:center}
+.alm-page .motto{margin:10px 0 14px; font-family:var(--f-fell); font-style:italic; font-size:calc(21px * var(--ts)); color:var(--ink-soft); max-width:60ch}
+.alm-page .tbl{margin:10px 0 16px; max-width:100%; overflow-x:auto}
+.alm-page table{border-collapse:collapse; font-size:calc(17px * var(--ts)); line-height:1.4}
+.alm-page th{font-family:var(--f-type); font-weight:400; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); text-align:left; padding:4px 14px 6px 0; border-bottom:3px double var(--sepia); vertical-align:bottom}
+.alm-page td{padding:5px 14px 5px 0; border-bottom:1px solid rgba(107,74,43,.28); vertical-align:top}
+.alm-page td b{font-weight:700}
 
 /* ---------- Charter Office ---------- */
 #scrCharter .tabs{position:absolute; left:150px; top:42px; display:flex; gap:10px; z-index:9}
@@ -394,7 +416,7 @@ input{font:inherit}
 .dos.off{opacity:0; transform:translateY(8px); pointer-events:none}
 .dos .top{display:grid; grid-template-columns:62px 1fr; gap:10px; align-items:start}
 .dos .por{width:62px; height:78px; background:var(--onion); box-shadow:0 0 0 1px rgba(107,74,43,.5), 1px 2px 0 rgba(0,0,0,.15); transform:rotate(-2deg)}
-.dos .por svg{width:100%; height:100%; display:block}
+.dos .por svg,.dos .por img{width:100%; height:100%; display:block}
 .dos .nm{font-family:var(--f-display); font-size:20px; line-height:1.02; padding-right:18px}
 .dos .ink{display:flex; align-items:center; gap:6px; font-family:var(--f-type); font-size:14px; color:var(--ink-soft); margin-top:3px}
 .dos .ink i{width:14px; height:14px; border:1px solid var(--ink); display:inline-block}
@@ -604,7 +626,8 @@ html.rm #gazette.spin{animation:fadeIn .2s ease both!important}
           <h4>A table is open on this Mac</h4>
           <div class="muted">Give your friends this room code. They join from the same network.</div>
           <div class="code" id="hostCode">PH·4F7K</div>
-          <div class="muted" id="hostWait">Waiting for magnates… 1 of 6 seats taken</div>
+          <div class="muted" id="hostWait">Waiting for magnates… 1 of 8 seats taken</div>
+          <div class="row"><button class="brass sm" id="hostGo" type="button">Seat them at the Charter Office <span class="k">⏎</span></button></div>
         </div>
         <div class="ticket" id="joinTicket">
           <h4>Ring a friend's table</h4>
@@ -666,6 +689,8 @@ html.rm #gazette.spin{animation:fadeIn .2s ease both!important}
  </div>
 </div>
 
+<script src="audio/audio.js"></script>
+<script src="art/portraits.js"></script>
 <script>
 (() => {
 "use strict";
@@ -1794,65 +1819,41 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
-/* ---------- 3. sound: Web Audio placeholders (start on the first input) ---------- */
-const AU={c:null};
+/* ---------- 3. sound: the game's own library, docs/audio/audio.js (PorthavenAudio) ----------
+   Nothing is created before the first key or click: PorthavenAudio.sfx() drops sounds until the
+   context is running, and music and the harbour bed are only asked for from audioStart(), which
+   runs inside a gesture handler. The page's Settings faders and the mute button drive its buses. */
+const PA=window.PorthavenAudio||null;
+const AU={on:false};
 function audioStart(){
-  if(AU.c){if(AU.c.state==="suspended")AU.c.resume();return;}
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;let c;try{c=new AC();}catch(e){return;}
-  AU.c=c;AU.master=c.createGain();AU.master.gain.value=0;AU.master.connect(c.destination);
-  AU.comp=c.createDynamicsCompressor();AU.comp.threshold.value=-14;AU.comp.ratio.value=3;AU.comp.connect(AU.master);
-  AU.music=c.createGain();AU.amb=c.createGain();AU.sfx=c.createGain();[AU.music,AU.amb,AU.sfx].forEach(g=>{g.gain.value=0;g.connect(AU.comp);});
-  const len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;AU.noise=b;
-  const bb=c.createBuffer(1,len*2,c.sampleRate),dd=bb.getChannelData(0);let l=0;for(let i=0;i<dd.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;dd[i]=l*3.5;}AU.brown=bb;
-  applyVolumes();startAmbience();startMusic();
+  if(!PA)return;
+  PA.init();
+  if(AU.on)return;AU.on=true;applyVolumes();
+  PA.music(UI.screen==="gazette"?"gazette":"title");PA.ambience("harbour",.8);
 }
-function applyVolumes(){if(!AU.c)return;const t=AU.c.currentTime;AU.master.gain.setTargetAtTime(prefs.muted?0:prefs.master/100,t,.06);
-  AU.music.gain.setTargetAtTime(prefs.music/100*.5,t,.06);AU.amb.gain.setTargetAtTime(prefs.amb/100,t,.06);AU.sfx.gain.setTargetAtTime(prefs.sfx/100,t,.06);}
-function env(g,t,a,peak,d){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);}
-function nz(t,dur,type,freq,q,peak,dest){const c=AU.c,s=c.createBufferSource();s.buffer=AU.noise;s.playbackRate.value=.85+Math.random()*.3;const f=c.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=c.createGain();env(g,t,.002,peak,dur);s.connect(f).connect(g).connect(dest||AU.sfx);s.start(t,Math.random()*1.5);s.stop(t+dur+.06);return f;}
-function tn(t,type,f0,f1,dur,peak,dest,a=.003){const c=AU.c,o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);const g=c.createGain();env(g,t,a,peak,dur);o.connect(g).connect(dest||AU.sfx);o.start(t);o.stop(t+a+dur+.06);return o;}
-let lastClick=0;
+function applyVolumes(){if(!PA)return;PA.setVolumes({master:prefs.master/100,music:prefs.music/100,ambience:prefs.amb/100,sfx:prefs.sfx/100});PA.mute(!!prefs.muted);}
+applyVolumes();
+// screen moods: the waltz for the menus, the newsreel galop while the Gazette sets type, night air on the steamer
+function audioMood(m){if(!PA||!AU.on)return;
+  if(m==="gazette")PA.music("gazette");else PA.music("title");
+  PA.ambience({harbour:m==="night"?.55:.8,night:m==="night"?.6:0});}
+const fx=(name,o)=>{if(PA)PA.sfx(name,o);};
+let lastTick=0;
 const sfx={
-  stamp(){if(!AU.c)return;const t=AU.c.currentTime+.005;tn(t,"sine",150,40,.24,.95);nz(t,.08,"lowpass",900,.7,.75);nz(t+.003,.03,"bandpass",2600,1.4,.28);nz(t+.06,.05,"highpass",3000,.7,.06);},
-  click(v=1){if(!AU.c)return;const now=performance.now();if(now-lastClick<35)return;lastClick=now;const t=AU.c.currentTime+.003;nz(t,.016,"bandpass",3600+Math.random()*900,2.2,.2*v);tn(t,"triangle",2300+Math.random()*400,0,.035,.04*v);},
-  clunk(){if(!AU.c)return;const t=AU.c.currentTime+.003;tn(t,"sine",200,62,.16,.62);nz(t,.06,"lowpass",1300,.8,.45);tn(t+.012,"triangle",880,0,.2,.05);tn(t+.012,"sine",1330,0,.14,.03);},
-  tick(v=1){if(!AU.c)return;const t=AU.c.currentTime+.002;nz(t,.011,"bandpass",2500+Math.random()*1600,3,.14*v);tn(t,"square",170+Math.random()*60,0,.01,.016*v);},
-  slide(){if(!AU.c)return;const c=AU.c,t=c.currentTime+.003,f=nz(t,.26,"bandpass",600,.9,.12);f.frequency.setValueAtTime(500,t);f.frequency.exponentialRampToValueAtTime(2200,t+.24);},
-  lever(){if(!AU.c)return;const t=AU.c.currentTime+.003;nz(t,.014,"bandpass",3000,2,.22);nz(t+.07,.02,"bandpass",2200,2,.28);tn(t+.07,"sine",240,90,.09,.32);},
-  dial(){if(!AU.c)return;const t=AU.c.currentTime+.002;nz(t,.012,"bandpass",4200,3,.18);tn(t,"sine",1800,0,.02,.04);},
-  press(){if(!AU.c)return;const t=AU.c.currentTime+.01;for(let i=0;i<6;i++){tn(t+i*.13,"sine",95,48,.11,.34);nz(t+i*.13,.07,"lowpass",700,.7,.24);nz(t+i*.13+.05,.05,"bandpass",1800,1,.05);}},
-  whoosh(){if(!AU.c)return;const c=AU.c,t=c.currentTime+.005,f=nz(t,.7,"bandpass",300,.8,.16);f.frequency.setValueAtTime(260,t);f.frequency.exponentialRampToValueAtTime(2600,t+.65);},
-  bell(v=.1,dest){if(!AU.c)return;const t=AU.c.currentTime+.005;[[1,1.8],[2.76,.9],[5.4,.4]].forEach(([m,d],i)=>tn(t,"sine",1180*m,0,d,v/(i+1),dest||AU.sfx));},
+  stamp(){fx("stamp");},
+  click(v=1){fx("tick",{volume:v});},                       // hover and focus
+  clunk(){fx("plaque");},                                   // a plaque or button pressed home
+  tick(v=1){if(v<=0)return;const now=performance.now();if(now-lastTick<45)return;lastTick=now;fx("type-key",{volume:Math.min(1,.45*v)});},
+  slide(){fx("paper-slide");},
+  lever(){fx("plaque",{pitch:.9});},
+  dial(){fx("brass-click",{press:true,volume:.8});},
+  deny(){fx("deny");},
+  press(){fx("printing-press",{duration:1.2});},
+  whoosh(){fx("page-turn");},
+  bell(v=.1){fx("type-bell",{volume:Math.min(1,v*10)});},
+  phone(){fx("telephone",{rings:1});},
   type(n){for(let i=0;i<n;i++)later(()=>sfx.tick(.8),i*45);}
 };
-function startAmbience(){const c=AU.c;
-  const s1=c.createBufferSource();s1.buffer=AU.brown;s1.loop=true;const lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=420;const g1=c.createGain();g1.gain.value=0;s1.connect(lp).connect(g1).connect(AU.amb);s1.start();
-  const s2=c.createBufferSource();s2.buffer=AU.noise;s2.loop=true;const bp=c.createBiquadFilter();bp.type="bandpass";bp.frequency.value=950;bp.Q.value=.55;const g2=c.createGain();g2.gain.value=0;s2.connect(bp).connect(g2).connect(AU.amb);s2.start();
-  const swell=()=>{const t=c.currentTime,d=3.6+Math.random()*3.4;g1.gain.cancelScheduledValues(t);g1.gain.setTargetAtTime(.3+Math.random()*.18,t,d*.32);g1.gain.setTargetAtTime(.11,t+d*.55,d*.3);
-    g2.gain.cancelScheduledValues(t);g2.gain.setTargetAtTime(.028+Math.random()*.025,t+d*.25,d*.2);g2.gain.setTargetAtTime(.006,t+d*.62,d*.25);lp.frequency.setTargetAtTime(360+Math.random()*280,t,d*.4);later(swell,d*1000);};
-  swell();
-  const gullLoop=()=>{later(()=>{if(UI.screen!=="gazette")gull();gullLoop();},3200+Math.random()*6500);};gullLoop();
-  const bellLoop=()=>{later(()=>{const lp2=c.createBiquadFilter();lp2.type="lowpass";lp2.frequency.value=2400;lp2.connect(AU.amb);sfx.bell(.035,lp2);later(()=>sfx.bell(.03,lp2),260);bellLoop();},18000+Math.random()*22000);};bellLoop();
-}
-function gull(){const c=AU.c,t0=c.currentTime+.02,n=2+Math.floor(Math.random()*3),base=1300+Math.random()*450;
-  const out=c.createGain();out.gain.value=.045+Math.random()*.035;const bp=c.createBiquadFilter();bp.type="bandpass";bp.frequency.value=2100;bp.Q.value=1.1;bp.connect(out);
-  if(c.createStereoPanner){const pn=c.createStereoPanner();pn.pan.value=Math.random()*1.6-.8;out.connect(pn).connect(AU.amb);}else out.connect(AU.amb);
-  for(let i=0;i<n;i++){const t=t0+i*(.2+Math.random()*.1),len=.16+Math.random()*.08;[[1,1],[2.01,.35]].forEach(([m,a])=>{const o=c.createOscillator();o.type="triangle";const g=c.createGain();
-    o.frequency.setValueAtTime(base*m,t);o.frequency.linearRampToValueAtTime(base*1.38*m,t+len*.25);o.frequency.exponentialRampToValueAtTime(base*.72*m,t+len);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+.025);g.gain.setValueAtTime(a*.8,t+len*.6);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(bp);o.start(t);o.stop(t+len+.05);});}}
-/* a quiet café waltz in A minor: bass on one, accordion chords on two and three */
-const MUS={bpm:122,beat:0,next:0};
-const PROG=[[45,[57,60,64]],[50,[57,62,65]],[43,[55,59,62]],[48,[55,60,64]],[41,[57,60,65]],[50,[57,62,65]],[40,[56,59,64]],[40,[56,59,62]]];
-const MEL=[[[76,2],[72,1]],[[74,1],[77,1],[76,1]],[[74,2],[71,1]],[[72,3]],[[69,1],[72,1],[77,1]],[[76,2],[74,1]],[[71,1],[68,1],[71,1]],[[76,2],[74,1]]];
-const mf=m=>440*Math.pow(2,(m-69)/12);
-function startMusic(){MUS.next=AU.c.currentTime+.6;MUS.beat=0;setInterval(()=>{const c=AU.c;if(!c)return;while(MUS.next<c.currentTime+.4){playBeat(MUS.beat,MUS.next);MUS.next+=60/MUS.bpm;MUS.beat++;}},90);}
-function reed(m,t,dur,peak,cut){const c=AU.c,f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=cut;const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+.025);g.gain.setValueAtTime(peak*.85,t+dur*.7);g.gain.linearRampToValueAtTime(0,t+dur);f.connect(g).connect(AU.music);
-  [-7,7].forEach(ct=>{const o=c.createOscillator();o.type="sawtooth";o.frequency.value=mf(m);o.detune.value=ct;o.connect(f);o.start(t);o.stop(t+dur+.05);});}
-function playBeat(b,t){const bar=Math.floor(b/3)%16,beat=b%3,ci=bar%8,[bass,ch]=PROG[ci],bl=60/MUS.bpm;
-  if(beat===0){tn(t,"triangle",mf(bass),0,bl*.9,.2,AU.music,.006);tn(t,"sine",mf(bass-12),0,bl*.8,.12,AU.music,.006);}
-  else ch.forEach(m=>reed(m,t,bl*.42,.028,1500));
-  if(bar<8){let pos=0;for(const[n,d]of MEL[ci]){if(pos===beat)reed(n,t,d*bl*.94,.05,2300);pos+=d;}}
-}
 
 /* ---------- 4. engraved art, all drawn in SVG ---------- */
 function rosPath(Rr,rr,dd,turns,cx,cy,step=.045){let d="";for(let t=0;t<=Math.PI*2*turns+.001;t+=step){const x=cx+(Rr+rr)*Math.cos(t)-dd*Math.cos((Rr+rr)/rr*t),y=cy+(Rr+rr)*Math.sin(t)-dd*Math.sin((Rr+rr)/rr*t);d+=(d?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);}return d;}
@@ -2096,7 +2097,7 @@ const WINS=[{id:"mayor",n:"Mayor of Porthaven",on:"Wins at once",off:"Not in pla
   {id:"monopolist",n:"Monopolist",on:"Wins at once",off:"Not in play",d:"Hold three Ward Charters, a utility and a majority stake in two listed companies, and the game ends at once."}];
 const RULES=[{id:"harbour",n:"The Harbourmaster",on:"Loan shark open",off:"Harbour closed",d:"A loan shark on the quays who lends to anyone, and pays for side jobs on the docks."},
   {id:"bribery",n:"Bribery",on:"Envelopes allowed",off:"Clean hands only",d:"Envelopes win councillors faster than favours, until the Gazette finds out."},
-  {id:"mortgage",n:"Mortgage Rule",on:"Strict: no rent",off:"Lenient: half rent",d:"Strict: a mortgaged street collects no rent. Lenient: it still collects half."},
+  {id:"mortgage",n:"Mortgage Rule",on:"Classic: no rent",off:"Modern: half rent",d:"Classic: a mortgaged street collects no rent. Modern: it still collects half. Either way it cannot be built on, and you redeem it by repaying the principal plus interest."},
   {id:"clean",n:"Clean City",on:"Preset on",off:"Preset off",d:"No loan shark, no envelopes and no vices. A gentler city for a first game."}];
 const CH={step:0,name:"",ink:0,bg:1,perks:new Set(),vices:new Set(),seats:6,rivals:[0,1,2,3,4,5,6],diff:[1,1,2,1,1,2,1],friends:[false,false,false,false,false,false,false],
   wins:{mayor:true,monopolist:true},rules:{harbour:true,bribery:true,mortgage:true,clean:false},seed:String(10000+Math.floor(Math.random()*89999))};
@@ -2157,7 +2158,7 @@ function focusPlaque(container,items,i,move=true){const ps=$$(".plaque",containe
   container._f=i;container.classList.add("has-focus");ps.forEach((p,k)=>p.classList.toggle("focus",k===i));if(move)ps[i].focus({preventScroll:true});
   if(!items[i].dis)sfx.click();typeOut($("#descText"),items[i].d);}
 function selectPlaque(container,items,i){const m=items[i],p=$$(".plaque",container)[i];if(container._f!==i)focusPlaque(container,items,i,false);
-  if(m.dis){sfx.dial();p.classList.add("shake");later(()=>p.classList.remove("shake"),340);typeOut($("#descText"),m.d);return;}
+  if(m.dis){sfx.deny();p.classList.add("shake");later(()=>p.classList.remove("shake"),340);typeOut($("#descText"),m.d);return;}
   p.classList.add("press");sfx.clunk();later(()=>p.classList.remove("press"),160);
   m.go();}
 function moveFocus(container,items,dir){let i=container._f??0;for(let n=0;n<items.length;n++){i=(i+dir+items.length)%items.length;if(!items[i].dis)break;}focusPlaque(container,items,i);}
@@ -2177,7 +2178,7 @@ function toMenu(from){
 function boardOut(){$("#board").className="board out";$("#desc").className="out";sfx.slide();}
 /* FRIENDS */
 const FRIENDS=[
-  {id:"host",n:"Host on this Mac",sub:"Local network · up to 8 seats",d:"Open a table on this Mac. Friends on the same network join by room code.",go:()=>hostTable()},
+  {id:"host",n:"Host on this Mac",sub:"Local network · up to 8 seats",d:"Open a table on this Mac, then seat your friends at the Charter Office. Among friends, everyone starts equal.",go:()=>hostTable()},
   {id:"join",n:"Join with a Code",sub:"Ring a friend's table",d:"Type the six-letter room code your host reads out.",go:()=>joinTable()},
   {id:"back",n:"Back to the Directory",sub:"The Customs House",d:"Return to the tenant directory.",go:()=>{friendsOut();toMenu("friends");}}];
 function toFriends(){boardOut();glide(camFor("phone"),1500);later(()=>{show("friends");$("#hostTicket").classList.remove("on");$("#joinTicket").classList.remove("on");
@@ -2185,41 +2186,98 @@ function toFriends(){boardOut();glide(camFor("phone"),1500);later(()=>{show("fri
   $("#fplaques")._f=-1;focusPlaque($("#fplaques"),FRIENDS,0);},200);}
 function friendsOut(){$("#fboard").className="board out";$("#desc").className="out";sfx.slide();}
 function hostTable(){$("#joinTicket").classList.remove("on");const t=$("#hostTicket");t.classList.add("on");const code="PH"+Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*32)]).join("");
-  $("#hostCode").textContent=code.slice(0,2)+"·"+code.slice(2);sfx.bell(.08);let n=1;clearInterval(hostTable.t);$("#hostWait").textContent="Waiting for magnates… 1 of 8 seats taken · porthaven.local:7341";
-  hostTable.t=setInterval(()=>{if(UI.screen!=="friends"){clearInterval(hostTable.t);return;}const dots="·".repeat(1+(n++%3));$("#hostWait").textContent=`Waiting for magnates${dots} 1 of 8 seats taken · porthaven.local:7341 (mock)`;},900);requestAnimationFrame(()=>placeDesc($("#fboard")));}
+  hostTable.code=code.slice(0,2)+"·"+code.slice(2);$("#hostCode").textContent=hostTable.code;sfx.phone();let n=1;clearInterval(hostTable.t);$("#hostWait").textContent="Waiting for magnates… 1 of 8 seats taken · porthaven.local:7341";
+  hostTable.t=setInterval(()=>{if(UI.screen!=="friends"){clearInterval(hostTable.t);return;}const dots="·".repeat(1+(n++%3));$("#hostWait").textContent=`Waiting for magnates${dots} 1 of 8 seats taken · porthaven.local:7341 (mock)`;},900);requestAnimationFrame(()=>{placeDesc($("#fboard"));$("#hostGo").focus({preventScroll:true});});}
+// Hosting leads into the Charter Office with three friends already seated on Form II (chairs II to IV), so the
+// equal-start rules apply from Form I onwards: ƒ2,000 each, no backgrounds, perks or vices (GAME_DESIGN 16.3).
+const HOST_FRIENDS=3;
+function hostToCharter(){if(!hostTable.code)return;clearInterval(hostTable.t);sfx.clunk();
+  CH.host={code:hostTable.code};CH.seats=1+HOST_FRIENDS;CH.friends=CH.friends.map((_,k)=>k<HOST_FRIENDS);
+  friendsOut();toCharter(true);}
+$("#hostGo").addEventListener("click",e=>{e.stopPropagation();hostToCharter();});
 function joinTable(){$("#hostTicket").classList.remove("on");const t=$("#joinTicket");t.classList.add("on");$("#joinMsg").innerHTML="&nbsp;";requestAnimationFrame(()=>{placeDesc($("#fboard"));$("#roomCode").focus();});}
 $("#roomCode").addEventListener("input",e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);e.target.value=v;sfx.tick(1);});
 $("#roomCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ring();}});
 $("#ringBtn").addEventListener("click",e=>{e.stopPropagation();ring();});
 function ring(){const v=$("#roomCode").value;sfx.clunk();if(v.length<6){$("#joinMsg").textContent="The Exchange needs all six letters of the code.";$("#roomCode").parentElement.classList.add("shake");later(()=>$("#roomCode").parentElement.classList.remove("shake"),340);return;}
-  $("#joinMsg").textContent="Ringing the Exchange…";sfx.bell(.06);later(()=>{$("#joinMsg").textContent=`No table answered at ${v}. (Networking is not wired yet: this is a mock.)`;},1100);}
+  $("#joinMsg").textContent="Ringing the Exchange…";sfx.phone();later(()=>{$("#joinMsg").textContent=`No table answered at ${v}. (Networking is not wired yet: this is a mock.)`;},1100);}
 
 /* PANEL: Almanac & Settings */
-const ALM=[
-  {t:"A Five-Minute Primer",s:"How a turn goes",c:"#a3271f",h:`<div class="kicker">Chapter I</div><h3>A Five-Minute Primer</h3>
-   <p>You are a magnate newly chartered in the Free City of Porthaven. Every street on the Ring Boulevard is for sale, and the city remembers everything you do to it.</p>
-   <h4>The shape of a turn</h4><ol><li><b>Morning Post.</b> Letters, offers and notices arrive in your in-tray.</li><li><b>The Desk.</b> Buy, build, mortgage, borrow and sign contracts while there is time.</li><li><b>Roll.</b> Pull the brass lever. Your top hat walks the Ring.</li><li><b>Resolve.</b> Pay rent, buy the deed, or send it to auction.</li><li><b>Close of Business.</b> End the turn. At the close of each quarter the Council sits and the Gazette prints.</li></ol>
-   <div class="memo"><b>From the desk of Mr. Pemberton, Clerk.</b> One action is always the obvious next step. It is the one that glows. Press that, and you will not go far wrong.</div>
-   <h4>How you win</h4><p>By default, the richest magnate at the final bell wins. Net worth counts cash, the assessed value of your deeds, shares at market, and money owed to you, less every debt you carry.</p>`},
-  {t:"The Ring & Its Squares",s:"Forty squares, eight wards",c:"#2f4f3a",h:`<div class="kicker">Chapter II</div><h3>The Ring &amp; Its Forty Squares</h3>
-   <p>The board is the city. Forty squares sit in order along the Ring Boulevard, with a tram line on it. Brass plaques on the kerb carry the square numbers.</p>
-   <dl><dt>The Customs House</dt><dd>Square 0. Pays a stipend to every token that passes it.</dd><dt>The Debtors' Gaol</dt><dd>Square 10, on the river point. Where the insolvent wait.</dd><dt>The Bourse</dt><dd>Square 20, at the head of the canal. Shares, bonds and tips.</dd><dt>Court of Chancery</dt><dd>Square 30, below the hill. Suits, liens and judgments.</dd></dl>
-   <h4>Building up</h4><p>Every street climbs from an empty lot to a terrace, a tenement, a block and finally an Art Deco tower. Scaffolding stands for one quarter before each new level opens. Rent multiplies at each level: 1×, 5×, 15×, 45× and 80×.</p>
-   <p>Own every street in a ward and you hold its <b>Ward Charter</b>, which doubles rent on its empty lots.</p>`},
-  {t:"Florins & Mortgages",s:"Rent, loans and liens",c:"#2a3f6b",h:`<div class="kicker">Chapter III</div><h3>Florins, Rent &amp; Mortgages</h3>
-   <p>Money is the florin, written ƒ. Every valuable thing in the game is printed paper: banknotes, title deeds, share certificates and bonds.</p>
-   <h4>Mortgages</h4><p>Mortgage a deed at the Merchant Bank for half its price. Under the <b>strict</b> rule a mortgaged deed collects no rent, and lifting the mortgage costs ten per cent. Under the <b>lenient</b> rule it collects half rent.</p>
-   <h4>Loans &amp; your rating</h4><p>The bank lends against your credit rating, from AAA down to junk. Miss a payment and the rating falls; fall far enough and a <b>lien</b> is placed on your deeds.</p>
-   <div class="memo"><b>Pemberton:</b> A lien is a claim on your property until a debt is paid. It is the first word in the title for a reason.</div>`},
-  {t:"The Council",s:"Thirteen votes",c:"#7a3c4a",h:`<div class="kicker">Chapter IV</div><h3>The City Council</h3>
-   <p>Thirteen councillors sit in the Town Hall at the close of every quarter. They vote on zoning, the land tax, utility tariffs and the bills that change the map, such as the Power Station Act.</p>
-   <p>Each councillor has a disposition towards you. Win them with public works, charity and favours. Where bribery is allowed, an envelope works faster, until the Gazette finds out.</p>
-   <h4>Becoming Mayor</h4><p>Hold seven of the thirteen at +30 or better for two quarters running and you may win as Mayor of Porthaven.</p>`},
-  {t:"The Harbourmaster",s:"Credit of last resort",c:"#5d6b74",h:`<div class="kicker">Chapter V</div><h3>The Harbourmaster</h3>
-   <p>When the bank says no, the Harbourmaster says yes. He lends at twenty-five per cent a quarter, asks no questions, and collects in ways the Court of Chancery does not record.</p>
-   <p>He also pays for side jobs on the docks. Turn him off at the Charter Office with the Harbourmaster lever, or with the Clean City preset.</p>`},
-  {t:"Glossary",s:"Terms of the trade",c:"#6b4a2b",h:`<div class="kicker">Appendix</div><h3>Glossary</h3>
+/* The Almanac is docs/content/ALMANAC.md, the canonical rules text, read at run time and set in type here, so the
+   Reading Room never keeps a copy of its own. The local server sends .md as application/octet-stream, hence
+   fetch().text(). Opened straight from disk (file://) the fetch is refused, and the pocket edition below is shown:
+   a short digest that follows the same book (no time limit, last magnate standing, Classic/Modern mortgages). */
+const ALM_POCKET=[
+  {k:"Chapter I",t:"How to Play",s:"The shape of a turn",c:"#a3271f",h:`<div class="kicker">Chapter I</div><h3>How to Play</h3>
+   <p>You are a magnate newly chartered in the Free City of Porthaven. Forty squares run round the Ring Boulevard. You roll, you move, you buy the streets you land on, and you charge rent to everyone who lands on yours.</p>
+   <h4>The four rules everyone asks about first</h4><ol><li><b>Everyone starts with ƒ2,000 in cash and nothing else.</b> No deeds, no shares, no debts.</li><li><b>Nothing is locked.</b> The Bourse, loans, bonds, contracts and the Council are all open from your first turn.</li><li><b>There is no time limit.</b> The game is played to the last magnate standing, unless someone wins outright as <b>Mayor</b> or <b>Monopolist</b> (if those are on).</li><li><b>Backgrounds are for solo games only.</b> With friends at the table, every player is identical.</li></ol>
+   <h4>The shape of a turn</h4><ol><li><b>Morning Post.</b> Letters, offers, statements and summonses arrive in your Post.</li><li><b>The Desk.</b> Buy or sell shares, borrow, mortgage, build and sign contracts, in any order, as often as you like.</li><li><b>Roll.</b> Two dice. Doubles roll again; three doubles in a row sends you to the Debtors' Gaol.</li><li><b>Resolve.</b> Buy the square, send it to auction, pay rent, draw a card or pay a tax.</li><li><b>Close of Business.</b> Contracts fire and conditions tick down. At the end of each quarter the Council sits and the Gazette prints.</li></ol>
+   <div class="memo"><b>Mr. Pemberton:</b> There is always one obvious next step: the brass button at the bottom of the screen. Only brass is pressable. Paper is for reading.</div>`},
+  {k:"Chapter II",t:"The Board and Wards",s:"Forty squares, eight wards",c:"#2f4f3a",h:`<div class="kicker">Chapter II</div><h3>The Board and Wards</h3>
+   <p>The board is a ring of 40 squares: 21 streets in 8 wards, 4 tram lines, 3 utilities, 6 card squares, 2 tax squares and 4 corners.</p>
+   <dl><dt>The Customs House</dt><dd>Square 0. Pass or land on it and the Exchequer pays you a stipend.</dd><dt>The Debtors' Gaol</dt><dd>Square 10, on the river point. Where the insolvent wait.</dd><dt>The Bourse</dt><dd>Square 20, at the head of the canal. You may trade from your desk on any turn, at a commission and a spread; land here and that turn's trades carry no commission and no spread, and you draw a Market Tip.</dd><dt>Court of Chancery</dt><dd>Square 30, below the hill. Suits, liens and judgments.</dd></dl>`},
+  {k:"Chapter III",t:"Building",s:"Charters and the ladder",c:"#6b7a3c",h:`<div class="kicker">Chapter III</div><h3>Building</h3>
+   <p>Own every street in a ward and you hold its <b>Ward Charter</b>. An empty lot in a chartered ward pays double rent, and you may build, one level at a time, from a Lot to a Terrace, a Tenement, a Block and a Tower. Rent multiplies at each level: ×1, ×5, ×15, ×45 and ×80.</p>
+   <h4>Construction takes a turn</h4><p>When you build, scaffolding goes up on the map. The new level starts collecting rent from your next turn; until then the street charges its old rent.</p>
+   <p>No street may stand more than one level above another in the same ward, and a Tower always needs a Zoning Variance from the Council.</p>`},
+  {k:"Chapter VI",t:"Loans and Mortgages",s:"The bank and the quays",c:"#2a3f6b",h:`<div class="kicker">Chapter VI</div><h3>Loans and Mortgages</h3>
+   <h4>Mortgages</h4><ul><li>Mortgage any deed at the Merchant Bank for <b>half its list price</b>, at once.</li><li>Interest is <b>base + 2% a year</b>. You pay interest only.</li><li><b>Redeem</b> it any time by repaying the principal plus interest to date.</li><li>A mortgaged deed cannot be built on, and earns <b>no rent (Classic)</b> or <b>half rent (Modern)</b>, as the table chose at the Charter Office.</li></ul>
+   <h4>The Harbourmaster</h4><p>When the bank says no, he says yes: instantly, without looking at your rating, at <b>25% a quarter</b>. He is in play unless the table chose Clean City or switched him off at the Charter Office.</p>
+   <div class="memo"><b>Mr. Pemberton:</b> A lien is a claim on your property until a debt is paid. It is the first word in the title for a reason.</div>`},
+  {k:"Chapter XIII",t:"Winning",s:"Last magnate standing",c:"#9a7a2c",h:`<div class="kicker">Chapter XIII</div><h3>Winning</h3>
+   <p><b>There is no time limit.</b> A game is played until one magnate is left solvent, unless someone wins outright first.</p>
+   <h4>Last magnate standing</h4><p>Always on. When every other magnate is bankrupt, the survivor wins. Net worth decides the standings among the fallen, but it never ends the game on its own.</p>
+   <h4>Instant victories (optional)</h4><ul><li><b>Mayor of Porthaven.</b> Hold 7 of the 13 councillors at +30 or better towards you, at two quarter-ends in a row.</li><li><b>Monopolist.</b> Hold, all at once, 3 Ward Charters, a utility franchise, and more than half the shares of 2 listed companies.</li></ul>`},
+  {k:"Appendix",t:"Glossary",s:"Terms of the trade",c:"#6b4a2b",h:`<div class="kicker">Appendix</div><h3>Glossary</h3>
    <dl><dt>Base rate</dt><dd>The Exchequer's interest rate. Every loan in the city is priced from it.</dd><dt>Gazette</dt><dd>The public newspaper, and three squares on the board. Its news moves markets.</dd><dt>Lien</dt><dd>A legal claim on your property until a debt is paid.</dd><dt>LVI</dt><dd>Land Value Index. How much a ward's land is worth this quarter.</dd><dt>Ministry Memo</dt><dd>A policy card: rate changes, audits, subsidies and requisitions.</dd><dt>Stipend</dt><dd>The florins the Customs House pays you each time you pass it.</dd><dt>Ward Charter</dt><dd>Holding every street in one ward.</dd></dl>`}];
+let ALM=ALM_POCKET, ALM_FULL=false;
+/* a small Markdown setter for the Almanac's own house style: headings with <a id> anchors, paragraphs, lists,
+   tables, Mr. Pemberton's margin notes (blockquotes) and **bold** / *italic* / `code` inline */
+function mdInline(t){return esc(t).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\*)/g,"$1<i>$2</i>");}
+function mdBlocks(lines){let h="",i=0,anchor="";const idA=()=>{const a=anchor?` id="alm-${anchor}"`:"";anchor="";return a;};
+  while(i<lines.length){const L=lines[i],t=L.trim();
+    if(!t||t==="---"){i++;continue;}
+    let m=t.match(/^<a id="([^"]+)"><\/a>$/);if(m){anchor=m[1];i++;continue;}
+    if((m=t.match(/^(#{1,4})\s+(.*)$/))){const lv=m[1].length,tag=lv<=2?"h3":lv===3?"h4":"h5";h+=`<${tag}${idA()}>${mdInline(m[2])}</${tag}>`;i++;continue;}
+    if(t.startsWith(">")){const q=[];while(i<lines.length&&lines[i].trim().startsWith(">")){q.push(lines[i].trim().replace(/^>\s?/,""));i++;}
+      const inner=mdBlocks(q),pem=/^\*\*Mr\. Pemberton/.test(q[0]||""),motto=/^\*"/.test(q[0]||""),one=q.length<=2&&!/\*\*/.test(q.join(" "));
+      h+=`<div class="${pem?"memo":motto?"motto":one?"formula":"aside"}"${idA()}>${inner}</div>`;continue;}
+    if(t.startsWith("|")){const rows=[];while(i<lines.length&&lines[i].trim().startsWith("|")){rows.push(lines[i].trim());i++;}
+      const cells=r=>r.replace(/^\||\|$/g,"").split("|").map(c=>c.trim());const body=rows.slice(2).map(cells),head=cells(rows[0]);
+      h+=`<div class="tbl"${idA()}><table><thead><tr>${head.map(c=>`<th>${mdInline(c)}</th>`).join("")}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(c=>`<td>${mdInline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;continue;}
+    if(/^([-*]|\d+\.)\s/.test(t)){const ol=/^\d/.test(t),items=[];
+      while(i<lines.length){const u=lines[i],ut=u.trim();
+        if(/^([-*]|\d+\.)\s/.test(ut)&&!/^\s{2,}/.test(u)){items.push(ut.replace(/^([-*]|\d+\.)\s+/,""));i++;}
+        else if(ut&&/^\s{2,}/.test(u)&&items.length){items[items.length-1]+=" "+ut;i++;}
+        else break;}
+      h+=`<${ol?"ol":"ul"}${idA()}>${items.map(x=>`<li>${mdInline(x)}</li>`).join("")}</${ol?"ol":"ul"}>`;continue;}
+    const p=[];while(i<lines.length){const u=lines[i].trim();if(!u||/^(#|>|\||<a id=|---$)/.test(u)||(p.length&&/^([-*]|\d+\.)\s/.test(u)))break;p.push(u);i++;}
+    h+=`<p${idA()}>${mdInline(p.join(" "))}</p>`;}
+  return h;}
+const ALM_INK=["#6b4a2b","#a3271f","#2f4f3a","#6b7a3c","#4a4a52","#2a3f6b","#5d6b74","#3c6b6b","#5a4a7a","#7a3c4a","#8a5a3c","#9a7a2c","#2b2a26","#a3271f","#6b4a2b"];
+function parseAlmanac(md){const lines=md.replace(/\r/g,"").split("\n"),secs=[];let cur={id:"almanac",lines:[]};
+  for(const L of lines){
+    if(/^##\s/.test(L)){while(cur.lines.length&&!cur.lines[cur.lines.length-1].trim())cur.lines.pop();
+      const a=cur.lines.length?cur.lines[cur.lines.length-1].trim().match(/^<a id="([^"]+)"><\/a>$/):null;if(a)cur.lines.pop();
+      secs.push(cur);cur={id:a?a[1]:"ch"+secs.length,head:L.replace(/^##\s+/,""),lines:[]};}
+    else cur.lines.push(L);}
+  secs.push(cur);
+  // the book's own contents table gives each chapter its one-line summary; the index on the left replaces it
+  const pre=secs[0].lines,ci=pre.findIndex(l=>/^\*\*Contents\*\*/.test(l.trim())),cover={};
+  if(ci>=0){let j=ci+1;while(j<pre.length&&!/^\|/.test(pre[j].trim()))j++;while(j<pre.length&&/^\|/.test(pre[j].trim())){const c=pre[j].trim().replace(/^\||\|$/g,"").split("|").map(x=>x.trim());const an=(c[1]||"").replace(/`/g,"");if(an&&an!=="Anchor"&&!/^-+$/.test(an))cover[an]=c[2];j++;}pre.splice(ci,j-ci);}
+  return secs.filter(s=>s.lines.some(l=>l.trim())).map((s,n)=>{
+    if(!s.head){const h1=pre.findIndex(l=>/^#\s/.test(l));if(h1>=0)pre.splice(h1,1);
+      return {k:"Ref. ALM-1",t:"Before You Begin",s:"How to read this book",c:ALM_INK[0],h:`<div class="kicker">The Porthaven Almanac</div><h3>Before You Begin</h3>${mdBlocks(pre).replace(/^<h4>(.*?)<\/h4>/,'<p class="lede">$1</p>')}`};}
+    const m=s.head.match(/^(Chapter [IVXL]+|Appendix)\.?\s*(.*)$/),k=m?m[1]:"",t=m?m[2]:s.head;
+    return {k,t,s:(cover[s.id]||"").split(",")[0],c:ALM_INK[n%ALM_INK.length],id:s.id,
+      h:`<div class="kicker">${esc(k)}</div><h3 id="alm-${esc(s.id)}">${mdInline(t)}</h3>${cover[s.id]?`<p class="lede">${esc(cover[s.id][0].toUpperCase()+cover[s.id].slice(1))}.</p>`:""}${mdBlocks(s.lines)}`};});}
+function loadAlmanac(){if(loadAlmanac.p)return loadAlmanac.p;
+  loadAlmanac.p=fetch("content/ALMANAC.md",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.text();})
+    .then(md=>{const ch=parseAlmanac(md);if(ch.length>=8){ALM=ch;ALM_FULL=true;}})
+    .catch(()=>{/* opened from disk: keep the pocket edition */})
+    .then(()=>{if(UI.screen==="panel"&&UI.panel==="almanac"&&ALM_FULL&&!$("#panelBody .alm-index.full")){renderAlmanac(0);$("#panelNo").textContent=almRef();}});
+  return loadAlmanac.p;}
+const almRef=()=>ALM_FULL?"REF. ALM-1":"REF. ALM-1 · POCKET EDITION";
 function sliderKeys(node,get,set,step=5){node.addEventListener("keydown",e=>{let v=get();if(e.key==="ArrowUp"||e.key==="ArrowRight")v+=step;else if(e.key==="ArrowDown"||e.key==="ArrowLeft")v-=step;else if(e.key==="Home")v=0;else if(e.key==="End")v=100;else return;e.preventDefault();e.stopPropagation();set(Math.max(0,Math.min(100,v)));});}
 function fader(id,label,key){return `<div class="fader"><div class="val" id="${id}-v">${prefs[key]}</div><div class="track" id="${id}" role="slider" tabindex="0" aria-label="${label} volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prefs[key]}" data-k="${key}"><div class="ticks"></div><div class="fill"></div><div class="cap"></div></div><div class="nm">${label}</div></div>`;}
 function seg(id,label,opts,cur){return `<div class="seg" role="radiogroup" aria-label="${label}" id="${id}">${opts.map(([v,t])=>`<button type="button" role="radio" id="${id}-${v}" data-v="${v}" aria-checked="${String(v)===String(cur)}">${t}</button>`).join("")}</div>`;}
@@ -2246,13 +2304,14 @@ function paintFader(tr){const v=prefs[tr.dataset.k],h=300-16,y=8+h*(1-v/100);tr.
 function wireSeg(id,on){const g=$("#"+id);$$("button",g).forEach(btn=>btn.addEventListener("click",e=>{e.stopPropagation();$$("button",g).forEach(x=>x.setAttribute("aria-checked",String(x===btn)));sfx.click();on(btn.dataset.v);savePrefs();}));
   g.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();e.stopPropagation();const bs=$$("button",g);let i=bs.findIndex(x=>x.getAttribute("aria-checked")==="true");i=(i+(e.key==="ArrowLeft"||e.key==="ArrowUp"?-1:1)+bs.length)%bs.length;bs[i].click();bs[i].focus();});}
 function renderAlmanac(ch=0){const b=$("#panelBody");b.className="p-body alm-grid";
-  b.innerHTML=`<div class="alm-index" role="tablist" aria-label="Chapters" aria-orientation="vertical">${ALM.map((a,i)=>`<button type="button" role="tab" id="alm-${i}" style="--c:${a.c}" aria-selected="${i===ch}" aria-controls="almPage">${a.t}<small>${a.s}</small></button>`).join("")}</div>
-   <div class="alm-page" id="almPage" role="tabpanel" tabindex="0">${ALM[ch].h}</div>`;
+  b.innerHTML=`<div class="alm-index${ALM_FULL?" full":""}" role="tablist" aria-label="Chapters" aria-orientation="vertical">${ALM.map((a,i)=>`<button type="button" role="tab" id="alm-${i}" style="--c:${a.c}" aria-selected="${i===ch}" aria-controls="almPage">${ALM_FULL?`<em>${a.k.replace(/^Chapter /,"").replace(/^Ref\. ALM-1$/,"¶").replace(/^Appendix$/,"App.")}</em>${a.t}`:`${a.t}<small>${a.s}</small>`}</button>`).join("")}</div>
+   <div class="alm-page" id="almPage" role="tabpanel" tabindex="0" aria-labelledby="alm-${ch}">${ALM[ch].h}</div>`;
+  const sel=$("#alm-"+ch,b),ix=$(".alm-index",b);if(sel&&ix.scrollHeight>ix.clientHeight+2)ix.scrollTop=Math.max(0,sel.offsetTop-(ix.clientHeight-sel.offsetHeight)/2);
   $$(".alm-index button",b).forEach((btn,i)=>btn.addEventListener("click",e=>{e.stopPropagation();if(i===ch)return;sfx.slide();renderAlmanac(i);$("#alm-"+i).focus();}));
   $(".alm-index",b).addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;e.preventDefault();e.stopPropagation();const n=(ch+(e.key==="ArrowDown"?1:-1)+ALM.length)%ALM.length;sfx.slide();renderAlmanac(n);$("#alm-"+n).focus();});}
-function toPanel(kind){boardOut();UI.panel=kind;glide(camFor(kind==="almanac"?"library":"light"),1500);
+function toPanel(kind){boardOut();UI.panel=kind;if(kind==="almanac")loadAlmanac();glide(camFor(kind==="almanac"?"library":"light"),1500);
   later(()=>{show("panel");$("#dim").className="soft";const p=$("#panel");p.className="paper";
-    $("#panelEb").textContent=kind==="almanac"?"The Athenaeum Library · Reading Room":"The Harbour Office · Form S-1";$("#panelTitle").textContent=kind==="almanac"?"The Almanac":"Settings";$("#panelNo").textContent=kind==="almanac"?"REF. ALM-1926":"FORM S-1 · PREFERENCES";
+    $("#panelEb").textContent=kind==="almanac"?"The Athenaeum Library · Reading Room":"The Harbour Office · Form S-1";$("#panelTitle").textContent=kind==="almanac"?"The Almanac":"Settings";$("#panelNo").textContent=kind==="almanac"?almRef():"FORM S-1 · PREFERENCES";
     if(kind==="almanac")renderAlmanac(0);else renderSettings();void p.offsetWidth;p.classList.add("in");sfx.slide();
     later(()=>{const f=kind==="almanac"?$("#alm-0"):$("#fader-master");f&&f.focus({preventScroll:true});},120);},180);}
 function panelOut(){const p=$("#panel");p.classList.remove("in");sfx.slide();$("#dim").className="";later(()=>toMenu(UI.panel),160);}
@@ -2262,17 +2321,18 @@ $("#panelDone").addEventListener("click",e=>{e.stopPropagation();sfx.clunk();pan
 function toLeave(){boardOut();glide(camFor("light"),1500);later(()=>{show("leave");const c=$("#leaveCard");c.className="paper";void c.offsetWidth;c.classList.add("in");sfx.slide();$("#stayBtn").focus({preventScroll:true});},180);}
 $("#stayBtn").addEventListener("click",e=>{e.stopPropagation();sfx.clunk();$("#leaveCard").classList.remove("in");later(()=>toMenu("leave"),140);});
 $("#goBtn").addEventListener("click",e=>{e.stopPropagation();sfx.clunk();$("#leaveCard").classList.remove("in");glide(SPOT.sea,2600);$("#night").style.opacity=".82";
-  later(()=>{$("#farewell").classList.add("on");$("#returnBtn").focus({preventScroll:true});sfx.bell(.06);},900);UI.screen="farewell";document.body.dataset.scr="farewell";});
-$("#returnBtn").addEventListener("click",e=>{e.stopPropagation();$("#farewell").classList.remove("on");$("#night").style.opacity="0";$("#logo").classList.remove("small");toTitle();});
+  later(()=>{$("#farewell").classList.add("on");$("#returnBtn").focus({preventScroll:true});sfx.bell(.06);},900);audioMood("night");UI.screen="farewell";document.body.dataset.scr="farewell";});
+$("#returnBtn").addEventListener("click",e=>{e.stopPropagation();audioMood("menu");$("#farewell").classList.remove("on");$("#night").style.opacity="0";$("#logo").classList.remove("small");toTitle();});
 
 /* ---------- 7. the Charter Office ---------- */
-function toCharter(){boardOut();glide(camFor("townhall"),1600);$("#logo").classList.add("gone");
-  later(()=>{show("charter");$("#dim").className="on";CH.step=0;$("#trayStack").innerHTML="";$("#forms").innerHTML="";updateTabs();mountForm(0,"pre");renderSummary();},160);}
+function toCharter(hosted){if(!hosted&&CH.host){CH.host=null;CH.seats=6;CH.friends=CH.friends.map(()=>false);}
+  if(!hosted)boardOut();glide(camFor("townhall"),1600);$("#logo").classList.add("gone");
+  later(()=>{show("charter");$("#dim").className="on";CH.step=0;$("#trayStack").innerHTML="";$("#forms").innerHTML="";updateTabs();mountForm(0,"pre");renderSummary();warmPortraits();},160);}
 function updateTabs(){for(let i=0;i<3;i++){const t=$("#tab"+i);t.setAttribute("aria-selected",String(i===CH.step));t.disabled=i>CH.step;t.classList.toggle("done",i<CH.step);}}
 [0,1,2].forEach(i=>$("#tab"+i).addEventListener("click",e=>{e.stopPropagation();if(i<CH.step){sfx.click();goBackTo(i);}}));
 function formShell(i,title,lede,body){const no=["CO/I","CO/II","CO/III"][i];return `<div class="f-head"><div><div class="eyebrow">The Bureau of Deeds · Charter Office · Form ${ROMN[i]} of III</div><h2 class="doc-h">${title}</h2><div class="lede">${lede}</div></div>
   <div class="meta"><span class="fileno">${no} · No. ${CH.seed}</span><span class="recv">Received · Q1 Yr 1</span></div></div>${body}
-  <div class="f-foot"><span class="hint">${i?"Esc · back to the previous form":"Esc · back to the directory"}</span><div class="right"><span class="warn" id="warn${i}" aria-live="polite"></span><button class="brass big" type="button" id="stampBtn${i}">${i<2?"Stamp &amp; File":"Grant the Charter"} <span class="k">⏎</span></button></div></div>`;}
+  <div class="f-foot"><span class="hint">${i?"Esc · back to the previous form":CH.host?"Esc · back to the Exchange":"Esc · back to the directory"}</span><div class="right"><span class="warn" id="warn${i}" aria-live="polite"></span><button class="brass big" type="button" id="stampBtn${i}">${i<2?"Stamp &amp; File":"Grant the Charter"} <span class="k">⏎</span></button></div></div>`;}
 function form0(){return formShell(0,"The Magnate","Particulars of the applicant, in their own hand.",`
   <div class="f-row">
     <div class="namefield"><label class="sec-l" for="nameInput"><b>1.</b> Name of applicant</label><div class="line"><input id="nameInput" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Type your name" value="${esc(CH.name)}"></div><span class="sig">As it will appear on every deed and in the Gazette.</span></div>
@@ -2318,12 +2378,12 @@ function wireForm(i,f){
     radioGroup(f,".inkb",k=>{CH.ink=k;sfx.click();paintInk();renderSummary();});
     if(isSolo()){radioGroup(f,".bgc",k=>{CH.bg=k;sfx.stamp();paintBudget();renderSummary();});
     PERKS.forEach(p=>$("#perk-"+p.id,f).addEventListener("click",e=>{e.stopPropagation();CH.perks.has(p.id)?CH.perks.delete(p.id):CH.perks.add(p.id);e.currentTarget.setAttribute("aria-checked",String(CH.perks.has(p.id)));sfx.tick(1.4);paintBudget();renderSummary();}));
-    VICES.forEach(v=>$("#vice-"+v.id,f).addEventListener("click",e=>{e.stopPropagation();if(CH.rules.clean){sfx.dial();$("#warn0").textContent="The Clean City preset forbids vices.";return;}CH.vices.has(v.id)?CH.vices.delete(v.id):CH.vices.add(v.id);e.currentTarget.setAttribute("aria-checked",String(CH.vices.has(v.id)));sfx.tick(1.4);paintBudget();renderSummary();}));}
+    VICES.forEach(v=>$("#vice-"+v.id,f).addEventListener("click",e=>{e.stopPropagation();if(CH.rules.clean){sfx.deny();$("#warn0").textContent="The Clean City preset forbids vices.";return;}CH.vices.has(v.id)?CH.vices.delete(v.id):CH.vices.add(v.id);e.currentTarget.setAttribute("aria-checked",String(CH.vices.has(v.id)));sfx.tick(1.4);paintBudget();renderSummary();}));}
     paintInk();if(isSolo())paintBudget();}
   if(i===1){paintSeats();}
   if(i===2){noteLever.last=null;
     WINS.forEach(w=>$("#lever-"+w.id,f).addEventListener("click",e=>{e.stopPropagation();CH.wins[w.id]=!CH.wins[w.id];sfx.lever();$("#warn2").textContent="";paintLevers();noteLever(w);renderSummary();}));
-    RULES.forEach(r=>$("#lever-"+r.id,f).addEventListener("click",e=>{e.stopPropagation();const b=e.currentTarget;if(b.getAttribute("aria-disabled")==="true"){sfx.dial();$("#warn2").textContent="The Clean City preset holds this lever off.";noteLever(r);return;}
+    RULES.forEach(r=>$("#lever-"+r.id,f).addEventListener("click",e=>{e.stopPropagation();const b=e.currentTarget;if(b.getAttribute("aria-disabled")==="true"){sfx.deny();$("#warn2").textContent="The Clean City preset holds this lever off.";noteLever(r);return;}
       CH.rules[r.id]=!CH.rules[r.id];if(r.id==="clean"&&CH.rules.clean){CH.rules.harbour=false;CH.rules.bribery=false;CH.vices.clear();}sfx.lever();$("#warn2").textContent="";paintLevers();noteLever(r);renderSummary();}));
     [...WINS,...RULES].forEach(x=>{const b=$("#lever-"+x.id,f);b.addEventListener("focus",()=>noteLever(x));b.addEventListener("pointerenter",()=>noteLever(x));});
     $(".bank",f).addEventListener("pointerleave",()=>{const a=document.activeElement,x=a&&a.closest&&a.closest(".lever")?[...WINS,...RULES].find(y=>"lever-"+y.id===a.id):null;noteLever(x||noteLever.last||WINS[0]);});
@@ -2343,19 +2403,31 @@ function paintSeats(){const inks=rivalInks();let h="",kh="";for(let k=1;k<=8;k++
   ch.onkeydown=e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();const k=Math.max(2,Math.min(8,CH.seats+(e.key==="ArrowRight"?1:-1)));if(k===CH.seats)return;CH.seats=k;sfx.click();paintSeats();renderSummary();$("#seat-"+k).focus();};
   $$(".kind",$("#kinds")).forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const k=+b.id.slice(5);CH.friends[k-2]=!CH.friends[k-2];sfx.lever();paintSeats();renderSummary();$("#kind-"+k).focus();}));
   const n=CH.seats-1,f=friendCount(),ai=aiCount(),pl=(x,w)=>`${x} ${w}${x===1?"":"s"}`;
-  $("#seatNote").textContent=f?`You, ${pl(f,"friend")}${ai?` and ${pl(ai,"AI rival")}`:""}. Among friends, all start equal.`:`You and ${pl(n,"AI rival")}${n===5?" · the house default":""}`;
+  $("#seatNote").textContent=f?`You, ${pl(f,"friend")}${ai?` and ${pl(ai,"AI rival")}`:""}. Among friends, all start equal.${CH.host?` Room ${CH.host.code}.`:""}`:`You and ${pl(n,"AI rival")}${n===5?" · the house default":""}`;
   paintDossiers();}
 function silhouetteSVG(){const n=++porN;return `<svg viewBox="0 0 100 124" aria-hidden="true"><defs><clipPath id="pc${n}"><ellipse cx="50" cy="62" rx="46" ry="58"/></clipPath></defs>
   <ellipse cx="50" cy="62" rx="46" ry="58" fill="#f1e8d0"/><g clip-path="url(#pc${n})"><rect width="100" height="124" fill="url(#hz)" opacity=".35"/>
   <path d="M8 124 C10 104 26 94 40 91 L42 84 C34 80 31 72 31 62 C31 46 39 36 51 36 C63 36 70 45 70 58 C70 63 72 66 75 70 L70 72 C70 78 66 83 60 84 L60 91 C74 94 90 104 92 124Z" fill="#1d1a17"/>
   <path d="M28 40 L30 18 L70 18 L72 40Z" fill="#1d1a17"/><ellipse cx="50" cy="41" rx="31" ry="5" fill="#1d1a17"/><rect x="30" y="33" width="40" height="4" fill="#3a332b"/></g>
   <ellipse cx="50" cy="62" rx="46" ry="58" fill="none" stroke="#2a1f16" stroke-width="1.4"/><ellipse cx="50" cy="62" rx="42.5" ry="54.5" fill="none" stroke="#2a1f16" stroke-width=".5"/></svg>`;}
+/* Rival dossiers carry the game's engraved banknote portraits (docs/art/portraits.js), the same sitters the
+   in-game rival cards use. Each is engraved once into a data URI and reused on every repaint; without the
+   library the page's own SVG busts stand in. */
+const PORTRAIT_URI={};
+function rivalPortraitURI(ri){const P=window.PorthavenPortraits,r=RIVALS[ri];if(!P||!P.render)return null;
+  const id=P.rivals.find(x=>{const m=P.meta(x);return m&&m.name.replace(/[“”"]/g,"")===r.n.replace(/[“”"]/g,"");})||P.rivals[ri];if(!id)return null;
+  if(!PORTRAIT_URI[id]){try{const sr=stageEl.getBoundingClientRect().width/1920||1,dpr=Math.max(2,Math.min(4,Math.ceil((devicePixelRatio||1)*sr)));
+      PORTRAIT_URI[id]=P.render(id,62,{dpr,paper:"#f3eedf"}).toDataURL("image/png");}catch(e){return null;}}
+  return PORTRAIT_URI[id];}
+function rivalPortrait(ri){const u=rivalPortraitURI(ri);return u?`<img src="${u}" alt="" width="62" height="78" decoding="async">`:portrait(RIVALS[ri].p);}
+// engrave the sitters a little at a time while Form I is being filled, so Form II opens without a pause
+function warmPortraits(i=0){if(i>=RIVALS.length||!window.PorthavenPortraits)return;later(()=>{if(UI.screen==="charter"){rivalPortraitURI(i);warmPortraits(i+1);}},i?40:700);}
 const ORD=["First","Second","Third","Fourth","Fifth","Sixth","Seventh"],NUMW=["no","one","two","three","four","five","six","seven","eight"];
 function paintDossiers(){const inks=rivalInks(),d=$("#dossiers"),nf=friendCount();let h="",fi=0;
   for(let k=0;k<7;k++){const on=k<CH.seats-1,r=RIVALS[CH.rivals[k]],ink=inks[k]||INKS[0];
     if(CH.friends[k]){h+=`<div class="dos friend${on?"":" off"}" data-tab="Chair ${ROMN[k+1]}" id="dos-${k}"><span class="clipx"></span><div class="top"><span class="por">${silhouetteSVG()}</span><div><div class="nm">${nf>1&&on?ORD[fi++]+" Friend":"A Friend"}</div><span class="ink"><i style="background:${ink.c}"></i>${ink.n}</span><div class="ln">Plays in person: hot-seat on this Mac, or by room code.</div></div></div>
       <div class="ctl"><span class="who">Purse<b>${fmtF(START_CASH)}</b></span><span class="who" style="text-align:right">No background<b>Equal terms</b></span></div></div>`;continue;}
-    h+=`<div class="dos${on?"":" off"}" data-tab="Chair ${ROMN[k+1]}" id="dos-${k}"><span class="clipx"></span><div class="top"><span class="por">${portrait(r.p)}</span><div><div class="nm">${r.n}</div><span class="ink"><i style="background:${ink.c}"></i>${ink.n}</span><div class="ln">${r.line}</div></div></div>
+    h+=`<div class="dos${on?"":" off"}" data-tab="Chair ${ROMN[k+1]}" id="dos-${k}"><span class="clipx"></span><div class="top"><span class="por">${rivalPortrait(CH.rivals[k])}</span><div><div class="nm">${r.n}</div><span class="ink"><i style="background:${ink.c}"></i>${ink.n}</span><div class="ln">${r.line}</div></div></div>
       <div class="ctl"><span class="swap">${CH.seats<8?`<button type="button" class="brass" id="swap-${k}" aria-label="Seat a different rival in chair ${ROMN[k+1]}" ${on?"":'tabindex="-1"'}>Replace ↻</button>`:""}</span>
       <span class="dwrap"><span class="dl">Difficulty<b id="dl-${k}">${DIFF[CH.diff[k]]}</b></span><button type="button" class="dial" role="slider" id="dial-${k}" aria-label="${r.n} difficulty" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${CH.diff[k]}" aria-valuetext="${DIFF[CH.diff[k]]}" ${on?"":'tabindex="-1"'}>${dialSVG(CH.diff[k])}</button></span></div></div>`;}
   d.innerHTML=h;
@@ -2376,13 +2448,13 @@ function renderSummary(){const ink=INKS[CH.ink],bg=BGS[CH.bg],sp=spent(),pl=pool
   const f=friendCount(),ai=aiCount();
   const rules=CH.rules.clean?"Clean City preset":[CH.rules.harbour?"Harbourmaster":"",CH.rules.bribery?"Bribery":""].filter(Boolean).join(", ")||"Neither shark nor envelopes";
   const who=solo?`<dt>Background</dt><dd>${bg.n}</dd><dt>Perks</dt><dd>${perks.length?perks.join(", "):"none"}</dd><dt>Vices</dt><dd>${vices.length?vices.join(", "):"none"}</dd><dt>Points</dt><dd>${sp} spent of ${pl}</dd>`
-    :`<dt>Table</dt><dd>Among friends · equal terms</dd>`;
+    :`<dt>Table</dt><dd>${CH.host?`Hosted on this Mac · room ${esc(CH.host.code)}`:"Among friends · equal terms"}</dd>`;
   $("#summary").innerHTML=`<div class="eyebrow">Clerk's working copy</div><h3>Charter Application</h3>
   <dl><dt>Applicant</dt><dd>${CH.name?esc(CH.name):'<span style="color:var(--ink-faint)">awaiting signature</span>'}</dd><dt>Ink</dt><dd><i style="background:${ink.c}"></i>${ink.n}</dd>${who}
   <dt>Opening purse</dt><dd id="sumPurse">${fmtF(purse())} · ${solo?"no deeds, no debts":"a clean ledger"}</dd>
   <dt>${solo?"Rivals":"Seats"}</dt><dd title="${esc(seated.join(", "))}">${solo?`${ai} · ${esc(seated.slice(0,2).join(", "))}${seated.length>2?"…":""}`:`${f} ${f===1?"friend":"friends"} · ${ai} AI ${ai===1?"rival":"rivals"}`}</dd>
   <dt>Victory</dt><dd>${victoryLine()}</dd>
-  <dt>House rules</dt><dd>${rules}</dd><dt>Mortgages</dt><dd>${CH.rules.mortgage?"Strict: no rent":"Lenient: half rent"}</dd></dl>
+  <dt>House rules</dt><dd>${rules}</dd><dt>Mortgages</dt><dd>${CH.rules.mortgage?"Classic: no rent":"Modern: half rent"}</dd></dl>
   <span class="pencil">${CH.step===0?"Form I first":CH.step===1?"now the rivals":"last one!"}</span>`;}
 let stampSeq=[];
 function finishStampSeq(){if(!stampSeq.length)return false;stampSeq.forEach(s=>{clearTimeout(s.id);});const fns=stampSeq.map(s=>s.fn);stampSeq=[];fns.forEach(fn=>fn());return true;}
@@ -2390,8 +2462,8 @@ function seq(fn,ms){const s={fn,id:0};s.id=setTimeout(()=>{stampSeq=stampSeq.fil
 function stampForm(i){
   if(stampSeq.length){finishStampSeq();return;}
   if(i!==CH.step)return;const f=$("#form"+i);const warn=$("#warn"+i);
-  if(i===0){if(!CH.name.trim()){warn.textContent="The Clerk requires a name.";const l=$(".namefield .line",f);l.classList.add("shake");later(()=>l.classList.remove("shake"),340);sfx.dial();$("#nameInput").focus();return;}
-    if(isSolo()&&spent()>pool()){warn.textContent=`Over budget by ${spent()-pool()} points.`;sfx.dial();return;}}
+  if(i===0){if(!CH.name.trim()){warn.textContent="The Clerk requires a name.";const l=$(".namefield .line",f);l.classList.add("shake");later(()=>l.classList.remove("shake"),340);sfx.deny();$("#nameInput").focus();return;}
+    if(isSolo()&&spent()>pool()){warn.textContent=`Over budget by ${spent()-pool()} points.`;sfx.deny();return;}}
   if(i===2&&!CH.seed){CH.seed=String(10000+Math.floor(Math.random()*89999));$("#seedInput").value=CH.seed;}
   warn.textContent="";
   const btn=$("#stampBtn"+i);btn.disabled=true;
@@ -2408,7 +2480,7 @@ function stampForm(i){
     slip.style.top=(i*-10)+"px";slip.style.transform=`rotate(${[-1.5,1.2,-.6][i]}deg)`;$("#trayStack").appendChild(slip);},560);
   seq(()=>{f.remove();if(i<2){CH.step=i+1;updateTabs();mountForm(i+1,"pre");renderSummary();}else toGazette(false);},600);
 }
-function goBack(){if(finishStampSeq())return;if(CH.step===0){const f=$("#form0");if(f)f.classList.add("back");sfx.slide();$("#dim").className="";later(()=>{$("#forms").innerHTML="";$("#logo").classList.remove("gone");toMenu("new");},180);return;}goBackTo(CH.step-1);}
+function goBack(){if(finishStampSeq())return;if(CH.step===0){const f=$("#form0");if(f)f.classList.add("back");sfx.slide();$("#dim").className="";later(()=>{$("#forms").innerHTML="";$("#logo").classList.remove("gone");if(CH.host)toFriends();else toMenu("new");},180);return;}goBackTo(CH.step-1);}
 function goBackTo(n){const f=$("#form"+CH.step);if(f){f.classList.add("back");later(()=>f.remove(),260);}const slips=$$("#trayStack .slip");slips.slice(n).forEach(s=>s.remove());CH.step=n;updateTabs();mountForm(n,"filed");renderSummary();}
 
 /* ---------- 8. the Gazette (loading) ---------- */
@@ -2423,7 +2495,7 @@ function gazetteHTML(cont){const d=new Date(),R=rng(+CH.seed||41937),ink=INKS[CH
   const wins=winsOn().map(w=>w.id==="mayor"?"Mayor":"Monopolist");
   const rules=cont?[]:[CH.rules.clean?"The Clean City ordinance is in force: no loan shark, no envelopes.":(CH.rules.harbour?"The Harbourmaster is lending on the quays again.":"The Harbourmaster's office is shuttered by order."),
     !CH.rules.clean&&CH.rules.bribery?"Councillors deny that envelopes change hands.":"The Council pledges clean hands this term.",
-    CH.rules.mortgage?"The Merchant Bank will enforce strict mortgage terms.":"The Merchant Bank offers lenient mortgages."];
+    CH.rules.mortgage?"The Merchant Bank lends on Classic mortgage terms: no rent from a mortgaged street.":"The Merchant Bank lends on Modern mortgage terms: a mortgaged street still earns half rent."];
   const ticks=[["HSL","Harbour Shipping",42.5],["FSI","Foundry Steel",31.2],["PTC","Tramways",18.75],["GLC","Gas & Light",22.4],["MBP","Merchant Bank",56.1],["PGZ","Gazette Co.",12.3]].map(([t,n,p])=>[t,n,(p*(1+(R()-.45)*.08)).toFixed(2),R()<.6]);
   return `<div class="gz-ears"><div class="ear">WEATHER<br>${state.season==="winter"?"Snow on the Ring by evening":state.season==="autumn"?"Fair, a fresh breeze off the Roads":state.season==="spring"?"Showers, then sun on the quays":"Fine and warm; sea fog at dawn"}</div>
    <div style="text-align:center;font-family:var(--f-type);font-size:14px;letter-spacing:.3em">· ESTABLISHED MDCCCXCVI ·</div><div class="ear">PRICE<br>ONE QUARTER-FLORIN</div></div>
@@ -2445,7 +2517,7 @@ function gazetteHTML(cont){const d=new Date(),R=rng(+CH.seed||41937),ink=INKS[CH
      <h5>The Terms</h5><p>${cont?"As before.":`To the last magnate standing${wins.length?`, or the first ${wins.join(" or ")}`:""}. No clock, no final bell. All open with ${fmtF(START_CASH)}${solo&&cash!==START_CASH?" before backgrounds":" and a clean ledger"}. Seed ${esc(CH.seed)}.`}</p></div>
    </div>`;}
 function toGazette(cont){UI.cont=cont;$("#logo").classList.add("gone");glide(camFor("gazette"),1600);show("gazette");$("#dim").className="on";
-  const gz=$("#gazette");gz.innerHTML=gazetteHTML(cont);gz.className="paper";void gz.offsetWidth;gz.classList.add(reduced?"fade":"spin");sfx.whoosh();later(()=>sfx.press(),380);
+  const gz=$("#gazette");gz.innerHTML=gazetteHTML(cont);gz.className="paper";void gz.offsetWidth;gz.classList.add(reduced?"fade":"spin");sfx.whoosh();audioMood("gazette");later(()=>sfx.press(),380);
   const bar=$("#gzBar"),bb=$("#beginBtn");bar.classList.add("on");bb.disabled=true;$("#gzLoad").textContent="Setting type…";
   clearTimeout(toGazette.t);toGazette.t=later(()=>gazetteReady(),reduced?100:1150);}
 function gazetteReady(){const gz=$("#gazette");if(gz.classList.contains("spin")){gz.classList.remove("spin");gz.classList.add("rest");}clearTimeout(toGazette.t);
@@ -2456,12 +2528,12 @@ function begin(){const bb=$("#beginBtn");if(bb.disabled){gazetteReady();return;}
   $("#night").style.opacity="1";$("#gzLoad").textContent="To the Ring…";later(()=>{location.href="ingame.html";},420);}
 // The terms the Charter Office hands the game (also exposed as window.__title.charterTerms).
 function charterTerms(){const solo=isSolo();
-  return {mode:solo?"solo":"friends",startCash:purse(),seats:CH.seats,
+  return {mode:solo?"solo":"friends",startCash:purse(),seats:CH.seats,host:solo||!CH.host?null:{room:CH.host.code.replace("·","")},mortgageRule:CH.rules.mortgage?"classic":"modern",
     chairs:CH.rivals.slice(0,CH.seats-1).map((r,k)=>CH.friends[k]?{chair:k+2,kind:"friend"}:{chair:k+2,kind:"ai",rival:RIVALS[r].n,difficulty:DIFF[CH.diff[k]]}),
     bg:solo?BGS[CH.bg].id:null,perks:solo?[...CH.perks]:[],vices:solo?[...CH.vices]:[],
     victory:{lastStanding:true,mayor:!!CH.wins.mayor,monopolist:!!CH.wins.monopolist}};}
 function startContinue(){boardOut();later(()=>toGazette(true),160);}
-function gazetteBack(){if(UI.cont){$("#gzBar").classList.remove("on");$("#gazette").className="paper";$("#dim").className="";$("#logo").classList.remove("gone");toMenu("continue");return;}
+function gazetteBack(){audioMood("menu");if(UI.cont){$("#gzBar").classList.remove("on");$("#gazette").className="paper";$("#dim").className="";$("#logo").classList.remove("gone");toMenu("continue");return;}
   $("#gzBar").classList.remove("on");$("#gazette").className="paper";show("charter");$("#dim").className="on";goBackTo(2);}
 
 /* ---------- 9. input routing ---------- */

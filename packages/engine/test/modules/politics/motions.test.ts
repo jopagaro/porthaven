@@ -144,7 +144,7 @@ describe("motion effects (§9.6)", () => {
     const c0 = s.ledger.cash.s2!;
     s = pass(s, { kind: "compulsoryPurchase", square: 13 }).state;
     expect(s.ledger.cash.s2).toBe(c0 + Math.round((14_000 + 20_000) * 1.1));
-    expect(s.lots[13]).toMatchObject({ owner: null, level: 0, buildSpend: 0 });
+    expect(s.lots[13]).toMatchObject({ owner: "EXCHEQUER", level: 0, buildSpend: 0 }); // kept for public works
   });
   it("Investigation: stage 1 puts the target Under Investigation and tables stage 2; stage 2 audits (+10 scandal) or clears (+5 rep)", () => {
     let s = pass(game(), { kind: "investigation", target: "s1", stage: 1 }).state;

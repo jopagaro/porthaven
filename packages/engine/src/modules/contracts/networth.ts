@@ -1,7 +1,9 @@
 /**
  * The contracts module's share of net worth (ECONOMY_MATH §11):
  * - escrowed cash collateral and court bonds the entity will get back;
- * - contract loans: principal + arrears + accrued interest (creditor +, debtor −);
+ * - contract loans: for the borrower, principal + arrears + accrued interest (−); for the
+ *   lender, arrears at face plus the PV of the remaining instalments at base + the
+ *   borrower's rating spread (+), as receivables are valued in §11;
  * - options at intrinsic value at P_ref (holder +, writer −);
  * - judgment debts and penalty liens at face (creditor +, debtor −);
  * - scheduled contract payments (at_quarter / every_quarter pay clauses of registered
@@ -10,11 +12,11 @@
  * Pledged deeds, shares and bonds stay with their owner and are priced by their own modules.
  */
 import { detPowInt } from "../../math/det";
-import type { Cents } from "../../math/money";
+import { roundHalfEven, type Cents } from "../../math/money";
 import type { EntityId, GameState } from "../../core/types";
 import { contractsPositions, cs } from "./assets";
 import { getHost, RATING_SPREAD_BP } from "./host";
-import { loanValue, optionValue } from "./loans";
+import { loanTerms, loanValue, optionValue, remainingSchedule, arrearsOf } from "./loans";
 
 type Rd = Readonly<GameState>;
 
@@ -25,8 +27,28 @@ export function tauOf(state: Rd): number {
   return Math.min(state.clock.turnsThisQuarter / per, (per - 1) / per);
 }
 
-function discount(cents: Cents, bp: number, quarters: number): number {
-  return quarters <= 0 ? cents : cents * detPowInt(1 + bp / 40000, -quarters);
+/** PV of `cents` due in `quarters`, posted to the cent (half-even): net worth is integer cents (ECONOMY_MATH §1.2). */
+function discount(cents: Cents, bp: number, quarters: number): Cents {
+  return quarters <= 0 ? cents : roundHalfEven(cents * detPowInt(1 + bp / 40000, -quarters));
+}
+
+/**
+ * A loan to the lender: arrears (or the deficiency) at face, plus the remaining instalments
+ * discounted at base + the borrower's spread, capped at the payoff. The borrower may prepay at
+ * par (balance + accrued + arrears) at any time, so the lender can never be owed more than
+ * that, and a usurious rate between two seats cannot conjure net worth out of nothing: the
+ * lender's receivable never exceeds the borrower's liability (audit).
+ */
+export function loanReceivable(state: Rd, p: import("../../core/types").Position): Cents {
+  const t = loanTerms(p);
+  if (t.schedule === "deficiency") return p.principal;
+  const host = getHost();
+  const spread = RATING_SPREAD_BP[host.rating(state, p.debtor as import("../../core/types").SeatId)];
+  let v = arrearsOf(t);
+  if (spread === null) return v;
+  const base = host.baseRateBp(state);
+  for (const r of remainingSchedule(p)) v += discount(r.cents, base + spread, r.quarter - state.clock.quarter);
+  return Math.min(v, loanValue(state as GameState, p, tauOf(state)));
 }
 
 export function contractsNetWorth(state: Rd, entity: EntityId): number {
@@ -39,13 +61,20 @@ export function contractsNetWorth(state: Rd, entity: EntityId): number {
   for (const k of Object.values(st.cases)) if (k.courtBondCents > 0 && k.defendant === entity) v += k.courtBondCents;
 
   const tau = tauOf(state);
+  // A bankrupt seat will never pay: what it still owes is worth nothing to its creditors
+  // (ECONOMY_MATH §11, receivables valued at the counterparty's credit; audit).
+  const bankrupt = (id: string) => state.seats.some((s) => s.id === id && s.status === "bankrupt");
   for (const p of contractsPositions(state)) {
     if (p.creditor !== entity && p.debtor !== entity) continue;
     let x = 0;
-    if (p.kind === "contract_loan") x = loanValue(state as GameState, p, tau);
-    else if (p.kind === "option") x = optionValue(state as GameState, p);
+    if (p.kind === "contract_loan") {
+      if (p.debtor === entity) v -= loanValue(state as GameState, p, tau);
+      if (p.creditor === entity && !bankrupt(p.debtor)) v += loanReceivable(state, p);
+      continue;
+    }
+    if (p.kind === "option") x = optionValue(state as GameState, p);
     else if (p.kind === "judgment" || p.kind === "lien") x = p.principal;
-    if (p.creditor === entity) v += x;
+    if (p.creditor === entity && !bankrupt(p.debtor)) v += x;
     if (p.debtor === entity) v -= x;
   }
 
@@ -66,7 +95,7 @@ export function contractsNetWorth(state: Rd, entity: EntityId): number {
       if (t.kind === "every_quarter") for (let k = Math.max(q, t.from); k <= t.to; k++) if (rt.lastFiredQuarter !== k) quarters.push(k);
       for (const qq of quarters) {
         const n = qq - q;
-        if (a.to === entity) {
+        if (a.to === entity && !bankrupt(a.from)) {
           const spread = RATING_SPREAD_BP[host.rating(state, a.from)];
           if (spread !== null) v += discount(a.cents, base + spread, n);
         }

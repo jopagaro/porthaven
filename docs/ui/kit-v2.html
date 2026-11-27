@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit v2 Gallery</title>
+<meta name="description" content="Lien &amp; Ledger UI kit v2: every component family in every state, built only from kit-v2.css and kit-v2.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="kit-v2.css">
+<style id="gallery-css">
+/* gallery chrome only (g- prefix). Every component on this page is kit v2. */
+body{background:#0d0906}
+.ll-stage{background:radial-gradient(120% 90% at 30% 0%, #3a2a1e 0%, #2a1d14 45%, #160f0a 100%)}
+.ll-stage::before{content:""; position:absolute; inset:0; pointer-events:none; opacity:.5; background:repeating-linear-gradient(92deg, rgba(0,0,0,.08) 0 2px, transparent 2px 7px), repeating-linear-gradient(88deg, rgba(255,220,170,.03) 0 1px, transparent 1px 11px)}
+.g-head{position:absolute; left:0; top:0; right:0; height:96px; display:flex; align-items:center; gap:24px; padding:0 32px; z-index:5;
+  background:linear-gradient(180deg,#22170f,#1a120b); box-shadow:0 2px 0 rgba(0,0,0,.6), 0 1px 0 rgba(217,184,102,.16) inset, 0 -1px 0 rgba(0,0,0,.5) inset}
+.g-title{position:relative; height:64px; padding:0 26px; display:flex; align-items:center; gap:18px; border-radius:6px; color:#2a1c0a;
+  background:linear-gradient(180deg,#8a6a3a,#6b4f26 60%,#5a401c); box-shadow:inset 0 1px 0 rgba(255,230,170,.35), inset 0 0 0 1px rgba(40,26,6,.7), 0 3px 0 #1a1008, 0 8px 14px rgba(0,0,0,.45)}
+.g-title b{font:400 34px/1 var(--f-display); letter-spacing:.04em; color:#f3e1b0; text-shadow:0 -1px 0 rgba(0,0,0,.6)}
+.g-title span{font:16px/1 var(--f-type); letter-spacing:.16em; text-transform:uppercase; color:#e6cf98}
+.g-title i{position:absolute; width:8px; height:8px; border-radius:50%; background:radial-gradient(circle at 40% 35%,#9c8a62,#4a3a1a 70%); top:6px} .g-title i:first-child{left:6px} .g-title i:nth-child(2){right:6px}
+.g-sp{flex:1}
+.g-pref{display:flex; align-items:center; gap:12px; font:16px/1.15 var(--f-type); letter-spacing:.12em; text-transform:uppercase; color:#e9dcbc}
+.g-nav{position:absolute; left:32px; top:120px; bottom:24px; width:300px; padding:18px 16px; border-radius:8px; display:flex; flex-direction:column; gap:10px; z-index:4;
+  background:linear-gradient(180deg,rgba(18,12,7,.75),rgba(12,8,5,.75)); box-shadow:inset 0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 3px rgba(217,184,102,.12), 0 10px 24px rgba(0,0,0,.4)}
+.g-nav .ll-sec{width:100%; justify-content:flex-start} .g-nav .ll-sec .ll-sec__t{font-size:19px; white-space:nowrap}
+.g-nav .ll-sec .g-no{font:16px/1 var(--f-type); letter-spacing:.06em; color:#cfb98a; min-width:30px; text-align:left; position:relative; z-index:2}
+.g-nav h4{margin:0 0 4px; font:16px/1 var(--f-type); letter-spacing:.18em; text-transform:uppercase; color:#cdb98d}
+.g-main{position:absolute; left:356px; top:120px; right:32px; bottom:24px; overflow:auto; border-radius:8px; padding:28px 32px 64px; z-index:2;
+  background:linear-gradient(180deg,rgba(14,10,6,.55),rgba(10,7,4,.6)); box-shadow:inset 0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 3px rgba(217,184,102,.1), inset 0 12px 30px rgba(0,0,0,.35)}
+.g-fam[hidden]{display:none}
+.g-fh{display:grid; grid-template-columns:1fr auto; gap:6px 40px; align-items:end; margin:0 0 22px; padding-bottom:16px; border-bottom:1px solid rgba(217,184,102,.22)}
+.g-fh .eb{grid-column:1/-1; font:16px/1 var(--f-type); letter-spacing:.18em; text-transform:uppercase; color:#cdb98d}
+.g-fh h2{margin:0; font:400 46px/1 var(--f-display); color:#f1e3bd; letter-spacing:.02em}
+.g-fh p{grid-column:1/-1; margin:4px 0 0; max-width:1150px; font:20px/1.45 var(--f-body); color:#e3d3ad}
+.g-fh code,.g-api code{font:16px/1.4 var(--f-type); color:#f0d892}
+.g-fh .api{font:16px/1.4 var(--f-type); color:#cdb98d; text-align:right}
+.g-row{position:relative; margin:0 0 20px; padding:16px 18px 18px; border-radius:8px; background:linear-gradient(180deg,rgba(38,27,18,.85),rgba(26,18,11,.85));
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 3px rgba(217,184,102,.1)}
+.g-row[data-surface="paper"]{color:var(--ink); background:radial-gradient(circle at 18% 10%,rgba(255,255,255,.45),transparent 42%), var(--grain,none), var(--paper); box-shadow:0 0 0 1px rgba(160,135,90,.5), 0 10px 20px rgba(0,0,0,.4)}
+.g-row[data-surface="glass"]{background:radial-gradient(120% 120% at 50% 0%,#14241a,#0a130d); box-shadow:inset 0 0 0 1px #000, inset 0 0 0 3px rgba(124,255,122,.08)}
+.g-row[data-surface="leather"]{background:radial-gradient(120% 120% at 30% 0%,#5e2b1e,#3a1810); box-shadow:inset 0 0 0 1px #1a0a05, inset 0 0 0 3px rgba(217,184,102,.14)}
+.g-row[data-surface="baize"]{background:radial-gradient(120% 120% at 30% 0%,#2f4a36,#1d3022)}
+.g-row > h3{display:flex; gap:14px; align-items:baseline; margin:0 0 14px; font:400 16px/1.2 var(--f-type); letter-spacing:.16em; text-transform:uppercase; color:#efe0b8}
+.g-row > h3 small{letter-spacing:.06em; text-transform:none; color:rgba(239,224,184,.7)}
+.g-row[data-surface="paper"] > h3{color:var(--sepia)} .g-row[data-surface="paper"] > h3 small{color:var(--ink-soft)}
+.g-row[data-surface="glass"] > h3{color:#9fe39d}
+.g-cells{display:flex; flex-wrap:wrap; gap:40px 28px; align-items:flex-end} .g-cells:has(.g-why){padding-bottom:22px}
+.g-cells--top{align-items:flex-start}
+.g-cell{position:relative; display:flex; flex-direction:column; align-items:center; gap:10px; min-width:0}
+.g-cell > .g-spec{position:relative; display:flex; align-items:center; justify-content:center}
+.g-cap{font:16px/1.25 var(--f-type); letter-spacing:.05em; color:rgba(239,230,207,.85); text-align:center; max-width:260px}
+.g-cap small{display:block; color:rgba(239,230,207,.6); letter-spacing:.02em}
+.g-why{position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:2px; white-space:nowrap; font:16px/1.25 var(--f-type); color:#ffb08a; text-align:center}
+[data-surface="paper"] .g-cap{color:var(--ink-soft)} [data-surface="paper"] .g-cap small{color:var(--ink-faint)} [data-surface="paper"] .g-why{color:var(--red)}
+.g-split{display:flex; gap:20px; align-items:stretch} .g-split > .g-row{flex:1 1 0; min-width:0}
+.g-note{margin:10px 0 0; font:16px/1.4 var(--f-type); color:rgba(239,230,207,.75)} [data-surface="paper"] .g-note{color:var(--ink-soft)}
+.g-swatch{width:132px; height:74px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.35)}
+.g-bar{display:flex; gap:14px; flex-wrap:wrap; align-items:center}
+.g-mat{display:grid; gap:34px 26px; align-items:center; justify-items:center; justify-content:start; margin-bottom:18px} .g-mc{position:relative}
+.g-mat > .rh{justify-self:start; font:16px/1.25 var(--f-type); color:#efe0b8; letter-spacing:.06em} .g-mat > .rh small{display:block; color:rgba(239,224,184,.6)}
+.g-mat > .ch{font:16px/1 var(--f-type); letter-spacing:.14em; text-transform:uppercase; color:#cdb98d}
+.g-mat--act > .ch{padding-right:40px; text-align:center} .g-mat--act > .ch small{display:block; margin-top:4px; letter-spacing:.06em; text-transform:none; color:rgba(239,224,184,.6)}
+[data-surface="paper"] .g-mat > .rh{color:var(--ink)} [data-surface="paper"] .g-mat > .rh small{color:var(--ink-soft)} [data-surface="paper"] .g-mat > .ch{color:var(--sepia)}
+/* gallery captions keep the kit's 14px floor (--fs-min); the browser's <small> would print them at 13.3px */
+.g-row > h3 small, .g-cap small, .g-mat small{font-size:var(--fs-min, 14px)}
+.g-mat .why{position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:5px; white-space:nowrap; font:16px/1.2 var(--f-type); color:#ffb08a; text-align:center}
+[data-surface="paper"] .g-mat .why{color:var(--red)}
+.g-box{position:relative}
+.g-type > *{margin:0 0 8px}
+.g-paperbox{position:relative; padding:22px 26px; border-radius:3px; background:var(--grain,none), var(--paper); box-shadow:var(--sh-card)}
+.g-fail{padding:14px 18px; border-radius:6px; background:#3a1410; color:#ffcfc4; font:16px/1.4 var(--f-type)}
+/* panels gallery helpers */
+.g-pad .ll-xknob,.g-pad .ll-must,.g-pad .ll-pull{position:relative; right:auto; top:auto; left:auto; bottom:auto} .g-pad .ll-plaque{width:240px}
+.g-pad{width:260px; height:130px; display:grid; place-items:center; border-radius:6px; background:var(--grain,none), var(--paper)}
+.g-pad.wood{background:linear-gradient(180deg,#3a2a1e,#2a1d14)} .g-pad.leather{background:radial-gradient(120% 120% at 30% 0%,#5e2b1e,#3a1810)} .g-pad.baize{background:radial-gradient(120% 120% at 30% 0%,#2f4a36,#1d3022); padding:8px}
+.mini-doc{display:grid; place-items:center; width:120px; height:78px; border-radius:3px; font:16px/1 var(--f-type); color:var(--ink-soft); background:var(--grain,none), var(--paper); box-shadow:var(--sh-card)}
+.mini-doc.frz{animation-duration:var(--frz-d)!important}
+.g-desk{position:relative; height:620px; border-radius:8px; overflow:hidden; background:radial-gradient(120% 120% at 50% 0%,#2b3a44,#141c22); box-shadow:inset 0 0 0 1px #000}
+.g-desk .g-city{position:absolute; inset:0; background:repeating-linear-gradient(0deg, rgba(255,255,255,.04) 0 2px, transparent 2px 46px), repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 2px, transparent 2px 46px)}
+.g-desk .g-deskbar{position:absolute; left:20px; bottom:20px; display:flex; gap:14px; z-index:30}
+.g-desk .g-clip{position:absolute; left:380px; top:60px; width:720px; height:460px; padding:56px 56px 30px}
+.g-desk .g-clip h2{margin:0 0 10px; font:400 40px/1 var(--f-display); color:var(--ink)} .g-desk .g-clip p{font:20px/1.5 var(--f-body); color:var(--ink); margin:0 0 12px}
+.g-desk .ll-xknob{position:absolute; right:20px; top:18px}
+.g-desk .g-boardp{position:absolute; right:40px; top:30px; width:420px}
+.g-scrollpin{transition:none}
+html.ll-rm .g-main{scroll-behavior:auto}
+</style>
+</head>
+<body>
+<div class="ll-frame"><div class="ll-stage" data-ll-stage>
+  <header class="g-head" data-ll-wood>
+    <div class="g-title"><i></i><i></i><b>Kit v2</b><span>Lien &amp; Ledger · every component, every state</span></div>
+    <div class="g-sp" data-ll-wood></div>
+    <div class="g-pref"><span>Calm<br>motion</span><button class="ll-tumbler ll-tumbler--black" id="gCalm" aria-checked="false" aria-label="Calm motion"></button></div>
+    <div class="g-pref"><span>Sound</span><span id="gMuteHost"></span></div>
+  </header>
+  <nav class="g-nav" id="gNav" aria-label="Component families" data-ll-wood><h4>Families</h4><div role="tablist" aria-orientation="vertical" id="gTabs" style="display:flex;flex-direction:column;gap:9px"></div></nav>
+  <main class="g-main ll-scroll" id="gMain" tabindex="-1"></main>
+</div></div>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false" width="0" height="0"><defs>
+  <linearGradient id="gBr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4dd98"/><stop offset=".3" stop-color="#c9a24e"/><stop offset=".62" stop-color="#9a7629"/><stop offset="1" stop-color="#6a4c18"/></linearGradient>
+  <linearGradient id="gBrH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a5c22"/><stop offset=".35" stop-color="#f0d892"/><stop offset=".6" stop-color="#c9a24e"/><stop offset="1" stop-color="#7a5c22"/></linearGradient>
+  <linearGradient id="gLthr" x1="0" x2="1"><stop offset="0" stop-color="#3a2010"/><stop offset=".35" stop-color="#8a5a32"/><stop offset=".6" stop-color="#6e4224"/><stop offset="1" stop-color="#2a160a"/></linearGradient>
+  <radialGradient id="gMouth" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#120a05"/><stop offset="1" stop-color="#3a2010"/></radialGradient>
+</defs></svg>
+<script src="kit-v2.js"></script>
+<script id="gallery-js">
+(() => {
+"use strict";
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const later = (fn, ms) => setTimeout(fn, ms);
+let N = 0; const uid = p => `g-${p}-${++N}`;
+const main = $("#gMain");
+const T = LL.buttons.tpl;   /* the secondary family's markup builders */
+
+/* ---------- layout helpers ---------- */
+function row(host, title, o = {}) {
+  const d = document.createElement("div"); d.className = "g-row" + (o.cls ? " " + o.cls : ""); if (o.surface) d.dataset.surface = o.surface; if (o.style) d.style.cssText = o.style;
+  if (o.wood) d.setAttribute("data-ll-wood", "");
+  d.innerHTML = `<h3>${title}${o.note ? ` <small>${o.note}</small>` : ""}</h3><div class="g-cells${o.top ? " g-cells--top" : ""}"></div>`; host.appendChild(d); return d.querySelector(".g-cells"); }
+function split(host) { const d = document.createElement("div"); d.className = "g-split"; host.appendChild(d); return d; }
+function cell(cells, cap, o = {}) {
+  const c = document.createElement("div"); c.className = "g-cell"; if (o.w) c.style.width = o.w + "px"; if (o.inert) c.inert = true;
+  c.innerHTML = `<div class="g-spec"${o.h ? ` style="height:${o.h}px"` : ""}>${o.html || ""}</div>${cap ? `<span class="g-cap">${cap}${o.sub ? `<small>${o.sub}</small>` : ""}</span>` : ""}${o.why ? `<span class="g-why">${o.why}</span>` : ""}`;
+  cells.appendChild(c); return c.querySelector(".g-spec"); }
+function note(host, html) { const p = document.createElement("p"); p.className = "g-note"; p.innerHTML = html; host.closest(".g-row").appendChild(p); }
+/* matrix: rows × columns of forced states */
+function matrix(host, cols, rows, render, o = {}) {
+  const per = o.per || cols.length, groups = []; for (let i = 0; i < cols.length; i += per) groups.push(cols.slice(i, i + per));
+  let last;
+  groups.forEach(gc => { const g = document.createElement("div"); g.className = "g-mat"; g.style.gridTemplateColumns = `${o.rh || 190}px repeat(${gc.length}, max-content)`;
+    g.innerHTML = `<div></div>` + gc.map(c => `<div class="ch">${c[1]}</div>`).join("");
+    rows.forEach(r => { g.insertAdjacentHTML("beforeend", `<div class="rh">${r.name}${r.sub ? `<small>${r.sub}</small>` : ""}</div>`);
+      gc.forEach(c => { const d = document.createElement("div"); d.className = "g-mc"; const v = render(c[0], r, d); if (typeof v === "string") d.innerHTML = v; if (c[0] !== "live" && !o.live) d.inert = true; g.appendChild(d); }); });
+    host.appendChild(g); last = g; });
+  return last; }
+
+/* ---------- the families ---------- */
+const FAMS = [
+  {k: "foundations", no: "0", t: "Foundations", api: "window.Kit · LL", eb: "Tokens · type · materials · v1 base kept in v2",
+   lede: "The walnut, paper, ink and brass the twelve families share. One token set, one printed keycap, the plain brass plate (.ll-btn) brought to the v2 press cycle, and the v1 plates, numerals, badges and phosphor that carry forward unchanged."},
+  {k: "actions", no: "1", t: "Primary actions", api: "LL.actions · window.PA", eb: ".ll-act · roll key, lever, paper actions",
+   lede: "The one big brass key: Roll, Throw, Moving, End Turn, Read the Gazette, Waiting, Line lost; and Buy, Pay, Raise Funds on paper. Press shows on pointer-down with its sound; the action commits on release inside."},
+  {k: "buttons", no: "2", t: "Secondary & icon buttons", n: "Buttons & doors", api: "LL.buttons · window.LL2", eb: ".ll-sec · .ll-ibtn · .ll-arrowplate · .ll-door · .ll-chip · .ll-link",
+   lede: "Japanned secondary plates, instrument keys and knobs, the three office doors (the Bourse sits bottom-centre beside the main action: trade from anywhere for a commission, or for nothing on the floor), player chips with monograms and links in documents."},
+  {k: "nav", no: "3", t: "Tabs & navigation", api: "LL.nav · window.LLNav", eb: ".ll-chapter · .ll-vtab · .ll-folder · .ll-carriage · .ll-fkey · .ll-crumbs · .ll-back · .ll-close",
+   lede: "Chapter tabs on the Book's edge, paper index tabs, folder sub-tabs, the mode carriage, terminal F-keys, crumbs, Back and Close, and the page turn."},
+  {k: "toggles", no: "4", t: "Toggles & levers", api: "LL.toggles · Kit.tg", eb: ".ll-tumbler · .ll-hlever · .ll-ballot · .ll-regkeys · .ll-pushbank · .ll-rotary · .ll-setrow",
+   lede: "Tumbler switches on wood, house-rule levers, inked ballots, register keys, the push-button bank, the rotary selector and the settings row with its restore key."},
+  {k: "num", no: "5", t: "Sliders, steppers & amounts", n: "Numbers & amounts", api: "LL.num · window.LLNum", eb: ".ll-bkey · .ll-nkey · .ll-amount · .ll-slot · .ll-vfader · .ll-qdial · .ll-drum · .ll-going",
+   lede: "Money and quantities: brass and nickel keys, the amount window with its limit line, setting levers, faders, the quantity dial, number drums, the preview line and the going clock."},
+  {k: "text", no: "6", t: "Text inputs & selectors", n: "Text & selectors", api: "LL.text · window.TX", eb: ".tx-field · .tx-code · .tx-notary · .tx-rotary · .tx-cat · .tx-search",
+   lede: "The typewriter field, the six-cell table code with its switchboard lamp, the Notary's box, the drum selector, the card catalogue and the Almanac look-up."},
+  {k: "cards", no: "7", t: "Cards & documents", api: "LL.cards · window.LLCards", eb: ".ll-stock · .ll-deed · .ll-mcard · .ll-flip · .ll-memo · .ll-env · .ll-dossier · .ll-cd-slip",
+   lede: "Paper stocks, deeds, moment cards, the Gazette, the Ministry memo, letters from the Post, dossiers and rail slips. In multiplayer a player is an ink, a monogram and a name: no portrait."},
+  {k: "stamps", no: "8", t: "Stamps & confirmations", n: "Stamps", api: "LL.stamps · window.LLStamps", eb: ".ll-imp · .ll-stamper · .ll-sigline · .ll-chit · .ll-st-pencil",
+   lede: "Decisions are stamped. Twelve impressions, the hold-to-stamp stamper for money and ruin, the signature line, the undo slip and the pencil ledger."},
+  {k: "feedback", no: "9", t: "Tooltips, badges & notifications", n: "Tags & notices", api: "LL.feedback · window.LLFeedback", eb: ".ll-hangtag · .ll-wax · .ll-enamel · .ll-roundel · .ll-flag · .ll-slip · .ll-gauge · .ll-banknote",
+   lede: "The one tag every family now uses (hover 300 ms, ⌥ for the working), wax seals, enamel badges, ink roundels, register flags, notice slips, the margin gauge and money in motion."},
+  {k: "board", no: "10", t: "Dice, tokens & board", n: "Dice & board", api: "LL.board · window.LLBoard", eb: ".ll-tray · .ll-die · .ll-cup · .ll-bs-slip · .ll-token · .ll-ribbon · .ll-tile",
+   lede: "The felt tray and ivory dice, the leather cup, the result slip, the eight tokens in every state, and the Route Ribbon: 40 tiles, one Tab stop."},
+  {k: "ledger", no: "11", t: "Lists & ledger tables", n: "Ledgers & lists", api: "LL.ledger · window.LLLedger", eb: ".ll-ledger · .ll-lrow · .ll-lsort · .ll-quotes · .ll-depth · .ll-empty",
+   lede: "Ledger rows that select, unfold their carbon, pencil and ink; sortable heads; the phosphor quote board and order book; and empty pages that say what to do next."},
+  {k: "panels", no: "12", t: "Panels, modals & transitions", n: "Panels & modals", api: "LL.panels · window.LLPanels", eb: ".ll-scrim · [data-ll-panel] · .ll-xknob · .ll-must · .ll-plaque · .ll-pull · .ll-wicket · .ll-board",
+   lede: "One stack per screen: moments, tools and documents, the scrim, Esc and right-click, focus that returns where it came from, and every arrival grounded in a real object."}];
+
+const B = {};   /* builders */
+
+/* ---------------------------------------------------------------- 0 · foundations */
+B.foundations = sec => {
+  let cs = row(sec, "Palette", {note: "kit tokens · one set for every family"});
+  [["--walnut", "walnut"], ["--paper", "paper"], ["--onion", "onionskin"], ["--manila", "manila"], ["--card", "card"], ["--ink", "ink"], ["--sepia", "sepia"], ["--red", "stamp red"], ["--blue", "carbon blue"],
+   ["--gain", "gain"], ["--owe", "owe"], ["--brass", "brass"], ["--brass-hi", "brass hi"], ["--leather", "leather"], ["--crt-glass", "glass"], ["--phos", "phosphor"], ["--amber", "amber"]].forEach(([v, n]) =>
+    cell(cs, n, {sub: v, html: `<div class="g-swatch" style="background:var(${v})"></div>`}));
+  cs = row(sec, "Player inks and ward inks", {note: "ownership only · always with a pattern"});
+  ["red", "blue", "green", "brass", "claret", "teal", "violet", "black"].forEach(k => cell(cs, k, {html: `<span class="ll-ink ll-ink--lg" data-ink="${k}"></span>`}));
+  for (let w = 0; w < 8; w++) cell(cs, "ward " + ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][w], {html: `<div class="g-swatch" style="width:60px;height:40px;background:var(--ward-${w})"></div>`});
+  cs = row(sec, "Type", {surface: "paper", note: "IM Fell English SC · IM Fell English · Libre Caslon · Special Elite · VT323 · Pinyon Script · Reenie Beanie"});
+  cs.innerHTML = `<div class="g-type" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 60px;width:100%">
+    <div><div class="ll-d1">Lien &amp; Ledger</div><div class="ll-d2">The Harbour Bank</div><div class="ll-d3">Wharf Row is for sale</div><div class="ll-h4">Ward II · Harbour Front</div></div>
+    <div><p class="ll-body">Rent ƒ6, or ƒ30 with the ward charter. Mortgage value ƒ50. Every chapter of the Book is open from the first turn.</p>
+      <p class="ll-label">Label · Special Elite 16</p><p class="ll-eyebrow">Eyebrow · tracked capitals</p><p class="ll-pencil">pencil · a margin note</p><p class="ll-sign">Harriet Vell</p></div></div>`;
+  cs = row(sec, "Printed keycap · .ll-keycap", {note: "one definition for every family (was .ll-kc, .ll-cap, .ll-keycap)"});
+  [["B", ""], ["Esc", ""], ["Space", ""], ["⌫", ""], [PA.icons.ret, "drawn return"], ["T", "inset", "ll-keycap--inset"]].forEach(([k, s, c]) => cell(cs, s || "legend", {html: `<span class="ll-keycap ${c || ""}">${k}</span>`}));
+  const BTN = (cls, label, attrs = "") => `<button type="button" class="ll-btn ${cls}" id="${uid("b")}" tabindex="-1" ${attrs}>${label}</button>`;
+  cs = row(sec, "The plain brass plate · .ll-btn", {note: "v1 kept as the document button, now on the v2 press cycle: silent hover, seat on press, unpolished when disabled"});
+  [["Idle", ""], ["Hover", "is-hover"], ["Focus", "is-focus"], ["Pressed", "is-down"], ["Ready", "is-ready"]].forEach(([n, c]) => cell(cs, n, {inert: true, html: BTN(c, "File it")}));
+  cell(cs, "Busy", {inert: true, html: BTN("", 'Filing <span class="ll-busy-dots"><i></i><i></i><i></i></span>', 'aria-busy="true"')});
+  cell(cs, "Disabled", {inert: true, why: "Needs ƒ320 more", html: BTN("", "Buy · ƒ100", 'aria-disabled="true"')});
+  cell(cs, "Small · 48", {inert: true, html: BTN("ll-btn--sm", "Archive")}); cell(cs, "Large", {inert: true, html: BTN("ll-btn--lg", "To the desk")});
+  cell(cs, "Secondary", {inert: true, html: BTN("ll-btn--secondary", "Later")}); cell(cs, "Danger", {inert: true, html: BTN("ll-btn--danger", "Sell all")});
+  cs = row(sec, "The brass plate on paper", {surface: "paper", note: "2 px engrave rim and the ink focus ring"});
+  [["Idle", ""], ["Hover", "is-hover"], ["Focus", "is-focus"], ["Pressed", "is-down"]].forEach(([n, c]) => cell(cs, n, {inert: true, html: `<div class="ll-on-paper">${BTN(c, 'Pay ƒ240 <span class="ll-keycap">⏎</span>')}</div>`}));
+  const live = cell(cs, "Live", {html: `<div class="ll-on-paper">${BTN("", 'Collect ƒ150')}</div>`}); const lb = live.querySelector("button"); lb.tabIndex = 0;
+  LL.press(lb, {sound: "clunk", onCommit: () => { LL.play("coins"); LL.feedback.delta(lb, 150, {dir: "up"}); }});
+  cs = row(sec, "HUD plates, numerals, ratings, ink badges");
+  const PL = (cls, k, v) => `<div class="ll-plate ${cls}"><span class="ll-plate__face"><span class="ll-plate__col"><span class="ll-plate__k">${k}</span><span class="ll-plate__v">${v}</span></span></span></div>`;
+  [["Plate", "", "Cash", "ƒ2,000"], ["Hover", "is-hover", "Cash", "ƒ2,000"], ["Focus", "is-focus", "Cash", "ƒ2,000"], ["Alert", "is-alert", "Short by", '<span class="ll-owe">−ƒ449</span>']].forEach(([n, c, k, v]) => cell(cs, n, {inert: true, html: PL(c, k, v)}));
+  const odo = cell(cs, "Odometer · live", {html: `<div class="ll-plate"><span class="ll-plate__face"><span class="ll-plate__col"><span class="ll-plate__k">Cash</span><span class="ll-plate__v"><span class="ll-odo" data-value="2000"></span></span></span></span></div>`});
+  Kit.hydrate(odo); let cash = 2000; const ob = document.createElement("button"); ob.className = "ll-btn ll-btn--sm"; ob.type = "button"; ob.id = "gOdoBtn"; ob.textContent = "Rent in";
+  odo.parentElement.appendChild(ob); LL.press(ob, {sound: "click", onCommit: () => { cash += 240; Kit.odometer($(".ll-odo", odo), cash); LL.play("coins"); }});
+  cs = row(sec, "Engraved numerals and grades", {surface: "paper"});
+  cell(cs, "XL numeral", {html: `<span class="ll-num ll-num--xl">${Kit.numHTML(2000)}</span>`}); cell(cs, "Gain", {html: `<span class="ll-num ll-num--gain">${Kit.numHTML(240, {sign: true})}</span>`});
+  cell(cs, "Owe", {html: `<span class="ll-num ll-num--owe">${Kit.numHTML(-449)}</span>`});
+  Kit.RATINGS.forEach(g => cell(cs, g, {html: `<span class="ll-rating" data-grade="${g}">${g}</span>`}));
+  cs = row(sec, "Phosphor panel · .ll-crt", {note: "live data only; amber is attention, never down"});
+  cell(cs, "Green", {html: `<div class="ll-crt" style="width:520px;white-space:pre"><div class="ll-crt__glass"><div>HTR  HAVEN TRAMWAYS   31.20  ▲ 0.40</div><div>PGL  PORTHAVEN GAS      18.05  ▼ 0.15</div><div>CEX  CORN EXCHANGE      44.90  ▲ 1.10</div></div></div>`});
+  cell(cs, "Amber", {html: `<div class="ll-crt ll-crt--amber" style="width:420px"><div class="ll-crt__glass"><div>MARGIN CALL · EQUITY 22%</div><div>TOP UP OR SELL BEFORE YOU ROLL</div></div></div>`});
+};
+
+/* ---------------------------------------------------------------- 1 · primary actions */
+B.actions = sec => {
+  const host = row(sec, "The big key · .ll-act--xl", {note: "every state, frozen · each cell is its own focal scope"});
+  const COLS = [["idle", "Idle"], ["ready", "Ready"], ["hover", "Hover"], ["focus", "Focus"], ["pressed", "Pressed"], ["busy", "Busy"], ["disabled", "Disabled"]];
+  const ROWS = [{k: "roll", name: "Roll", sub: "your turn"}, {k: "end", name: "End Turn", sub: "close of business"}, {k: "gazette", name: "Read the Gazette", sub: "quarter end"}];
+  const BUSYV = {roll: "Rolling…", end: "Closing…", gazette: "Printing…"}, WHY = {roll: "Settle the open invoice first.", end: "Pay Vell's rent first.", gazette: "The press is still printing."};
+  /* states run down, the three keys run across: three 350 px columns fit the gallery at 1920 with the lever inside its own cell */
+  const g = document.createElement("div"); g.className = "g-mat g-mat--act"; g.style.gridTemplateColumns = `170px repeat(${ROWS.length}, 350px)`; g.style.justifyItems = "center"; g.style.justifyContent = "start"; g.style.marginBottom = "26px";
+  g.innerHTML = `<div></div>` + ROWS.map(r => `<div class="ch">${r.name}<small>${r.sub}</small></div>`).join(""); host.appendChild(g);
+  COLS.forEach(([rk, rn]) => { g.insertAdjacentHTML("beforeend", `<div class="rh">${rn}</div>`);
+    ROWS.forEach(r => { const c = document.createElement("div"); c.dataset.focal = ""; c.style.cssText = "position:relative;height:124px;width:350px;padding-right:40px;box-sizing:border-box;display:grid;place-items:center"; c.inert = true;
+      const b = document.createElement("button"); b.className = "ll-act ll-act--xl"; b.id = uid("act"); c.appendChild(b); g.appendChild(c);
+      PA.primary(b, r.k, {ready: rk === "ready", instant: true});
+      if (rk === "hover") { b.classList.add("is-hover"); b.dataset.freeze = "is-hover"; }
+      if (rk === "focus") { b.classList.add("is-focus"); b.dataset.freeze = "is-focus"; }
+      if (rk === "pressed") { b.classList.add("is-down"); b.dataset.freeze = "is-down"; if (r.k !== "gazette") PA.lever(b, 22); const cup = $(".ll-act__cup", b); if (r.k === "roll" && cup) cup.style.transform = "rotate(-7deg) translate(-2px,0)"; }
+      if (rk === "busy") { b.setAttribute("aria-busy", "true"); b.classList.add("is-dots"); const l = $(".ll-act__label", b); if (l) l.textContent = BUSYV[r.k]; }
+      if (rk === "disabled") { PA.disable(b, WHY[r.k]); c.insertAdjacentHTML("beforeend", `<span class="g-why" style="top:auto;bottom:-22px;left:calc(50% - 20px)">${WHY[r.k]}</span>`); } }); });
+  const ph = row(sec, "Phases the player does not press", {note: "Throw · Moving · Waiting (the acting player's ink lamp) · Line lost · the online roll clock, last 5 s"});
+  [["throw", "Throw", "busy until the dice settle"], ["moving", "Moving", "seated · your token is walking"], ["waiting", "Waiting", "bronze · lamp in Vell's ink"], ["lost", "Line lost", "lamp blinks amber"], ["clock5", "Roll clock", "the last five seconds"]].forEach(([k, n, s]) => {
+    const sp = cell(ph, n, {sub: s, w: 310, h: 124, inert: true}); sp.dataset.focal = ""; const b = document.createElement("button"); b.className = "ll-act ll-act--xl"; b.id = uid("ph"); sp.appendChild(b);
+    if (k === "clock5") { PA.primary(b, "roll", {ready: false, instant: true}); requestAnimationFrame(() => { PA.clock(b, {startAt: 99999}).stop(); b.classList.add("is-clock", "is-hurry"); const a = $(".ll-act__clock .arc", b); if (a) a.setAttribute("stroke-dasharray", "14 100"); }); }
+    else PA.primary(b, k, {instant: true}); });
+  /* paper actions */
+  const pr = row(sec, "On paper · Buy · Pay · Raise Funds · the japanned secondary", {surface: "paper", note: "each document is .ll-on-paper: the ink ring and the engrave rim"});
+  const MK = {buy: () => `${PA.icons.deed.replace("<svg", '<svg class="ll-act__icon"')}<span class="ll-act__label">Buy · ƒ100</span><kbd class="ll-keycap">${PA.icons.ret}</kbd>`,
+    pay: () => `${PA.icons.note.replace("<svg", '<svg class="ll-act__icon"')}<span class="ll-act__label">Pay ƒ240</span><kbd class="ll-keycap">${PA.icons.ret}</kbd>`,
+    raise: () => `${PA.icons.raise.replace("<svg", '<svg class="ll-act__icon"')}<span class="ll-act__label">Raise Funds</span>`, sec: () => `<span class="ll-act__label">Auction</span>`};
+  const BUSY = {buy: "Buying…", pay: "Paying…", raise: "Raising…", sec: "Calling…"}, WHYP = {buy: "Needs ƒ320 more · see Raise options", pay: "Short ƒ449 · raise funds first", raise: "Nothing left to pledge", sec: "An auction is already running"};
+  const pg = document.createElement("div"); pg.className = "g-mat ll-on-paper"; pg.style.gridTemplateColumns = "150px repeat(4, minmax(0,auto))"; pr.appendChild(pg);
+  pg.innerHTML = `<div></div><div class="ch">Buy</div><div class="ch">Pay</div><div class="ch">Raise Funds</div><div class="ch">Secondary</div>`;
+  [["idle", "Idle"], ["ready", "Ready"], ["hover", "Hover"], ["focus", "Focus"], ["pressed", "Pressed"], ["busy", "Busy"], ["disabled", "Disabled"]].forEach(([rk, rn]) => {
+    pg.insertAdjacentHTML("beforeend", `<div class="rh">${rn}</div>`);
+    ["buy", "pay", "raise", "sec"].forEach(ck => { const c = document.createElement("div"); c.dataset.focal = ""; c.inert = true; c.style.textAlign = "center"; pg.appendChild(c);
+      if (ck === "sec" && (rk === "ready" || rk === "busy")) { c.innerHTML = `<span class="ll-pencil" style="font-size:24px">${rk === "ready" ? "never glows" : "never waits on money"}</span>`; return; }
+      const b = document.createElement("button"); b.className = "ll-act " + (ck === "sec" ? "ll-act--sec ll-act--lg" : "ll-act--lg"); b.id = uid("pa"); b.innerHTML = MK[ck]();
+      if (ck !== "sec" && ck !== "raise") b.dataset.money = "out"; c.appendChild(b); PA.build(b);
+      if (rk === "ready") PA.ready(b, true);
+      if (rk === "hover") { b.classList.add("is-hover"); b.dataset.freeze = "is-hover"; }
+      if (rk === "focus") { b.classList.add("is-focus"); b.dataset.freeze = "is-focus"; }
+      if (rk === "pressed") { b.classList.add("is-down"); b.dataset.freeze = "is-down"; }
+      if (rk === "busy") { requestAnimationFrame(() => { b.style.minWidth = b.offsetWidth + "px"; b.setAttribute("aria-busy", "true"); b.classList.add("is-dots"); $(".ll-act__label", b).textContent = BUSY[ck]; }); }
+      if (rk === "disabled") { PA.disable(b, WHYP[ck]); c.insertAdjacentHTML("beforeend", `<span class="why">${WHYP[ck]}</span>`); } }); });
+  /* live */
+  const lv = row(sec, "Live", {note: "hover, press, drag off to cancel, Tab and Space · the lever: drag the red knob past three-quarters"});
+  const mk = (lever) => { const sp = cell(lv, lever ? "Pull-lever Roll key" : "Roll key with its tray", {w: 420, h: 330}); sp.style.alignItems = "flex-end"; sp.dataset.focal = "";
+    sp.innerHTML = `<div style="position:relative;width:260px;height:130px"><div class="ll-pa-tray" style="left:-15px;bottom:124px"><div class="ll-pa-tray__felt"></div></div><button class="ll-act ll-act--xl${lever ? " ll-act--lever" : ""}" id="${uid("live")}" type="button"></button></div>`;
+    const b = $("button", sp), tray = $(".ll-pa-tray", sp);
+    const go = () => PA.primary(b, "roll", {tray, ready: true, onRoll: (a, c) => { PA.primary(b, "moving"); later(() => { PA.primary(b, "end", {ready: true}); }, 900); }});
+    go(); b.addEventListener("ll-commit", () => { if (b.dataset.phase === "end") later(() => { PA.hideTray(tray); go(); }, 60); }); };
+  mk(false); mk(true);
+  const lp = cell(lv, "Pay, with busy and the success mark", {w: 520, h: 330}); lp.innerHTML = `<div class="g-paperbox ll-on-paper" style="width:460px" data-focal><div class="ll-h4" style="margin-bottom:6px">Invoice R-12</div><p class="ll-body" style="margin:0 0 16px">Rent to Vell for Lock Street.</p>
+    <button class="ll-act ll-act--lg" id="gPayLive" data-money="out" data-tag="Pay Vell ƒ240" data-tag-ba="Cash|ƒ2,000|ƒ1,760">${PA.icons.note.replace("<svg", '<svg class="ll-act__icon"')}<span class="ll-act__label">Pay ƒ240</span><kbd class="ll-keycap">${PA.icons.ret}</kbd></button></div>`;
+  const pay = $("#gPayLive"), doc = pay.parentElement; PA.build(pay); PA.ready(pay, true);
+  pay.addEventListener("ll-commit", () => { const done = PA.busy(pay, {verb: "Paying…"}); later(() => { done(); PA.disable(pay, "Paid: see the mark");
+    LL.impress(doc, "paid", {amount: "ƒ240", width: 150, at: {x: "72%", y: 40}}); PA.flag(pay, -240);
+    later(() => { $$(".ll-imp", doc).forEach(s => s.remove()); PA.enable(pay); PA.ready(pay, true); }, 3200); }, 900); });
+};
+
+/* ---------------------------------------------------------------- 2 · secondary buttons */
+B.buttons = sec => {
+  const FORCE = {idle: "", hover: "is-hover", focus: "is-focus", pressed: "is-active"};
+  const BUSY = '<span class="ll-busy" aria-hidden="true"><i></i><i></i><i></i></span>';
+  let host = row(sec, "Secondary plates · .ll-sec", {note: "black japanned iron, brass inlay, gilt letters · L 72 · M 58 · S 48"});
+  const R1 = [{k: "l", size: "l", label: "Auction", verb: "Calling…", name: "L · 72", reason: "Vell is rolling", tag: "Put it to auction", body: "Every seat may bid; the opening bid is ƒ50.", key: "A"},
+    {k: "m", size: "m", label: "Counter", verb: "Drafting…", name: "M · 58", reason: "Vell is amending", tag: "Counter the offer", body: "Opens the Notary with these terms.", key: "C"},
+    {k: "s", size: "s", label: "Back", icon: "back", verb: "Filing…", name: "S · 48", reason: "Close the ticket first", tag: "Back to the city", body: "Leaves the street view.", key: "Esc"},
+    {k: "d", size: "m", label: "Decline", danger: 1, verb: "Voiding…", name: "Danger", reason: "Nothing to decline", tag: "Decline the offer", body: "Strikes VOID across the letter."}];
+  matrix(host, [["live", "Live"], ["idle", "Idle"], ["hover", "Hover"], ["focus", "Focus"], ["pressed", "Pressed"], ["busy", "Busy"], ["disabled", "Disabled"]], R1, (st, r) => {
+    const base = {id: uid("s1"), size: r.size, label: r.label, icon: r.icon, danger: r.danger};
+    if (st === "live") return T.sec({...base, tag: r.tag, body: r.body, key: r.key});
+    if (st === "busy") return T.sec({...base, label: r.verb, cls: "is-busy-dots", attrs: 'aria-busy="true" tabindex="-1"'}).replace("</button>", BUSY + "</button>");
+    if (st === "disabled") return T.sec({...base, tag: r.tag, reason: r.reason, attrs: 'aria-disabled="true" tabindex="-1"'}) + `<span class="why">${r.reason}</span>`;
+    return T.sec({...base, cls: FORCE[st], attrs: 'tabindex="-1"'}); }, {rh: 120, per: 4});
+  host = row(sec, "Instrument keys and knobs · .ll-ibtn", {note: "knob L 64 · M 52 · S 44 · square keys · toggles latch"});
+  const R2 = [{k: "km", size: "m", knob: 1, glyph: "mute", name: "Knob · M 52", label: "Sound", reason: "System volume off", toggle: 1},
+    {k: "ks", size: "s", knob: 1, glyph: "close", name: "Knob · S 44", label: "Close", reason: "Must be settled"},
+    {k: "ql", size: "l", glyph: "menu", name: "Square · L 64", label: "Menu", reason: "Dice still rolling"},
+    {k: "qm", size: "m", glyph: "find", name: "Square · M 52", label: "Follow my token", reason: "Already in view", toggle: 1},
+    {k: "qs", size: "s", glyph: "info", name: "Square · S 44", label: "Explain", reason: "Nothing to explain here"}];
+  matrix(host, [["live", "Live"], ["idle", "Idle"], ["hover", "Hover"], ["focus", "Focus"], ["pressed", "Pressed"], ["disabled", "Disabled"], ["toggled", "Toggled"]], R2, (st, r) => {
+    const base = {id: uid("s2"), size: r.size, knob: r.knob, glyph: r.glyph, label: r.label};
+    if (st === "live") return T.key({...base, tag: r.label, attrs: r.toggle ? 'data-toggle aria-pressed="false"' : ""});
+    if (st === "disabled") return T.key({...base, tag: r.label, reason: r.reason, attrs: 'aria-disabled="true" tabindex="-1"'}) + `<span class="why">${r.reason}</span>`;
+    if (st === "toggled") return r.toggle ? T.key({...base, attrs: 'aria-pressed="true" tabindex="-1"'}) : `<span class="g-cap" style="opacity:.5">—</span>`;
+    return T.key({...base, cls: FORCE[st], attrs: 'tabindex="-1"'}); }, {rh: 140});
+  const sp = split(sec);
+  let cs = row(sp, "Zoom group · .ll-zoom", {note: "the scale window says where you are"});
+  const zid = uid("zoom"); cell(cs, "Live", {html: `<div class="ll-zoom" id="${zid}" data-max="4" role="group" aria-label="Map zoom">${T.key({id: uid("z"), size: "z", glyph: "plus", label: "Zoom in", tag: "Zoom in", key: "+", attrs: 'data-zoom="in"'})}${T.key({id: uid("z"), size: "z", glyph: "minus", label: "Zoom out", tag: "Zoom out", key: "−", attrs: 'data-zoom="out"'})}<span class="ll-zoom__sep" aria-hidden="true"></span>${T.key({id: uid("z"), size: "z", glyph: "find", label: "Find my token", tag: "Find my token", key: "F", attrs: 'data-zoom="find"'})}${T.key({id: uid("z"), size: "z", glyph: "whole", label: "Whole board", tag: "Whole board", key: "0", attrs: 'data-zoom="whole"'})}<span class="ll-zoom__win" aria-live="polite">1:1</span></div>`});
+  cs = row(sp, "Arrow plates · .ll-arrowplate", {surface: "paper", note: "32 drawn · 44 hit"});
+  [["Idle", ""], ["Hover", "is-hover"], ["Focus", "is-focus"], ["Pressed", "is-active"]].forEach(([n, c]) => cell(cs, n, {inert: true, html: T.plate({id: uid("ap"), label: "Open", cls: c})}));
+  cell(cs, "Disabled", {inert: true, html: T.plate({id: uid("ap"), label: "Open", attrs: 'aria-disabled="true"'})});
+  cell(cs, "Live", {html: T.plate({id: uid("ap"), label: "Open the deed", tag: "Open the deed", body: "Opens the deed card."})});
+  host = row(sec, "Doors · .ll-door", {note: "Book bottom-left · the Bourse bottom-centre beside the main action · Post bottom-right"});
+  const SPECIAL = {book: ["is-ready", "ready glow"], post: ["has-mail", "letters waiting"], bourse: ["is-floor", "on the floor: FLOOR"]};
+  matrix(host, [["idle", "Idle"], ["hover", "Hover"], ["focus", "Focus"], ["pressed", "Pressed"], ["open", "Open"], ["special", "Its own state"]],
+    [{k: "book", name: "Book", sub: "B · ledger edge"}, {k: "post", name: "Post", sub: "P · letter slot"}, {k: "bourse", name: "Bourse", sub: "T · live tape"}], (st, r) => {
+    const id = uid("door");
+    if (st === "open") return T.door({id, kind: r.k, attrs: 'tabindex="-1"'}).replace('aria-expanded="false"', 'aria-expanded="true"');
+    if (st === "special") return T.door({id, kind: r.k, cls: SPECIAL[r.k][0], attrs: 'tabindex="-1"'}) + `<span class="why" style="color:#e9dcbc">${SPECIAL[r.k][1]}</span>`;
+    return T.door({id, kind: r.k, cls: FORCE[st], attrs: 'tabindex="-1"'}); }, {rh: 140});
+  const TAPE = [{sym: "HTR", px: 31.20, chg: 1.3}, {sym: "PGL", px: 18.05, chg: -.8}, {sym: "CEX", px: 44.90, chg: 2.5}, {sym: "HBK", px: 72.10, chg: .4}, {sym: "MIN", px: 9.85, chg: -.2}];
+  $$(".ll-door--bourse", host).forEach(d => LL.buttons.tape(d, TAPE)); host.lastElementChild.style.rowGap = "48px";
+  cs = row(sec, "Doors, live", {note: "press a door: it opens and files · the Post seal counts letters · the Bourse tape runs at 24 px/s · toggle the floor"});
+  const db = cell(cs, "", {html: `<div style="display:flex;gap:120px;align-items:flex-end">${T.door({id: "gDoorBook", kind: "book"})}${T.door({id: "gDoorBourse", kind: "bourse"})}${T.door({id: "gDoorPost", kind: "post"})}</div>`});
+  LL.buttons.init(db); LL.buttons.tape($("#gDoorBourse"), TAPE);
+  $$(".ll-door", db).forEach(d => d.addEventListener("ll-commit", () => d.setAttribute("aria-expanded", String(d.getAttribute("aria-expanded") !== "true"))));
+  const ctl = cell(cs, "", {html: `<div class="g-bar">${T.sec({id: "gMail", size: "s", label: "A letter arrives"})}${T.sec({id: "gFloor", size: "s", label: "Walk onto the floor"})}</div>`}); LL.buttons.init(ctl);
+  let mail = 0, floor = false; $("#gMail").addEventListener("ll-commit", () => LL.buttons.seal($("#gDoorPost"), ++mail));
+  $("#gFloor").addEventListener("ll-commit", () => { floor = !floor; LL.buttons.floor($("#gDoorBourse"), floor); $("#gFloor .ll-sec__t").textContent = floor ? "Leave the floor" : "Walk onto the floor"; });
+  host = row(sec, "Player chips · .ll-chip", {note: "multiplayer: an ink, a monogram and a name · no portraits, no characters"});
+  const CHIP = o => `<div class="ll-chip${o.state ? " " + o.state : ""}" id="${o.id}" data-ink="${o.ink}" data-name="${esc(o.name)}">
+    <button type="button" class="ll-chip__slip" id="${o.id}-slip" aria-pressed="false" aria-label="${esc(o.name)}: open the dossier" data-tag="${esc(o.name)}" data-tag-d="Cash ${o.cash || "≈ ƒ2k"} (a range: exact figures are private) · rating ${o.rate || "A"}.">
+      <span class="ll-chip__who"><span class="ll-chip__mono"><b>${o.name[0]}</b></span><span class="ll-chip__drop"></span><span class="ll-chip__lamp"></span></span>
+      <span class="ll-chip__body"><span class="ll-chip__nm"><span>${o.name}</span><span class="ll-chip__dots" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="ll-chip__band">${o.cash || "≈ ƒ2k"}</span><span class="ll-chip__status">${o.status || "Reconnecting…"}</span></span>
+      <span class="ll-chip__rate" data-grade="${o.rate || "A"}">${o.rate || "A"}</span>
+      <span class="ll-chip__new" aria-hidden="true">New</span><span class="ll-chip__away" aria-hidden="true">away</span><span class="ll-chip__void" aria-hidden="true">Void</span>
+    </button>${T.plate({id: o.id + "-deal", label: `Propose a deal to ${o.name}`, cls: "ll-chip__deal", tag: "Propose a deal", body: `Opens the Notary with ${o.name}.`})}</div>`;
+  const GAL = [["", "Idle"], ["hov", "Hover"], ["foc", "Focus"], ["sel", "Selected"], ["is-acting", "Acting"], ["is-thinking", "Thinking"], ["is-offer", "Offer waiting"], ["is-dropped", "Line dropped"], ["is-away", "Away"], ["is-out", "Bankrupt"]];
+  const NM = ["Vell", "Ashgrove", "Corran", "Ines"], INK = ["blue", "green", "brass", "claret"];
+  GAL.forEach(([st, n], i) => { let c = CHIP({id: uid("chip"), name: NM[i % 4], ink: INK[i % 4], state: st.startsWith("is-") ? st : "", rate: i === 9 ? "C" : "A", cash: i === 9 ? "ƒ0" : "≈ ƒ2k"});
+    if (st === "hov") c = c.replace('class="ll-chip__slip"', 'class="ll-chip__slip is-hover"'); if (st === "foc") c = c.replace('class="ll-chip__slip"', 'class="ll-chip__slip is-focus"'); if (st === "sel") c = c.replace('aria-pressed="false"', 'aria-pressed="true"');
+    cell(host, n, {inert: true, html: c, w: 340}); });
+  host = row(sec, "Links in documents · .ll-link", {surface: "paper"});
+  const LK = (label, kind = "", extra = "", attrs = "") => { const inner = kind === "ref" ? `<span class="ll-link__sec">§ 4</span>${label}` : kind === "go" ? `${label}${T.glyph("arrow", "ll-link__arr")}` : kind === "more" ? `${label}${T.glyph("chev", "ll-link__chev")}` : kind === "key" ? `${label}<span class="ll-keycap">T</span>` : label;
+    return `<a class="ll-link${kind ? " ll-link--" + kind : ""}${extra ? " " + extra : ""}" id="${uid("lk")}" href="#" ${attrs}>${inner}</a>`; };
+  matrix(host, [["idle", "Idle"], ["hover", "Hover"], ["focus", "Focus"], ["pressed", "Pressed"], ["visited", "Visited"], ["dis", "Disabled"]],
+    [{k: "", name: "Inline"}, {k: "ref", name: "Section"}, {k: "go", name: "Opens"}, {k: "more", name: "Unfolds"}, {k: "key", name: "With a key"}], (st, r) =>
+    LK(r.k === "go" ? "Ledger" : r.k === "more" ? "More" : r.k === "key" ? "The Bourse" : "Rents", r.k, {idle: "", hover: "is-hover", focus: "is-focus", pressed: "is-active", visited: "is-visited", dis: ""}[st], st === "dis" ? 'aria-disabled="true" tabindex="-1"' : 'tabindex="-1"'), {rh: 130});
+  LL.buttons.init(sec);
+  $$(".ll-link", sec).forEach(a => a.addEventListener("click", e => e.preventDefault()));
+};
+
+/* ---------------------------------------------------------------- 3 · tabs & navigation */
+B.nav = sec => {
+  const Nv = LL.nav;
+  const svgX = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-linecap="round"><g stroke="rgba(255,238,185,.6)" stroke-width="2.6" transform="translate(0,1)"><path d="M6 6l12 12M18 6L6 18"/></g><g stroke="#2a1c0a" stroke-width="2.6"><path d="M6 6l12 12M18 6L6 18"/></g></svg>`;
+  const svgBack = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6M11 6.5L5.5 12l5.5 5.5"/></svg>`;
+  const gal = (title, items, o = {}) => { const cs = row(sec, title, {surface: o.surface, note: o.note}); items.forEach(it => cell(cs, it.name, {sub: it.note, inert: true, w: o.w || 230, h: o.h || 120, html: `<div style="position:relative;width:${o.w || 230}px;height:${o.h || 120}px;display:grid;place-items:center">${it.html}</div>`})); return cs; };
+  const chap = (cls, sel) => `<div style="position:relative;width:250px;height:110px"><div class="ll-chapters" style="position:absolute;left:10px;top:0"><button class="ll-chapter ${cls}" data-rn="II" data-sub="Cash · loans" ${sel ? 'aria-selected="true"' : ""}>Money</button></div><div style="position:absolute;left:0;right:0;bottom:0;height:40px;background:var(--grain,none),var(--paper);box-shadow:0 -1px 0 rgba(107,74,43,.4)"></div></div>`;
+  const g1 = gal("Chapter tabs · .ll-chapter", [{name: "Idle", note: "behind the page", html: chap("", false)}, {name: "Hover", note: "rises 3 px · silent", html: chap("is-hover", false)}, {name: "Pressed", note: "seats 1 px", html: chap("is-hover is-down", false)},
+    {name: "Chosen", note: "page stock, joins the page", html: chap("", true)}, {name: "Keyboard focus", note: "the brass ring", html: chap("is-focus is-hover", false)}, {name: "Unread", note: "a wax seal", html: chap("", false)}], {surface: "leather", w: 260});
+  $$(".ll-chapter", g1).forEach(t => Nv.decorateChapter(t)); const ls = $$(".ll-chapter__seal", g1); if (ls[5]) ls[5].hidden = false;
+  const vt = (cls, sel) => `<div style="position:absolute;left:0;top:0;bottom:0;width:90px;background:var(--card);box-shadow:0 0 0 1px rgba(107,74,43,.45);z-index:2"></div><div class="ll-vtabs" style="position:absolute;left:44px;top:40px;--vtab-w:200px"><button class="ll-vtab ${cls}" style="--spine:#6b7a3c" ${sel ? 'aria-selected="true"' : ""}><span class="ll-vtab__no">II</span><span class="ll-vtab__name">Wards</span></button></div>`;
+  gal("Paper index tabs · .ll-vtab", [{name: "Idle", note: "tucked 10 px", html: vt("", false)}, {name: "Hover", note: "slides out 5 px", html: vt("is-hover", false)}, {name: "Pressed", note: "seats inward", html: vt("is-hover is-down", false)}, {name: "Chosen", note: "joins the sheet", html: vt("", true)}, {name: "Keyboard focus", note: "ink ring", html: vt("is-focus", false)}], {surface: "paper", w: 260});
+  const fo = (cls, sel, label = "Bank loans") => `<div style="position:absolute;left:10px;right:10px;bottom:0"><div class="ll-folders"><button class="ll-folder ${cls}" ${sel ? 'aria-selected="true"' : ""}>${label}</button></div><div class="ll-folder-panel" style="height:50px;padding:0"></div></div>`;
+  gal("Folder sub-tabs · .ll-folder", [{name: "Behind", note: "darker manila", html: fo("", false)}, {name: "Hover", note: "rises 3 px", html: fo("is-hover", false)}, {name: "Pressed", note: "seats 1 px", html: fo("is-hover is-down", false)}, {name: "Front", note: "no seam", html: fo("", true)}, {name: "Keyboard focus", note: "ink ring", html: fo("is-focus", false)}], {surface: "paper"});
+  const car = (sel, cls, dis, lean) => `<div class="ll-carriage" style="--n:3; --i:${sel}; --lean:${lean || 0}px; width:100%; height:56px"><span class="ll-carriage__shoe"></span>${["Owners", "Rents", "Wards"].map((l, i) => `<button class="ll-carriage__opt ${i === (cls && cls[1]) ? cls[0] : ""}" ${i === sel ? 'aria-selected="true"' : ""} ${dis === i ? 'aria-disabled="true"' : ""} style="font-size:16px; letter-spacing:.06em; padding:0 6px">${l}</button>`).join("")}</div>`;
+  gal("Mode carriage · .ll-carriage", [{name: "Idle", note: "shoe under the chosen", html: car(0)}, {name: "Hover", note: "shoe leans 6 px", html: car(0, ["is-hover", 1], null, 6)}, {name: "Pressed", note: "leans 10 px", html: car(0, ["is-hover is-down", 1], null, 10)},
+    {name: "Chosen", note: "shoe slid over", html: car(1)}, {name: "Keyboard focus", note: "brass ring", html: car(0, ["is-focus", 2])}, {name: "Unavailable", note: "struck · says why", html: car(0, null, 2)}], {w: 300, h: 70});
+  const fk = (cls, attr, lg = "Order", n = "F2") => `<button class="ll-fkey ${cls}" ${attr || ""}><span class="ll-fkey__glass"><span class="ll-fkey__n">${n}</span><span class="ll-fkey__lg">${lg}</span></span><span class="ll-fkey__lamp"></span></button>`;
+  gal("Terminal F-keys · .ll-fkey", [{name: "Idle", note: "amber under glass", html: fk("")}, {name: "Hover", note: "lifts 2 px", html: fk("is-hover")}, {name: "Pressed", note: "legend inverts", html: fk("is-down")}, {name: "This screen", note: "lit solid", html: fk("", 'aria-selected="true"')}, {name: "Keyboard focus", note: "amber ring", html: fk("is-focus")}, {name: "Toggle on", note: "green lamp", html: fk("", 'aria-pressed="true"', "Tape", "F8")}], {surface: "glass", w: 170});
+  const backB = (cls, dis) => `<div class="ll-on-paper"><button class="ll-back ${cls}" ${dis ? 'aria-disabled="true"' : ""}>${svgBack}Back<span class="ll-keycap ll-keycap--inset">⌫</span></button></div>`;
+  const cr = cls => `<div class="ll-crumbs"><ol><li><button class="ll-crumb ${cls}">Money</button></li><li><span class="ll-crumb" aria-current="page">Loans</span></li></ol></div>`;
+  gal("Crumbs, Back and Close", [{name: "Crumb hover", note: "manila underlay", html: cr("is-hover")}, {name: "Crumb focus", note: "ink ring", html: cr("is-focus")}, {name: "Back hover", note: "lift + sweep", html: backB("is-hover")}, {name: "Back pressed", note: "seats 2 px", html: backB("is-down")}, {name: "Back, top rung", note: "unpolished; says why", html: backB("", true)},
+    {name: "Close · idle hover pressed focus", note: "knurled knob", html: `<div class="ll-on-paper" style="display:flex; gap:14px">${["", "is-hover", "is-down", "is-focus"].map(c => `<button class="ll-close ${c}">${svgX}</button>`).join("")}</div>`}], {surface: "paper", w: 250});
+  /* live */
+  const cs = row(sec, "Live · chapter tabs, carriage and F-keys", {note: "one Tab stop per group; arrows move and select; Home / End"});
+  const lc = cell(cs, "Book edge", {w: 1240, h: 150, html: `<div style="position:relative;width:1240px;height:150px"><div class="ll-chapters" id="gChap" role="tablist" aria-label="Chapters" style="position:absolute;left:10px;top:0">${["Estate|I|Lots and buildings", "Money|II|Cash · loans", "Market|III|Shares", "Deals|IV|Offers", "City Hall|V|Motions"].map((s, i) => { const [n, rn, sub] = s.split("|"); return `<button class="ll-chapter" id="${uid("ch")}" data-rn="${rn}" data-sub="${sub}" ${i === 1 ? 'aria-selected="true"' : ""}>${n}</button>`; }).join("")}</div><div style="position:absolute;left:0;right:0;bottom:0;height:46px;background:var(--grain,none),var(--paper);box-shadow:0 -1px 0 rgba(107,74,43,.4)"></div></div>`});
+  lc.closest(".g-row").dataset.surface = "leather";
+  try { Nv.chapters($("#gChap"), {}); } catch (e) { console.warn("chapters", e); }
+  const lcar = cell(cs, "City lens carriage", {w: 420, html: `<div class="ll-carriage" id="gCar" role="tablist" aria-label="City lens" style="--n:4; --i:0; width:420px; height:56px"><span class="ll-carriage__shoe"></span>${["Owners", "Rents", "Wards", "Events"].map((l, i) => `<button class="ll-carriage__opt" id="${uid("co")}" ${i === 0 ? 'aria-selected="true"' : ""}>${l}</button>`).join("")}</div>`});
+  try { Nv.carriage($("#gCar"), {}); } catch (e) { console.warn("carriage", e); }
+};
+
+/* ---------------------------------------------------------------- 4 · toggles */
+B.toggles = sec => {
+  let cs = row(sec, "Tumbler switch · .ll-tumbler", {note: "Bakelite rose, brass dolly over centre · role=switch"});
+  [["Off", 'aria-checked="false"', ""], ["On", 'aria-checked="true"', ""], ["Hover", 'aria-checked="true"', "is-hover"], ["Focus", 'aria-checked="false"', "is-focus"], ["Pressed", 'aria-checked="false"', "is-down"], ["Held", 'aria-checked="true" aria-disabled="true"', ""], ["Black", 'aria-checked="false"', "ll-tumbler--black"]]
+    .forEach(([n, a, c]) => cell(cs, n, {inert: true, html: `<button class="ll-tumbler ${c}" id="${uid("tb")}" ${a} aria-label="${n}"></button>`}));
+  cell(cs, "Live", {html: `<button class="ll-tumbler" id="gTumb" aria-checked="true" aria-label="Sound effects"></button>`});
+  cs = row(sec, "House-rule lever · .ll-hlever", {surface: "paper", note: "walnut plate, red knob, enamel window · a preset holds it and says why"});
+  cell(cs, "Live", {html: `<button class="ll-hlever" id="gLvClean" aria-checked="false" data-on="Preset on" data-off="Preset off"><span class="ll-hlever__name">Clean City</span></button>`});
+  cell(cs, "Live", {html: `<button class="ll-hlever" id="gLvHarbour" aria-checked="true" data-on="Loan shark open" data-off="Harbour closed"><span class="ll-hlever__name">The Harbourmaster</span></button>`});
+  [["Hover", "is-hover", 'aria-checked="false" data-on="On" data-off="Off"'], ["Focus", "is-focus", 'aria-checked="true" data-on="On" data-off="Off"'], ["Pressed", "is-down", 'aria-checked="false" data-on="On" data-off="Off"'], ["Held", "", 'aria-checked="false" data-lock-reason="Held by the Clean City preset"']]
+    .forEach(([n, c, a]) => cell(cs, n, {inert: true, html: `<button class="ll-hlever ${c}" id="${uid("lv")}" ${a}><span class="ll-hlever__name">${n}</span></button>`}));
+  const sp = split(sec);
+  cs = row(sp, "Ballots · checkbox", {surface: "paper", top: true});
+  cs.innerHTML = `<div class="ll-ballots ll-ballots--ruled" inert style="width:100%">${[["Unticked", 'aria-checked="false"', ""], ["Hover", 'aria-checked="false"', "is-hover"], ["Focus", 'aria-checked="true"', "is-focus"], ["Pressed", 'aria-checked="false"', "is-down"], ["Ticked", 'aria-checked="true"', ""], ["Some ticked", 'aria-checked="mixed"', ""], ["Struck", 'aria-checked="false" aria-disabled="true" data-why="Held by the Clean City preset"', ""]]
+    .map(([n, a, c]) => `<button class="ll-ballot ${c}" role="checkbox" id="${uid("bx")}" ${a}><span class="ll-ballot__txt"><b>${n}</b><small></small></span></button>`).join("")}</div>`;
+  cs = row(sp, "Ballots · radio", {surface: "paper", top: true});
+  cs.innerHTML = `<div class="ll-ballots ll-ballots--ruled" role="radiogroup" aria-label="Radio states" inert style="width:100%">${[["Unmarked", 'aria-checked="false"', ""], ["Hover", 'aria-checked="false"', "is-hover"], ["Focus", 'aria-checked="false"', "is-focus"], ["Pressed", 'aria-checked="false"', "is-down"], ["Marked", 'aria-checked="true"', ""], ["Struck", 'aria-checked="false" aria-disabled="true" data-why="The host decides in multiplayer"', ""]]
+    .map(([n, a, c]) => `<button class="ll-ballot ${c}" role="radio" id="${uid("rb")}" ${a}><span class="ll-ballot__txt"><b>${n}</b><small></small></span></button>`).join("")}</div>`;
+  cs = row(sp, "Ballots · live, with a tri-state parent", {surface: "paper", top: true});
+  cs.innerHTML = `<div class="ll-ballots ll-ballots--ruled" style="width:100%"><button class="ll-ballot" role="checkbox" id="gBxAll" aria-controls="gBx1 gBx2 gBx3"><span class="ll-ballot__txt"><b>All letters</b><small>Everything that arrives by tube.</small></span></button>
+    <button class="ll-ballot ll-ballot--child" role="checkbox" id="gBx1" aria-checked="true"><span class="ll-ballot__txt"><b>Offers</b></span></button><button class="ll-ballot ll-ballot--child" role="checkbox" id="gBx2" aria-checked="false"><span class="ll-ballot__txt"><b>Notices from the Council</b></span></button><button class="ll-ballot ll-ballot--child" role="checkbox" id="gBx3" aria-checked="true"><span class="ll-ballot__txt"><b>Receipts</b></span></button></div>`;
+  cs = row(sec, "Selectors · register keys, push-button bank, rotary", {note: "role=radiogroup · arrows move and select"});
+  cell(cs, "Register keys · .ll-regkeys", {html: `<div class="ll-regkeys" role="radiogroup" aria-label="Print size" id="gReg"><button role="radio" id="${uid("rk")}" data-value="s" aria-checked="false">Small</button><button role="radio" id="${uid("rk")}" data-value="m" aria-checked="true">Standard</button><button role="radio" id="${uid("rk")}" data-value="l" aria-checked="false">Large</button></div>`});
+  cell(cs, "Push-button bank · .ll-pushbank", {html: `<div class="ll-pushbank" role="radiogroup" aria-label="Seats at the table" id="gPush"><button role="radio" id="${uid("pk")}" data-value="2" aria-checked="true">Two</button><button role="radio" id="${uid("pk")}" data-value="4" aria-checked="false">Four</button><button role="radio" id="${uid("pk")}" data-value="6" aria-checked="false">Six</button></div>`});
+  cell(cs, "Rotary · .ll-rotary", {html: `<div class="ll-rotary" role="radiogroup" aria-label="Ink set" id="gRot" data-title="Ink set"><button role="radio" id="${uid("ro")}" data-value="a" aria-checked="true">Office</button><button role="radio" id="${uid("ro")}" data-value="b" aria-checked="false">Harbour</button><button role="radio" id="${uid("ro")}" data-value="c" aria-checked="false">Night</button><button role="radio" id="${uid("ro")}" data-value="d" aria-checked="false">Archive</button></div>`});
+  cell(cs, "Disabled key", {inert: true, why: "Set by the host", html: `<div class="ll-regkeys" role="radiogroup" aria-label="Seats"><button role="radio" id="${uid("rk")}" aria-checked="true">Two</button><button role="radio" id="${uid("rk")}" aria-checked="false" aria-disabled="true" data-why="Set by the host">Six</button></div>`});
+  cs = row(sec, "Settings rows · .ll-setrow", {surface: "paper", note: "the whole row is the hit area · a pencil tick when changed · restore the default", top: true});
+  cs.innerHTML = `<div style="display:grid;gap:4px;width:100%;max-width:1100px">
+    <div class="ll-setrow" data-default="true"><div class="ll-setrow__txt"><span class="ll-setrow__label">Opponents next door</span><span class="ll-setrow__hint">Their sounds pass through a wall: lower, later, softer.</span></div><div class="ll-setrow__ctl"><button class="ll-tumbler" id="gSr1" aria-checked="true" aria-label="Opponents next door"></button></div></div>
+    <div class="ll-setrow" data-default="false"><div class="ll-setrow__txt"><span class="ll-setrow__label">Calm motion</span><span class="ll-setrow__hint">Fades instead of moves. Sounds and numbers stay.</span></div><div class="ll-setrow__ctl"><button class="ll-ballot" role="checkbox" id="gSr2" aria-checked="false" aria-label="Calm motion"><span class="ll-ballot__txt"><b>On</b></span></button></div></div>
+    <div class="ll-setrow" data-default="m" data-default-label="Standard"><div class="ll-setrow__txt"><span class="ll-setrow__label">Print size</span><span class="ll-setrow__hint">Documents only; the HUD keeps its size.</span></div><div class="ll-setrow__ctl"><div class="ll-regkeys" role="radiogroup" aria-label="Print size"><button role="radio" id="${uid("rk")}" data-value="s" aria-checked="false">Small</button><button role="radio" id="${uid("rk")}" data-value="m" aria-checked="true">Standard</button><button role="radio" id="${uid("rk")}" data-value="l" aria-checked="false">Large</button></div></div></div>
+    <div class="ll-setrow" data-default="true" data-locked="Held by the Clean City preset"><div class="ll-setrow__txt"><span class="ll-setrow__label">Bribery</span><span class="ll-setrow__hint">Envelopes on the Council table.</span></div><div class="ll-setrow__ctl"><button class="ll-tumbler" id="gSr4" aria-checked="true" aria-label="Bribery"></button></div></div></div>`;
+  Kit.tg.hydrate(sec);
+  $("#gLvClean").addEventListener("ll-change", e => { const on = !!e.detail.value; on ? Kit.tg.lock($("#gLvHarbour"), "Held by the Clean City preset") : Kit.tg.unlock($("#gLvHarbour")); });
+};
+
+/* ---------------------------------------------------------------- 5 · number inputs */
+B.num = sec => {
+  const Nm = LL.num, fmt = v => Kit.formatF(v);
+  const volTicks = Array.from({length: 11}, (_, i) => ({v: i * 10, major: i % 5 === 0}));
+  const levTicks = Array.from({length: 21}, (_, i) => { const v = +(1 + i * .05).toFixed(2); return {v, major: i % 5 === 0, label: i % 5 === 0 ? v + "×" : "", danger: v >= 1.75 && i % 5 === 0}; });
+  let cs = row(sec, "Brass key · .ll-bkey", {note: "chips, bid keys · on wood"});
+  [["idle", ""], ["hover", "is-hover"], ["focus", "is-focus"], ["pressed", "is-active"], ["latched", "is-latched"], ["disabled", "dis"]].forEach(([cap, cls]) => {
+    const s = cell(cs, cap, {inert: true, why: cls === "dis" ? "Needs ƒ40 more" : ""}); s.innerHTML = `<button type="button" class="ll-bkey ll-bkey--md ll-bkey--fig" id="${uid("k")}">+ƒ50<span class="ll-keycap">2</span></button>`;
+    const b = s.firstChild; if (cls === "dis") b.setAttribute("aria-disabled", "true"); else if (cls) b.classList.add(cls); });
+  [["secondary", ""], ["secondary · hover", "is-hover"], ["secondary · pressed", "is-active"]].forEach(([cap, cls]) => { const s = cell(cs, cap, {inert: true}); s.innerHTML = `<button type="button" class="ll-bkey ll-bkey--md ll-bkey--jap" id="${uid("k")}">Pass</button>`; if (cls) s.firstChild.classList.add(cls); });
+  cell(cs, "danger", {inert: true, html: `<button type="button" class="ll-bkey ll-bkey--md ll-bkey--danger" id="${uid("k")}">Sell all</button>`});
+  const sp = split(sec);
+  cs = row(sp, "Nickel glass key · .ll-nkey", {surface: "paper", style: "flex:0 0 540px"});
+  [["idle", ""], ["hover", "is-hover"], ["focus", "is-focus"], ["pressed", "is-active"], ["at the limit", "dis"]].forEach(([cap, cls]) => {
+    const s = cell(cs, cap, {inert: true, why: cls === "dis" ? "max ƒ1,500" : ""}); s.innerHTML = `<button type="button" class="ll-nkey" id="${uid("n")}"><svg viewBox="0 0 20 20"><path d="M3 10 H17 M10 3 V17"/></svg></button>`;
+    if (cls === "dis") s.firstChild.setAttribute("aria-disabled", "true"); else if (cls) s.firstChild.classList.add(cls); });
+  cs = row(sp, "Bidder paddles · going clock", {surface: "paper"});
+  [["idle", "", "C", "brass"], ["raised", "is-raised", "V", "blue"], ["leading", "is-lead", "A", "green"], ["passed", "is-out", "Y", "red"]].forEach(([cap, cls, m, ink]) => {
+    cell(cs, cap, {inert: true, html: `<div class="ll-paddle ${cls}" data-ink="${ink}"><div class="ll-paddle__card"><b>${m}</b></div><div class="ll-paddle__handle"></div></div>`}); });
+  [["open · 7 s", ""], ["going · 2 s", "is-going"], ["gone", "is-gone"]].forEach(([cap, cls], i) => { const s = cell(cs, cap, {inert: true}); const h = document.createElement("div"); s.appendChild(h); Nm.going(h, {});
+    h.style.setProperty("--sz", "110px"); if (cls) h.classList.add(cls); const a = $(".ll-going__arc", h); if (a) a.style.strokeDashoffset = (2 * Math.PI * 52 * [0.3, 0.8, 1][i]).toFixed(1); const t = $(".ll-going__s", h); if (t) t.textContent = ["7", "2", ""][i]; });
+  const mkAmt = (s, v, max, o = {}) => { const h = document.createElement("div"); h.id = uid("a"); s.appendChild(h); const a = Nm.amount(h, {label: "Amount", min: 0, max, value: v, step: 10, limitText: m => m ? `max ${fmt(m)}` : "ceiling reached", ...o}); h.style.setProperty("--w", "190px"); return a; };
+  cs = row(sec, "Amount · .ll-amount", {surface: "paper", note: "stepper, typed window and the limit line · clamp, never scold"});
+  mkAmt(cell(cs, "live · type 99999, press Esc"), 500, 1500);
+  let a = mkAmt(cell(cs, "hover", {inert: true}), 500, 1500); a.el.classList.add("is-hover");
+  a = mkAmt(cell(cs, "focus · typing", {inert: true}), 520, 1500); a.el.classList.add("is-focus");
+  a = mkAmt(cell(cs, "at the limit", {inert: true}), 1500, 1500); a.el.classList.add("is-limit");
+  a = mkAmt(cell(cs, "disabled", {inert: true, why: "Ceiling reached"}), 0, 0); a.disable("Ceiling reached");
+  cs = row(sec, "Preview line · before → after · soft warning", {surface: "paper", top: true});
+  const f1 = cell(cs, "settled, then just changed", {w: 600}); f1.style.flexDirection = "column"; f1.style.alignItems = "flex-start"; f1.innerHTML = "<p></p><p></p>";
+  const [pa, pb] = $$("p", f1);
+  Nm.forecast(pa, [{k: 1, text: "+ƒ500 now", tone: "gain"}, {k: 2, text: "−ƒ131.31 a quarter × 4", tone: "owe"}, {k: 3, text: "ƒ25.25 interest in all", tone: "soft"}]);
+  Nm.forecast(pb, [{k: 1, text: "+ƒ520 now", tone: "gain"}, {k: 2, text: "−ƒ136.56 a quarter × 4", tone: "owe"}, {k: 3, text: "ƒ26.26 interest in all", tone: "soft"}]);
+  $$(".ll-forecast__seg", pb).forEach((s, i) => { if (i < 2) s.classList.add("is-changed"); });
+  const f2 = cell(cs, "before → after", {w: 620}); f2.style.flexDirection = "column"; f2.style.alignItems = "stretch";
+  const bb = document.createElement("div"); f2.appendChild(bb); Nm.ba(bb, [{k: "Cash", from: "ƒ2,000", to: "ƒ3,100", dir: "up"}, {k: "Debt", from: "ƒ0", to: "ƒ1,100", dir: "dn"}, {k: "Rating", from: "A", to: "BBB", dir: "dn", cross: "Debt over ƒ1,000: downgrade"}]);
+  const wl = document.createElement("p"); wl.className = "ll-warn"; wl.style.marginTop = "12px"; wl.textContent = "Over half your cash. Winning at ƒ1,100 leaves ƒ900 for rent next lap."; f2.appendChild(wl);
+  const mkSlot = (s, v, o = {}) => { const h = document.createElement("div"); h.id = uid("s"); s.appendChild(h); const sl = Nm.slot(h, {label: "Leverage", name: "Leverage", min: 1, max: 2, step: .05, value: v, format: x => x.toFixed(2) + "×",
+    ticks: levTicks.map(t => ({...t, label: t.v === 1 || t.v === 2 || t.v === 1.5 ? t.label : ""})), danger: {from: 1.75}}); h.style.setProperty("--w", o.w || "228px"); return sl; };
+  cs = row(sec, "Setting lever · .ll-slot", {note: "on wood"});
+  mkSlot(cell(cs, "live"), 1.25);
+  let sl = mkSlot(cell(cs, "hover", {inert: true}), 1.25); sl.el.classList.add("is-hover");
+  sl = mkSlot(cell(cs, "focus", {inert: true}), 1.25); sl.el.classList.add("is-focus");
+  sl = mkSlot(cell(cs, "dragging", {inert: true}), 1.5); sl.el.classList.add("is-drag");
+  mkSlot(cell(cs, "margin zone", {inert: true}), 1.9);
+  sl = mkSlot(cell(cs, "disabled", {inert: true, why: "Leverage applies to buying only"}), 1); sl.disable("Leverage applies to buying only");
+  const sp2 = split(sec);
+  const mkF = (s, v, o = {}) => { const h = document.createElement("div"); h.id = uid("f"); s.appendChild(h); const f = Nm.fader(h, {label: "Music", name: o.name || "Music", min: 0, max: 100, value: v, ticks: volTicks, floor: o.floor}); h.style.setProperty("--h", "150px"); return f; };
+  cs = row(sp2, "Fader · .ll-vfader");
+  mkF(cell(cs, "live"), 60);
+  let f = mkF(cell(cs, "hover", {inert: true}), 60); f.el.classList.add("is-hover");
+  f = mkF(cell(cs, "focus", {inert: true}), 60); f.el.classList.add("is-focus");
+  f = mkF(cell(cs, "floor pin", {inert: true}), 10, {name: "Alerts", floor: 10}); f.el.classList.add("is-limit");
+  f = mkF(cell(cs, "disabled", {inert: true, why: "Muted: press M"}), 40); f.disable("Muted: press M");
+  const mkD = (s, v, o = {}) => { const h = document.createElement("div"); h.id = uid("d"); s.appendChild(h); const d = Nm.dial(h, {label: "Quantity", unit: "shares", min: 0, max: o.max || 99, value: v, digits: 3});
+    h.style.setProperty("--d", o.d || "130px"); if (!o.side) { h.style.gridTemplateColumns = "var(--d)"; const sd = $(".ll-qdial__side", h); if (sd) sd.style.display = "none"; } return d; };
+  cs = row(sp2, "Quantity dial · .ll-qdial");
+  mkD(cell(cs, "live · drag, wheel, arrows"), 20, {side: true});
+  let d = mkD(cell(cs, "hover", {inert: true}), 20); d.el.classList.add("is-hover");
+  d = mkD(cell(cs, "at the limit", {inert: true}), 38, {max: 38}); d.el.classList.add("is-limit");
+  d = mkD(cell(cs, "disabled", {inert: true, why: "You hold none"}), 0); d.disable("You hold none");
+  cs = row(sec, "Number drum · .ll-drum");
+  [["window", 1240, {digits: 4}], ["money", 2000, {digits: 1, prefix: "ƒ", sep: true}], ["leading zeros dimmed", 38, {digits: 4}]].forEach(([cap, v, o]) => {
+    const s = cell(cs, cap); const el = document.createElement("span"); el.className = "ll-drum ll-drum--window"; el.style.cssText = "font-family:var(--f-body);font-size:40px"; s.appendChild(el); Nm.drum(el, v, o); });
+  const dr = cell(cs, "live", {html: `<span class="ll-drum ll-drum--window" id="gDrum" style="font-family:var(--f-body);font-size:40px"></span>`}); let dv = 2000; Nm.drum($("#gDrum"), dv, {digits: 1, prefix: "ƒ", sep: true, money: true});
+  const kb = document.createElement("button"); kb.type = "button"; kb.className = "ll-bkey ll-bkey--sm"; kb.id = "gDrumKey"; kb.textContent = "+ƒ150"; dr.parentElement.appendChild(kb);
+  Nm.pressable(kb, {onCommit: () => { dv += 150; Nm.drum($("#gDrum"), dv, {digits: 1, prefix: "ƒ", sep: true, money: true}); }});
+};
+
+/* ---------------------------------------------------------------- 6 · text inputs */
+B.text = sec => {
+  const X = LL.text;
+  const fieldHTML = (id, o = {}) => `<div class="tx-field${o.name ? " tx-field--name" : ""}${o.cls ? " " + o.cls : ""}" id="${id}" style="width:${o.w || 300}px">
+    <label class="tx-label" for="${id}-in">${esc(o.label || "Name at the table")}</label>
+    <div class="tx-holder"><div class="tx-blank"><input class="tx-input" id="${id}-in" type="text" ${o.live ? "" : 'tabindex="-1"'} maxlength="${o.max || 24}" placeholder="${esc(o.ph || "Type your name")}" value="${esc(o.value || "")}"><div class="tx-type" aria-hidden="true"></div><div class="tx-scale" aria-hidden="true"></div></div></div>
+    <div class="tx-field__foot"><span class="tx-field__hint">${o.hint || "Printed on every deed."}</span><span class="tx-field__count"></span></div><p class="tx-msg"></p></div>`;
+  const codeHTML = (id, lab = "Table code") => `<div class="tx-code" id="${id}"><span class="tx-label tx-sr">${lab}</span><div class="tx-code__row"><div class="tx-code__strip"><input class="tx-code__input" id="${id}-in" type="text" aria-label="${lab}"></div><span class="tx-lamp" aria-hidden="true"></span></div><p class="tx-msg"></p></div>`;
+  const rotaryHTML = (id, label, opts, sel, cls = "") => `<div class="tx-rotary ${cls}" id="${id}"><span class="tx-label tx-sr" id="${id}-l">${label}</span><div class="tx-rotary__plate" role="combobox" tabindex="-1" aria-labelledby="${id}-l"></div><ul class="tx-rack" role="listbox" aria-labelledby="${id}-l">${opts.map((o, i) => `<li role="option" data-value="${i}"${i === sel ? ' aria-selected="true"' : ""}>${o}</li>`).join("")}</ul></div>`;
+  const catShell = (id, lab, cls = "") => `<div class="tx-cat ${cls}" id="${id}"><span class="tx-label tx-sr" id="${id}-l">${lab}</span></div>`;
+  const taken = ["Harriet Vell", "Vell"];
+  let cs = row(sec, "Typewriter field · .tx-field", {surface: "paper", note: "type: keys sound, the carriage moves · Return files it · Esc clears"});
+  const live = cell(cs, "Live", {html: fieldHTML("gName", {name: true, live: true, w: 380})}); const nameMsg = $(".tx-msg", live);
+  X.field($("#gName"), {validate: v => X.rules.name(v, {taken}), allow: X.rules.nameAllow, allowMsg: X.voice.nameChars, onSubmit: v => X.say(nameMsg, `Filed. “${esc(v.trim())}” will appear on every deed.`, "ok")});
+  [["Idle", {}], ["Hover", {cls: "is-hover"}], ["Focus", {value: "Harriet V", cls: "is-focus"}], ["Filled", {value: "Harriet Vell"}], ["Disabled", {value: "Vell", cls: "is-disabled", hint: "Fixed once play begins."}]].forEach(([n, o]) => {
+    const id = uid("f"); cell(cs, n, {inert: true, html: fieldHTML(id, o)}); X.field($("#" + id), n === "Focus" ? {forceCaret: 9} : {}); });
+  { const id = uid("f"); cell(cs, "Invalid", {inert: true, html: fieldHTML(id, {value: "Vell"})}); const fi = X.field($("#" + id), {validate: v => X.rules.name(v, {taken})}); try { fi.setError("Vell is already seated under that name."); } catch (e) {} $("#" + id).classList.add("is-invalid"); }
+  cs = row(sec, "Table code · .tx-code", {surface: "paper", note: "six cells and a switchboard lamp · try VELL42, FULL88 or anything else"});
+  const ringMock = async code => { await new Promise(r => setTimeout(r, 1200)); if (code === "VELL42") return {ok: true, msg: X.voice.codeOk("Vell", 3)}; if (code === "FULL88") return {ok: false, msg: X.voice.codeFull(code)}; return {ok: false, msg: X.voice.codeNone(code)}; };
+  cell(cs, "Live", {html: codeHTML("gCode")}); X.code($("#gCode"), {onRing: ringMock});
+  const C = (n, fn) => { const id = uid("c"); cell(cs, n, {inert: true, html: codeHTML(id)}); fn(X.code($("#" + id)), $("#" + id)); };
+  C("Typing", c => c.set("K7Q")); C("Complete", c => c.set("K7QF2M"));
+  C("Ringing", (c, el) => { c.set("VELL42"); c.state("ringing"); X.say($(".tx-msg", el), `<span class="tx-dots" aria-hidden="true"><i></i><i></i><i></i></span> ${X.voice.codeRinging}`, "busy"); });
+  C("Answered", c => { c.set("VELL42"); c.state("connected", X.voice.codeOk("Vell", 3)); });
+  C("Refused", c => { c.set("K7QF2N"); c.state("refused", X.voice.codeNone("K7QF2N")); });
+  cell(cs, "Host's slip", {html: `<div class="tx-codeshow" id="gHost"><div class="tx-codeshow__slip"><i class="tx-screw tx-screw--matte"></i><i class="tx-screw tx-screw--matte"></i><div class="tx-codeshow__face" data-code="K7QF2M" aria-label="Your table code: K 7 Q F 2 M">K7Q<i>·</i>F2M</div></div><button class="tx-btn tx-btn--sm tx-codeshow__copy" id="gHostCopy" type="button"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V4H4v13h4"/></svg>COPY</button><span class="tx-codeshow__note" aria-live="polite"></span></div>`}); try { X.codeShow($("#gHost")); } catch (e) { console.warn(e); }
+  cs = row(sec, "Drum selector · .tx-rotary", {surface: "paper", note: "↑ ↓ turn the drum · Space opens the rack · type a letter to jump"});
+  const ROT = ["Small", "Standard", "Large", "Larger"];
+  cell(cs, "Live", {html: rotaryHTML("gRotLive", "Print size", ROT, 1)}); X.rotary($("#gRotLive"));
+  [["Hover", "is-hover"], ["Focus", "is-focus"], ["Pressed", "is-active"], ["Disabled", "is-disabled"]].forEach(([n, c]) => { const id = uid("r"); cell(cs, n, {inert: true, html: rotaryHTML(id, "Print size", ROT, 1, c)}); X.rotary($("#" + id)); });
+  cs = row(sec, "Card catalogue · .tx-cat", {surface: "paper", note: "typing narrows the drawer · unavailable cards say why", top: true});
+  const GROUPS = Kit.WARDS.slice(0, 4).map((w, wi) => ({label: w.n, numeral: Kit.ROMAN[wi], ink: w.c, hatch: wi, items: Kit.SQUARES.filter(q => q.ward === wi).map((q, j) => ({value: q.name, label: q.name, price: w.price + j * 10, detail: j === 0 ? "Vell's · Terrace · rent ƒ30" : undefined, disabled: j === 1, reason: j === 1 ? "Already yours" : undefined}))}));
+  cell(cs, "Live", {w: 520, html: catShell("gCat", "A lot to ask for")}); X.cat($("#gCat"), {groups: GROUPS, value: GROUPS[0].items[0].value, placeholder: "Type a lot or a ward"});
+  [["Hover", "is-hover"], ["Disabled", "is-disabled"]].forEach(([n, c]) => { const id = uid("cat"); cell(cs, n, {inert: true, w: 420, html: catShell(id, "A lot to ask for", c)}); X.cat($("#" + id), {groups: GROUPS, value: GROUPS[1].items[0].value}); if (c === "is-hover") { const f = $(`#${id} .tx-field`); if (f) f.classList.add("is-hover"); } });
+  cs = row(sec, "The Notary's box · .tx-notary", {surface: "paper", note: "Return ratchets the paper · ⌘Return sends · the draft comes back in plain words and numbered clauses", top: true});
+  cell(cs, "Live", {w: 900, html: `<div class="tx-notary" id="gNotary" style="--tx-lines:5;width:880px">
+    <label class="tx-label" for="gNotary-ta"><b>1.</b> The deal, in your own words</label>
+    <div class="tx-notary__machine"><div class="tx-notary__platen" aria-hidden="true"></div><div class="tx-notary__bail" aria-hidden="true"></div>
+      <div class="tx-notary__sheet"><div class="tx-notary__hold"><textarea class="tx-notary__ta" id="gNotary-ta" maxlength="400" rows="6" placeholder="e.g. I give Vell Wharf Row. Vell pays me ƒ300 now and waives rent on Lock Street for 4 quarters."></textarea><div class="tx-type" aria-hidden="true"></div></div></div></div>
+    <div class="tx-notary__foot"><span class="tx-ribbon"><span class="tx-ribbon__spools" aria-hidden="true"><span class="tx-ribbon__spool"></span><span class="tx-ribbon__tape"></span><span class="tx-ribbon__spool"></span></span><span class="tx-ribbon__t"></span></span><span class="tx-notary__count tx-field__count"></span><span style="flex:1"></span>
+      <button class="tx-btn tx-notary__send" id="gNotarySend" type="button"><span class="lab">SEND TO THE NOTARY</span><span class="tx-kc">⌘⏎</span></button></div>
+    <p class="tx-msg tx-notary__msg" aria-live="polite"></p>
+    <article class="tx-draft tx-notary__out" hidden aria-live="polite"><div class="tx-draft__head"><div><span class="tx-draft__lh">Office of the Notary · Porthaven</span><h4>Draft contract</h4></div><span class="tx-draft__no"></span></div><p class="tx-draft__plain"><b>In plain words</b><span></span></p><ol class="tx-draft__clauses"></ol><p class="tx-draft__counsel" hidden></p></article></div>`});
+  X.notary($("#gNotary"), {drafts: 4, draftsMax: 6, onDraft: async t => { await new Promise(r => setTimeout(r, 1500)); return {plain: "You give Vell Wharf Row. Vell pays you ƒ300 now. It ends after 4 quarters.", clauses: ["The Grantor conveys the freehold of Wharf Row to Vell, free of lien, on signature.", "Vell shall pay the Grantor the sum of ƒ300 upon signature.", "This contract expires at the close of the fourth quarter after signature."]}; }});
+  cs = row(sec, "Almanac look-up · .tx-search", {surface: "paper", note: "/ to search · ↓ browse · Return opens", top: true});
+  cell(cs, "Live", {w: 760, html: `<div class="tx-search" id="gSearch" style="width:740px"><div class="tx-field tx-field--search"><label class="tx-label" for="gSearch-in"><b>?</b> Look up a rule or a word</label>
+    <div class="tx-holder"><span class="tx-search__glass" aria-hidden="true"></span><div class="tx-blank"><input class="tx-input" id="gSearch-in" type="text" maxlength="40" placeholder="rent, lien, the Bourse floor…"><div class="tx-type" aria-hidden="true"></div><div class="tx-scale" aria-hidden="true"></div></div><button class="tx-search__clear" type="button" aria-label="Clear the look-up" hidden><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div><p class="tx-msg" aria-live="polite"></p></div>
+    <div class="tx-recent"></div><div class="tx-search__meta" aria-live="polite"></div><ul class="tx-results" style="max-height:360px"></ul><div class="tx-search__empty tx-empty" hidden><svg viewBox="0 0 104 84" aria-hidden="true"><rect x="14" y="18" width="62" height="50" rx="2"/><path d="M22 30h40M22 38h44M22 46h30"/><circle cx="72" cy="50" r="14"/><path d="M82 60l14 14"/></svg><p></p></div></div>`});
+  try { X.search($("#gSearch"), {entries: [{id: "bourse", ch: "Rules", title: "The Bourse", keys: "shares trade floor commission", text: "Trade from anywhere at any time: remote orders pay 1% commission and 1% half-spread. On the Bourse floor you pay nothing and a Market Tip waits."},
+    {id: "rent", ch: "Rules", title: "Rent", keys: "landing pay", text: "Land on another player's lot and you owe its rent at once."}, {id: "mortgage", ch: "Glossary", title: "Mortgage", keys: "loan lien bank", text: "Pledge a deed to the Harbour Bank for half its price. A mortgaged lot collects no rent."},
+    {id: "start", ch: "Clerk's notes", title: "Starting out", keys: "begin cash", text: "Everyone starts with ƒ2,000 in the bank and owns nothing. Nothing is locked: every chapter is open from the first turn."}], chapters: ["Rules", "Glossary", "Clerk's notes"], featured: ["bourse", "start"], recent: ["mortgage"], label: "Almanac entries"}); } catch (e) { console.warn("search", e); }
+};
+
+/* ---------------------------------------------------------------- 7 · cards */
+B.cards = sec => {
+  const C = LL.cards;
+  let cs = row(sec, "Paper stocks · .ll-stock", {note: "bond · onionskin · card · manila · newsprint · envelope"});
+  [["bond", "Bond"], ["onion", "Onionskin"], ["card", "Card"], ["manila", "Manila"], ["news", "Newsprint"], ["env", "Envelope"]].forEach(([k, n]) => cell(cs, n, {sub: "--" + k, html: `<div class="ll-stock ll-stock--${k}" style="width:150px;height:100px;border-radius:3px"></div>`}));
+  [["Worn", "ll-stock--bond ll-stock--worn"], ["Dog-eared", "ll-stock--onion ll-stock--worn ll-dogear"]].forEach(([n, c]) => cell(cs, n, {sub: n === "Worn" ? "--worn" : ".ll-dogear", html: `<div class="ll-stock ${c}" style="width:150px;height:100px"></div>`}));
+  cs = row(sec, "Impressions on paper · LLCards.impress", {surface: "paper", note: "free-text stamps for documents (the twelve canonical stamps are the stamps family)"});
+  [{text: "PAID", sub: "HARBOUR BANK", shape: "round", color: "green"}, {text: "LIEN", sub: "HARBOUR BANK", shape: "hex", color: "red"}, {text: "RECEIVED", sub: "MINISTRY", shape: "oval", color: "violet"}, {text: "CONFIDENTIAL", shape: "rect", color: "violet"}].forEach(m => {
+    const s = cell(cs, m.text, {w: 230, h: 170}); s.style.width = "230px"; s.style.height = "170px"; C.impress(s, Object.assign({size: m.shape === "round" ? 140 : m.shape === "oval" ? 200 : m.shape === "hex" ? 170 : 210, slam: false, at: {x: "50%", y: "50%"}}, m)); });
+  const VELL = {ink: "blue", name: "Vell", mono: "V"};
+  const STATES = [["Idle", {sq: 21}], ["Hover", {sq: 21, state: "hover"}], ["Pressed", {sq: 21, state: "down"}], ["Keyboard focus", {sq: 21, state: "focus"}], ["Selected", {sq: 21, selected: true}],
+    ["Owned", {sq: 26, owner: VELL}], ["Mortgaged", {sq: 11, mortgaged: true}], ["Unavailable", {sq: 37, muted: "Ashgrove's: not for sale"}], ["Changed since your turn", {sq: 1, changed: true}]];
+  cs = row(sec, "Deed cards · .ll-deed", {note: "paper selects; only the brass plate acts", top: true});
+  STATES.forEach(([n, o]) => { const s = cell(cs, n, {w: 224, inert: true}); s.innerHTML = C.tpl.deed(Object.assign({id: uid("deed")}, o)); C.hydrate(s);
+    if (o.owner) later(() => { const sh = $(".ll-deed__sheet", s); if (sh) C.impress(sh, {text: "VELL", sub: "OWNER OF RECORD", sub2: "★ WARD VI ★", shape: "round", color: "blue", size: 112, at: {x: "66%", y: "73%"}, tilt: 5, slam: false, opacity: .92}); }, 0); });
+  cs = row(sec, "Moment cards · deed for sale (turn it over) and the invoice", {note: "BUY lands PAID on the card · the invoice is mandatory: a printed line, no close", top: true});
+  const md = cell(cs, "Deed for sale · live", {w: 600}); md.innerHTML = C.tpl.deedMoment({sq: 21, id: "gDeedM"}); C.hydrate(md);
+  const buy = $("#gDeedM [id$='buy'], #gDeedM .ll-btn"); if (buy) C.press(buy, {sound: "chock", onCommit: () => { const sh = $("#gDeedM .ll-flip__front .ll-doc__sheet") || $("#gDeedM .ll-doc__sheet"); if (sh) C.impress(sh, {text: "PAID", sub: "HARBOUR BANK", shape: "round", color: "green", size: 150, at: {x: "72%", y: "40%"}}); }});
+  const mi = cell(cs, "Invoice", {w: 600}); mi.innerHTML = C.tpl.invoice({id: "gInv", amount: 240, to: "Vell", toShort: "Vell", sq: 21, cash: 2000, net: 2000}); C.hydrate(mi);
+  cs = row(sec, "The Gazette and the Ministry memo", {top: true});
+  const gz = cell(cs, "Gazette · back (press to turn)", {w: 330, h: 520}); gz.innerHTML = `<div style="transform:scale(.72);transform-origin:0 0;width:310px;height:510px">${C.tpl.gazette({id: "gGz"})}</div>`; C.hydrate(gz);
+  const gf = cell(cs, "Gazette · front", {w: 330, h: 520, inert: true}); gf.innerHTML = `<div style="transform:scale(.72);transform-origin:0 0;width:310px;height:510px">${C.tpl.gazette({id: "gGzF", face: "front", head: "Smelters Fined for Smoke", deck: "The Foundry Quarter pays for the soot", effect: "Owners in the Foundry Quarter pay the fine:", amount: 40})}</div>`; C.hydrate(gf);
+  const mm = cell(cs, "Ministry memo", {w: 560}); mm.innerHTML = C.tpl.memo({id: "gMemo"}); C.hydrate(mm);
+  cs = row(sec, "Letters · .ll-env", {note: "an intact seal means unread", top: true});
+  [["Unread", {unread: true}], ["Read", {unread: false}], ["Hover", {unread: true, state: "hover"}], ["Keyboard focus", {unread: false, state: "focus"}], ["Open", {unread: false, state: "open"}], ["Reply needed", {unread: true, reply: true}], ["From a player", {unread: true, ink: "teal", mono: "C", from: "Corran"}]].forEach(([n, o]) => {
+    const s = cell(cs, n, {w: 540, inert: true}); s.innerHTML = C.tpl.env(Object.assign({id: uid("env"), from: "Ashgrove", mono: "A", ink: "claret", subject: "An offer for Lock Street, ƒ300"}, o)); });
+  cs = row(sec, "Dossier (multiplayer) and rail slips · .ll-dossier · .ll-cd-slip", {note: "a player is an ink, a monogram, a token and a name", top: true});
+  const ds = cell(cs, "Dossier · at the table", {w: 520}); ds.innerHTML = C.tpl.dossier({id: "gDos", mode: "table", seat: "seat 3", name: "Vell", ink: "blue", mono: "V", token: "The quill", cash: "ƒ1,800–2,200", grade: "A", deeds: [26, 27, 23], record: [["Q1", "Bought Scholar's Gate at auction, ƒ190"]]}); C.hydrate(ds);
+  const SL = [["Idle", ""], ["Hover", "hover"], ["Focus", "focus"], ["Selected", "selected"], ["Acting", "acting"], ["Thinking", "thinking"], ["Offer for you", "offer"], ["Away", "away"], ["Lost the line", "lost"], ["Bankrupt", "out"]];
+  const sl = row(sec, "Rail slips · every state", {top: true});
+  SL.forEach(([n, st]) => cell(sl, n, {w: 350, inert: true, html: C.tpl.slip({id: uid("slip"), name: "Vell", ink: "blue", mono: "V", cash: "ƒ1,800–2,200", grade: "A", state: st})}));
+};
+
+/* ---------------------------------------------------------------- 8 · stamps */
+B.stamps = sec => {
+  const S = LL.stamps;
+  let cs = row(sec, "Twelve impressions · .ll-imp", {surface: "paper", note: "shape follows meaning · uneven pressure · never level"});
+  const SPEC = [["paid", "ƒ240"], ["approved"], ["accepted"], ["filled", "40 × ƒ31.20"], ["granted"], ["notice"], ["signed"], ["filed"], ["denied"], ["void"], ["bankrupt"], ["lien"]];
+  const hosts = SPEC.map(([k]) => { const s = cell(cs, S.KINDS[k].word, {sub: S.KINDS[k].use, w: 230, h: 170}); s.style.width = "230px"; s.style.height = "170px"; return s; });
+  const strike = anim => SPEC.forEach(([k, amt], i) => later(() => { const h = hosts[i]; $$(".ll-imp", h).forEach(n => n.remove()); const w = {round: 150, oval: 210, box: 205, bar: 214, hex: 200}[S.KINDS[k].shape]; S.impress(h, k, {amount: amt, width: w, slam: anim, sound: anim && i % 4 === 0, at: {x: "50%", y: 85}}); }, anim ? i * 30 : 0));
+  strike(false);
+  const rb = document.createElement("button"); rb.className = "ll-btn ll-btn--sm"; rb.type = "button"; rb.id = "gRestrike"; rb.innerHTML = 'Strike again <span class="ll-keycap">R</span>'; cs.closest(".g-row").querySelector("h3").appendChild(rb);
+  LL.press(rb, {sound: "click", onCommit: () => strike(true)});
+  const GAL = [{name: "Idle", kind: "approved", verb: "APPROVE"}, {name: "Hover", kind: "approved", verb: "APPROVE", cls: "is-hover", hot: 1}, {name: "Keyboard focus", kind: "approved", verb: "APPROVE", cls: "is-focus", hot: 1},
+    {name: "Holding · 55%", kind: "paid", verb: "PAY", amount: "ƒ1,575", cls: "is-holding", p: .55, hot: 1, aim: 1}, {name: "Released early", kind: "paid", verb: "PAY", amount: "ƒ1,575", cls: "is-noted", p: .18},
+    {name: "Disabled", kind: "accepted", verb: "ACCEPT", dis: "Terms just changed: wait"}, {name: "Two presses · armed", kind: "signed", verb: "SIGN", cls: "is-armed", p: 1, arm: .6, hot: 1, aim: 1}, {name: "Struck", kind: "denied", verb: "DENY", spent: 1}];
+  cs = row(sec, "The stamp · .ll-stamper", {note: "hold 800 ms to stamp money and ruin · Settings can make it two presses", top: true});
+  GAL.forEach(g => { const id = uid("stp"); const s = cell(cs, g.name, {w: 200, inert: true, why: g.dis || ""}); s.style.flexDirection = "column"; s.style.gap = "10px";
+    s.innerHTML = `<button id="${id}" class="ll-stamper--sm" data-kind="${g.kind}" data-verb="${g.verb}" data-amount="${g.amount || ""}" data-target="#${id}-t"></button><div class="g-paperbox" data-surface="paper" style="padding:10px;width:180px"><div class="ll-target" id="${id}-t" style="height:90px"><span class="ll-target__cap">Stamp here</span></div></div>`;
+    const el = $("#" + id), c = S.stamper(el, {impWidth: 140}); c.reset();
+    if (g.cls) el.classList.add(...g.cls.split(" "));
+    if (g.p != null) { el.style.setProperty("--p", g.p); const rp = $(".ll-stamper__ring .p", el), pv = g.cls && g.cls.includes("is-armed") ? 0 : g.p; if (rp) { rp.style.strokeDashoffset = String(100 - pv * 100); rp.style.opacity = pv > 0 ? "1" : "0"; } }
+    if (g.arm != null) { el.style.setProperty("--arm", g.arm); const ra = $(".ll-stamper__ring .a", el); if (ra) { ra.style.strokeDashoffset = String(100 - g.arm * 100); ra.style.opacity = "1"; } c.relabel("armed"); }
+    const b = $("#" + id + "-t"); if (g.hot) b.classList.add("is-hot"); if (g.aim) b.classList.add("is-aim");
+    if (g.dis) c.disable(g.dis);
+    if (g.spent) { S.impress(b, g.kind, {width: 130, slam: false, ghost: false}); b.classList.add("is-struck"); c.spend(); } });
+  cs = row(sec, "Live · hold to pay, and the destructive pattern", {surface: "paper", note: "let go early and nothing happens · the safe answer has the focus", top: true});
+  const lp = cell(cs, "Hold to pay ƒ1,575", {w: 520}); lp.innerHTML = `<div class="g-paperbox" style="width:500px;display:flex;gap:24px;align-items:flex-end"><div style="flex:1"><div class="ll-h4">Rent · Crown Terrace</div><p class="ll-body" style="margin:6px 0 10px">Ashgrove's hotel. Over half your cash.</p><div class="ll-target" id="gHoldT" style="height:110px"><span class="ll-target__cap">Stamp here</span></div></div><button id="gHold" class="ll-stamper--sm" data-kind="paid" data-verb="PAY" data-amount="ƒ1,575" data-target="#gHoldT"></button></div>`;
+  const hc = S.stamper($("#gHold"), {impWidth: 150, onStrike: () => later(() => { $$("#gHoldT .ll-imp").forEach(n => n.remove()); $("#gHoldT").classList.remove("is-struck"); hc.reset(); }, 3500)});
+  const dz = cell(cs, "Destructive · warning, before → after", {w: 560}); dz.innerHTML = `<div class="g-paperbox" style="width:540px"><p class="ll-st-warn">${'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 L19 18 H1 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8 V12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="15.2" r="1.2" fill="currentColor"/></svg>'}<span>This cannot be undone. Your deeds go to the Court.</span></p>
+    <div class="ll-st-ba" style="margin-top:12px"><span>Cash ƒ430 → <b>ƒ0 ▼</b></span><span class="is-flag">Seat → <b>void</b></span></div></div>`;
+  cs = row(sec, "Pencil, ink and the undo slip · .ll-st-pencil · .ll-chit", {surface: "paper", note: "pencil until the turn ends · ⌘Z undoes", top: true});
+  const lg = cell(cs, "Pencil ledger", {w: 620}); lg.style.display = "block"; lg.innerHTML = `<ul class="g-led" id="gLed" style="list-style:none;margin:0;padding:0;width:600px"></ul><div class="g-bar" style="margin-top:12px"><button class="ll-btn ll-btn--sm" id="gPen" type="button">Pencil a mortgage</button><button class="ll-btn ll-btn--sm" id="gInk" type="button">End turn: ink it</button></div><div id="gChits" class="ll-chits" style="position:relative;--chits-top:0px;min-height:90px"></div>`;
+  let L; try { L = S.ledger($("#gLed")); } catch (e) { console.warn("ledger", e); }
+  let n = 0;
+  LL.press($("#gPen"), {sound: "click", onCommit: () => { if (!L) return; const id = "m" + (++n); try { L.add({id, d: "III · " + (10 + n), t: "Mortgage Wharf Row", a: "+ƒ30", kind: "gain"}); } catch (e) { console.warn(e); }
+    try { S.chit({host: $("#gChits"), id: "chit" + n, what: "Mortgage pencilled", preview: "Cash ƒ2,000 → ƒ2,030", onUndo: () => { try { L.erase(id); } catch (e) {} }}); } catch (e) { console.warn("chit", e); } }});
+  LL.press($("#gInk"), {sound: "clunk", onCommit: () => { try { L && L.ink(); } catch (e) { console.warn(e); } }});
+};
+
+/* ---------------------------------------------------------------- 9 · feedback */
+B.feedback = sec => {
+  const F = LL.feedback;
+  let cs = row(sec, "Hang tags · .ll-hangtag", {note: "pinned for review · the live row below opens on hover (300 ms), at once on Tab, and ⌥ unfolds the working"});
+  const trig = (attrs, label) => `<span class="ll-plate" tabindex="0" ${attrs}><span class="ll-plate__face"><span class="ll-plate__col"><span class="ll-plate__k">${label}</span><span class="ll-plate__v">ƒ2,000</span></span></span></span>`;
+  const P = [["Plain", 'data-tag="Cash in hand" data-tag-d="What you can spend this turn."', "Cash", "above-right"],
+    ["Before → after", 'data-tag="Buy Wharf Row" data-tag-ba="Cash|ƒ2,000|ƒ1,900;Net worth|ƒ2,000|ƒ2,000" data-tag-key="⏎" data-tag-keyname="Buy"', "Buy", "above-right"],
+    ["Disabled, with its reason", 'aria-disabled="true" data-tag="Pay Vell" data-tag-why="Short ƒ449: raise funds first."', "Pay", "above-right"],
+    ["The working (⌥)", 'data-tag="Net worth" data-tag-v="ƒ2,000" data-tag-work="Cash|ƒ2,000\nDeeds at price|ƒ0\nShares at market|ƒ0\n=Net worth|ƒ2,000"', "Worth", "above-right"]];
+  const pinHosts = P.map(([n, a, l]) => { const s = cell(cs, n, {w: 680, h: n.startsWith("The working") || n.startsWith("Disabled") ? 340 : 250}); s.style.alignItems = "flex-end"; s.style.justifyContent = "flex-start"; s.style.width = "680px"; s.style.paddingLeft = "60px"; s.parentElement.style.alignItems = "flex-start"; s.innerHTML = trig(a, l); return s.firstChild; });
+  cs = row(sec, "Live triggers", {note: "hover, Tab, hold ⌥ · every family's data-tag / data-tip / data-why answers here"});
+  P.forEach(([n, a, l]) => cell(cs, n, {html: trig(a, l)}));
+  cell(cs, "v1 data-tip", {html: `<span class="ll-rating" tabindex="0" data-grade="A" data-tip="Credit rating" data-tip-v="A · score 74" data-tip-d="Spread +1.5% over base. Unsecured loans open.">A</span>`});
+  cs = row(sec, "Wax seals · .ll-wax", {note: "unread counts pop once, never loop"});
+  cell(cs, "On a door", {html: `<span style="position:relative;display:inline-block;width:120px;height:80px;border-radius:4px;background:var(--brass-face)"><span class="ll-wax" data-n="2" aria-hidden="true">2</span></span>`});
+  cell(cs, "Dot", {html: `<span style="position:relative;display:inline-block;width:120px;height:80px;border-radius:4px;background:var(--brass-face)"><span class="ll-wax ll-wax--dot" aria-hidden="true" style="right:-6px;top:-6px"></span></span>`});
+  cell(cs, "Inline", {html: `<span class="g-bar"><span class="ll-wax ll-wax--inline">1</span><span class="ll-wax ll-wax--inline">7</span><span class="ll-wax ll-wax--inline">12</span><span class="ll-wax ll-wax--inline">99+</span><span class="ll-wax ll-wax--inline ll-wax--lg">3</span></span>`});
+  const lw = cell(cs, "Live", {html: `<span style="position:relative;display:inline-block;width:120px;height:80px;border-radius:4px;background:var(--brass-face)"><span class="ll-wax" id="gWax" data-n="0" aria-hidden="true"></span></span>`});
+  let wn = 0; const wb = document.createElement("button"); wb.className = "ll-btn ll-btn--sm"; wb.type = "button"; wb.id = "gWaxBtn"; wb.textContent = "A letter"; lw.parentElement.appendChild(wb); LL.press(wb, {sound: "click", onCommit: () => F.seal($("#gWax"), ++wn)});
+  cs = row(sec, "Enamel badges · .ll-enamel", {note: "status words, never pressable"});
+  cs.innerHTML = `<div class="g-bar"><span class="ll-enamel" tabindex="0" data-tag="On the Bourse floor" data-tag-d="No commission, no spread, and a Market Tip this turn.">Floor</span><span class="ll-enamel" tabindex="0" data-tag="Ready" data-tag-d="This player has thrown their ready switch.">Ready</span><span class="ll-enamel ll-enamel--blue">Chair</span><span class="ll-enamel ll-enamel--black">Open seat</span><span class="ll-enamel ll-enamel--red">Margin call</span><span class="ll-enamel ll-enamel--sm">Floor</span><span class="ll-enamel ll-enamel--sm ll-enamel--blue">New edition</span>${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `<span class="ll-enamel ll-enamel--ward" data-hatch="${h}">${Kit.ROMAN[h - 1]}</span>`).join("")}</div>`;
+  cs = row(sec, "Ink roundels, register flags, credit watch", {surface: "paper"});
+  [["NEW", "LETTER", "red"], ["PAID", "WITH THANKS", "green"], ["RECEIVED", "MINISTRY", "violet"]].forEach(([w, r, ink]) => cell(cs, w, {html: F.roundelHTML({word: w, ring: r, ink, size: 92})}));
+  const fl = cell(cs, "Register flag · live", {w: 220, h: 150, html: `<span class="ll-plate" id="gFlagHost"><span class="ll-plate__face"><span class="ll-plate__col"><span class="ll-plate__k">Cash</span><span class="ll-plate__v">ƒ2,000</span></span></span></span>`}); fl.style.alignItems = "flex-end";
+  const fb = document.createElement("button"); fb.className = "ll-btn ll-btn--sm"; fb.type = "button"; fb.id = "gFlagBtn"; fb.textContent = "Rent in"; fl.parentElement.appendChild(fb); LL.press(fb, {sound: "click", onCommit: () => F.flag($("#gFlagHost"), 240)});
+  const wa = cell(cs, "Credit watch · live", {html: `<span class="ll-rating" id="gWatch" data-grade="A">A</span>`}); let wd = 0; const wbt = document.createElement("button"); wbt.className = "ll-btn ll-btn--sm"; wbt.type = "button"; wbt.id = "gWatchBtn"; wbt.textContent = "Watch"; wa.parentElement.appendChild(wbt);
+  LL.press(wbt, {sound: "click", onCommit: () => { wd = (wd + 1) % 3; F.watch($("#gWatch"), [null, "neg", "pos"][wd]); }});
+  cs = row(sec, "Notice slips · .ll-slip", {note: "five severities, written to the ledger · a burst never stacks past three"});
+  const held = cell(cs, "Held for review", {w: 600, h: 300, html: `<div class="ll-slips" id="gSlipsHeld" style="position:relative;top:0;right:0;left:auto;width:560px;height:290px"></div>`});
+  [["info", "The Council sits next quarter."], ["gain", "Vell paid you ƒ240 rent.", 240], ["warn", "Your rating is on watch."]].forEach(([sev, t, a]) => { try { const el = F.slip({sev, text: t, amount: a}, $("#gSlipsHeld")); if (el && el._anim) el._anim.pause(); } catch (e) { console.warn("slip", e); } });
+  const sh = cell(cs, "Live", {w: 600, h: 300, html: `<div class="ll-slips" id="gSlips" style="position:relative;top:0;right:0;left:auto;width:560px;height:290px" aria-live="polite"></div>`});
+  const sb = cell(cs, "Post one", {html: `<div class="g-bar" id="gSlipBtns">${[["info", "The Council sits next quarter."], ["gain", "Vell paid you ƒ240 rent."], ["owe", "You paid ƒ60 in tax."], ["warn", "Your rating is on watch."], ["opp", "Corran bought Lock Street."]].map(([s, t]) => `<button class="ll-btn ll-btn--sm" type="button" id="gSl-${s}" data-sev="${s}" data-t="${esc(t)}">${s}</button>`).join("")}</div>`});
+  $$("button", sb).forEach(b => LL.press(b, {sound: "click", onCommit: () => F.slip({sev: b.dataset.sev, text: b.dataset.t, ink: b.dataset.sev === "opp" ? "teal" : undefined}, $("#gSlips"))}));
+  cs = row(sec, "Margin gauge, alarm bell, warning line", {surface: "paper"});
+  const gg = cell(cs, "Gauge · live", {html: `<div class="ll-gauge" id="gGauge" style="--gs:200px" tabindex="0" data-tag="Margin equity" data-tag-v="61%" data-tag-d="Below 25% the broker calls: top up or sell."></div>`}); F.gauge($("#gGauge"), 61);
+  const gb = document.createElement("div"); gb.className = "g-bar"; gb.innerHTML = `<button class="ll-btn ll-btn--sm" type="button" id="gGDn">Market falls</button><button class="ll-btn ll-btn--sm" type="button" id="gGUp">Top up</button>`; gg.parentElement.appendChild(gb);
+  let gv = 61; LL.press($("#gGDn"), {sound: "click", onCommit: () => { gv = Math.max(5, gv - 14); if (F.gauge($("#gGauge"), gv, {threshold: 25})) F.alarm($("#gBell"), {flash: $("#gGauge")}); }}); LL.press($("#gGUp"), {sound: "click", onCommit: () => { gv = Math.min(95, gv + 20); F.gauge($("#gGauge"), gv); }});
+  cell(cs, "Alarm bell", {html: `<div class="ll-alarm" id="gBell" style="position:relative"></div>`}); try { F.mountAlarm($("#gBell")); } catch (e) { console.warn("alarm", e); }
+  cell(cs, "Soft warning line", {w: 520, html: `<div class="ll-warnline" id="gWarn"><svg class="g" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 L19 18 H1 Z" fill="none" stroke="#a3271f" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8 V12.5" stroke="#a3271f" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="15.2" r="1.2" fill="#a3271f"/></svg><span>Paying this leaves ƒ40 for rent next lap.</span></div>`});
+  cs = row(sec, "Money in motion · banknotes, deltas, wheels", {note: "notes fly, the wheels roll, a till-slip delta prints · calm skips the flight"});
+  [10, 100, 1000].forEach(d => cell(cs, "ƒ" + d, {html: `<span style="display:block;width:220px;height:110px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))">${F.banknoteSVG(d).replace("<svg", '<svg width="220" height="110"')}</span>`}));
+  cell(cs, "Deltas · up and down", {html: `<span style="position:relative;display:inline-block;width:360px;height:80px"><span class="ll-delta up" style="left:70px;top:40px">+ƒ230<i>▲</i></span><span class="ll-delta dn" style="left:250px;top:40px">−ƒ320<i>▼</i></span></span>`});
+  const cw = cell(cs, "Cash · live", {w: 360, html: `<span class="ll-plate" id="gCashPlate"><span class="ll-plate__face"><span class="ll-plate__col"><span class="ll-plate__k">Cash</span><span class="ll-plate__v"><span class="ll-wheels" id="gWheels" data-value="2000">ƒ2,000</span><i class="ll-cashmark"></i></span></span></span></span>`});
+  const cb = document.createElement("div"); cb.className = "g-bar"; cb.innerHTML = `<button class="ll-btn ll-btn--sm" type="button" id="gRentIn">Rent in</button><button class="ll-btn ll-btn--sm" type="button" id="gRentOut">Rent out</button><button class="ll-btn ll-btn--sm" type="button" id="gBigHit">A big hit</button>`; cw.parentElement.appendChild(cb);
+  const W = $("#gWheels"), src = cb;
+  LL.press($("#gRentIn"), {sound: "click", onCommit: () => F.cash(W, 240, {from: src, plate: $("#gCashPlate")})});
+  LL.press($("#gRentOut"), {sound: "click", onCommit: () => F.cash(W, -120, {to: src, plate: $("#gCashPlate")})});
+  LL.press($("#gBigHit"), {sound: "click", onCommit: () => F.cash(W, -1200, {to: src, plate: $("#gCashPlate"), hud: $("#gCashPlate")})});
+  /* pins: placed on the stage, kept in step with the scroll */
+  later(() => { pinHosts.forEach((t, i) => { try { const p = F.tag.pin(t, {place: P[i][3], working: i === 3}); p.el.classList.add("g-scrollpin"); } catch (e) { console.warn("pin", e); } }); syncPins(); }, 120);
+};
+function syncPins() {
+  const F = LL.feedback; if (!F || !F.tag.pins) return; const mr = main.getBoundingClientRect(), vis = !$('[data-fam="feedback"]').hidden;
+  F.tag.replace();
+  F.tag.pins.forEach(p => { const r = p.trigger.getBoundingClientRect(), inView = vis && r.top > mr.top + 200 && r.bottom < mr.bottom - 10; [p.el, p.str].forEach(x => { if (x) x.style.visibility = inView ? "" : "hidden"; }); });
+}
+main.addEventListener("scroll", () => requestAnimationFrame(syncPins), {passive: true});
+addEventListener("resize", () => later(syncPins, 60));
+
+/* ---------------------------------------------------------------- 10 · board */
+B.board = sec => {
+  const Bd = LL.board;
+  let cs = row(sec, "Dice · .ll-die", {note: "ivory, black pips and red pips · the ace is larger"});
+  for (let v = 1; v <= 6; v++) { const s = cell(cs, ["one", "two", "three", "four", "five", "six"][v - 1]); s.style.gap = "10px"; [false, true].forEach(red => { const d = Bd.dice.make(v, {red, size: 44, cls: "is-static"}); Bd.dice.show(d, v, {rz: red ? 6 : -4}); s.appendChild(d); }); }
+  cs = row(sec, "Live · the tray, the cup and the slip", {note: "press the cup: it rattles while held, tips on release · doubles adds the seal and the bell"});
+  const tr = cell(cs, "Throw", {w: 640, h: 250, html: `<div style="position:relative;display:flex;gap:24px;align-items:center"><span class="ll-cup" id="gCup" role="button" tabindex="0" aria-label="Throw the dice (hold, then release)" style="cursor:pointer">${Bd.cup.svg()}</span><div class="ll-tray" id="gTray" style="position:relative;width:520px;height:220px"><i class="ll-mscrew"></i><i class="ll-mscrew"></i><i class="ll-mscrew"></i><i class="ll-mscrew"></i><div class="ll-tray__felt" id="gFelt"></div></div></div>`});
+  const sl = cell(cs, "The result slip", {w: 360, h: 250, html: `<div id="gSlipLand" style="position:relative;width:340px;height:120px"></div>`});
+  let turn = 0, busy = false; const cup = $("#gCup");
+  Bd.press(cup, {down: () => { if (!busy) cup._stop = Bd.cup.hold(cup); }, onCommit: async () => { if (busy) return; busy = true; if (cup._stop) cup._stop(); Bd.cup.tip(cup);
+    const a = 1 + Math.floor(Math.random() * 6), b = Math.random() < .25 ? a : 1 + Math.floor(Math.random() * 6); $$(".ll-die, .ll-die__shadow", $("#gFelt")).forEach(n => n.remove());
+    try { await Bd.dice.throw($("#gFelt"), [a, b], {size: 56}); } catch (e) { console.warn(e); }
+    const land = $("#gSlipLand"); land.innerHTML = ""; const s = Bd.slip.make({a, b, turn: ++turn, serial: 140 + turn}); s.style.position = "relative"; land.appendChild(s);
+    later(() => { Bd.cup.reset(cup); busy = false; }, 700); }});
+  cs = row(sec, "Result slips · .ll-bs-slip", {note: "yours · doubles · an opponent's (their ink, the next-room sound)"});
+  [[{a: 3, b: 4, turn: 14, serial: 147}, "Your roll"], [{a: 5, b: 5, turn: 15, serial: 148}, "Doubles"], [{a: 6, b: 3, turn: 15, who: "Vell", ink: "blue", rival: true, serial: 149}, "An opponent's"]].forEach(([o, n]) => {
+    const s = cell(cs, n, {w: o.a === o.b ? 460 : 400, h: 120, inert: true}); const el = Bd.slip.make(o); el.style.position = "relative"; s.appendChild(el); });
+  cs = row(sec, "Cup states · .ll-cup");
+  [["Still", e => {}], ["Rattling", e => { e.style.transform = "rotate(-9deg) translate(-2px,-2px)"; }], ["Thrown", e => { e.style.transform = "rotate(-38deg) translate(-4px,-6px)"; e.classList.add("is-empty"); }], ["Empty", e => e.classList.add("is-empty")]].forEach(([n, fn]) => {
+    const s = cell(cs, n, {inert: true, html: `<span class="ll-cup">${Bd.cup.svg()}</span>`}); fn(s.firstChild); });
+  cs = row(sec, "Tokens · .ll-token", {note: "eight shapes in the player's ink · one Tab stop, arrows choose"});
+  const INK8 = ["red", "blue", "green", "brass", "claret", "teal", "violet", "black"];
+  const tg = cell(cs, "Choose your token", {html: `<div role="radiogroup" aria-label="Your token" id="gTokRow" style="display:flex;gap:22px">${INK8.map((ink, i) => `<button class="ll-token${i === 0 ? " is-selected" : ""}" type="button" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-ink="${ink}" id="gTok-${ink}" style="--ts:64px" aria-label="${Bd.INKS[ink].tok}, ${Bd.INKS[ink].n}" data-tag="The ${Bd.INKS[ink].tok}" data-tag-d="${Bd.INKS[ink].n}: one shape per player, so it reads without colour.">${Bd.token.svg(ink)}<i class="ll-token__halo"></i></button>`).join("")}</div>`});
+  const toks = $$(".ll-token", tg); const choose = (b, focus) => { toks.forEach(x => { const on = x === b; x.classList.toggle("is-selected", on); x.setAttribute("aria-checked", on); x.tabIndex = on ? 0 : -1; x.classList.remove("is-fresh"); }); void b.offsetWidth; b.classList.add("is-fresh"); if (focus) b.focus(); LL.play("paper", .8); };
+  toks.forEach((b, i) => { b.addEventListener("click", () => choose(b)); b.addEventListener("pointerdown", () => b.classList.add("is-down")); b.addEventListener("pointerup", () => b.classList.remove("is-down")); b.addEventListener("pointerleave", () => b.classList.remove("is-down"));
+    b.addEventListener("keydown", e => { const j = e.key === "ArrowRight" ? (i + 1) % 8 : e.key === "ArrowLeft" ? (i + 7) % 8 : null; if (j !== null) { e.preventDefault(); choose(toks[j], true); } }); });
+  cs = row(sec, "Token states");
+  const tk = cls => `<span class="ll-token ${cls}" data-ink="red" style="--ts:56px">${Bd.token.svg("red")}<i class="ll-token__halo"></i><i class="ll-token__caret"></i><i class="ll-token__lamp"></i></span>`;
+  [["Idle", ""], ["Hover", "is-hover"], ["Focus", "is-focus"], ["Pressed", "is-down"], ["Selected", "is-selected"], ["Your turn", "is-you"], ["Acting", "is-acting"], ["Out", "is-out"]].forEach(([n, c]) => cell(cs, n, {inert: true, h: 80, html: tk(c)}));
+  cell(cs, "Sharing a square", {inert: true, h: 80, html: `<span style="position:relative;width:96px;height:56px;display:inline-block">${["green", "blue", "red"].map((k, j) => `<span class="ll-token" data-ink="${k}" style="--ts:48px;position:absolute;left:${j * 18}px;bottom:0">${Bd.token.svg(k)}</span>`).join("")}</span>`});
+  cell(cs, "Ribbon discs", {inert: true, h: 80, html: `<span style="display:flex;gap:8px">${INK8.map(k => `<span style="width:30px;height:30px;display:inline-block">${Bd.token.svg(k, {disc: true})}</span>`).join("")}</span>`});
+  cs = row(sec, "The Route Ribbon · .ll-ribbon", {note: "40 tiles · one Tab stop · ← → Home End · Return selects, Return again opens"});
+  const rh = cell(cs, "", {w: 1380}); rh.style.width = "1380px"; rh.style.overflow = "hidden"; rh.innerHTML = `<div id="gRib" style="width:1380px"></div>`;
+  const own = {1: "green", 3: "brass", 6: "red", 8: "blue", 11: "green", 21: "red", 23: "red", 26: "blue", 27: "blue", 29: "brass", 37: "red", 39: "blue"}, lv = {6: 1, 8: 2, 21: 2, 23: 1, 27: 2, 29: 4, 37: 2};
+  try { const rib = Bd.ribbon.build($("#gRib"), {owners: own, levels: lv, tokens: [{ink: "red", sq: 11}, {ink: "blue", sq: 24}, {ink: "green", sq: 24}], you: "red", idp: "gr"});
+    rib.set(1, {mortgaged: true}); rib.set(3, {building: true}); rib.set(16, {event: "strike"}); rib.set(20, {floor: true}); rib.set(9, {landed: true});
+    const tg2 = row(sec, "Tile states · .ll-tile", {note: "frozen copies of live tiles"});
+    [[21, "Idle", ""], [23, "Hover", "is-hover"], [26, "Pressed", "is-hover is-down"], [27, "Focus", "is-focus"], [29, "Selected", "is-selected"], [1, "Mortgaged", "is-mortgaged"], [3, "Building", "is-building"], [6, "On the path", "is-path"], [8, "Destination", "is-dest"], [20, "Bourse floor", "is-floor"], [0, "Corner", ""], [2, "Special", ""]].forEach(([sq, n, c]) => {
+      const t = rib.tile(sq).cloneNode(true); t.id = uid("tile"); t.removeAttribute("role"); t.removeAttribute("aria-selected"); t.classList.remove("is-here", "is-landed", "is-selected"); c.split(" ").filter(Boolean).forEach(k => t.classList.add(k));
+      const s = cell(tg2, n, {inert: true, h: 110}); s.style.transform = "scale(1.5)"; s.style.margin = "18px 10px"; s.appendChild(t); }); } catch (e) { console.warn("ribbon", e); }
+  cs = row(sec, "Camera keys · .ll-bs-knob · .ll-bs-key", {note: "zoom, whole board, find my token · Back to the city"});
+  const svgF = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5 V6 M12 18 V21.5 M2.5 12 H6 M18 12 H21.5"/></svg>`;
+  [["Idle", ""], ["Hover", "is-hover"], ["Focus", "is-focus"], ["Pressed", "is-down"]].forEach(([n, c]) => cell(cs, n, {inert: true, html: `<button class="ll-bs-knob ll-bs-knob--round ${c}" type="button" aria-label="Find my token">${svgF}</button>`}));
+  cell(cs, "Whole board, disabled", {inert: true, why: "You already see it all", html: `<button class="ll-bs-knob ll-bs-knob--sq" type="button" aria-disabled="true" aria-label="Whole board"><svg viewBox="0 0 24 24"><path d="M12 3.4L20.6 12 12 20.6 3.4 12z"/></svg></button>`});
+  cell(cs, "Back to the city", {inert: true, html: `<button class="ll-bs-key ll-bs-key--sm" type="button"><svg viewBox="0 0 24 24"><path d="M19 12H6M11 6.5L5.5 12l5.5 5.5"/></svg>Back to the city</button>`});
+};
+
+/* ---------------------------------------------------------------- 11 · ledger */
+B.ledger = sec => {
+  const L = LL.ledger;
+  const CO = {HTR: "Haven Tramways", PGL: "Porthaven Gas & Light", CEX: "Corn Exchange", HBK: "Harbour Bank"};
+  const hrow = (sym, held, avg, last, st = {}) => { const value = +(held * last).toFixed(2), gain = +(held * (last - avg)).toFixed(2);
+    return {id: sym + (st.k || ""), label: `${CO[sym]}, ${held} shares`, c: {sym, name: CO[sym], held, avg, last, value, gain}, state: st,
+      detail: () => `<span class="ll-lcarbon__k">Carbon · lots on file · ${sym}</span><div class="ll-lcarbon__grid"><div class="ll-lcarbon__r"><span>Bought round 1</span><i></i><span>${held} × ƒ${avg.toFixed(2)}</span></div><div class="ll-lcarbon__r ll-lcarbon__tot"><span>Unrealised</span><i></i>${L.amt(gain, {kind: "delta", dec: 2})}</div></div><p class="ll-lcarbon__note">Sell from anywhere: 1% commission and 1% half-spread. On the Bourse floor you keep it all.</p>`}; };
+  const cols = [{key: "sym", label: "Sym", type: "code", w: "96px"}, {key: "name", label: "Company"}, {key: "held", label: "Held", type: "num", w: "100px"}, {key: "last", label: "Last", type: "money", kind: "plain", dec: 2, w: "130px"},
+    {key: "value", label: "Value", type: "money", dec: 2, w: "170px"}, {key: "gain", label: "Gain", type: "money", kind: "delta", dec: 2, w: "170px"}];
+  let cs = row(sec, "Shares held · single select, the carbon unfolds", {surface: "paper", top: true});
+  const h1 = cell(cs, "", {w: 1180}); h1.style.width = "1180px"; h1.style.display = "block";
+  try { L.ledger(h1, {id: "gHold", label: "Shares you hold", title: "Shares held · Porthaven Bourse", folio: "FOLIO 14 · MARKET", columns: cols, select: "single", expandOnSelect: true, sort: {key: "value", dir: "desc"},
+    rows: [hrow("HTR", 40, 30.10, 31.20), hrow("PGL", 25, 19.00, 18.05), hrow("CEX", 10, 41.50, 44.90), hrow("HBK", 5, 70.00, 72.10)], go: {label: "Open the ticket", tip: "Opens the order slip for this line."},
+    totals: [{label: "Total", at: 0, c: {value: 2449.75, gain: 47.75}}]}); } catch (e) { h1.innerHTML = `<div class="g-fail">ledger: ${esc(e.message)}</div>`; }
+  cs = row(sec, "Row states", {surface: "paper", note: "changed since your turn · pencil · struck with a reason · muted · mortgaged · paid · next due", top: true});
+  const h2 = cell(cs, "", {w: 1180}); h2.style.width = "1180px"; h2.style.display = "block";
+  try { L.ledger(h2, {id: "gStates", label: "Row states", title: "Row states", select: "single", columns: cols,
+    rows: [hrow("HTR", 40, 30.10, 31.20, {k: 1, changed: true}), hrow("PGL", 25, 19.00, 18.05, {k: 2, pencil: true}), hrow("CEX", 10, 41.50, 44.90, {k: 3, struck: "Sold this turn"}), hrow("HBK", 5, 70.00, 72.10, {k: 4, muted: "Trading halted"}),
+      hrow("HTR", 12, 29.00, 31.20, {k: 5, mortgaged: true}), hrow("PGL", 8, 18.00, 18.05, {k: 6, paid: true}), hrow("CEX", 4, 40.00, 44.90, {k: 7, next: true})]}); } catch (e) { h2.innerHTML = `<div class="g-fail">ledger: ${esc(e.message)}</div>`; }
+  cs = row(sec, "Phosphor · the quote board and the order book", {surface: "glass", top: true});
+  const q = cell(cs, "Quotes", {w: 760}); q.style.width = "760px"; q.style.display = "block";
+  try { L.quotes(q, {id: "gQ", label: "Quotes, Porthaven Bourse", rows: [{sym: "HTR", name: "Haven Tramways", last: 31.20, prev: 30.80, held: 40}, {sym: "PGL", name: "Porthaven Gas & Light", last: 18.05, prev: 18.20, held: 25}, {sym: "CEX", name: "Corn Exchange", last: 44.90, prev: 43.80, held: 10}, {sym: "HBK", name: "Harbour Bank", last: 72.10, prev: 71.80, held: 0}, {sym: "MIN", name: "Ministry Bonds", last: 9.85, prev: 9.85, held: 0, halt: true}]}); } catch (e) { q.innerHTML = `<div class="g-fail">quotes: ${esc(e.message)}</div>`; }
+  const dp = cell(cs, "Order book", {w: 600}); dp.style.width = "600px"; dp.style.display = "block";
+  try { L.depth(dp, {id: "gD", sym: "HTR", name: "Haven Tramways", mid: 31.20, step: .1, levels: 5, mine: {side: "bid", px: 30.95, qty: 40}, tape: ["11:41:52  HTR  20 @ 31.20  ▲", "11:41:30  HTR  60 @ 31.10  ▼"]}); } catch (e) { dp.innerHTML = `<div class="g-fail">depth: ${esc(e.message)}</div>`; }
+  cs = row(sec, "Empty pages · .ll-empty", {surface: "paper", note: "one sentence and one suggestion", top: true});
+  [["estate", "Estate", "Nothing on the Ring yet", "You start with ƒ2,000 and no deeds. Land on a lot to buy it.", "SEE THE LOTS FOR SALE"], ["market", "Market", "No shares yet", "Trade from anywhere: 1% commission, or nothing on the Bourse floor.", "OPEN THE BOURSE"], ["debts", "Money", "You owe nothing", "Borrowing is open from round one.", "SEE WHAT THE BANK LENDS"]].forEach(([art, k, t, p, a]) => {
+    const s = cell(cs, "", {w: 660}); s.style.display = "block"; s.style.width = "660px"; try { const e = L.empty({art, kicker: k, title: t, text: p, action: {label: a, secondary: true}}); if (typeof e === "string") s.innerHTML = e; else s.appendChild(e); } catch (er) { s.innerHTML = `<div class="g-fail">empty: ${esc(er.message)}</div>`; } });
+};
+
+/* ---------------------------------------------------------------- 12 · panels */
+/* engraved drawings for the panels family (bulldog clip, counter grille, seals): from components/panels-modals.html */
+const SVG = {
+  x: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 4.6 L15.4 15.4 M15.4 4.6 L4.6 15.4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`,
+  menu: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="#2a1c0a" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  arrow: `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4.5 2 L10 7 L4.5 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  speaker: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#2a1c0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#2a1c0a" fill-opacity=".18"/><path class="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="cross" d="M16 9l5 6M21 9l-5 6"/></svg>`,
+  book: `<svg class="pic" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 6 Q10 4 15 7 Q20 4 26 6 V24 Q20 22 15 25 Q10 22 4 24Z" fill="#5b2a1d" stroke="#2a1c0a" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 7 V25" stroke="#2a1c0a" stroke-width="1.4"/><path d="M7 10 Q10 9 12.5 10.5 M7 14 Q10 13 12.5 14.5 M17.5 10.5 Q20 9 23 10 M17.5 14.5 Q20 13 23 14" stroke="#e8cd83" stroke-width=".9" fill="none"/></svg>`,
+  post: `<svg class="pic" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="7" width="23" height="16" rx="1.5" fill="#f1e8d0" stroke="#2a1c0a" stroke-width="1.6"/><path d="M4 8 L15 17 L26 8" fill="none" stroke="#2a1c0a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="15" cy="17" r="3" fill="#a3271f" stroke="#5e140e" stroke-width=".8"/></svg>`,
+  bourse: `<svg class="pic" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 11 L15 4 L27 11Z" fill="#e8dfc8" stroke="#2a1c0a" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 12 V22 M11 12 V22 M15 12 V22 M19 12 V22 M24 12 V22" stroke="#2a1c0a" stroke-width="2.2"/><path d="M3 24 H27" stroke="#2a1c0a" stroke-width="2.4"/></svg>`,
+  cup: `<svg viewBox="0 0 60 66" aria-hidden="true"><path d="M8 14 L14 60 Q30 66 46 60 L52 14 Z" fill="url(#gLthr)"/><path d="M11 30 Q30 35 49 30 M12 44 Q30 49 48 44" stroke="#d8b862" stroke-width="1" fill="none" stroke-dasharray="2 2" opacity=".8"/><ellipse cx="30" cy="14" rx="22" ry="7" fill="#6e4224" stroke="#2a160a" stroke-width="1.4"/><ellipse cx="30" cy="14" rx="18" ry="5" fill="url(#gMouth)"/></svg>`,
+  seal: c => `<svg viewBox="0 0 62 46" aria-hidden="true"><rect x="2" y="4" width="58" height="38" rx="2" fill="#efe6cf" stroke="#6b4a2b" stroke-width="1.4"/><path d="M3 5 L31 27 L59 5" fill="none" stroke="#6b4a2b" stroke-width="1.4"/><circle cx="31" cy="27" r="8.5" fill="${c}"/><circle cx="31" cy="27" r="5.2" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/></svg>`,
+  capsule: `<svg viewBox="0 0 86 30" aria-hidden="true"><rect x="8" y="3" width="70" height="24" rx="12" fill="#4a2117"/><rect x="34" y="3" width="10" height="24" fill="#6a5a48"/><rect x="0" y="5" width="14" height="20" rx="4" fill="url(#gBr)" stroke="#5e4416"/><rect x="72" y="5" width="14" height="20" rx="4" fill="url(#gBr)" stroke="#5e4416"/><path d="M14 9 H72" stroke="rgba(255,220,180,.2)" stroke-width="2"/></svg>`,
+  /* the bulldog clip: two sprung wire levers in their barrels, a pressed brass jaw with a rolled top edge, a stamped
+     hanging slot and two rivets; verdigris only deep in the corners (§4.4). Light from the top left. */
+  bulldog: `<svg viewBox="0 0 210 62" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M50 30 C42 2 96 -3 96 26" stroke="#3d2b0e" stroke-width="6.6"/><path d="M50 30 C42 2 96 -3 96 26" stroke="url(#gBrH)" stroke-width="4.2"/><path d="M51 22 C48 7 82 1 91 15" stroke="#fff3c4" stroke-width="1.1" opacity=".8"/>
+      <path d="M160 30 C168 2 114 -3 114 26" stroke="#3d2b0e" stroke-width="6.6"/><path d="M160 30 C168 2 114 -3 114 26" stroke="url(#gBrH)" stroke-width="4.2"/><path d="M159 22 C162 7 128 1 119 15" stroke="#fff3c4" stroke-width="1.1" opacity=".55"/>
+    </g>
+    <path d="M14 29 Q105 17 196 29 L194 55 Q105 61 16 55 Z" fill="url(#gBr)" stroke="#3d2b0e" stroke-width="1.3"/>
+    <path d="M14 29 Q105 17 196 29 L196 33 Q105 22 14 33 Z" fill="#f6e7b4" opacity=".55"/>
+    <path d="M20 31 Q105 20.5 190 31" stroke="#fffbe8" stroke-width="1.1" fill="none" opacity=".9"/>
+    <path d="M18 36.5 Q105 27 192 36.5" stroke="rgba(61,43,14,.4)" stroke-width="1" fill="none"/>
+    <path d="M22 51 Q105 57 188 51" stroke="rgba(255,240,190,.35)" stroke-width="1" fill="none"/>
+    <path d="M17 54.5 Q105 60.5 193 54.5" stroke="#2a1c08" stroke-width="1.6" fill="none"/>
+    <g fill="url(#gBr)" stroke="#3d2b0e" stroke-width="1"><rect x="41" y="23.5" width="20" height="9" rx="4.5"/><rect x="149" y="23.5" width="20" height="9" rx="4.5"/></g>
+    <g fill="none" stroke="#fff3c4" stroke-width=".9" opacity=".75"><path d="M44 26 H58"/><path d="M152 26 H166"/></g>
+    <rect x="80" y="38" width="50" height="11" rx="5.5" fill="#1c130c"/><path d="M84 38.6 H126" stroke="#000" stroke-width="1.4" opacity=".7"/>
+    <path d="M85 49.6 Q105 50.6 125 49.6" stroke="rgba(255,244,205,.7)" stroke-width="1" fill="none"/>
+    <g><circle cx="30" cy="44" r="3.6" fill="url(#gBr)" stroke="#3d2b0e" stroke-width=".9"/><circle cx="29" cy="43" r="1.2" fill="#fff3c4" opacity=".8"/>
+       <circle cx="180" cy="44" r="3.6" fill="url(#gBr)" stroke="#3d2b0e" stroke-width=".9"/><circle cx="179" cy="43" r="1.2" fill="#fff3c4" opacity=".8"/></g>
+    <g fill="#5f7f6a" opacity=".16"><path d="M15 50 L22 55 L16 55Z"/><path d="M195 50 L188 55 L194 55Z"/></g>
+  </svg>`,
+  /* the Deco counter grille: two barred panels with fans, and the brass counter ledge with chevrons */
+  counter: () => { let bars = "", fan = ""; for (let k = 0; k < 7; k++) bars += `<rect x="${10 + k * 10}" y="34" width="3" height="104" fill="url(#gBrH)"/>`;
+    for (let k = 0; k <= 8; k++) { const a = Math.PI + k * Math.PI / 8; fan += `<path d="M44 34 L${(44 + Math.cos(a) * 34).toFixed(1)} ${(34 + Math.sin(a) * 34).toFixed(1)}" stroke="#c9a24e" stroke-width="1.6"/>`; }
+    const panel = `<g><path d="M6 138 V34 A38 38 0 0 1 82 34 V138" fill="rgba(20,14,8,.35)" stroke="url(#gBr)" stroke-width="5"/>${fan}<path d="M10 34 A34 34 0 0 1 78 34" fill="none" stroke="#e8cd83" stroke-width="1.2"/>${bars}<rect x="6" y="80" width="76" height="4" fill="url(#gBr)"/><path d="M30 80 L44 70 L58 80" fill="none" stroke="#e8cd83" stroke-width="1.6"/></g>`;
+    let chev = ""; for (let k = 0; k < 30; k++) chev += `<path d="M${12 + k * 24} 150 l6 6 l6 -6" fill="none" stroke="rgba(61,43,14,.55)" stroke-width="1.6"/>`;
+    return `<svg viewBox="0 0 732 170" aria-hidden="true">${panel}<g transform="translate(732 0) scale(-1 1)">${panel}</g>
+      <rect x="0" y="136" width="732" height="34" rx="4" fill="url(#gBr)" stroke="#3d2b0e" stroke-width="1.4"/><rect x="0" y="136" width="732" height="3" fill="#f6e7b4" opacity=".7"/>${chev}
+      <path d="M326 168 A40 26 0 0 1 406 168" fill="none" stroke="rgba(61,43,14,.6)" stroke-width="1.6"/><text x="366" y="164" text-anchor="middle" font-family="Special Elite, monospace" font-size="11" letter-spacing="3" fill="#3d2b0e">· MERCHANT BANK ·</text></svg>`; },
+  /* empty-state vignettes: engraved line art at 40% (§9.10) */
+  vig: [
+    `<svg viewBox="0 0 120 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 64 L60 44 L100 64 L60 84Z"/><path d="M20 64 V72 L60 92 L100 72 V64"/><path d="M60 84 V92"/><path d="M40 62 L60 52 L80 62 L60 72Z" stroke-dasharray="4 4"/><path d="M60 30 V44 M54 34 L60 30 L66 34" /></svg>`,
+    `<svg viewBox="0 0 120 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="60" cy="80" rx="30" ry="9"/><path d="M30 80 V66 M90 80 V66"/><ellipse cx="60" cy="66" rx="30" ry="9"/><ellipse cx="60" cy="52" rx="24" ry="7" stroke-dasharray="4 4"/><path d="M56 60 Q60 56 64 60" /></svg>`,
+    `<svg viewBox="0 0 120 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="22" y="24" width="76" height="62" rx="3"/><rect x="30" y="32" width="60" height="46" rx="2" stroke-dasharray="4 4"/><path d="M40 70 L52 58 L62 64 L80 44"/></svg>`,
+    `<svg viewBox="0 0 120 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M26 30 H76 L94 48 V88 H26Z"/><path d="M76 30 V48 H94"/><path d="M36 58 H80 M36 68 H80 M36 78 H62" stroke-dasharray="3 4"/></svg>`,
+    `<svg viewBox="0 0 120 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 88 H100 M28 88 V54 M44 88 V54 M60 88 V54 M76 88 V54 M92 88 V54 M22 54 H98 L60 28 Z"/></svg>`]
+};
+B.panels = sec => {
+  const Pm = LL.panels;
+  const k = cls => `<button class="ll-xknob ${cls}" type="button" tabindex="-1" aria-hidden="true">${SVG.x}</button>`;
+  const pq = (cls, b, s, extra = "") => `<span class="ll-plaque ${cls}" ${extra} aria-hidden="true">${cls.includes("danger") ? `<span class="ll-plaque__ink"></span>` : ""}<i class="s s1"></i><i class="s s2"></i><i class="s s3"></i><i class="s s4"></i><span class="num">I</span><span class="lbl"><b>${b}</b><small>${s}</small></span><span></span></span>`;
+  const pull = cls => `<span class="ll-pull ${cls}" aria-hidden="true"></span>`;
+  const frz = (anim, delay, extra = "") => `<span class="mini-doc frz" style="animation:${anim}; animation-delay:${delay}; animation-play-state:paused; --frz-d:${anim.match(/\d+ms/)[0]}; ${extra}">frozen</span>`;
+  const scr = d => `<div style="position:relative;width:200px;height:112px;border-radius:4px;overflow:hidden;background:repeating-linear-gradient(45deg,#3a5060 0 10px,#2b3c48 10px 20px)"><div class="ll-scrim" data-depth="${d}" style="position:absolute"></div>${d ? `<span class="mini-doc" style="position:absolute; left:50%; top:50%; translate:-50% -50%; z-index:60; width:100px; height:60px">${d === 2 ? "doc on doc" : "document"}</span>` : ""}</div>`;
+  const CS = [
+    ["leather", k(""), "Close knob", "idle · on leather"], ["leather", k("is-hover"), "Close knob", "hover · lifts 2 px"], ["leather", k("is-focus"), "Close knob", "focus · brass ring"], ["leather", k("is-down"), "Close knob", "pressed · seats"],
+    ["paper", `<span data-surface="paper">${k("")}</span>`, "On paper", "2 px engrave rim"], ["paper", `<span data-surface="paper">${k("is-focus")}</span>`, "On paper", "ink ring"],
+    ["wood", pq("", "Resume", "To the desk"), "Plaque · 64 px", "idle"], ["wood", pq("is-hover", "Resume", "To the desk"), "Plaque", "hover"], ["wood", pq("is-focus", "Resume", "To the desk"), "Plaque", "focus"],
+    ["wood", pq("is-down", "Resume", "To the desk"), "Plaque", "pressed"], ["wood", pq("", "Save", "Mid-auction", 'aria-disabled="true"'), "Plaque", "disabled"], ["wood", pq("ll-plaque--danger", "Leave", "Held halfway", 'style="--hold:.5"'), "Danger plaque", "held halfway"],
+    ["wood", pull(""), "Drawer pull", "idle"], ["wood", pull("is-focus"), "Drawer pull", "focus"], ["wood", pull("is-down"), "Drawer pull", "pressed"],
+    ["paper", `<span class="ll-must">This must be settled to continue</span>`, "Mandatory line", "replaces the knob"], ["paper", `<span class="ll-must is-flash">This must be settled to continue</span>`, "Mandatory line", "after Esc"],
+    ["wood", scr(0), "Scrim", "depth 0"], ["wood", scr(1), "Scrim", "depth 1 · .55"], ["wood", scr(2), "Scrim", "depth 2 · .70"],
+    ["wood", frz("ll-book-in 420ms cubic-bezier(0,0,.2,1) both", "-150ms"), "Opening", "frozen at 150 ms"],
+    ["wood", `<span style="position:relative; width:150px; height:100px"><span class="mini-doc" style="position:absolute; left:0; top:0; scale:.985; translate:0 6px; filter:brightness(.78) saturate(.85)">under</span><span class="mini-doc" style="position:absolute; left:22px; top:22px">top</span></span>`, "Under", "steps back"],
+    ["wood", frz("ll-file 320ms cubic-bezier(.4,0,1,1) both, ll-fade-late 320ms linear both", "-210ms", "--to-x:70px; --to-y:40px; --to-s:.3; --to-r:4deg"), "Closing", "frozen at 210 ms"]];
+  let cs = row(sec, "States", {note: "close knobs, plaques, pulls, the mandatory line, scrim depths and frozen frames"});
+  CS.forEach(([bg, h, b, s]) => cell(cs, b, {sub: s, inert: true, html: `<div class="g-pad ${bg === "paper" ? "" : bg}">${h}</div>`}));
+  cs = row(sec, "Live · one stack", {note: "open the reference sheet, then the pause board over it · Esc and right-click close the top layer · focus returns to the opener · the rent card is mandatory", top: true});
+  const dk = cell(cs, "", {w: 1420}); dk.style.width = "1420px"; dk.style.display = "block";
+  dk.innerHTML = `<div class="g-desk" id="gDesk"><div class="g-city" data-ll-world></div>
+    <div class="g-deskbar">${T.sec({id: "gOpenRef", size: "s", label: "Reference sheet", key: "R"})}${T.sec({id: "gOpenBoard", size: "s", label: "Pause board", key: "Esc"})}${T.sec({id: "gOpenRent", size: "s", label: "Rent arrives"})}</div>
+    <section class="ll-clipsheet g-clip" id="gRef" data-ll-panel data-arrive="clip" data-surface="paper" aria-labelledby="gRefT"><i class="ll-cast"></i><span class="ll-bulldog" aria-hidden="true">${SVG.bulldog}</span>
+      <h2 id="gRefT">Commission on the Bourse</h2><p>Trade from anywhere, at any time. A remote order pays 1% commission and 1% half-spread.</p><p>Stand on the Bourse square and you pay nothing, and a Market Tip waits on the counter.</p>
+      <button class="ll-xknob" id="gRefX" type="button" aria-label="Close the sheet">${SVG.x}</button></section>
+    <section class="ll-board g-boardp" id="gBoard" data-ll-panel data-arrive="board" aria-labelledby="gBoardT"><i class="ll-board__chain l" aria-hidden="true"></i><i class="ll-board__chain r" aria-hidden="true"></i><i class="ll-board__eye l" aria-hidden="true"></i><i class="ll-board__eye r" aria-hidden="true"></i><i class="ll-cast"></i>
+      <div class="ll-board__head"><div class="eb">THE DIRECTORY</div><h2 id="gBoardT">Porthaven</h2><div class="ll-board__orn" aria-hidden="true"><i></i><b>✦</b><i></i></div></div>
+      <div class="ll-board__list" role="menu" aria-label="Pause menu">${["Resume|Back to the desk", "Settings|Sound, motion, print", "Almanac|The rules, looked up"].map((s, i) => { const [b, sm] = s.split("|"); return `<button class="ll-plaque" id="gPq${i}" type="button" role="menuitem"><i class="s s1"></i><i class="s s2"></i><i class="s s3"></i><i class="s s4"></i><span class="num">${Kit.ROMAN[i]}</span><span class="lbl"><b data-ll-label>${b}</b><small>${sm}</small></span><span class="end"></span></button>`; }).join("")}</div>
+      <div class="ll-board__foot">TABLE OF THREE · ONLINE</div></section>
+    <div class="ll-wicket" id="gRent" data-ll-panel data-arrive="wicket" style="position:absolute;right:60px;top:80px;--w:440px" aria-labelledby="gRentT"><div class="ll-wicket__slot"><article class="ll-wicket__card" data-surface="paper" data-ll-shake style="padding:26px 30px"><i class="ll-cast"></i>
+      <span class="ll-must">This must be settled to continue</span><h3 id="gRentT" class="ll-d3" style="margin:8px 0">Rent to Vell · ƒ240</h3><p class="ll-body">Lock Street, a terrace. Cash ƒ2,000 → ƒ1,760.</p><div class="ll-on-paper"><button class="ll-btn" id="gRentPay" type="button" data-ll-autofocus>Pay ƒ240 <span class="ll-keycap">⏎</span></button></div></article></div>
+      <div class="ll-wicket__counter">${SVG.counter ? SVG.counter() : ""}</div></div>
+    <div class="ll-scrim"></div></div>`;
+  LL.buttons.init(dk);
+  let desk; try { desk = Pm.mount($("#gDesk"), {fallback: () => $("#gOpenRef")}); Pm.activate(desk); } catch (e) { dk.insertAdjacentHTML("beforeend", `<div class="g-fail">mount: ${esc(e.message)}</div>`); return; }
+  sec._desk = desk;
+  $("#gOpenRef").addEventListener("ll-commit", e => desk.open($("#gRef"), {kind: "clip", opener: e.currentTarget}));
+  $("#gOpenBoard").addEventListener("ll-commit", e => desk.open($("#gBoard"), {kind: "board", opener: e.currentTarget}));
+  $("#gOpenRent").addEventListener("ll-commit", e => desk.open($("#gRent"), {kind: "wicket", opener: e.currentTarget, mandatory: true}));
+  LL.press($("#gRefX"), {sound: "click", onCommit: () => desk.close($("#gRef"), {reason: "x"})});
+  LL.press($("#gRentPay"), {sound: "chock", onCommit: () => { LL.play("bell"); desk.close($("#gRent"), {reason: "commit"}); }});
+  $$("#gBoard .ll-plaque").forEach(p => LL.press(p, {sound: "clunk", onCommit: () => desk.close($("#gBoard"), {reason: "commit"})}));
+  desk.on(ev => { if (ev && ev.type === "pause") desk.open($("#gBoard"), {kind: "board", opener: $("#gOpenBoard")}); });
+};
+
+/* ---------------------------------------------------------------- shell: nav, calm, mute */
+const tabs = $("#gTabs");
+tabs.innerHTML = FAMS.map((f, i) => `<button type="button" class="ll-sec ll-sec--s" role="tab" id="gTab-${f.k}" aria-controls="gFam-${f.k}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-sound="none"><span class="g-no">${f.no}</span><span class="ll-sec__t">${f.n || f.t}</span></button>`).join("");
+main.innerHTML = FAMS.map(f => `<section class="g-fam" id="gFam-${f.k}" data-fam="${f.k}" role="tabpanel" aria-labelledby="gTab-${f.k}" hidden><div class="g-fh"><span class="eb">${f.no === "0" ? "Foundations" : "Family " + f.no} · ${f.eb}</span><h2>${f.t}</h2><span class="api">JS: <code>${f.api}</code></span><p>${f.lede}</p></div></section>`).join("");
+LL.buttons.init(tabs);
+const built = {};
+function show(k, focus) {
+  if (!FAMS.find(f => f.k === k)) k = "foundations";
+  $$("[role=tab]", tabs).forEach(t => { const on = t.id === "gTab-" + k; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; });
+  $$(".g-fam", main).forEach(s => { s.hidden = s.dataset.fam !== k; });
+  const sec = $("#gFam-" + k);
+  if (!built[k]) { built[k] = true; try { B[k](sec); } catch (e) { console.error(k, e); sec.insertAdjacentHTML("beforeend", `<div class="g-fail">${esc(k)}: ${esc(e.message)}</div>`); } }
+  if (LL.panels && LL.panels.activate) { const p = $("#gFam-panels"); LL.panels.activate(k === "panels" && p && p._desk ? p._desk : null); }
+  main.scrollTop = 0; LL.tag.hide(); syncPins();
+  if (focus) $("#gTab-" + k).focus();
+  try { history.replaceState(null, "", "#" + k); } catch (e) {}
+}
+$$("[role=tab]", tabs).forEach(t => t.addEventListener("ll-commit", () => { if (t.getAttribute("aria-selected") !== "true") { LL.play("paper", .6); show(t.id.slice(5)); } }));
+tabs.addEventListener("keydown", e => { const list = $$("[role=tab]", tabs), i = list.indexOf(document.activeElement); if (i < 0) return;
+  const j = {ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: list.length - 1}[e.key]; if (j == null) return; e.preventDefault(); const n = list[(j + list.length) % list.length]; LL.play("tick", .6); show(n.id.slice(5), true); });
+/* calm and mute live in the header */
+const calmSw = $("#gCalm"); Kit.tg.hydrate(calmSw.parentElement); if (LL.calm()) Kit.tg.set(calmSw, true);
+calmSw.addEventListener("ll-change", e => LL.setCalm(!!e.detail.value));
+document.addEventListener("ll-calm", e => { if (Kit.tg.get(calmSw) !== e.detail.calm) Kit.tg.set(calmSw, e.detail.calm); });
+$("#gMuteHost").innerHTML = T.key({id: "gMute", size: "m", knob: 1, glyph: "mute", label: "Sound", tag: "Sound", body: "Mutes every family at once.", key: "M", attrs: `data-ll="mute" aria-pressed="${LL.audio.muted}"`});
+LL.buttons.init($("#gMuteHost"));
+const start = () => show((location.hash || "").slice(1) || "foundations");
+document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
+window.__gallery = {show, built};
+})();
+</script>
+</body>
+</html>

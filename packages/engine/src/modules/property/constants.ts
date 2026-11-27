@@ -121,3 +121,6 @@ export const UTILITY_FEE_DICE_MULT = 4;
 export const GAS_WINTER_MILLIS = 1500;
 /** Telephone tariff +ƒ0.25 per year ("the march of progress"). */
 export const TELEPHONE_TARIFF_STEP: Cents = 25;
+
+/** Government land sale: reserve on a city-held deed, as a share of assessed value (§3.4). */
+export const LAND_SALE_CITY_RESERVE_BP = 11000;

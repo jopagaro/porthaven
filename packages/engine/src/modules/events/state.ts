@@ -145,8 +145,15 @@ export interface Deck {
 export interface Strike {
   ward: number;
   startedRound: number;
-  /** Absolute round (exclusive) at which the strike ends. */
+  /** Absolute round (exclusive) at which the strike ends (strikes rolled at a quarter end). */
   untilRound: number;
+  /**
+   * For a strike that starts during play (Cold Snap, a dispatched strike): the last
+   * turn number it covers. A round is one turn per solvent seat starting with the
+   * current turn, so a mid-round strike still stops every seat's rent for 1d2 full
+   * rounds instead of ending with the current absolute round. null = use untilRound.
+   */
+  untilTurn: number | null;
   cause: string;
   strikebreakersTried: boolean;
 }
@@ -191,6 +198,12 @@ export interface InsurancePolicy {
   ward: number | null;
   /** Last premium charged. */
   premium: Cents;
+  /**
+   * Fire & Casualty: development levels the last premium was rated on (the sum
+   * insured). A claim pays for at most this many levels, so building up after
+   * paying a one-level premium is not covered until the next renewal re-rates it.
+   */
+  insuredLevels: number | null;
   startedQuarter: number;
   /** Premium paid through this quarter (inclusive). */
   paidThroughQuarter: number;
@@ -215,6 +228,18 @@ export interface Effect {
   privateTo: SeatId | null;
   /** Deliver at the first turn of this quarter (e.g. a takeover announced next quarter); null = at once. */
   dueQuarter: number | null;
+  /**
+   * Deliver at the start of this quarter's end-of-quarter pipeline (before earnings
+   * and the Exchequer move); null = not held. Used for secret effects that must not
+   * be visible while the quarter is still being played.
+   */
+  dueAtQuarterEnd: number | null;
+  /**
+   * Hidden information: the effect's existence reveals something no seat may know
+   * yet (a Market Tip being true). No 'events/effect' event is emitted for it until
+   * it is delivered, and a client view must strip undelivered secret effects.
+   */
+  secret: boolean;
   /** True once dispatched to the owner's internal action (then the owner must not apply it again from the outbox). */
   delivered: boolean;
   deliveryError: string | null;
@@ -226,6 +251,8 @@ export interface Tender {
   /** Sealed bids in cents (0 = pass), keyed by seat. */
   bids: Partial<Record<SeatId, Cents>>;
   openedTurn: number;
+  /** The seats invited to bid (the pending decision then lists only those still to bid). */
+  seats?: SeatId[];
 }
 
 /**

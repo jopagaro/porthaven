@@ -77,7 +77,7 @@ describe("net worth and victory", () => {
 
   it("monopolist: 3 charters + a utility + majorities in 2 companies", () => {
     const e2 = createEngine(eng.modules);
-    const s: GameState = own(e2.newGame({ ...cfg(2), victory: "monopolist" }), "s0", [1, 3, 6, 8, 9, 11, 13, 14]);
+    const s: GameState = own(e2.newGame(cfg(2, { instantVictories: ["monopolist"] })), "s0", [1, 3, 6, 8, 9, 11, 13, 14]);
     expect(isMonopolist(s, "s0")).toBe(false);
     own(s, "s0", [12]);
     s.shares.holdings["s0"] = { PTC: 251, PWW: 251 };
@@ -86,8 +86,9 @@ describe("net worth and victory", () => {
     expect(isMonopolist(s, "s0")).toBe(true);
     const v = eng.modules.find((m) => m.name === "property")!.victoryCheck!(s);
     expect(v).toMatchObject({ winner: "s0" });
-    const nw = { ...s, config: { ...s.config, victory: "netWorth" as const } };
-    expect(eng.modules.find((m) => m.name === "property")!.victoryCheck!(nw)).toBeNull();
+    // Instant victories are levers the host turns on: off by default.
+    const off = { ...s, config: { ...s.config, instantVictories: [] } };
+    expect(eng.modules.find((m) => m.name === "property")!.victoryCheck!(off)).toBeNull();
   });
 });
 

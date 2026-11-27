@@ -7,7 +7,7 @@
  */
 import type { EntityId, GameState } from "../../core/types";
 import { bondAssets, bondLiabilities } from "./bonds";
-import { bourseOf, companyOf, liquidationValue, replacementCost } from "./market";
+import { bourseOf, companyOf, liquidationValue, replacementCost, selfPermanentImpact } from "./market";
 
 export function shareAssets(state: Readonly<GameState>, entity: EntityId): number {
   const book = state.shares.holdings[entity];
@@ -15,7 +15,8 @@ export function shareAssets(state: Readonly<GameState>, entity: EntityId): numbe
   let v = 0;
   for (const t of Object.keys(book)) {
     const q = book[t]!;
-    if (q > 0 && companyOf(state, t)) v += liquidationValue(state, t, q);
+    // A long is valued without the price rise its holder's own buys caused this quarter.
+    if (q > 0 && companyOf(state, t)) v += liquidationValue(state, t, q, -Math.max(0, selfPermanentImpact(state, entity, t)));
   }
   return v;
 }
@@ -30,7 +31,11 @@ export function positionValue(state: Readonly<GameState>, entity: EntityId): num
     switch (p.kind) {
       case "short":
         // The short seller: collateral due back minus the cost of buying the shares back.
-        if (isD) v += Number(p.terms.collateralCents) - replacementCost(state, String(p.terms.ticker), Number(p.terms.qty));
+        // …and a short without the fall its seller's own sales caused this quarter.
+        if (isD) {
+          const tk = String(p.terms.ticker);
+          v += Number(p.terms.collateralCents) - replacementCost(state, tk, Number(p.terms.qty), -Math.min(0, selfPermanentImpact(state, entity, tk)));
+        }
         break;
       default:
         if (isC) v += p.principal;

@@ -9,6 +9,7 @@ import { PARDON_DISPOSITION, PARDON_DISPOSITION_PILLAR, PGZ_TICKER, PILLAR_ABOVE
 import { tableProblem, type Problem } from "./motions";
 import { isUtilityId, payingHolder, propertyUpkeep } from "./utilities";
 import { polR, seatPolR } from "./util";
+import { restrictions as eventsRestrictions } from "../events/queries";
 
 type S = Readonly<GameState>;
 const bad = (code: string, msg: string): Problem => ({ code, msg });
@@ -58,10 +59,27 @@ export function controlsPgz(state: S, seat: SeatId): boolean {
   return out > 0 && held * 2 > out;
 }
 
+/**
+ * Conditions (GAME_DESIGN §8.1, §15.1; events' restriction table): In Receivership the seat may
+ * only accept rescue offers; In Hiding / Injured it works by telephone (payments only); Broken
+ * Fingers stops it tabling. The Gaol is handled by `influenceProblem` (frozen influence).
+ */
+function conditionProblem(state: S, a: PoliticsPlayerAction): Problem | null {
+  if (a.type === "politics/setUpkeep" || a.type === "politics/requestPardon") return null;
+  const r = eventsRestrictions(state, a.seat);
+  if (r.onlyRescueOffers) return bad("POLITICS_RESTRICTED", "In Receivership: you may only accept rescue offers");
+  const table = a.type === "politics/table" || a.type === "politics/editorial";
+  if (table ? !r.canTableMotions && !r.councilInfluenceFrozen : a.type === "politics/tenderBid" ? !r.canBidAtAuction && !r.councilInfluenceFrozen : !r.canLobby && !r.councilInfluenceFrozen)
+    return bad("POLITICS_RESTRICTED", r.telephoneOnly ? "By telephone you can only make payments" : "a condition bars this (Broken Fingers)");
+  return null;
+}
+
 export function playerActionProblem(state: S, a: PoliticsPlayerAction): Problem | null {
   const seat = a.seat;
   const desk = deskProblem(state, seat);
   if (desk) return desk;
+  const cond = conditionProblem(state, a);
+  if (cond) return cond;
   const p = polR(state);
   const councillor = (id: unknown) => {
     const c = typeof id === "string" ? councillorById(state, id) : null;

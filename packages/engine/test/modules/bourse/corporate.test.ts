@@ -14,9 +14,8 @@ const ownWard = (s: GameState, seat: string, ward: number) =>
   });
 
 describe("IPO your ward (§8.10, GAME_DESIGN §5.5)", () => {
-  it("needs quarter 5 and the full charter", () => {
-    expect(() => apply(start(), { type: "bourse/ipo", seat: "s0", ward: 1, ticker: "DOC", floatBp: 4900 } as Action)).toThrow(/quarter 5/);
-    expect(() => apply(setQuarter(start(), 5), { type: "bourse/ipo", seat: "s0", ward: 1, ticker: "DOC", floatBp: 4900 } as Action)).toThrow(/charter/);
+  it("needs the full charter (and no time gate)", () => {
+    expect(() => apply(start(), { type: "bourse/ipo", seat: "s0", ward: 1, ticker: "DOC", floatBp: 4900 } as Action)).toThrow(/charter/);
   });
 
   it("V = 0.8 × assessed + 8 × average rent; 500 shares at V/500; the company owns the deeds; fees to MBP", () => {
@@ -81,7 +80,7 @@ describe("tender offers (§8.10)", () => {
     expect(cash(s, "ESCROW")).toBe(0);
     // The public tendered everything at a 25% premium over fair (reservations 1.0–1.2×).
     expect(shares(s, "s0", "HSL")).toBe(300);
-    expect(bourse(s).lastOfferPrice.HSL).toEqual({ bidder: "s0", priceCents: price });
+    expect(bourse(s).lastOfferPrice.HSL).toEqual({ bidder: "s0", priceCents: price, quarter: expect.any(Number) });
     expectClean(s);
   });
 
@@ -136,7 +135,7 @@ describe("tender offers (§8.10)", () => {
     let s = tweak(ready(), (d) => {
       d.shares.holdings.ECONOMY!.CHR! -= 460;
       d.shares.holdings.s0 = { CHR: 460 };
-      (d.modules.bourse as { lastOfferPrice: Record<string, unknown> }).lastOfferPrice.CHR = { bidder: "s0", priceCents: 9000 };
+      (d.modules.bourse as { lastOfferPrice: Record<string, unknown> }).lastOfferPrice.CHR = { bidder: "s0", priceCents: 9000, quarter: d.clock.quarter };
     });
     s = apply(s, { type: "bourse/squeezeOut", seat: "s0", ticker: "CHR" } as Action);
     expect(shares(s, "s0", "CHR")).toBe(500);

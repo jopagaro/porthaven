@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Council Chamber</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Lien &amp; Ledger: the council chamber scene for a vote you are party to. The motion is read, the division is called, the outcome is stamped and the Bourse reprices the utility by the surprise.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="kit-v2.css">
+<style>
+/* =====================================================================
+   COUNCIL CHAMBER · screen CSS (only what the kit does not already provide)
+   INGAME_UI §4 (the chamber scene, short) and §6 (one focal point, generous
+   spacing, fewer larger elements, consistent plates). GAME_UX §3 (feedback:
+   councillors raise cards one by one, a gavel, the tally).
+   ===================================================================== */
+
+/* ---------- the chamber (pixel art, 640×360 drawn at ×3) ---------- */
+#chamber{position:absolute; left:0; top:0; width:1920px; height:1080px; display:block; image-rendering:pixelated; image-rendering:crisp-edges}
+#cutVeil{position:absolute; inset:0; pointer-events:none; background:#0d0907; opacity:1; transition:opacity 1.1s var(--ease-io)}
+#cutVeil.is-off{opacity:0; visibility:hidden; transition:opacity 1.1s var(--ease-io), visibility 0s linear 1.1s}
+/* the lamplit falloff: keeps the edges low so the eye rests on the middle */
+#lamp{position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(64% 58% at 50% 40%, transparent 52%, rgba(16,10,6,.30) 82%, rgba(10,6,4,.55) 100%),
+             linear-gradient(180deg, rgba(10,6,4,.25) 0%, transparent 14%, transparent 66%, rgba(10,6,4,.42) 100%)}
+/* while the division is called, the room quietens around the speaker */
+#hush{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .6s ease;
+  background:radial-gradient(var(--hr,190px) calc(var(--hr,190px) * .9) at var(--hx,50%) var(--hy,50%), transparent 0%, rgba(12,8,6,.10) 45%, rgba(12,8,6,.42) 100%)}
+#hush.is-on{opacity:1}
+
+/* ---------- name cards (one per seat, on the desk front) ---------- */
+#seats{position:absolute; inset:0; pointer-events:none}
+.nc{position:absolute; display:flex; flex-direction:column; justify-content:flex-start; width:160px; height:66px; margin-left:-80px; padding:8px 10px 0 18px; border:0; border-radius:var(--r-card); text-align:left; cursor:help; pointer-events:auto;
+  background:linear-gradient(180deg, #f8f1dc, #efe4c5); color:var(--ink); outline:none;
+  box-shadow:0 0 0 1px rgba(80,56,30,.55), 0 2px 0 rgba(43,30,18,.6), 0 6px 10px rgba(0,0,0,.42);
+  transform:rotate(var(--rot,0deg)); transition:transform .35s var(--ease-out), box-shadow .35s ease, filter .5s ease, opacity .5s ease}
+.nc::before{content:""; position:absolute; left:0; top:0; bottom:0; width:7px; transition:background .3s ease; border-radius:var(--r-card) 0 0 var(--r-card); background:var(--wc,#9a7a2c); box-shadow:inset -1px 0 0 rgba(0,0,0,.25)}
+.nc__n{display:block; font-family:var(--f-fell); font-size:20px; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.nc__w{font-family:var(--f-type); font-size:16px; letter-spacing:.02em; color:var(--ink-soft); white-space:nowrap}
+.nc__t{display:flex; flex-direction:column; gap:1px; margin-top:4px; white-space:nowrap}
+.tr{font-family:var(--f-display); font-size:16px; line-height:1; letter-spacing:.02em; color:var(--tc)}
+.nc--mayor .nc__t > * + *::before{content:"·"; margin:0 7px; color:var(--ink-faint)}
+.tr--R{--tc:#2a3f6b} .tr--M{--tc:#2b2a26} .tr--P{--tc:#a3271f} .tr--D{--tc:#7a5422} .tr--C{--tc:#6a2f48}
+.nc:hover,.nc:focus-visible{transform:rotate(var(--rot,0deg)) translateY(-3px); box-shadow:0 0 0 1px rgba(80,56,30,.6), 0 3px 0 rgba(43,30,18,.6), 0 10px 16px rgba(0,0,0,.45)}
+.nc:focus-visible{box-shadow:0 0 0 1px rgba(80,56,30,.6), var(--ring-brass), 0 10px 16px rgba(0,0,0,.45)}
+/* the councillor now speaking */
+.nc.is-now{transform:rotate(0deg) translateY(-6px); z-index:3;
+  box-shadow:0 0 0 1px rgba(80,56,30,.6), 0 0 0 3px var(--brass-hi), 0 0 26px rgba(255,214,120,.55), 0 12px 18px rgba(0,0,0,.45)}
+.is-division .nc:not(.is-now):not(.has-vote){filter:brightness(.82) saturate(.8)}
+.nc.v-aye::before{background:#3f7a4a} .nc.v-nay::before{background:#a3271f}
+.nc.v-abs::before{background:repeating-linear-gradient(135deg,#8a8270 0 3px,#d8ceb2 3px 6px)}
+.nc.v-abs{opacity:.72}
+.nc--mayor.v-aye::after{border:2px solid #3f7a4a} .nc--mayor.v-nay::after{border:2px solid #a3271f}
+/* the Mayor's plaque is a little grander */
+.nc--mayor{width:236px; height:66px; margin-left:-118px; padding:10px 16px 0; text-align:center;
+  background:linear-gradient(180deg, #fbf4de, #efe2bf)}
+.nc--mayor::before{display:none}
+.nc--mayor::after{content:""; position:absolute; inset:4px; border:1px solid rgba(154,122,44,.6); border-radius:2px; pointer-events:none}
+.nc--mayor .nc__n{font-family:var(--f-display); font-size:21px; padding:0}
+.nc--mayor .nc__t{flex-direction:row; justify-content:center; gap:0}
+
+/* ---------- the three documents along the bottom ---------- */
+.doc{position:absolute; bottom:48px; box-sizing:border-box}
+/* left: lobbying (before) */
+#lobby{left:48px; width:500px; height:300px; padding:20px 28px 18px; transform:rotate(-.5deg); opacity:0; translate:0 18px; transition:opacity .6s ease, translate .6s var(--ease-out), filter .5s ease}
+#lobby.is-on{opacity:1; translate:0 0}
+.doc .ll-eyebrow{font-size:14px}
+.doc h3{margin:4px 0 8px; font-family:var(--f-display); font-weight:400; font-size:26px; line-height:1}
+.stance{list-style:none; margin:0; padding:0}
+.stance li{display:grid; grid-template-columns:22px 1fr auto 64px; align-items:center; gap:12px; height:34px; border-bottom:1px dotted rgba(107,74,43,.45); font-family:var(--f-body); font-size:17px}
+.stance li:last-child{border-bottom:0}
+.stance li.is-you{font-weight:700}
+.stance .ll-ink{width:16px; height:16px}
+.stance .sd{font-family:var(--f-type); font-size:15px; letter-spacing:.14em; text-transform:uppercase; padding:3px 8px 2px; border:1.5px solid currentColor; border-radius:2px; line-height:1}
+.sd--for{color:var(--green)} .sd--against{color:var(--red)} .sd--none{color:var(--ink-faint); border-style:dashed !important}
+.stance .sp{font-family:var(--f-type); font-size:15px; color:var(--ink-soft); text-align:right; font-variant-numeric:tabular-nums}
+.odds{margin-top:10px; display:grid; grid-template-columns:1fr auto; align-items:end; gap:4px 16px}
+.odds .ll-label{font-size:15px}
+.odds b{font-family:var(--f-display); font-weight:400; font-size:34px; line-height:.9; color:var(--ink)}
+.odds__bar{grid-column:1 / -1; position:relative; height:10px; border-radius:5px; background:rgba(43,42,38,.12); box-shadow:inset 0 1px 2px rgba(0,0,0,.25); overflow:visible}
+.odds__bar i{position:absolute; left:0; top:0; bottom:0; border-radius:5px; background:linear-gradient(90deg,#3f6a4c,#2f4f3a); transition:width 1s var(--ease-out)}
+.odds__bar s{position:absolute; top:-5px; bottom:-5px; width:0; border-left:2px dashed rgba(163,39,31,.75); text-decoration:none}
+.odds__bar s::after{content:attr(data-l); position:absolute; left:-4px; top:15px; translate:-100% 0; font-family:var(--f-pencil); font-size:22px; color:var(--red); white-space:nowrap; line-height:1}
+
+/* centre: the order paper (the one focal document) */
+#paper{left:50%; width:700px; height:412px; margin-left:-350px; padding:22px 36px 20px; transform:rotate(.25deg); display:flex; flex-direction:column; opacity:0; translate:0 24px;
+  transition:opacity .7s ease, translate .7s var(--ease-out)}
+#paper.is-on{opacity:1; translate:0 0}
+.op__hd{display:flex; justify-content:space-between; align-items:baseline; padding-bottom:8px; border-bottom:2px solid rgba(43,42,38,.75); box-shadow:0 3px 0 -2px rgba(43,42,38,.5)}
+.op__hd .ll-fileno{font-size:16px; color:var(--ink-soft); letter-spacing:.06em}
+#opTitle{margin:10px 0 4px; font-family:var(--f-display); font-weight:400; font-size:36px; line-height:1}
+#opText{min-height:56px; margin:0; font-family:var(--f-type); font-size:20px; line-height:1.4; color:var(--ink)}
+#paper.is-struck #opTitle,#paper.is-struck #opText{opacity:.5; transition:opacity .4s ease}
+#opBy .ll-ink{width:14px; height:14px; vertical-align:-2px; margin-left:4px}
+/* the division: three numerals and thirteen pips */
+.div{margin-top:auto; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:22px; padding:12px 0 14px; border-top:1px solid rgba(107,74,43,.4)}
+.cnt{display:flex; flex-direction:column; align-items:center; min-width:96px}
+.cnt .ll-small{font-size:16px; letter-spacing:.2em; text-transform:uppercase}
+.cnt .ll-odo{font-family:var(--f-body); font-size:46px; line-height:1.05; margin-top:2px}
+#cAye{color:var(--gain)} #cNay{color:var(--owe)}
+.pips{display:flex; flex-direction:column; align-items:center; gap:8px}
+.pips__row{display:flex; gap:7px}
+.pip{width:22px; height:30px; border-radius:2px; background:rgba(43,42,38,.08); box-shadow:inset 0 0 0 1.5px rgba(43,42,38,.28); transition:background .25s ease, box-shadow .25s ease, transform .25s var(--ease-back)}
+.pip.is-now{box-shadow:inset 0 0 0 2px var(--brass), 0 0 10px rgba(201,165,74,.7); transform:translateY(-3px)}
+.pip.v-aye{background:#3f7a4a; box-shadow:inset 0 0 0 1.5px #24452b}
+.pip.v-nay{background:#a3271f; box-shadow:inset 0 0 0 1.5px #6a1712}
+.pip.v-abs{background:repeating-linear-gradient(135deg, rgba(43,42,38,.22) 0 3px, transparent 3px 6px); box-shadow:inset 0 0 0 1.5px rgba(43,42,38,.45)}
+.pip--mayor{width:28px; margin-left:8px; border-radius:3px}
+#divNote{font-family:var(--f-type); font-size:15px; color:var(--ink-soft); text-align:center; line-height:1.3; min-height:20px}
+#divNote b{font-weight:400; color:var(--ink)}
+#cAbs{color:var(--ink-soft)}
+.op__ft{display:flex; align-items:center; justify-content:space-between; gap:24px; min-height:58px}
+#opResult{font-family:var(--f-body); font-size:17px; line-height:1.35; color:var(--ink); max-width:420px; opacity:0; transition:opacity .5s ease}
+#opResult.is-on{opacity:1}
+.op__ft .acts{display:flex; gap:16px; margin-left:auto}
+#opFoot{max-width:300px; line-height:1.35; font-size:16px}
+#paper .ll-preview.is-result{color:var(--ink); font-family:var(--f-body); font-size:18px}
+#goBtn[hidden]{display:inline-flex; visibility:hidden}
+#goBtn{min-width:300px}
+#opFoot{flex:1 1 auto; white-space:nowrap}
+#paper .ll-imp{z-index:6}
+
+/* right: the Bourse wire (after) */
+#wire{right:48px; width:500px; opacity:0; translate:0 18px; transition:opacity .6s ease, translate .6s var(--ease-out)}
+#wire.is-on{opacity:1; translate:0 0}
+#wire .ll-crt__glass{min-height:0; padding:14px 18px 14px}
+#wire .ll-crt__row{grid-template-columns:82px 1fr 70px 74px; gap:10px; font-size:21px; line-height:1.25}
+#wire .ll-crt__row.hl{margin-top:2px}
+#wire .big{display:flex; align-items:baseline; gap:14px; margin:10px 0 4px; padding-top:8px; border-top:1px dashed currentColor}
+#wire .big .px{font-size:44px; line-height:.9}
+#wire .big .chg{font-size:28px}
+#wire .why{font-size:20px; line-height:1.2; opacity:.85}
+#wire .rw{opacity:0; transition:opacity .25s steps(2)}
+#wire .rw.is-on{opacity:1}
+
+/* ---------- the plate (top right) and the reviewer chip (top left) ---------- */
+#scenePlate{position:absolute; right:48px; top:48px}
+#scenePlate .ll-plate__face{gap:18px; padding:10px 14px 10px 24px; min-height:64px}
+#scenePlate .ll-plate__v{font-size:26px}
+#review{position:absolute; left:48px; top:48px; display:flex; align-items:center; gap:14px; height:64px; padding:0 10px 0 20px; border-radius:var(--r-plate);
+  background:repeating-linear-gradient(91deg, rgba(0,0,0,.14) 0 2px, transparent 2px 8px), linear-gradient(180deg,#3e2c1f,#22170f);
+  box-shadow:inset 0 1px 0 rgba(255,220,160,.16), inset 0 0 0 1px #120c07, inset 0 0 0 3px rgba(217,184,102,.2), 0 10px 22px rgba(0,0,0,.5); opacity:.6; transition:opacity .25s ease}
+#review:hover,#review:focus-within{opacity:1}
+#review .lbl{font-family:var(--f-type); font-size:14px; letter-spacing:.2em; text-transform:uppercase; color:rgba(232,205,131,.75); line-height:1.15}
+#review .lbl b{display:block; font-weight:400; font-family:var(--f-display); font-size:19px; letter-spacing:.06em; text-transform:none; color:var(--brass-hi)}
+#review .ll-regkeys{flex:none}
+
+/* ---------- the chamber's caption while the room settles ---------- */
+#cutCaption{position:absolute; left:50%; top:468px; z-index:2; translate:-50% 0; text-align:center; pointer-events:none; opacity:0; transition:opacity .9s ease}
+#cutCaption.is-on{opacity:1}
+#cutCaption .k{display:block; font-family:var(--f-type); font-size:16px; letter-spacing:.34em; text-transform:uppercase; color:rgba(240,220,170,.85); text-shadow:0 2px 6px rgba(0,0,0,.8)}
+#cutCaption .v{display:block; margin-top:8px; font-family:var(--f-display); font-size:44px; line-height:1; background:var(--gilt-text); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 3px 4px rgba(0,0,0,.75))}
+
+/* calm motion (html.ll-rm, set by the kit from the OS or Settings): fades only, no travel, no lift */
+html.ll-rm #lobby, html.ll-rm #paper, html.ll-rm #wire{translate:none; transition:opacity .25s ease}
+html.ll-rm .nc, html.ll-rm .pip{transition:background .2s ease, box-shadow .2s ease, opacity .2s ease, filter .2s ease}
+html.ll-rm .nc:hover, html.ll-rm .nc:focus-visible, html.ll-rm .nc.is-now{transform:rotate(var(--rot,0deg))}
+html.ll-rm .pip.is-now{transform:none}
+html.ll-rm #cutVeil, html.ll-rm #cutCaption, html.ll-rm #hush{transition-duration:.25s}
+
+#paper .ll-preview{margin-top:10px; font-size:16px}
+.cnt .ll-odo{transition:opacity .4s ease}
+#paper:not(.is-counting) .cnt .ll-odo{opacity:.25}
+
+</style>
+</head>
+<body>
+<div class="ll-frame"><div class="ll-stage" id="stage">
+
+  <!-- WORLD: the chamber, drawn in pixels -->
+  <div class="ll-layer ll-layer--world" aria-hidden="true">
+    <canvas id="chamber" width="640" height="360"></canvas>
+    <div id="lamp"></div>
+    <div id="hush"></div>
+    <div class="ll-grade"></div>
+  </div>
+
+  <!-- HUD: the seats (a name card on every desk), the scene plate -->
+  <div class="ll-layer ll-layer--hud">
+    <div id="seats" role="list" aria-label="The thirteen councillors"></div>
+
+    <div class="ll-plate" id="scenePlate">
+      <span class="ll-plate__face">
+        <span class="ll-plate__col"><span class="ll-plate__k">Council Chamber</span><span class="ll-plate__v" id="phaseV">Order, order</span></span>
+        <span class="ll-plate__sep"></span>
+        <button class="ll-sec ll-sec--s" type="button" id="skipBtn" data-tag="Skip ahead" data-tag-d="Jumps to the next step: the motion, then the result." data-tag-key="Esc"><span class="ll-sec__t">Skip</span><span class="ll-keycap">Esc</span></button>
+        <span id="muteKnob"></span>
+      </span>
+    </div>
+
+    <div id="review" aria-label="Reviewer controls (not game UI)">
+      <span class="lbl">Review<b>The sitting</b></span>
+      <div class="ll-regkeys" role="radiogroup" aria-label="Which draw of the human element" id="drawSeg">
+        <button type="button" role="radio" aria-checked="true" data-value="drawn" id="drawDrawn">As drawn</button>
+        <button type="button" role="radio" aria-checked="false" data-value="fresh" id="drawFresh">Fresh draw</button>
+      </div>
+      <button class="ll-sec ll-sec--s" type="button" id="replayBtn" data-tag="Replay the sitting" data-tag-d="From the cut into the chamber, with the same draw unless you chose a fresh one." data-tag-key="R"><span class="ll-sec__t">Replay</span><span class="ll-keycap">R</span></button>
+    </div>
+  </div>
+
+  <!-- DOCS: before (lobbying) · the order paper · after (the Bourse) -->
+  <div class="ll-layer ll-layer--docs">
+
+    <section class="doc ll-paper ll-paper--manila" id="lobby" aria-labelledby="lobbyH">
+      <div class="ll-eyebrow">Lobbying</div>
+      <h3 id="lobbyH">Where the seats stand</h3>
+      <ul class="stance" id="stance"></ul>
+      <div class="odds" id="odds" tabindex="0">
+        <span class="ll-label">The Bourse prices it to pass at</span><b id="oddsV">30%</b>
+        <span class="odds__bar"><i id="oddsBar" style="width:0%"></i><s id="oddsMark" data-l="53% without you"></s></span>
+      </div>
+    </section>
+
+    <section class="doc ll-paper ll-on-paper" data-surface="paper" data-focal id="paper" aria-labelledby="opTitle" aria-live="polite">
+      <div class="op__hd"><span class="ll-eyebrow">Order paper · motion 3 of 4</span><span class="ll-fileno" id="opBy">Petition of Mrs. Vell <span class="ll-ink" data-ink="blue"></span></span></div>
+      <h2 id="opTitle">Waterworks Rate Case</h2>
+      <p id="opText"></p>
+      <span class="ll-preview" id="opPreview" style="opacity:0"></span>
+      <div class="div" role="group" aria-label="The division">
+        <div class="cnt"><span class="ll-small">Ayes</span><span class="ll-odo" id="cAye" data-value="0" data-prefix=""></span></div>
+        <div class="pips"><div class="pips__row" id="pips"></div><div id="divNote">A simple majority of votes cast. <b>The Mayor votes last</b> and breaks a tie.</div></div>
+        <div class="cnt"><span class="ll-small">Noes</span><span class="ll-odo" id="cNay" data-value="0" data-prefix=""></span></div>
+      </div>
+      <div class="op__ft">
+        <div class="ll-small" id="opFoot">Hover for the working.</div>
+        <div class="acts"><button class="ll-act ll-act--lg" type="button" id="goBtn" data-ll-primary><span class="ll-act__label">Call the division</span><kbd class="ll-keycap">Space</kbd></button></div>
+      </div>
+    </section>
+
+    <section class="doc ll-crt" id="wire" aria-labelledby="wireH" aria-live="polite">
+      <div class="ll-crt__glass">
+        <div class="ll-crt__hd"><span id="wireH">PWW · PORTHAVEN WATERWORKS</span><span class="dim">Q3 · Y1</span></div>
+        <div id="wireRows"></div>
+        <div class="big rw" id="wireBig"><span class="px ll-odo" id="wirePx" data-value="71.99" data-decimals="2" data-prefix="ƒ"></span><span class="chg" id="wireChg"></span></div>
+        <div class="why rw" id="wireWhy"></div>
+      </div>
+      <span class="ll-crt__label">Bourse wire</span>
+    </section>
+  </div>
+
+  <div class="ll-layer ll-layer--fx"></div>
+
+  <!-- OVERLAY: the cut in and out of the chamber -->
+  <div class="ll-layer ll-layer--overlay" aria-hidden="true">
+    <div id="cutVeil"></div>
+    <div id="cutCaption"><span class="k">City Hall · the Council sits</span><span class="v">Sitting of Q3, Year 1</span></div>
+  </div>
+</div></div>
+
+<script src="kit-v2.js"></script>
+<script src="../art/portraits.js"></script>
+<script src="../audio/audio.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const later = (fn, ms) => setTimeout(fn, ms);
+// reduced motion changes how things move, not how long the reader is given: the pacing stays
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const fmt2 = n => n.toFixed(2), sgn = n => (n < 0 ? "−" : "+") + Math.abs(n).toFixed(1);
+/* the hang tag's working (data-tag-work): one row per line, "label|value"; "=" marks the total */
+const TW = rows => rows.map(([k, v, tot]) => (tot ? "=" : "") + k + "|" + (v == null ? "" : v)).join("\n");
+
+/* =====================================================================
+   1. THE RULES (GAME_DESIGN §9.3 vote formula · ECONOMY_MATH §8.11 utilities)
+   ===================================================================== */
+const TRAIT = {R: "Reformer", M: "Machine", P: "Populist", D: "Developer", C: "Corrupt"};
+const BIAS_RATE_UP = {R: -2, M: 0, P: -4, D: -1, C: 0};          // §9.3 table: Utility Rate Case ↑
+const MOOD = 48, MOOD_TERM = -(50 - MOOD) / 10;                   // subtracted from rate rises
+const VELL_SCANDAL = 5, SPONSOR_TERM = -VELL_SCANDAL / 10;
+const MAYOR_STANCE = -1;                                           // the chair has let it be known she is against
+const STANCE = {V: 1, A: 1, Y: -1, C: 0};
+const PLAYER = {V: "Mrs. Vell", A: "Baron Ashgrove", Y: "You", C: "“Lucky” Corran"};
+const SIGMA = 3;
+
+/* thirteen seats, in roll-call order. x = seat centre in chamber pixels, row 0 = back tier, 1 = front tier, 2 = the chair */
+const CL = [
+ {id:"marsh",    n:"Edwina Marsh",     w:0,  tr:"R",  d:{V:4, A:0, Y:34}, x:65,  row:0, noise:+0.9, look:{sex:"f",hair:"bun",  hc:"#7a3a22",skin:"#e2bc98",coat:"#2f4a4e",cr:"#e9e1cc"}, why:"You own the whole Docks ward, so she is warm to you."},
+ {id:"tallis",   n:"Hob Tallis",       w:1,  tr:"P",  d:{V:14,A:8, Y:18}, x:128, row:0, noise:+1.4, look:{sex:"m",hair:"bald", hc:"#b9b2a4",skin:"#d99a7a",coat:"#5e4026",cr:"#a3271f",fh:"walrus"}, why:"You lobbied him ƒ40. A Populist: rate rises are poison."},
+ {id:"crane",    n:"Silas Crane",      w:2,  tr:"DC", d:{V:40,A:32,Y:10}, x:191, row:0, noise:+0.8, look:{sex:"m",hair:"slick",hc:"#1e1a18",skin:"#e0b48e",coat:"#4a2c46",cr:"#c9a54a",fh:"pencil"}, why:"Mrs. Vell lobbied him ƒ50. Developer and Corrupt."},
+ {id:"whitlow",  n:"Agnes Whitlow",    w:3,  tr:"M",  d:{V:30,A:38,Y:4},  x:44,  row:1, noise:-0.4, look:{sex:"f",hair:"bun",  hc:"#a8a49a",skin:"#e6c4a2",coat:"#24221f",cr:"#e9e1cc",specs:1}, why:"A Machine councillor: she follows the Mayor, a little."},
+ {id:"ostrander",n:"Pim Ostrander",    w:4,  tr:"D",  d:{V:48,A:22,Y:6},  x:106, row:1, noise:-1.1, look:{sex:"m",hair:"short",hc:"#c9a24e",skin:"#ecc8a4",coat:"#4e5a68",cr:"#2a3f6b",fh:"chops"}, why:"Mrs. Vell owns much of the Canal District and lobbied him ƒ50."},
+ {id:"lisle",    n:"Dr. Ivo Lisle",    w:5,  tr:"R",  d:{V:30,A:16,Y:12}, x:168, row:1, noise:-0.9, look:{sex:"m",hair:"short",hc:"#e8e4dc",skin:"#e4c0a0",coat:"#1f1d1c",cr:"#e9e1cc",fh:"beard",specs:1}, why:"A Reformer, but fond of Mrs. Vell. A swing seat."},
+ {id:"vane",     n:"Lady Ottilie Vane",sn:"Lady Vane",w:6,  tr:"MD", d:{V:40,A:36,Y:8},  x:451, row:0, noise:+1.7, look:{sex:"f",hair:"hat",  hc:"#2a1e1a",skin:"#f0d2b4",coat:"#6a2a36",cr:"#e9e1cc",hat:"#3a2030"}, why:"Mrs. Vell lobbied her ƒ40. Embassy Row money."},
+ {id:"gale",     n:"Rufus Gale",       w:7,  tr:"D",  d:{V:30,A:42,Y:14}, x:514, row:0, noise:+0.6, look:{sex:"m",hair:"short",hc:"#b4562a",skin:"#e8b892",coat:"#2a3a5a",cr:"#e9e1cc",fh:"chops"}, why:"Baron Ashgrove lobbied him ƒ50."},
+ {id:"quarrie",  n:"Bess Quarrie",     w:-1, tr:"P",  d:{V:8, A:4, Y:22}, x:577, row:0, noise:+2.3, look:{sex:"f",hair:"down", hc:"#5a3a24",skin:"#d2a07a",coat:"#7a2e22",cr:"#d9c9a0"}, why:"You lobbied her ƒ50. The tenants' champion."},
+ {id:"strood",   n:"Nathaniel Strood",sn:"Nat Strood", w:-1, tr:"C",  d:{V:30,A:26,Y:0},  x:472, row:1, noise:+0.2, look:{sex:"m",hair:"bald", hc:"#2a2420",skin:"#dcae8a",coat:"#3a2a1e",cr:"#c9a54a",fh:"beard"}, why:"Corrupt. Votes with whoever was kindest lately."},
+ {id:"fenwick",  n:"Mercy Fenwick",    w:-1, tr:"RP", d:{V:4, A:2, Y:12}, x:534, row:1, noise:+3.1, look:{sex:"f",hair:"cap",  hc:"#c8c2b6",skin:"#e8c8aa",coat:"#55585a",cr:"#e9e1cc",hat:"#f0ece0"}, why:"Reformer and Populist. Will never raise a tariff."},
+ {id:"beck",     n:"Jory Beck",        w:-1, tr:"M",  d:{V:34,A:26,Y:10}, x:596, row:1, noise:-1.6, look:{sex:"m",hair:"short",hc:"#6a4a2a",skin:"#eac6a2",coat:"#8a6a42",cr:"#2f4f3a"}, why:"A young Machine man. A swing seat."},
+ {id:"penhallow",n:"Constance Penhallow",w:-1,tr:"R", d:{V:34,A:28,Y:20}, x:320, row:2, noise:-1.3, mayor:true, look:{sex:"f",hair:"bun",hc:"#d8d4cc",skin:"#ecccae",coat:"#8a2420",cr:"#f4f0e6"}, why:"The Mayor. A Reformer; she casts the last vote and breaks any tie."},
+];
+const WARD = ["The Docks","Tannery Hill","Old Market","Foundry Quarter","Canal District","University Heights","Embassy Row","Crown Heights"];
+const WARD_C = ["#5d6b74","#8a5a3c","#6b7a3c","#4a4a52","#3c6b6b","#5a4a7a","#7a3c4a","#9a7a2c"];
+
+function terms(c, st = STANCE) {
+  const t = [];
+  [...c.tr].forEach(k => t.push([`${TRAIT[k]}, on a rate rise`, BIAS_RATE_UP[k]]));
+  t.push([`Public mood ${MOOD}`, MOOD_TERM]);
+  t.push([`Mrs. Vell's scandal ${VELL_SCANDAL}`, SPONSOR_TERM]);
+  if (c.tr.includes("M")) t.push(["The Mayor's stance, against", .5 * MAYOR_STANCE]);
+  ["V", "A", "Y"].forEach(p => { if (st[p]) t.push([`${PLAYER[p]}, ${st[p] > 0 ? "for" : "against"} · liking ${c.d[p] >= 0 ? "+" : ""}${c.d[p]}`, st[p] * c.d[p] / 20]); });
+  return t;
+}
+const mu = (c, st) => terms(c, st).reduce((a, [, v]) => a + v, 0);
+function erf(x){const t=1/(1+.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x>=0?y:-y;}
+const Phi = z => .5 * (1 + erf(z / Math.SQRT2));
+const pAye = m => 1 - Phi((1 - m) / SIGMA), pNay = m => Phi((-1 - m) / SIGMA);
+/* P(pass) with the human element integrated out: a DP over (ayes − noes), the chair last, ties to the chair */
+function pPass(st = STANCE) {
+  let dist = new Map([[0, 1]]);
+  CL.filter(c => !c.mayor).forEach(c => { const m = mu(c, st), a = pAye(m), n = pNay(m), z = 1 - a - n, nd = new Map();
+    for (const [k, p] of dist) { nd.set(k + 1, (nd.get(k + 1) || 0) + p * a); nd.set(k - 1, (nd.get(k - 1) || 0) + p * n); nd.set(k, (nd.get(k) || 0) + p * z); }
+    dist = nd; });
+  const M = CL.find(c => c.mayor), m = mu(M, st), a = pAye(m), n = pNay(m), zp = Phi((1 - m) / SIGMA) - Phi(-m / SIGMA), zn = Phi(-m / SIGMA) - Phi((-1 - m) / SIGMA);
+  let P = 0;
+  for (const [k, p] of dist) {
+    if (k + 1 > 0 || k + 1 === 0) P += p * a;              // she votes aye: a tie after it is hers to break, for
+    if (k - 1 > 0) P += p * n;                             // she votes no: only a clear lead survives
+    if (k > 0) P += p * (zp + zn); else if (k === 0) P += p * zp;   // she abstains: a tie goes the way she leans
+  }
+  return P;
+}
+/* PWW (ECONOMY_MATH §8.11): U = 100 + 0.8B, E = (T·k·U·d − (F + v·k·U))·(1 − 0.20), PE = 1/max(4%, b + 3.5% − 1%).
+   Shares are fixed by the calibration (list ƒ60 at B = 0, Expansion, base 4%). */
+const K = 13.81, V = .45, F = 150, B_NOW = 14, BASE = .045, DEMAND = 1.00;
+const earn = (T, B) => { const U = 100 + .8 * B; return (T * K * U * DEMAND - (F + V * K * U)) * .8; };
+const peUtil = b => 1 / Math.max(.04, b + .035 - .01);
+const SHARES = peUtil(.04) * earn(1, 0) / 60;
+const pww = T => peUtil(BASE) * earn(T, B_NOW) / SHARES;
+const c2 = x => Math.round(x * 100) / 100;               // prices are quoted to the cent, and every difference is taken between quoted prices
+const RISE = .20, P_FAIL = c2(pww(1)), P_PASS = c2(pww(1 + RISE));
+const priceAt = p => c2(pww(1 + RISE * p));                 // E is linear in T, so the price is linear in P(pass)
+const ODDS = pPass(), ODDS_NO_YOU = pPass({...STANCE, Y: 0});
+
+/* =====================================================================
+   2. THE CHAMBER (pixel art, 640×360, drawn at ×3 like the city)
+   ===================================================================== */
+const cv = $("#chamber"), g = cv.getContext("2d");
+const W = 640, H = 360;
+const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+const L0 = mk(), L1 = mk(), L2 = mk();
+function hexToRgb(h){const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255];}
+function shade(hex,f){const[r,g2,b]=hexToRgb(hex);const c=v=>Math.max(0,Math.min(255,Math.round(v*f)));return"#"+((1<<24)|(c(r)<<16)|(c(g2)<<8)|c(b)).toString(16).slice(1);}
+const P = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+const BAYER = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => (v + .5) / 16);
+function dither(c, x0, y0, x1, y1, fn, pal, mask) {
+  const w = x1 - x0, h = y1 - y0, img = c.getImageData(x0, y0, w, h), d = img.data, cols = pal.map(hexToRgb);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = x0 + x, Y = y0 + y; if (mask && !mask(X, Y)) continue;
+    let t = Math.max(0, Math.min(1, fn(X, Y))) * (cols.length - 1), i = Math.floor(t);
+    if (t - i > BAYER[(Y & 3) * 4 + (X & 3)]) i++; i = Math.min(cols.length - 1, i);
+    const o = (y * w + x) * 4, cc = cols[i]; d[o] = cc[0]; d[o + 1] = cc[1]; d[o + 2] = cc[2]; d[o + 3] = 255;
+  }
+  c.putImageData(img, x0, y0);
+}
+const R = (() => { let a = 7; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+
+const WIN = {x: 320, y: 64, r: 44};
+const WALL = ["#22180f","#2c2018","#3a2a1e","#4b3726","#5e4630","#73573b","#8a6a47","#a07e56","#b99566"];
+const SKY = ["#1a2240","#25304e","#343e60","#4c4c70","#6e5a74","#946a70","#bb7c62","#d9955a","#eab06c"];
+const DIAL = ["#b8742e","#cc8a3c","#dca456","#e8bc6e","#f1d18c","#f7e2aa","#fbefc8"];
+const OAK = {lo:"#2e1f12", dk:"#45301c", md:"#5e4228", hi:"#7a5a3a", top:"#a07a4c", shine:"#c09a64"};
+const LEATHER = {dk:"#1c3224", md:"#2c4a36", hi:"#3d6448", top:"#4f7a58"};
+const BRASS = {dk:"#7a5c22", md:"#b08d3c", hi:"#e8cd83"};
+
+const PRINT = ["#1c140e", "#4a3826", "#8c7552", "#d2bf95"];   /* an old print under varnish, dark to light */
+function engravedInto(c, id, x0, y0, w, h) {
+  const PP = window.PorthavenPortraits;
+  if (!PP || !PP.ids.includes(id)) { dither(c, x0, y0, x0 + w, y0 + h, (X, Y) => .3 - Math.hypot(X - x0 - w / 2, Y - y0 - h / 2) / 60, PRINT); return; }
+  const K4 = 8, big = document.createElement("canvas"); big.width = w * K4; big.height = h * K4;
+  const gb = big.getContext("2d"); gb.fillStyle = "#e9dcbc"; gb.fillRect(0, 0, big.width, big.height);
+  /* a bust: the head and shoulders fill the frame (portrait units 24…76 across), as a painted portrait would */
+  const S = w * K4 * 100 / 52; gb.save(); gb.translate(-S * .24, -S * .2); PP.draw(gb, id, S, {ink: "#1a120b", paper: "#e9dcbc"}); gb.restore();
+  /* halve step by step, so the engraved hatching averages into tone instead of aliasing into stripes */
+  let src = big; for (let k = K4 / 2; k >= 1; k /= 2) { const nx = document.createElement("canvas"); nx.width = w * k; nx.height = h * k; const gn = nx.getContext("2d");
+    gn.imageSmoothingEnabled = true; gn.imageSmoothingQuality = "high"; gn.drawImage(src, 0, 0, nx.width, nx.height); src = nx; }
+  const gs = src.getContext("2d");
+  const d = gs.getImageData(0, 0, w, h).data, lum = (X, Y) => { const o = ((Y - y0) * w + (X - x0)) * 4; return (d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11) / 255; };
+  /* a touch of contrast, and the varnish darkens toward the frame */
+  dither(c, x0, y0, x0 + w, y0 + h, (X, Y) => { const v = (lum(X, Y) - .5) * 1.25 + .5, e = Math.hypot((X - x0 - w / 2) / w, (Y - y0 - h * .42) / h); return v - Math.max(0, e - .3) * 1.4; }, PRINT);
+}
+function buildL0() {
+  const c = L0.getContext("2d");
+  // the wall: plaster lit from the clock window and the two sconces
+  dither(c, 0, 0, W, 240, (x, y) => {
+    const dw = Math.hypot(x - WIN.x, (y - WIN.y) * 1.25), s1 = Math.hypot(x - 209, y - 70), s2 = Math.hypot(x - 431, y - 70);
+    return .2 + .62 * Math.exp(-dw * dw / (2 * 125 * 125)) + .22 * Math.exp(-s1 * s1 / 1500) + .22 * Math.exp(-s2 * s2 / 1500) - y / 900;
+  }, WALL);
+  // ceiling: coffered walnut, a cornice with dentils
+  P(c, 0, 0, W, 13, "#1a120b");
+  for (let x = 0; x < W; x += 32) { P(c, x + 2, 2, 28, 9, "#22180f"); P(c, x + 4, 4, 24, 5, "#2a1d13"); P(c, x + 4, 4, 24, 1, "#33251a"); }
+  P(c, 0, 13, W, 2, OAK.md); for (let x = 0; x < W; x += 4) P(c, x, 15, 2, 2, "#9a7a52"); P(c, 0, 17, W, 1, "#2a1c10"); P(c, 0, 18, W, 1, "rgba(0,0,0,.35)");
+  // pilasters
+  [24, 114, 204, 426, 516, 606].forEach(x => {
+    const near = Math.abs(x + 5 - WIN.x) < 130;
+    const st = near ? "#9c8664" : "#7d6a4e", dk = shade(st, .78), hi = shade(st, 1.18);
+    P(c, x, 22, 10, 78, st); P(c, x, 22, 1, 78, hi); P(c, x + 9, 22, 1, 78, dk);
+    for (let k = 2; k < 9; k += 3) P(c, x + k, 27, 1, 68, dk);
+    P(c, x - 2, 18, 14, 4, hi); P(c, x - 1, 22, 12, 2, st); P(c, x - 2, 96, 14, 4, st);
+  });
+  // side windows: dusk over the city
+  [74, 566].forEach(cx => {
+    const x0 = cx - 20, x1 = cx + 20, y0 = 40, y1 = 100;
+    const inWin = (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1 && (y >= 60 || Math.hypot(x + .5 - cx, y - 60) < 20);
+    dither(c, x0 - 3, 37, x1 + 3, 103, () => 0, ["#2a1c10"], (x, y) => y >= 60 || Math.hypot(x + .5 - cx, y - 60) < 23);
+    dither(c, x0, y0, x1, y1, (x, y) => (y - y0) / (y1 - y0) * 1.05, SKY, inWin);
+    // the city beyond: roofs and a chimney or two, lamplit windows
+    for (let x = x0; x < x1; x++) { const hh = 6 + Math.floor(Math.abs(Math.sin(x * .7 + cx)) * 6 + (x % 7 < 2 ? 4 : 0)); P(c, x, y1 - hh, 1, hh, "#1b1522"); }
+    P(c, cx + 8, y1 - 20, 2, 8, "#1b1522");
+    for (let k = 0; k < 7; k++) P(c, x0 + 2 + Math.floor(R() * 36), y1 - 3 - Math.floor(R() * 7), 1, 1, R() < .5 ? "#f2c46a" : "#d9955a");
+    P(c, cx, y0 - 2, 1, y1 - y0 + 2, "#2a1c10"); P(c, x0, 72, 40, 1, "#2a1c10"); P(c, x0, 86, 40, 1, "#2a1c10");
+    P(c, x0 - 4, y1, 48, 3, "#8f7b5c"); P(c, x0 - 4, y1, 48, 1, "#b8a078");
+  });
+  // two engraved portraits in gilt frames (docs/art/portraits.js): a past Mayor in the robe and chain, and the longest-serving alderman.
+  // Each is engraved at four times the frame's size, then brought down to the chamber's pixels and dithered into a five-tone print.
+  [[164, "mayor"], [476, "councillor-machine"]].forEach(([cx, id]) => {
+    const x = cx - 18, y = 46;
+    P(c, x, y, 36, 46, BRASS.dk); P(c, x + 1, y + 1, 34, 44, BRASS.md); P(c, x + 1, y + 1, 34, 1, BRASS.hi); P(c, x + 1, y + 1, 1, 44, BRASS.hi);
+    P(c, x + 3, y + 3, 30, 40, "#16120e");
+    engravedInto(c, id, x + 4, y + 4, 28, 38);
+    P(c, cx - 6, y + 48, 12, 3, BRASS.md); P(c, cx - 6, y + 48, 12, 1, BRASS.hi);
+  });
+  // sconce brackets (the flames are live)
+  [209, 431].forEach(x => { P(c, x - 1, 74, 3, 6, BRASS.dk); P(c, x - 3, 79, 7, 2, BRASS.md); P(c, x - 3, 64, 7, 1, BRASS.dk); });
+  // the clock window: the tower's dial, seen from inside, backlit by the dusk
+  const {x: wx, y: wy, r} = WIN;
+  dither(c, wx - r - 9, wy - r - 9, wx + r + 9, wy + r + 9, (x, y) => {
+    const d = Math.hypot(x + .5 - wx, y + .5 - wy); const a = Math.atan2(y - wy, x - wx);
+    const block = (Math.floor((a + Math.PI) / (Math.PI / 12)) & 1) ? .62 : .82; return d < r + 3 ? .2 : d < r + 8 ? block : .0;
+  }, ["#000000", "#5e4a34", "#8f7b5c", "#b8a078", "#cdb98e"], (x, y) => Math.hypot(x + .5 - wx, y + .5 - wy) < r + 8);
+  dither(c, wx - r, wy - r, wx + r, wy + r, (x, y) => {
+    const d = Math.hypot(x + .5 - wx, y + .5 - wy) / r; return 1 - d * d * .72 - Math.max(0, (wy - y) / r) * .12;
+  }, DIAL, (x, y) => Math.hypot(x + .5 - wx, y + .5 - wy) < r);
+  const ring = (rr, col) => { for (let a = 0; a < Math.PI * 2; a += .5 / rr) P(c, wx + Math.cos(a) * rr - .5, wy + Math.sin(a) * rr - .5, 1, 1, col); };
+  ring(r - .5, "#3a2a1e"); ring(r - 1.5, "#4b3726"); ring(30, "#6b4a2b"); ring(9, "#6b4a2b");
+  for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; for (let s = 10; s < r - 1; s++) P(c, wx + Math.cos(a) * s - .5, wy + Math.sin(a) * s - .5, 1, 1, "#7a5a3a"); }
+  for (let k = 0; k < 60; k++) { const a = k * Math.PI / 30, big = k % 5 === 0, r0 = big ? 33 : 36;
+    for (let s = r0; s < 40; s++) P(c, wx + Math.cos(a) * s - .5, wy + Math.sin(a) * s - .5, big && k % 15 === 0 ? 2 : 1, 1, big ? "#2a1c10" : "#6b4a2b"); }
+  // the keystone, and the canopy behind the chair
+  P(c, wx - 5, wy - r - 10, 10, 8, "#cdb98e"); P(c, wx - 4, wy - r - 9, 8, 1, "#e2d0a4"); P(c, wx - 5, wy - r - 3, 10, 1, "#8f7b5c");
+  P(c, 282, 108, 76, 44, OAK.dk); P(c, 284, 110, 72, 40, OAK.md); P(c, 286, 112, 68, 36, OAK.dk); P(c, 282, 108, 76, 1, BRASS.md);
+  // wainscot
+  P(c, 0, 100, W, 140, OAK.dk); P(c, 0, 98, W, 3, OAK.hi); P(c, 0, 98, W, 1, OAK.top); P(c, 0, 101, W, 1, OAK.lo);
+  for (let x = 4; x < W; x += 40) { P(c, x, 106, 34, 120, OAK.md); P(c, x + 2, 108, 30, 116, OAK.dk); P(c, x + 2, 108, 30, 1, OAK.lo); }
+  // the Mayor's chair: oxblood leather, brass studs, a gilt crest against the dial
+  P(c, 300, 104, 40, 48, "#2a1608"); P(c, 303, 108, 34, 44, "#6b2a22"); P(c, 305, 110, 30, 40, "#7e3428"); P(c, 305, 110, 2, 40, "#94402f");
+  for (let y = 109; y < 150; y += 3) { P(c, 303, y, 1, 1, BRASS.hi); P(c, 336, y, 1, 1, BRASS.hi); }
+  for (let x = 304; x < 337; x += 3) P(c, x, 107, 1, 1, BRASS.hi);
+  P(c, 306, 98, 28, 6, BRASS.md); P(c, 306, 98, 28, 1, BRASS.hi); P(c, 306, 103, 28, 1, BRASS.dk);
+  [[309, 94, 3], [318, 91, 4], [328, 94, 3]].forEach(([x, y, h]) => { P(c, x, y, 3, h + 1, BRASS.md); P(c, x, y, 3, 1, BRASS.hi); });
+  P(c, 319, 99, 2, 3, "#a3271f");
+  // the back benches: bottle-green leather, buttoned
+  [[30, 196], [416, 196]].forEach(([x, w]) => {
+    P(c, x, 104, w, 44, LEATHER.md); P(c, x, 102, w, 3, LEATHER.top); P(c, x, 105, w, 1, LEATHER.hi);
+    for (let y = 110; y < 146; y += 7) for (let k = x + ((y / 7) & 1 ? 4 : 8); k < x + w - 2; k += 8) { P(c, k, y, 1, 1, LEATHER.dk); P(c, k - 2, y + 3, 1, 1, LEATHER.dk); }
+    P(c, x - 3, 100, 4, 48, OAK.md); P(c, x + w - 1, 100, 4, 48, OAK.md); P(c, x - 3, 100, 4, 1, OAK.top); P(c, x + w - 1, 100, 4, 1, OAK.top);
+  });
+}
+function desk(c, x, y, w, h) {
+  P(c, x, y - 2, w, 3, OAK.top); P(c, x, y - 2, w, 1, OAK.shine); P(c, x, y + 1, w, 1, OAK.lo);
+  P(c, x, y + 2, w, h - 2, OAK.md); P(c, x, y + h - 1, w, 1, OAK.lo);
+  const n = Math.round(w / 34); const pw = (w - 6) / n;
+  for (let i = 0; i < n; i++) { const px = Math.round(x + 3 + i * pw); P(c, px + 1, y + 5, Math.round(pw) - 3, h - 9, OAK.dk); P(c, px + 1, y + 5, Math.round(pw) - 3, 1, OAK.lo); P(c, px + 1, y + h - 5, Math.round(pw) - 3, 1, OAK.hi); }
+  P(c, x, y + 2, 1, h - 2, OAK.hi); P(c, x + w - 1, y + 2, 1, h - 2, OAK.lo);
+}
+function buildL1() {
+  const c = L1.getContext("2d");
+  desk(c, 26, 146, 200, 22); desk(c, 414, 146, 200, 22);
+  P(c, 22, 168, 208, 10, "#21170e"); P(c, 410, 168, 208, 10, "#21170e");
+  // the front benches
+  [[10, 202], [428, 202]].forEach(([x, w]) => {
+    P(c, x, 172, w, 40, LEATHER.md); P(c, x, 170, w, 3, LEATHER.top); P(c, x, 173, w, 1, LEATHER.hi);
+    for (let y = 178; y < 208; y += 7) for (let k = x + ((y / 7) & 1 ? 4 : 8); k < x + w - 2; k += 8) { P(c, k, y, 1, 1, LEATHER.dk); P(c, k - 2, y + 3, 1, 1, LEATHER.dk); }
+    P(c, x - 3, 168, 4, 44, OAK.md); P(c, x + w - 1, 168, 4, 44, OAK.md);
+  });
+  // the Mayor's desk and the dais
+  desk(c, 254, 146, 132, 26);
+  P(c, 266, 141, 16, 4, "#efe6cf"); P(c, 268, 140, 14, 1, "#e4d7b6"); P(c, 292, 141, 4, 3, "#1a1410"); P(c, 293, 140, 2, 1, "#4a3a2a");
+  P(c, 343, 142, 10, 3, "#3a2414"); P(c, 343, 142, 10, 1, "#5e3a20");          // the sounding block
+  P(c, 234, 172, 172, 60, OAK.md); P(c, 234, 172, 172, 1, OAK.top); P(c, 234, 173, 172, 1, OAK.lo);
+  [[238, 52], [294, 52], [350, 52]].forEach(([x, w]) => { P(c, x, 178, w, 48, OAK.dk); P(c, x, 178, w, 1, OAK.lo); P(c, x, 225, w, 1, OAK.hi); });
+  // the arms of Porthaven: a ship on a blue field, a gilt shield
+  const sx = 320, sy = 179;
+  for (let y = 0; y < 26; y++) { const half = y < 16 ? 11 : Math.round(11 - (y - 16) * 1.1); P(c, sx - half - 1, sy + y, half * 2 + 2, 1, BRASS.md); if (half > 1) P(c, sx - half + 1, sy + y + (y ? 0 : 1), half * 2 - 2, 1, y < 13 ? "#2a3f6b" : "#24365c"); }
+  P(c, sx - 12, sy - 1, 24, 2, BRASS.hi);
+  P(c, sx - 7, sy + 15, 14, 3, "#5e3a20"); P(c, sx - 6, sy + 18, 12, 1, "#3a2414"); P(c, sx, sy + 3, 1, 12, "#e9e1cc");
+  P(c, sx - 6, sy + 5, 5, 8, "#efe6cf"); P(c, sx + 2, sy + 6, 4, 7, "#efe6cf"); P(c, sx - 8, sy + 20, 16, 1, "#8aa0c4");
+  // steps
+  P(c, 226, 232, 188, 4, OAK.hi); P(c, 226, 232, 188, 1, OAK.top); P(c, 216, 236, 208, 4, OAK.md); P(c, 216, 236, 208, 1, OAK.hi);
+}
+function buildL2() {
+  const c = L2.getContext("2d");
+  desk(c, 6, 210, 210, 22); desk(c, 424, 210, 210, 22);
+  P(c, 2, 232, 218, 8, "#21170e"); P(c, 420, 232, 218, 8, "#21170e");
+  // the carpet: oxblood, a gilt border, pooled light below the window
+  dither(c, 0, 240, W, H, (x, y) => .25 + .5 * Math.exp(-((x - 300) ** 2) / (2 * 120 * 120) - ((y - 262) ** 2) / (2 * 50 * 50)) - (y - 240) / 500,
+    ["#1e0d0a", "#2c1410", "#3c1c16", "#4e251c", "#623022", "#7a3c2a"]);
+  for (let y = 250; y < H; y += 12) for (let x = ((y / 12) & 1) * 12; x < W; x += 24) { P(c, x + 11, y, 2, 1, "rgba(201,165,74,.35)"); P(c, x + 10, y + 1, 4, 1, "rgba(201,165,74,.22)"); P(c, x + 11, y + 2, 2, 1, "rgba(201,165,74,.35)"); }
+  P(c, 0, 240, W, 1, "#120806"); P(c, 0, 244, W, 2, "#7a5c22"); P(c, 0, 244, W, 1, "#9a7a2c");
+  // the gallery rail (we are watching from the public gallery)
+  P(c, 0, 344, W, 3, BRASS.md); P(c, 0, 344, W, 1, BRASS.hi); P(c, 0, 347, W, 1, BRASS.dk);
+  P(c, 0, 348, W, 12, "#1a120b"); for (let x = 3; x < W; x += 10) { P(c, x, 348, 3, 12, "#2e2118"); P(c, x, 348, 1, 12, "#3a2a1e"); }
+}
+
+/* the figures: seated, from the front, each a little different */
+const GLYPH = {A:["010","101","111","101","101"], Y:["101","101","010","010","010"], E:["111","100","110","100","111"], N:["1001","1101","1101","1011","1001"], O:["111","101","101","101","111"]};
+function word(c, s, x, y, col) { let cx = x; for (const ch of s) { const gl = GLYPH[ch]; gl.forEach((row, j) => [...row].forEach((b, i) => { if (b === "1") P(c, cx + i, y + j, 1, 1, col); })); cx += gl[0].length + 1; } }
+function figure(c, s, now) {
+  const {x: cx, look: L} = s, hy = s.hy + (s.bob || 0), skin = L.skin, sd = shade(skin, .82), coat = L.coat, cd = shade(coat, .7), ch = shade(coat, 1.3), hair = L.hc;
+  const Lx = cx - 4, deskY = s.deskY;
+  // shoulders and coat
+  if (s.mayor) {
+    P(c, cx - 9, hy + 11, 18, deskY - hy - 10, coat); P(c, cx - 9, hy + 11, 1, deskY - hy - 10, ch); P(c, cx + 7, hy + 11, 2, deskY - hy - 10, cd);
+    P(c, cx - 9, hy + 9, 18, 4, "#f4f0e6"); for (let k = 0; k < 5; k++) P(c, cx - 8 + k * 4, hy + 10 + (k & 1), 1, 1, "#1a1410");
+    for (let k = -6; k <= 6; k++) { const yy = hy + 13 + Math.round((36 - k * k) / 6); if (k % 2 === 0) P(c, cx + k, yy, 1, 1, BRASS.hi); else P(c, cx + k, yy, 1, 1, BRASS.md); }
+    P(c, cx - 1, hy + 19, 3, 3, BRASS.md); P(c, cx, hy + 20, 1, 1, "#a3271f");
+  } else {
+    P(c, cx - 6, hy + 10, 12, 1, coat); P(c, cx - 8, hy + 11, 16, deskY - hy - 10, coat);
+    P(c, cx - 8, hy + 11, 1, deskY - hy - 10, ch); P(c, cx + 6, hy + 11, 2, deskY - hy - 10, cd);
+    if (L.sex === "m") { P(c, cx - 2, hy + 10, 4, 8, "#efe8d6"); P(c, cx - 4, hy + 10, 2, 6, ch); P(c, cx + 2, hy + 10, 2, 6, ch); P(c, cx - 1, hy + 10, 2, 3, L.cr); P(c, cx - 1, hy + 15, 1, 1, cd); P(c, cx - 1, hy + 18, 1, 1, cd); }
+    else { P(c, cx - 4, hy + 9, 8, 2, L.cr); P(c, cx - 3, hy + 11, 6, 1, shade(L.cr, .85)); P(c, cx - 1, hy + 11, 2, 2, BRASS.md); }
+  }
+  // the head
+  P(c, Lx + 1, hy, 6, 1, skin); P(c, Lx, hy + 1, 8, 7, skin); P(c, Lx + 1, hy + 8, 6, 1, skin); P(c, Lx + 7, hy + 2, 1, 6, sd); P(c, Lx + 2, hy + 9, 4, 1, sd);
+  const H2 = L.hair;
+  if (H2 === "bald") { P(c, Lx, hy + 2, 1, 4, hair); P(c, Lx + 7, hy + 2, 1, 4, hair); P(c, Lx + 2, hy + 1, 2, 1, shade(skin, 1.12)); }
+  else if (H2 === "slick") { P(c, Lx, hy - 1, 8, 2, hair); P(c, Lx + 1, hy - 2, 6, 1, hair); P(c, Lx, hy + 1, 3, 1, hair); P(c, Lx, hy + 2, 1, 3, hair); P(c, Lx + 7, hy + 1, 1, 3, hair); P(c, Lx + 4, hy - 1, 2, 1, shade(hair, 1.8)); }
+  else if (H2 === "short") { P(c, Lx, hy - 1, 8, 3, hair); P(c, Lx + 1, hy - 2, 6, 1, hair); P(c, Lx, hy + 2, 1, 3, hair); P(c, Lx + 7, hy + 2, 1, 2, hair); P(c, Lx + 2, hy - 1, 3, 1, shade(hair, 1.25)); }
+  else if (H2 === "bun") { P(c, Lx, hy - 1, 8, 3, hair); P(c, Lx + 2, hy - 4, 4, 3, hair); P(c, Lx + 3, hy - 4, 2, 1, shade(hair, 1.2)); P(c, Lx - 1, hy + 1, 2, 5, hair); P(c, Lx + 7, hy + 1, 2, 5, hair); P(c, Lx + 3, hy + 2, 2, 0, hair); }
+  else if (H2 === "down") { P(c, Lx, hy - 1, 8, 3, hair); P(c, Lx - 1, hy + 1, 2, 9, hair); P(c, Lx + 7, hy + 1, 2, 9, hair); P(c, Lx + 1, hy - 2, 6, 1, hair); }
+  else if (H2 === "cap") { P(c, Lx - 1, hy - 2, 10, 4, L.hat); P(c, Lx - 2, hy + 1, 2, 6, L.hat); P(c, Lx + 8, hy + 1, 2, 6, L.hat); P(c, Lx, hy + 2, 8, 1, hair); P(c, Lx - 1, hy - 2, 10, 1, shade(L.hat, .86)); }
+  else if (H2 === "hat") { P(c, Lx - 1, hy + 1, 2, 6, hair); P(c, Lx + 7, hy + 1, 2, 6, hair); P(c, Lx - 3, hy - 1, 14, 2, L.hat); P(c, Lx, hy - 5, 8, 4, L.hat); P(c, Lx, hy - 2, 8, 1, "#a3271f"); P(c, Lx + 6, hy - 8, 2, 4, "#efe6cf"); P(c, Lx + 7, hy - 9, 2, 2, "#efe6cf"); }
+  const blink = now < s.blinkUntil, eye = "#2a1c10";
+  P(c, Lx + 2, hy + 4, 1, 1, blink ? sd : eye); P(c, Lx + 5, hy + 4, 1, 1, blink ? sd : eye);
+  if (L.specs) { P(c, Lx + 1, hy + 3, 3, 1, "#c9cfd0"); P(c, Lx + 4, hy + 3, 3, 1, "#c9cfd0"); }
+  const fh = L.fh, fc = shade(hair, .9);
+  if (fh === "walrus") { P(c, Lx + 1, hy + 6, 6, 1, fc); P(c, Lx + 1, hy + 7, 1, 1, fc); P(c, Lx + 6, hy + 7, 1, 1, fc); }
+  else if (fh === "pencil") { P(c, Lx + 2, hy + 6, 4, 1, fc); }
+  else if (fh === "beard") { P(c, Lx + 2, hy + 6, 4, 1, fc); P(c, Lx, hy + 5, 1, 3, fc); P(c, Lx + 7, hy + 5, 1, 3, fc); P(c, Lx + 1, hy + 7, 6, 2, fc); P(c, Lx + 2, hy + 9, 4, 1, fc); }
+  else if (fh === "chops") { P(c, Lx, hy + 3, 1, 5, fc); P(c, Lx + 7, hy + 3, 1, 5, fc); P(c, Lx + 1, hy + 6, 1, 2, fc); P(c, Lx + 6, hy + 6, 1, 2, fc); P(c, Lx + 3, hy + 6, 2, 1, "#9a5a4a"); }
+  else P(c, Lx + 3, hy + 6, 2, 1, "#a8665a");
+  // arms: on the desk, folded (abstains), or one raised with a division card
+  const v = s.vote, up = s.raise || 0;
+  const handL = () => { P(c, cx - 9, deskY - 4, 4, 3, cd); P(c, cx - 7, deskY - 2, 3, 2, skin); };
+  if (s.gavel) {                                          // the Mayor raises the gavel (s.gavel: 1 up, 0 down)
+    handL();
+    if (s.gavel > .5) { P(c, cx + 8, hy + 4, 3, 9, coat); P(c, cx + 8, hy + 2, 3, 2, skin); P(c, cx + 9, hy - 3, 1, 5, "#5e3a20"); P(c, cx + 6, hy - 6, 7, 4, "#4a2c16"); P(c, cx + 6, hy - 6, 7, 1, "#6e4424"); }
+    else { P(c, cx + 7, deskY - 6, 7, 3, coat); P(c, cx + 13, deskY - 5, 2, 2, skin); P(c, cx + 14, deskY - 9, 6, 4, "#4a2c16"); P(c, cx + 14, deskY - 9, 6, 1, "#6e4424"); }
+  } else if (v === "abs" && up > 0) {
+    P(c, cx - 7, hy + 17, 14, 3, cd); P(c, cx - 7, hy + 17, 14, 1, coat); P(c, cx - 8, hy + 17, 2, 2, skin); P(c, cx + 6, hy + 18, 2, 2, skin);
+  } else if ((v === "aye" || v === "nay") && up > 0) {
+    handL();
+    const lift = Math.round((1 - up) * 10), ax = cx + 7;
+    P(c, ax, hy + 3 + lift, 3, Math.max(2, 9 - lift), coat); P(c, ax, hy + 3 + lift, 1, Math.max(2, 9 - lift), ch);
+    P(c, ax, hy + 1 + lift, 3, 2, skin); P(c, ax + 1, hy - 3 + lift, 1, 4, "#5a3a20");
+    const col = v === "aye" ? "#3f7a4a" : "#a3271f", bx = ax - 6, by = hy - 13 + lift;
+    P(c, bx - 1, by - 1, 17, 11, "#1a1410"); P(c, bx, by, 15, 9, col); P(c, bx, by, 15, 1, shade(col, 1.35)); P(c, bx, by + 8, 15, 1, shade(col, .75));
+    word(c, v === "aye" ? "AYE" : "NO", v === "aye" ? bx + 2 : bx + 4, by + 2, "#f4ecd4");
+  } else {
+    handL(); P(c, cx + 5, deskY - 4, 4, 3, cd); P(c, cx + 4, deskY - 2, 3, 2, skin);
+  }
+}
+
+/* seats from the roll: hy = head top, deskY = desk-top line */
+const ROWY = [{hy: 116, deskY: 146}, {hy: 180, deskY: 210}, {hy: 118, deskY: 146}];
+const seats = CL.map(c => ({...c, ...ROWY[c.row], vote: null, raise: 0, blinkUntil: 0, nextBlink: performance.now() + 800 + Math.random() * 5000, bob: 0, gavel: 0}));
+const seatById = Object.fromEntries(seats.map(s => [s.id, s]));
+const motes = Array.from({length: 22}, () => ({x: 230 + Math.random() * 150, y: 110 + Math.random() * 150, v: .02 + Math.random() * .04, ph: Math.random() * 6}));
+
+let clockMin = 18 * 60 + 41;                // 6:41 in the evening, Q3 is late summer: the dusk comes on
+const T0 = performance.now();
+function hand(c, ang, len, wdt, col) {      // seen from behind, so the hands run anticlockwise
+  const a = -ang - Math.PI / 2;
+  for (let s = -3; s < len; s += .5) { const x = WIN.x + Math.cos(a) * s, y = WIN.y + Math.sin(a) * s; P(c, x - wdt / 2, y - wdt / 2, wdt, wdt, col); }
+}
+function draw(now) {
+  g.drawImage(L0, 0, 0);
+  // the dial's hands, and the sconce flames
+  const mins = clockMin + (Kit.reduced ? 0 : (now - T0) / 4000);
+  hand(g, (mins % 720) / 720 * Math.PI * 2, 21, 2, "#2a1c10"); hand(g, (mins % 60) / 60 * Math.PI * 2, 32, 1, "#2a1c10");
+  P(g, WIN.x - 1, WIN.y - 1, 3, 3, BRASS.md);
+  [209, 431].forEach((x, i) => { const f = Kit.reduced ? 0 : Math.round(Math.sin(now / 90 + i * 2) + Math.sin(now / 37 + i)) ;
+    P(g, x - 2, 65, 5, 8, "#f6dc9a"); P(g, x - 1, 66, 3, 6, "#fff1c4"); P(g, x, 67 + (f > 0 ? 1 : 0), 1, 3, "#e8902c"); P(g, x - 3, 64, 7, 1, BRASS.dk); });
+  seats.filter(s => s.row !== 1).forEach(s => figure(g, s, now));
+  g.drawImage(L1, 0, 0);
+  seats.filter(s => s.row === 1).forEach(s => figure(g, s, now));
+  g.drawImage(L2, 0, 0);
+  // the evening light, falling from the dial onto the floor of the house
+  g.save(); g.globalAlpha = .07; g.fillStyle = "#ffd690";
+  [[300, 92, 316, 100, 300, 300, 258, 300], [322, 98, 336, 104, 346, 300, 312, 300]].forEach(p => { g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.lineTo(p[6], p[7]); g.closePath(); g.fill(); });
+  g.restore();
+  if (!Kit.reduced) motes.forEach(m => { const t = now / 1000; const y = (m.y + t * m.v * 60) % 190 + 110, x = m.x + Math.sin(t * .6 + m.ph) * 6 - (y - 110) * .12;
+    g.globalAlpha = .35 + .3 * Math.sin(t * 1.3 + m.ph); P(g, x, y, 1, 1, "#fff0c8"); g.globalAlpha = 1; });
+}
+let lastDraw = 0;
+function loop(now) {
+  seats.forEach(s => { if (now > s.nextBlink) { s.blinkUntil = now + 130; s.nextBlink = now + 2400 + Math.random() * 5200; }
+    if (s.raiseTo != null && s.raise !== s.raiseTo) { s.raise = Math.min(s.raiseTo, s.raise + .25); } });
+  if (now - lastDraw > (Kit.reduced ? 500 : 66)) { lastDraw = now; draw(now); }
+  requestAnimationFrame(loop);
+}
+
+/* =====================================================================
+   3. THE NAME CARDS, THE LOBBYING NOTE, THE PIPS
+   ===================================================================== */
+const STAGE_X = x => x * 3;
+const CARD_TOP = [432, 627, 440];
+function workFor(c, withNoise) {
+  const t = terms(c); const m = t.reduce((a, [, v]) => a + v, 0);
+  const rows = t.map(([k, v]) => [k, sgn(v)]);
+  rows.push(["Lean before the vote", sgn(m), 1]);
+  if (withNoise) { rows.push(["The human element", sgn(c.noise)]); rows.push(["Score", sgn(m + c.noise), 1]); }
+  return TW(rows);
+}
+function leanWord(c) { const m = mu(c, STANCE), a = pAye(m), n = pNay(m);
+  return a > .55 ? `Likely aye · ${Math.round(a * 100)}%` : n > .55 ? `Likely no · ${Math.round(n * 100)}%` : `A swing seat · aye ${Math.round(a * 100)}%, no ${Math.round(n * 100)}%`; }
+function buildSeats() {
+  const host = $("#seats"); host.innerHTML = "";
+  seats.forEach((s, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "nc" + (s.mayor ? " nc--mayor" : ""); b.id = "nc-" + s.id; b.setAttribute("role", "listitem");
+    b.style.left = STAGE_X(s.x) + "px"; b.style.top = CARD_TOP[s.row] + "px";
+    b.style.setProperty("--rot", s.mayor ? "0deg" : ((i * 37 % 7) - 3) * .35 + "deg");
+    b.style.setProperty("--wc", s.w >= 0 ? WARD_C[s.w] : "#9a7a2c");
+    const tr = [...s.tr].map(k => `<span class="tr tr--${k}">${TRAIT[k]}</span>`).join("");
+    b.innerHTML = s.mayor
+      ? `<span class="nc__n">Mayor Penhallow</span><span class="nc__t"><span class="nc__w">In the chair</span>${tr}</span>`
+      : `<span class="nc__n">${s.sn || s.n}</span><span class="nc__t">${tr}</span>`;
+    host.appendChild(b);
+    tipSeat(s);
+  });
+}
+function tipSeat(s) {
+  const b = $("#nc-" + s.id);
+  b.setAttribute("data-tag", (s.mayor ? "Mayor " : "Cllr. ") + s.n + (s.w >= 0 ? " · " + WARD[s.w] : " · at-large"));
+  b.setAttribute("data-tag-v", s.vote ? (s.vote === "aye" ? "Voted aye" : s.vote === "nay" ? "Voted no" : "Abstained") : leanWord(s));
+  b.setAttribute("data-tag-d", s.why);
+  b.setAttribute("data-tag-work", workFor(s, !!s.vote));
+  b.setAttribute("aria-label", `${s.n}, ${s.w >= 0 ? WARD[s.w] : "at-large"}, ${[...s.tr].map(k => TRAIT[k]).join(" and ")}. ${b.getAttribute("data-tag-v")}.`);
+}
+function buildLobby() {
+  const rows = [
+    ["V", "blue", "Mrs. Vell", "petitioner", "for", 140, "Crane ƒ50 · Ostrander ƒ50 · Vane ƒ40"],
+    ["A", "green", "Baron Ashgrove", "", "for", 80, "Gale ƒ50 · Whitlow ƒ30"],
+    ["Y", "red", "You", "", "against", 90, "Tallis ƒ40 · Quarrie ƒ50"],
+    ["C", "brass", "“Lucky” Corran", "", "none", 0, "Corran has not lobbied either way"],
+  ];
+  $("#stance").innerHTML = rows.map(([k, ink, n, sub, sd, sp, who]) =>
+    `<li class="${k === "Y" ? "is-you" : ""}" tabindex="0" data-tag="${n}${sub ? " · " + sub : ""}" data-tag-v="${sd === "none" ? "No stance" : (sd === "for" ? "For" : "Against") + " · ƒ" + sp + " lobbied"}" data-tag-d="${who}.">
+      <span class="ll-ink" data-ink="${ink}"></span><span>${n}${sub ? ` <span class="ll-small" style="font-size:14px">${sub}</span>` : ""}</span>
+      <span class="sd sd--${sd}">${sd === "none" ? "No stance" : sd}</span><span class="sp">${sp ? "ƒ" + sp : "—"}</span></li>`).join("");
+  const o = $("#odds");
+  o.setAttribute("data-tag", "Bourse odds of passing"); o.setAttribute("data-tag-v", Math.round(ODDS * 100) + "%");
+  o.setAttribute("data-tag-d", "The market reads every councillor's known lean and averages out the human element. Your lobbying of Tallis and Quarrie took the odds down.");
+  o.setAttribute("data-tag-work", TW([["Without your stance", Math.round(ODDS_NO_YOU * 100) + "%"], ["Your stance, against", `−${Math.round((ODDS_NO_YOU - ODDS) * 100)} pts`], ["Priced now", Math.round(ODDS * 100) + "%", 1]]));
+  $("#oddsV").textContent = Math.round(ODDS * 100) + "%";
+  $("#oddsMark").style.left = (ODDS_NO_YOU * 100) + "%"; $("#oddsMark").dataset.l = Math.round(ODDS_NO_YOU * 100) + "% without you";
+}
+function buildPips() {
+  $("#pips").innerHTML = seats.map(s => `<i class="pip${s.mayor ? " pip--mayor" : ""}" id="pip-${s.id}" title="${s.n}"></i>`).join("");
+}
+function buildPaper() {
+  const pp = $("#opPreview");
+  pp.innerHTML = `If carried, PWW is worth <b>ƒ${fmt2(P_PASS)}</b> a share (priced at ƒ${fmt2(priceAt(ODDS))} now), Waterworks landings cost 20% more, and public mood falls 4.`;
+  pp.setAttribute("data-tag", "What carrying it would do"); pp.setAttribute("data-tag-v", "PWW ƒ" + fmt2(P_PASS));
+  pp.setAttribute("data-tag-work", TW([["Tariff", "×1.00 → ×1.20"], ["PWW at ×1.00", "ƒ" + fmt2(P_FAIL)], ["PWW at ×1.20", "ƒ" + fmt2(P_PASS)], ["Utility P/E at base 4.50%", peUtil(BASE).toFixed(2)], ["Carried, a share", "ƒ" + fmt2(P_PASS), 1]]));
+}
+
+/* =====================================================================
+   4. SOUND (the kit's bank, the room's murmur and card clack, and docs/audio for the gavel and the division bell)
+   ===================================================================== */
+const AU = Kit.audio, PH = window.PorthavenAudio;
+/* the Porthaven library plays the civic voices; it follows the kit's one mute. Before the first input it is silent, so the kit voice stands in. */
+if (PH) { PH.mute(LL.audio.muted); document.addEventListener("ll-mute", e => PH.mute(e.detail.muted)); }
+const civic = (name, o, fallback) => { if (LL.audio.muted) return; if (PH && PH.sfx(name, o)) return; if (fallback) fallback(); };
+let murmur = null;
+function startRoom() {
+  if (!AU.c || murmur) return;
+  const c = AU.c, src = c.createBufferSource(); src.buffer = AU.noise; src.loop = true;
+  const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 420; f.Q.value = .9;
+  const f2 = c.createBiquadFilter(); f2.type = "lowpass"; f2.frequency.value = 900;
+  const gn = c.createGain(); gn.gain.value = 0;
+  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .23; lg.gain.value = .012; lfo.connect(lg).connect(gn.gain);
+  src.connect(f).connect(f2).connect(gn).connect(AU.sfx); src.start(); lfo.start();
+  murmur = gn; setMurmur(.035);
+}
+function setMurmur(v, t = .8) { if (murmur && AU.c) murmur.gain.setTargetAtTime(v, AU.c.currentTime, t); }
+function clack(pitch = 1) {
+  if (!AU.c || AU.muted) return; const c = AU.c, t = c.currentTime + .005;
+  const o = c.createOscillator(), gg = c.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(760 * pitch, t); o.frequency.exponentialRampToValueAtTime(300 * pitch, t + .06);
+  gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(.22, t + .003); gg.gain.exponentialRampToValueAtTime(.0001, t + .09); o.connect(gg).connect(AU.sfx); o.start(t); o.stop(t + .12);
+  Kit.sfx.paper && Kit.sfx.paper();
+}
+function tock() { if (!AU.c || AU.muted) return; const c = AU.c, t = c.currentTime + .005, o = c.createOscillator(), gg = c.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(1180, t); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(.025, t + .002); gg.gain.exponentialRampToValueAtTime(.0001, t + .05); o.connect(gg).connect(AU.sfx); o.start(t); o.stop(t + .07); }
+setInterval(() => { if (phase !== "done") tock(); }, 1000);     // the tower clock, behind the dial
+document.addEventListener("pointerdown", () => later(startRoom, 30), true);
+document.addEventListener("keydown", () => later(startRoom, 30), true);
+
+/* =====================================================================
+   5. THE SITTING (one focal point at a time)
+   ===================================================================== */
+let phase = "arrive", run = 0, fresh = false, skipTo = null;
+const goBtn = PA.build($("#goBtn")), phaseV = $("#phaseV");
+/* the one action on the order paper: a paper key that glows when it is the thing to press, and says why when it is not */
+let goAction = null;
+function setGo(label, ready, why) {
+  goBtn.querySelector(".ll-act__label").textContent = label; goBtn.setAttribute("aria-label", label + " (Space)");
+  goBtn.dataset.tag = label;
+  if (why) { PA.disable(goBtn, why); goBtn.dataset.tagWhy = why; } else { PA.enable(goBtn); delete goBtn.dataset.tagWhy; }
+  /* goBtn stays the Space target throughout: while it is disabled the kit ignores Space, and nulling the primary
+     inside its own commit trips the kit's deferred is-active cleanup (Kit._primary is read 140 ms later) */
+  PA.ready(goBtn, !!ready && !why); Kit.primary(goBtn);
+}
+goBtn.addEventListener("ll-commit", () => { const f = goAction; goAction = null; if (f) f(); });
+const MOTION = "That the tariff of Porthaven Waterworks be raised by 20 per cent, from ƒ2.00 to ƒ2.40 a unit, from next quarter.";
+function gaussian() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const DRAWN = Object.fromEntries(CL.map(c => [c.id, c.noise]));
+function voteOf(s) { const S = mu(s, STANCE) + s.noise; return S > 1 ? "aye" : S < -1 ? "nay" : "abs"; }
+function setPhase(p, label) { phase = p; if (label) phaseV.textContent = label; }
+function hushAt(s) {
+  const h = $("#hush"); if (!s) { h.classList.remove("is-on"); return; }
+  h.style.setProperty("--hx", STAGE_X(s.x) + "px"); h.style.setProperty("--hy", (s.hy * 3 + 60) + "px"); h.classList.add("is-on");
+}
+async function gavel(times = 1) {
+  const m = seatById.penhallow;
+  for (let k = 0; k < times; k++) {
+    m.gavel = 1; await wait(170); m.gavel = .2; civic("gavel", {count: 1}, () => Kit.sfx.gavel()); later(() => LL.shake($("#chamber"), "small"), 20); await wait(520);
+  }
+  m.gavel = 0;
+}
+function resetAll() {
+  run++;
+  seats.forEach(s => { s.vote = null; s.raise = 0; s.raiseTo = null; s.gavel = 0; s.noise = fresh ? +(gaussian() * SIGMA).toFixed(1) : DRAWN[s.id]; CL.find(c => c.id === s.id).noise = s.noise; });
+  $$(".nc").forEach(n => { n.classList.remove("is-now", "has-vote", "v-aye", "v-nay", "v-abs"); n.querySelectorAll(".vt").forEach(x => x.remove()); });
+  seats.forEach(tipSeat);
+  $$(".pip").forEach(p => p.className = p.className.replace(/\s*(v-\w+|is-now)/g, ""));
+  $("#paper").querySelectorAll(".ll-imp").forEach(x => x.remove()); $("#paper").classList.remove("is-struck"); $("#skipBtn").style.display = "";
+  ["#lobby", "#paper", "#wire", "#wireBig", "#wireWhy"].forEach(s => $(s).classList.remove("is-on"));
+  $("#opText").textContent = ""; $("#opPreview").style.opacity = 0; $("#opPreview").classList.remove("is-result"); buildPaper(); goBtn.hidden = false;
+  $("#wireRows").innerHTML = ""; $("#oddsBar").style.width = "0%";
+  Kit.odometer($("#cAye"), 0, {prefix: ""}); Kit.odometer($("#cNay"), 0, {prefix: ""});
+  $("#divNote").innerHTML = `A simple majority of votes cast. <b>The Mayor votes last</b> and breaks a tie.`;
+  document.querySelector(".ll-stage").classList.remove("is-division"); $("#paper").classList.remove("is-counting");
+  setGo("Call the division", null, "The clerk is still reading the motion."); goAction = null;
+  hushAt(null); setMurmur(.035); skipTo = null;
+}
+const alive = r => r === run;
+async function sitting() {
+  resetAll(); const r = run;
+  setPhase("arrive", "Order, order");
+  $("#cutVeil").classList.remove("is-off"); $("#cutCaption").classList.add("is-on");
+  await wait(1500); if (!alive(r)) return;
+  $("#cutCaption").classList.remove("is-on"); $("#cutVeil").classList.add("is-off");
+  await wait(900); if (!alive(r)) return;
+  await gavel(1); if (!alive(r)) return;
+  setMurmur(.012);
+  await readMotion(r);
+}
+async function readMotion(r) {
+  setPhase("read", "The motion");
+  $("#paper").classList.add("is-on"); Kit.sfx.slide();
+  await wait(500); if (!alive(r)) return;
+  if (skipTo !== "ready") await Kit.type($("#opText"), MOTION, {speed: 26});
+  if (!alive(r)) return;
+  $("#opText").textContent = MOTION;
+  $("#opPreview").style.transition = "opacity .5s ease"; $("#opPreview").style.opacity = 1;
+  await wait(450); if (!alive(r)) return;
+  $("#lobby").classList.add("is-on"); Kit.sfx.paper();
+  await wait(300); $("#oddsBar").style.width = (ODDS * 100) + "%";
+  await wait(500); if (!alive(r)) return;
+  setPhase("ready", "Lobbying closed");
+  setGo("Call the division", true); goAction = () => division(r);
+  if (!skipTo) goBtn.focus({preventScroll: true});
+  if (skipTo === "result") division(r);
+}
+async function division(r) {
+  if (!alive(r) || phase === "division" || phase === "result" || phase === "done") return;
+  setPhase("division", "The division");
+  setGo("Call the division", null, "The division is being counted."); goBtn.hidden = true;
+  civic("alarm-bell", {duration: skipTo === "result" ? .5 : 1.4, volume: .55}, () => Kit.sfx.bell(.12));   /* the division bell */
+  document.querySelector(".ll-stage").classList.add("is-division"); $("#paper").classList.add("is-counting");
+  $("#lobby").style.filter = "saturate(.7) brightness(.9)";
+  let ayes = 0, noes = 0, abs = 0;
+  for (const s of seats) {
+    if (!alive(r)) return;
+    const quick = skipTo === "result";
+    const card = $("#nc-" + s.id), pip = $("#pip-" + s.id);
+    if (s.mayor && !quick) { $("#divNote").innerHTML = `<b>${ayes} to ${noes}.</b> The chair votes.`; await wait(500); }
+    if (!quick) { card.classList.add("is-now"); pip.classList.add("is-now"); hushAt(s); await wait(s.mayor ? 600 : 380); }
+    if (!alive(r)) return;
+    const v = voteOf(s); s.vote = v; s.raiseTo = 1; if (quick || Kit.reduced) s.raise = 1;
+    if (v === "aye") ayes++; else if (v === "nay") noes++; else abs++;
+    if (!quick) clack(v === "aye" ? 1.1 : v === "nay" ? .85 : .7);
+    card.classList.add("v-" + v);
+    card.classList.add("has-vote"); pip.classList.add("v-" + v); tipSeat(s);
+    Kit.odometer($("#cAye"), ayes, {prefix: ""}); Kit.odometer($("#cNay"), noes, {prefix: ""});
+    if (!quick) { $("#divNote").innerHTML = `<b>${s.n.replace(/^(Dr\.|Lady) /, "")}</b> ${v === "aye" ? "votes aye" : v === "nay" ? "votes no" : "abstains"}${abs ? ` · ${abs} abstained` : ""}`;
+      await wait(s.mayor ? 700 : 420); card.classList.remove("is-now"); pip.classList.remove("is-now"); }
+    if (!quick) setMurmur(.006 + .004 * Math.random(), .2);
+  }
+  await result(r, ayes, noes, abs);
+}
+async function result(r, ayes, noes, abs) {
+  if (!alive(r)) return;
+  hushAt(null);
+  const tie = ayes === noes, mayorLean = mu(seatById.penhallow, STANCE) + seatById.penhallow.noise;
+  const carried = ayes > noes || (tie && mayorLean > 0);
+  setPhase("result", carried ? "Carried" : "Defeated"); $("#skipBtn").style.display = "none";
+  $("#divNote").innerHTML = (tie ? `<b>Tied ${ayes} to ${noes}:</b> the Mayor's casting vote, ${carried ? "aye" : "no"}.` : `<b>${ayes} to ${noes}</b>`) + (abs ? ` · ${abs} abstained` : "");
+  await wait(300);
+  await gavel(1); if (!alive(r)) return;
+  const paper = $("#paper");
+  /* a Council notice: violet aniline (UI_INTERACTION §9.4) */
+  LL.stamps.impress(paper, "notice", {word: carried ? "CARRIED" : "DEFEATED", top: "COUNCIL OF PORTHAVEN", bottom: "SITTING OF Q3 · YEAR 1", width: 300, at: {x: 486, y: 118}, tilt: carried ? -4 : -5, ghost: false, sound: true});
+  paper.classList.add("is-struck");
+  setMurmur(.06, .15); later(() => setMurmur(.02, 1.2), 900);
+  const pv = $("#opPreview");
+  pv.classList.add("is-result"); pv.removeAttribute("data-tag-work"); pv.setAttribute("data-tag", "What the vote did"); pv.setAttribute("data-tag-v", carried ? "Carried" : "Defeated");
+  pv.innerHTML = carried
+    ? `<b>Your side lost.</b> The Waterworks tariff rises to ƒ2.40 from next quarter, and public mood falls 4.`
+    : `<b>Your side won.</b> The tariff stays at ƒ2.00, and Mrs. Vell may not refile for two quarters.`;
+  await wait(900); if (!alive(r)) return;
+  await market(r, carried);
+}
+async function market(r, carried) {
+  setPhase("market", "The Bourse");
+  const w = $("#wire"); w.classList.add("is-on"); Kit.sfx.slide();
+  const before = priceAt(ODDS), after = carried ? P_PASS : P_FAIL, d = c2(after - before), pct = d / before * 100;
+  const pub = priceAt(ODDS_NO_YOU);
+  const rows = [
+    ["BEFORE", "No motion", fmt2(P_FAIL), "", "dim"],
+    ["FILED", `Odds ${Math.round(ODDS_NO_YOU * 100)}%`, fmt2(pub), "+" + fmt2(pub - P_FAIL), "up"],
+    ["LOBBIED", `Odds ${Math.round(ODDS * 100)}%`, fmt2(before), "−" + fmt2(pub - before), "dn"],
+    ["VOTED", carried ? "CARRIED" : "DEFEATED", fmt2(after), (d >= 0 ? "+" : "−") + fmt2(Math.abs(d)), d >= 0 ? "up" : "dn"],
+  ];
+  $("#wireRows").innerHTML = rows.map(([a, b, c, e, cls], i) => `<div class="ll-crt__row rw${i === 3 ? " hl" : ""}"><span class="${i === 3 ? "inv" : "dim"}">${a}</span><span>${b}</span><span>${c}</span><span class="${cls}">${e}</span></div>`).join("");
+  const rws = $$("#wireRows .rw");
+  for (let i = 0; i < rws.length; i++) { await wait(260); if (!alive(r)) return; rws[i].classList.add("is-on"); Kit.sfx.tick && Kit.sfx.tick(.8); }
+  const big = $("#wireBig"), px = $("#wirePx");
+  px._odo = null; px.dataset.value = before.toFixed(2); px.innerHTML = ""; Kit.odometer(px, +before.toFixed(2), {prefix: "ƒ", decimals: 2});
+  big.classList.add("is-on"); await wait(350);
+  Kit.odometer(px, +after.toFixed(2), {prefix: "ƒ", decimals: 2});
+  $("#wireChg").innerHTML = `<span class="${d >= 0 ? "up" : "dn"}">${d >= 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}%</span>`;
+  const surprise = (carried ? 1 : 0) - ODDS;
+  $("#wireWhy").textContent = `The market gave it ${Math.round(ODDS * 100)}%. Only the surprise moved it.`;
+  big.setAttribute("data-tag", "Why PWW moved"); big.setAttribute("data-tag-v", (d >= 0 ? "+" : "−") + "ƒ" + fmt2(Math.abs(d)));
+  big.setAttribute("data-tag-d", "Lobbying had already moved the price. The vote moves it only by what the market did not expect.");
+  big.setAttribute("data-tag-work", TW([["PWW if defeated (×1.00)", "ƒ" + fmt2(P_FAIL)], ["PWW if carried (×1.20)", "ƒ" + fmt2(P_PASS)], [">The gap", "ƒ" + fmt2(P_PASS - P_FAIL)], [`>Priced at ${Math.round(ODDS * 100)}%`, "ƒ" + fmt2(before)],
+    [`Surprise ${surprise >= 0 ? "+" : "−"}${Math.abs(surprise).toFixed(3)} × gap`, (d >= 0 ? "+" : "−") + "ƒ" + fmt2(Math.abs(d)), 1]]));
+  big.tabIndex = 0;
+  if (d < 0) Kit.sfx.flutter && Kit.sfx.flutter(); else Kit.sfx.coins && Kit.sfx.coins(2);
+  await wait(600); if (!alive(r)) return;
+  $("#wireWhy").classList.add("is-on");
+  await wait(500); if (!alive(r)) return;
+  setPhase("done", carried ? "Carried" : "Defeated");
+  goBtn.hidden = false; setGo("Back to the city", true); goAction = () => leave(r);
+  goBtn.focus({preventScroll: true});
+}
+async function leave(r) {
+  setGo("Back to the city", null, "The sitting is rising.");
+  setMurmur(0, .5);
+  $("#cutCaption .k").textContent = "The sitting rises"; $("#cutCaption .v").textContent = "Back to the city";
+  $("#cutVeil").classList.remove("is-off"); later(() => $("#cutCaption").classList.add("is-on"), 500);
+  await wait(2600); if (!alive(r)) return;
+  $("#cutCaption .k").textContent = "City Hall · the Council sits"; $("#cutCaption .v").textContent = "Sitting of Q3, Year 1";
+  sitting();
+}
+function skip() {
+  if (phase === "arrive") { run++; const r = run; $("#cutCaption").classList.remove("is-on"); $("#cutVeil").classList.add("is-off"); setMurmur(.012); skipTo = "ready"; readMotion(r); return; }
+  if (phase === "read") { skipTo = "ready"; clearInterval($("#opText")._ty); const r = run; run++; const r2 = run; $("#paper").classList.add("is-on"); readMotion(r2); return; }
+  if (phase === "ready") { skipTo = "result"; division(run); return; }
+  if (phase === "division") { skipTo = "result"; return; }
+}
+
+/* =====================================================================
+   6. WIRING
+   ===================================================================== */
+buildL0(); buildL1(); buildL2(); buildSeats(); buildLobby(); buildPips(); buildPaper();
+LL.hydrate(document);
+/* the sound knob on the scene plate: the kit's instrument knob, wired to the one mute */
+$("#muteKnob").outerHTML = LL.buttons.tpl.key({id: "muteKnob", size: "s", knob: 1, glyph: "mute", label: "Sound", tag: "Sound", body: "Mutes every sound. M does the same.", key: "M", attrs: 'data-ll="mute"'});
+LL.buttons.init($("#scenePlate"));
+$("#skipBtn").addEventListener("ll-commit", skip);
+document.addEventListener("ll-escape", skip);
+Kit.key("r", () => { $("#cutVeil").classList.remove("is-off"); sitting(); });
+$("#replayBtn").addEventListener("ll-commit", () => sitting());
+$("#drawSeg").addEventListener("ll-change", e => { fresh = e.detail.value === "fresh"; sitting(); });
+requestAnimationFrame(loop);
+sitting();
+window.Council = {draw: () => draw(performance.now()), setDrawn: o => { Object.assign(DRAWN, o); sitting(); }, sitting, seats, ODDS, ODDS_NO_YOU, P_FAIL, P_PASS, priceAt, pPass, mu, get phase(){return phase;}, skip};
+})();
+
+</script>
+</body>
+</html>

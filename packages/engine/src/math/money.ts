@@ -63,20 +63,47 @@ export function formatFlorins(c: Cents, alwaysCents = false): string {
 }
 
 /**
- * Split an amount pro rata across claims (ECONOMY_MATH §12.1): half-even rounding,
- * with the residual cent(s) going to the largest claim so the total is exact.
+ * Split an amount pro rata across claims (ECONOMY_MATH §12.1) by the largest-remainder
+ * (Hamilton) method:
+ * - each claim first gets floor(pay × claim / Σclaims), computed exactly in integers;
+ * - the leftover cents (fewer than the number of claims) go one each to the largest
+ *   remainders, ties to the larger claim, then to the earlier claim.
+ *
+ * `pay = min(amount, Σclaims)`. Every share is non-negative, is the exact quota rounded
+ * down or up (so it never exceeds its claim), and the shares sum exactly to `pay`.
+ * Non-positive claims (and a non-positive amount) receive nothing.
  */
-export function proRata(amount: Cents, claims: Cents[]): Cents[] {
+export function proRata(amount: Cents, claims: readonly Cents[]): Cents[] {
   assertCents(amount);
-  const total = claims.reduce((a, b) => a + b, 0);
-  if (total <= 0) return claims.map(() => 0);
+  for (const c of claims) assertCents(c, "claim");
+  const weights = claims.map((c) => (c > 0 ? c : 0));
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (total <= 0 || amount <= 0) return claims.map(() => 0);
   const pay = Math.min(amount, total);
-  const out = claims.map((c) => roundHalfEven((pay * c) / total));
-  const diff = pay - out.reduce((a, b) => a + b, 0);
-  if (diff !== 0) {
-    let iMax = 0;
-    claims.forEach((c, i) => { if (c > (claims[iMax] ?? 0)) iMax = i; });
-    out[iMax] = (out[iMax] ?? 0) + diff;
+  // Exact integer arithmetic: pay × claim can exceed 2^53.
+  const P = BigInt(pay);
+  const T = BigInt(total);
+  const out: Cents[] = [];
+  const rem: bigint[] = [];
+  let given = 0;
+  for (const w of weights) {
+    const num = P * BigInt(w);
+    const q = Number(num / T);
+    out.push(q);
+    rem.push(num % T);
+    given += q;
+  }
+  let left = pay - given;
+  if (left > 0) {
+    const order = weights
+      .map((_, i) => i)
+      .filter((i) => weights[i]! > 0)
+      .sort((a, b) => (rem[a]! > rem[b]! ? -1 : rem[a]! < rem[b]! ? 1 : weights[b]! - weights[a]! || a - b));
+    for (const i of order) {
+      if (left === 0) break;
+      out[i]! += 1;
+      left -= 1;
+    }
   }
   return out;
 }

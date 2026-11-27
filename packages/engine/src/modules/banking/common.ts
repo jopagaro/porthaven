@@ -78,6 +78,7 @@ export function newTerms(loan: LoanKind, partial: Partial<LoanTerms> = {}): Loan
     rung: 0,
     rungTurn: 0,
     discovered: true,
+    reported: false,
     ...partial,
   };
 }

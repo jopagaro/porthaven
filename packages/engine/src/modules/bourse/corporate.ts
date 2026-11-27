@@ -43,12 +43,11 @@ import {
   PX,
   SQUEEZE_OUT_BP,
   TAKEOVER_PREMIUM,
-  UNLOCK,
   bondMarketOpen,
   type Rating,
 } from "./params";
 import { assessedValue, personalityOf, ratingOf, recentDefault, recordedRent, reputationOf } from "./readers";
-import { bourseOf, companyOf, mustCompany, outstanding, refCents } from "./market";
+import { bourseOf, companyOf, mustCompany, outstanding, refCents, setRefCents } from "./market";
 import { fairValueCents, peCyclical } from "./company";
 import { macroView } from "./readers";
 import {
@@ -63,6 +62,7 @@ import {
   isSeat,
   lentShares,
   marginPos,
+  settleCarry,
   shortPos,
   shortQty,
 } from "./ops";
@@ -147,7 +147,6 @@ export interface IpoCheck {
 }
 
 export function ipoEligibility(state: Readonly<GameState>, seat: SeatId, ward: number): IpoCheck {
-  if (state.clock.quarter < UNLOCK.ipo) return { ok: false, reason: `IPOs unlock in quarter ${UNLOCK.ipo}` };
   const w = WARDS[ward - 1];
   if (!w) return { ok: false, reason: `no ward ${ward}` };
   for (const sq of w.streets) {
@@ -240,7 +239,6 @@ function refundOffer(state: GameState, ctx: ModuleContext, o: TenderOffer): void
 export function tenderOffer(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker, priceCents: Cents, qty: number): void {
   assertOwnDesk(state, ctx, seat);
   assertTradable(state, ctx, ticker);
-  if (state.clock.quarter < UNLOCK.takeovers) ctx.fail("BOURSE_LOCKED", `takeovers unlock in quarter ${UNLOCK.takeovers}`);
   assertPositiveInt(ctx, priceCents, "priceCents");
   assertPositiveInt(ctx, qty, "qty");
   const min = minOfferPrice(state, ticker);
@@ -363,7 +361,7 @@ export function closeOffer(state: GameState, ctx: ModuleContext, o: TenderOffer)
     }
     ctx.post(postings, "bourse:tenderSettlement", { ref: o.id });
     o.escrowCents -= bought * o.priceCents;
-    bourseOf(state).lastOfferPrice[t] = { bidder: o.bidder, priceCents: o.priceCents };
+    bourseOf(state).lastOfferPrice[t] = { bidder: o.bidder, priceCents: o.priceCents, quarter: state.clock.quarter };
   }
   refundOffer(state, ctx, o);
   ctx.emit({
@@ -377,11 +375,22 @@ export function closeOffer(state: GameState, ctx: ModuleContext, o: TenderOffer)
   if (success) ctx.emit({ type: "bourse/control", seat: o.bidder, ticker: t, pctBp: roundHalfEven(holdingBp(state, o.bidder, t)) });
 }
 
+/**
+ * The squeeze-out completes a tender offer (§8.10): it may be used until the end of the
+ * quarter after the offer closed. Without a window the offer price would be a perpetual
+ * option to buy out the minority at a stale price, however far the market has risen.
+ */
+export function squeezeOutOpen(state: Readonly<GameState>, last: { quarter?: number }): boolean {
+  return typeof last.quarter === "number" && state.clock.quarter <= last.quarter + 1;
+}
+
 export function squeezeOut(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker): void {
   assertOwnDesk(state, ctx, seat);
   assertTradable(state, ctx, ticker);
   const last = bourseOf(state).lastOfferPrice[ticker];
   if (!last || last.bidder !== seat) ctx.fail("ILLEGAL_ACTION", "only a successful bidder may squeeze out");
+  if (!squeezeOutOpen(state, last))
+    ctx.fail("ILLEGAL_ACTION", `the right to squeeze out at the Q${last.quarter} offer price has lapsed (it runs to the end of the next quarter)`);
   if (holdingBp(state, seat, ticker) < SQUEEZE_OUT_BP) ctx.fail("ILLEGAL_ACTION", "the squeeze-out needs 90% of the shares");
   // Borrowed shares are recalled first (forced buy-ins at market).
   for (const s of state.seats) {
@@ -393,6 +402,7 @@ export function squeezeOut(state: GameState, ctx: ModuleContext, seat: SeatId, t
   for (const h of shareholders(state, ticker)) {
     if (h.entity === seat) continue;
     const mp = isSeat(state, h.entity) ? marginPos(state, h.entity, ticker) : null;
+    if (mp) settleCarry(state, ctx, mp);
     transferShares(state, h.entity, seat, ticker, h.qty);
     postings.push({ from: seat as EntityId, to: h.entity, cents: h.qty * last.priceCents });
     total += h.qty;
@@ -421,9 +431,16 @@ export function poisonPill(state: GameState, ctx: ModuleContext, seat: SeatId, t
   if (c.pillUsed) ctx.fail("ILLEGAL_ACTION", "the poison pill has already been used");
   const holders = shareholders(state, ticker).filter((h) => h.entity !== o.bidder);
   const alloc = allocate(POISON_PILL_SHARES, holders.map((h) => h.qty));
+  const n0 = outstanding(state, ticker);
   holders.forEach((h, i) => {
     if (alloc[i]! > 0) issueShares(state, ticker, h.entity, alloc[i]!);
   });
+  // The company is worth no more for having more shares: the price dilutes, so the pill moves
+  // value from the bidder to the other holders instead of printing it (and the free shares
+  // cannot be dumped on the jobber at the undiluted price).
+  const dil = n0 / Math.max(1, outstanding(state, ticker));
+  setRefCents(c, refCents(c) * dil);
+  c.quarterOpenE4 = Math.max(1, roundHalfEven(c.quarterOpenE4 * dil));
   c.pillUsed = true;
   ctx.emit({ type: "bourse/poisonPill", ticker, shares: POISON_PILL_SHARES });
 }
@@ -473,6 +490,7 @@ export function municipalise(state: GameState, ctx: ModuleContext, ticker: Ticke
   for (const h of shareholders(state, ticker)) {
     if (h.entity === "EXCHEQUER") continue;
     const mp = isSeat(state, h.entity) ? marginPos(state, h.entity, ticker) : null;
+    if (mp) settleCarry(state, ctx, mp);
     transferShares(state, h.entity, "EXCHEQUER", ticker, h.qty);
     postings.push({ from: "EXCHEQUER" as EntityId, to: h.entity, cents: h.qty * price });
     if (mp) {
@@ -521,7 +539,6 @@ export function bondIssueCheck(state: Readonly<GameState>, seat: SeatId, issuer:
   const face = units * BOND_FACE;
   if (n < BOND_MIN_N || n > BOND_MAX_N) return { ok: false, reason: "maturity must be 4–16 quarters", capFace: 0 };
   if (issuer === seat) {
-    if (state.clock.quarter < UNLOCK.playerBonds) return { ok: false, reason: `player bonds unlock in quarter ${UNLOCK.playerBonds}`, capFace: 0 };
     const r = ratingOf(state, seat);
     if (!bondMarketOpen(r)) return { ok: false, reason: `the bond market is closed to a ${r} credit`, capFace: 0 };
     const cap = PLAYER_BOND_CAP * approxLiquidationNetWorth(state, seat) - faceOutstanding(state, seat);
@@ -596,6 +613,7 @@ export function liquidateSeat(state: GameState, ctx: ModuleContext, seat: SeatId
   }
   for (const p of Object.values(state.positions))
     if (p.module === "bourse" && p.kind === "margin" && p.status === "open" && p.debtor === seat && p.principal > 0) {
+      settleCarry(state, ctx, p);
       ctx.post({ from: seat, to: "MBP", cents: p.principal }, "bourse:marginRepay", { allowNegative: true, ref: p.id });
       p.principal = 0;
       p.status = "closed";

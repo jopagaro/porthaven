@@ -63,6 +63,10 @@
 @keyframes ll-imp-slam-s{from{opacity:0; transform:rotate(var(--tilt)) scale(1.16)} 70%{opacity:var(--ink-o)} to{opacity:var(--ink-o); transform:rotate(var(--tilt)) scale(1)}}
 @keyframes ll-imp-wet{from{filter:saturate(1.6) brightness(.78)} to{filter:none}}  /* wet ink dries lighter */
 .ll-imp.is-fade{transition:opacity 400ms ease; opacity:0}
+/* Calm (§2.7): no slam, the impression appears at full size over 80 ms (beats the kit's blanket 1 ms rule by specificity) */
+@keyframes ll-imp-appear{from{opacity:0} to{opacity:var(--ink-o)}}
+html.ll-rm .ll-imp.is-slam{animation:ll-imp-appear 80ms linear both!important}
+@media (prefers-reduced-motion: reduce){ .ll-imp.is-slam{animation:ll-imp-appear 80ms linear both} }
 
 /* the place on a document where a stamp will land */
 .ll-target{position:relative; display:grid; place-items:center; border:2px dotted rgba(90,84,70,.6); border-radius:6px;
@@ -89,8 +93,9 @@
 .ll-stamper{--p:0; --arm:0; --ic:var(--imp-red); --stamper-label:#efe6cf; --ring-dark:#12191c; --ring-c:var(--brass-hi); --arc:#ffe2a0;
   position:relative; display:inline-flex; flex-direction:column; align-items:center; min-width:236px; padding:6px 8px 8px; margin:0; border:0; background:none;
   color:var(--stamper-label); font:inherit; cursor:pointer; outline:none; touch-action:none; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; vertical-align:top}
-[data-surface="paper"] .ll-stamper,.ll-stamper[data-surface="paper"]{--stamper-label:var(--ink); --ring-dark:var(--paper); --ring-c:var(--blue); --arc:var(--ic)}
+[data-surface="paper"] .ll-stamper,.ll-stamper[data-surface="paper"]{--stamper-label:var(--ink); --ring-dark:var(--paper); --ring-c:var(--blue); --ring-glow:transparent; --arc:var(--ic)}
 .ll-stamper--sm{zoom:.78}
+.ll-stamper[hidden]{display:none}
 .ll-stamper--sm .ll-stamper__label,.ll-stamper--sm .ll-stamper__note{font-size:21px}   /* 21 × .78 = 16.4: the size floor survives the zoom */
 .ll-stamper--sm .ll-keycap{font-size:21px; height:33px; min-width:33px}
 .ll-stamper__rig{position:relative; display:block; width:220px; height:228px; transform:translateY(0); transition:transform var(--m-hover) var(--e-out); will-change:transform}
@@ -132,6 +137,11 @@
 .ll-stamper__face{opacity:.6}
 .ll-stamper__face .ll-imp__g text,.ll-stamper__face .ll-imp__g circle,.ll-stamper__face .ll-imp__g ellipse,.ll-stamper__face .ll-imp__g rect,.ll-stamper__face .ll-imp__g path,.ll-stamper__face .ll-imp__g line{fill:none; stroke:currentColor; stroke-width:1.1px; vector-effect:non-scaling-stroke}
 .ll-stamper__ink{clip-path:inset(calc((1 - var(--p)) * 100%) 0 0 0)}
+/* the wet edge of the rising ink: a thin meniscus that rides the fill line (transform only, §L4) */
+.ll-stamper__window::after{content:""; position:absolute; left:0; right:0; top:0; height:3px; pointer-events:none;
+  background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--ic) 55%, transparent) 45%, rgba(255,255,255,.35) 60%, transparent);
+  transform:translateY(calc((1 - var(--p)) * 70px - 2px)); opacity:min(1, calc(var(--p) * 25), calc((1 - var(--p)) * 25))}
+.ll-stamper.is-armed .ll-stamper__window::after,.ll-stamper.is-spent .ll-stamper__window::after{opacity:0}
 .ll-stamper__glass{position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg, rgba(255,255,255,.35) 0 18%, transparent 19% 58%, rgba(255,255,255,.12) 59% 64%, transparent 65%)}
 .ll-stamper__die{position:absolute; left:12px; top:212px; width:196px; height:12px; border-radius:0 0 3px 3px;
   background:linear-gradient(180deg,#3b2a22,#22160f);
@@ -158,7 +168,7 @@
 .ll-stamper:hover:not([aria-disabled="true"]) .ll-stamper__rig,.ll-stamper.is-hover .ll-stamper__rig{transform:translateY(-2px)}
 .ll-stamper:hover:not([aria-disabled="true"]) .ll-stamper__knob,.ll-stamper.is-hover .ll-stamper__knob{filter:brightness(1.07)}
 /* focus: ring round the handle (wood: brass ring; paper: ink ring) — never the same as hover */
-.ll-stamper:focus-visible .ll-stamper__knob,.ll-stamper.is-focus .ll-stamper__knob{box-shadow:inset 0 -4px 6px rgba(42,28,10,.45), inset 0 2px 2px rgba(255,246,214,.7), 0 0 0 1px rgba(42,28,10,.75), 0 4px 0 var(--plinth), 0 0 0 4px var(--ring-dark), 0 0 0 7px var(--ring-c)}
+.ll-stamper:focus-visible .ll-stamper__knob,.ll-stamper.is-focus .ll-stamper__knob{box-shadow:inset 0 -4px 6px rgba(42,28,10,.45), inset 0 2px 2px rgba(255,246,214,.7), 0 0 0 1px rgba(42,28,10,.75), 0 4px 0 var(--plinth), 0 0 0 5px var(--ring-dark), 0 0 0 8px var(--ring-c), 0 0 16px 6px var(--ring-glow,rgba(232,205,131,.22))}
 .ll-stamper:focus-visible .ll-stamper__rig,.ll-stamper.is-focus .ll-stamper__rig{transform:translateY(-2px)}
 .ll-stamper:focus-visible .ll-stamper__label,.ll-stamper.is-focus .ll-stamper__label{text-decoration:underline 2px; text-underline-offset:6px}
 /* holding: anticipation lift (70 ms), the knob compresses with --p, ink rises in the window */
@@ -230,6 +240,13 @@
 .ll-pen__fill{position:absolute; inset:0; background:linear-gradient(90deg,#1e2d52,#2a3f6b); transform-origin:0 50%; transform:scaleX(var(--p))}
 .ll-pen.is-armed .ll-pen__fill{background:linear-gradient(90deg,#9a6a26,#ffb347); transform:scaleX(var(--arm))}
 .ll-pen.is-cooling .ll-pen__fill{background:var(--tarnish); transform:scaleX(var(--arm))}
+/* lifted early: the same manila note the stamp uses, pinned above the plate */
+.ll-pen__note{position:absolute; left:50%; bottom:calc(100% + 12px); z-index:6; translate:-50% 0; padding:7px 14px 7px 26px; white-space:nowrap; pointer-events:none;
+  font-family:var(--f-type); font-size:16px; letter-spacing:.04em; color:var(--ink); background:var(--manila); text-shadow:none;
+  clip-path:polygon(12px 0,100% 0,100% 100%,12px 100%,0 calc(100% - 12px),0 12px); filter:drop-shadow(0 3px 4px rgba(0,0,0,.4));
+  opacity:0; transform:rotate(-1.5deg) translateY(4px); transition:opacity 160ms, transform 200ms var(--e-out)}
+.ll-pen__note::before{content:""; position:absolute; left:9px; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#1a120b; box-shadow:0 0 0 2px #b9a26a}
+.ll-pen.is-noted .ll-pen__note{opacity:1; transform:rotate(-1.5deg)}
 
 /* ======================================================================
    D. DESTRUCTIVE CONFIRMATION  (bankruptcy, conceding, leaving the table)
@@ -335,7 +352,11 @@
      LLStamps.chit({host, what, preview, onUndo, onRedo, ms}) → chit   chit.undone() chit.redone() chit.reject(reason) chit.close()
      LLStamps.ledger(listEl) → {add(text, amount, o) → li, erase(li), ink(), strike(li, reason), pencilled()}
    SOUND (synthesised, start after first input via Kit.audio)
-     LLStamps.sfx.kiss() pencil() erase() seat() scratch() → stop()   LLStamps.play(name, ...args) → Kit.sfx[name]
+     LLStamps.sfx.kiss() pencil() erase() seat() chock() knock() scratch() → stop()   spring() → {set(p), stop(drain)}
+     LLStamps.play(name, ...args) → this family's voice, else Kit.sfx[name]
+     LLStamps.room(fn, delay=30) / playRoom(name)   the next-room filter for opponent actions (§3.6); works on kit voices too
+   A11Y
+     LLStamps.say(text)   one shared polite announcer outside every control (live regions inside a <button> are not read)
    EVENTS
      "ll-hold" {p, state} bubbles from any held control · "ll-strike" {kind, impression} · "ll-hold-mode" on document
 */
@@ -363,8 +384,29 @@ LL.setMode = m => {
 };
 
 /* ---------- sound: kit voices + the new ones from §3.5 ---------- */
-LL.play = (name, ...a) => { const k = K(); if (k && k.sfx && k.sfx[name]) k.sfx[name](...a); };
+/* LL.play resolves this family's own voices first (chock, knock, kiss, seat, pencil, erase), then Kit.sfx. */
+const OWN = new Set(["chock", "knock", "kiss", "seat", "pencil", "erase"]);
+LL.play = (name, ...a) => { if (OWN.has(name) && LL.sfx[name]) { LL.sfx[name](...a); return; } const k = K(); if (k && k.sfx && k.sfx[name]) k.sfx[name](...a); };
 const au = () => { const k = K(), A = k && k.audio; return A && A.c && !A.muted && A.noise ? A : null; };
+/* the next-room filter (§3.6): an opponent's action is the same voice, lowpassed at 1.5 kHz, −9 dB,
+   30 ms later, with a 40 ms room at 15% wet. It works for kit voices too: while the voice is being
+   scheduled, Kit.audio.sfx points at the room bus (every voice connects synchronously). */
+let roomBus = null;
+function room(A) {
+  if (roomBus && roomBus.c === A.c) return roomBus.in;
+  const c = A.c, inp = c.createGain(), lp = c.createBiquadFilter(), dry = c.createGain(), dl = c.createDelay(.2), fb = c.createGain(), wet = c.createGain(), dl2 = c.createDelay(.2);
+  inp.gain.value = .355; lp.type = "lowpass"; lp.frequency.value = 1500; lp.Q.value = .5;
+  dry.gain.value = .85; wet.gain.value = .15; dl.delayTime.value = .04; dl2.delayTime.value = .027; fb.gain.value = .32;
+  inp.connect(lp); lp.connect(dry).connect(A.sfx); lp.connect(dl); dl.connect(fb).connect(dl); dl.connect(dl2).connect(wet).connect(A.sfx); dl.connect(wet);
+  roomBus = {c, in: inp}; return inp;
+}
+LL.room = (fn, delay = 30) => {
+  const go = () => { const A = au(); if (!A) { return; } const real = A.sfx; A.sfx = room(A); try { return fn(); } finally { A.sfx = real; } };
+  if (!delay) return go();
+  let stop = null, dead = false; later(() => { if (!dead) stop = go(); }, delay);
+  return () => { dead = true; if (typeof stop === "function") stop(); };
+};
+LL.playRoom = (name, ...a) => LL.room(() => LL.play(name, ...a));
 function nz(A, t, dur, type, freq, q, peak, att = .002) {
   const c = A.c, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = A.noise; f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -387,6 +429,30 @@ LL.sfx = {
   erase() { const A = au(); if (!A) return; const t0 = A.c.currentTime + .003; for (let i = 0; i < 3; i++) nz(A, t0 + i * .075, .06, "bandpass", rnd(1400, 1900), .9, .11 - i * .02, .012); },
   /* seat: a brass part settling (release after a strike) */
   seat() { const A = au(); if (!A) return; const t = A.c.currentTime + .002; tn(A, t, "sine", 300, 0, .015, .08); nz(A, t, .01, "lowpass", 900, .7, .12); },
+  /* chock: the primary brass key bottoming out (BUY, PAY, RAISE) — §3.5 */
+  chock() { const A = au(); if (!A) return; const t = A.c.currentTime + .002, p = rnd(.96, 1.04); nz(A, t, .008, "bandpass", 2500 * p, 5, .5, .001); tn(A, t, "sine", 140 * p, 90, .04, .5); nz(A, t, .03, "lowpass", 700, .7, .18, .001); },
+  /* knock: a click on empty wood answers, quietly (−24 dB) — §3.4 */
+  knock() { const A = au(); if (!A) return; const now = performance.now(); if (now - (LL._kn || 0) < 120) return; LL._kn = now;
+    const t = A.c.currentTime + .002, p = rnd(.94, 1.06); tn(A, t, "triangle", 180 * p, 120, .05, .07); nz(A, t, .02, "lowpass", 600, .7, .06, .001); },
+  /* spring: the stamp's return spring loading while it is held. Quiet (−24 dB), rises with p,
+     so the hold can be heard as well as seen (§L6). Returns {set(p), stop(drain)}. */
+  spring() {
+    const A = au(); if (!A) return {set() {}, stop() {}};
+    const c = A.c, t = c.currentTime + .004, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), og = c.createGain();
+    s.buffer = A.noise; s.loop = true; s.playbackRate.value = .5; f.type = "bandpass"; f.frequency.value = 520; f.Q.value = 6;
+    o.type = "triangle"; o.frequency.value = 62; og.gain.value = 0;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022, t + .06);
+    s.connect(f).connect(g).connect(A.sfx); o.connect(og).connect(A.sfx); s.start(t, Math.random()); o.start(t);
+    let done = false;
+    return {
+      set(p) { if (done) return; const n = c.currentTime; f.frequency.setTargetAtTime(520 + p * 900, n, .03); g.gain.setTargetAtTime(.022 + p * .03, n, .04);
+        o.frequency.setTargetAtTime(62 + p * 46, n, .04); og.gain.setTargetAtTime(p * .018, n, .05); },
+      stop(drain) { if (done) return; done = true; const n = c.currentTime, r = drain ? .06 : .015;
+        if (drain) f.frequency.setTargetAtTime(380, n, .05);
+        g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, r); og.gain.cancelScheduledValues(n); og.gain.setTargetAtTime(0, n, r);
+        s.stop(n + r * 6 + .05); o.stop(n + r * 6 + .05); }
+    };
+  },
   /* scratch: a steel nib on laid paper, looping while held. Returns stop(). */
   scratch(v = 1) {
     const A = au(); if (!A) return () => {};
@@ -452,7 +518,17 @@ LL.impressionSVG = (kind, o = {}) => {
   const k = LL.KINDS[kind] || LL.KINDS.approved, id = "llimp" + (++uid);
   const word = o.word || k.word, top = o.top != null ? o.top : k.top, bot = o.bottom != null ? o.bottom : k.bottom, amt = o.amount || "";
   const flt = o.rough === false ? "" : ` filter="url(#ll-ink-${uid % SEEDS})"`;
-  const G = (inner, vb, halo, defs = "") => `<svg viewBox="${vb}" aria-hidden="true" focusable="false"><defs>${defs}</defs><g class="ll-imp__g" fill="currentColor" stroke="currentColor"${flt}>${inner}</g>${o.rough === false ? "" : halo}</svg>`;
+  /* uneven pressure: a hand never presses a stamp flat, so one side prints heavier and the far edge
+     starves a little (a random direction per strike, 55–70% at the light edge). */
+  let pdef = "", pm = "";
+  if (o.rough !== false) {
+    const a = Math.random() * Math.PI * 2, cx = Math.cos(a) / 2, cy = Math.sin(a) / 2, lo = rnd(.55, .7).toFixed(2);
+    pdef = `<linearGradient id="${id}pg" x1="${(.5 - cx).toFixed(3)}" y1="${(.5 - cy).toFixed(3)}" x2="${(.5 + cx).toFixed(3)}" y2="${(.5 + cy).toFixed(3)}">
+      <stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".94"/><stop offset="1" stop-color="#fff" stop-opacity="${lo}"/></linearGradient>
+      <mask id="${id}pm" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#${id}pg)"/></mask>`;
+    pm = ` mask="url(#${id}pm)"`;
+  }
+  const G = (inner, vb, halo, defs = "") => `<svg viewBox="${vb}" aria-hidden="true" focusable="false"><defs>${defs}${pdef}</defs><g${pm}><g class="ll-imp__g" fill="currentColor" stroke="currentColor"${flt}>${inner}</g>${o.rough === false ? "" : halo}</g></svg>`;
   if (k.shape === "round") {
     const ws = wordSize(word, 46, 36, 28);
     return G(`<circle cx="110" cy="110" r="104" fill="none" stroke-width="7"/><circle cx="110" cy="110" r="95" fill="none" stroke-width="2"/><circle cx="110" cy="110" r="70" fill="none" stroke-width="2.5"/>
@@ -496,6 +572,14 @@ LL.impressionSVG = (kind, o = {}) => {
     "0 0 290 150", `<path d="M1 75 L39 1 H251 L289 75 L251 149 H39 Z" fill="none" stroke="currentColor" stroke-width="1" opacity=".16"/>`);
 };
 
+/* one shared polite announcer, outside every control: a live region inside a <button> (or a role=img
+   signature) is presentational in the accessibility tree and may never be read. */
+LL.say = (txt) => {
+  let r = document.getElementById("ll-stamps-live");
+  if (!r) { r = document.createElement("span"); r.id = "ll-stamps-live"; r.className = "ll-sr"; r.setAttribute("role", "status"); r.setAttribute("aria-live", "polite");
+    r.style.cssText = "position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0"; document.body.appendChild(r); }
+  r.textContent = ""; later(() => { r.textContent = txt; }, 30);
+};
 LL.tilt = () => { let t = -4 + Math.random() * 7; if (Math.abs(t) < .8) t = t < 0 ? -1.6 : 1.4; return +t.toFixed(1); };
 
 LL.impress = (host, kind, o = {}) => {
@@ -628,13 +712,13 @@ LL.stamper = (el, o = {}) => {
     </span>
     <span class="ll-stamper__label"><span class="ll-stamper__verb"></span><span class="ll-keycap ll-stamper__key" aria-hidden="true">Space</span></span>
     <span class="ll-stamper__note" aria-hidden="true">Hold until the face is inked</span>
-    <span class="ll-sr ll-stamper__live" role="status" aria-live="polite"></span>`;
+`;
   const $ = s => el.querySelector(s);
-  const ringP = $(".ll-stamper__ring .p"), ringA = $(".ll-stamper__ring .a"), verbEl = $(".ll-stamper__verb"), keyEl = $(".ll-stamper__key"), live = $(".ll-stamper__live");
+  const ringP = $(".ll-stamper__ring .p"), ringA = $(".ll-stamper__ring .a"), verbEl = $(".ll-stamper__verb"), keyEl = $(".ll-stamper__key"), live = {set textContent(v) { LL.say(v); }};
   const box = () => { const t = typeof o.target === "string" ? document.querySelector(o.target) : o.target; return t ? (t.classList.contains("ll-target") ? t : t.querySelector(".ll-target")) : null; };
   const what = `${o.verb}${o.amount ? " " + o.amount : ""}`;
   const ctl = {el, o, spent: false, reason: ""};
-  let noteT = 0, coolT = 0;
+  let noteT = 0, coolT = 0, spr = {set() {}, stop() {}};
   ctl.relabel = (state) => {
     const s = state || (ctl.spent ? "spent" : el.classList.contains("is-armed") ? "armed" : "idle");
     let t = LL.mode() === "two" ? `Press twice to ${what}` : `Hold to ${what}`;
@@ -644,20 +728,21 @@ LL.stamper = (el, o = {}) => {
     keyEl.textContent = LL.mode() === "two" ? "Space ×2" : "Space";
     el.setAttribute("aria-label", s === "spent" ? `${o.word || k.word}: stamped. The ink is permanent.` : `${t}. Irreversible.${ctl.reason ? " " + ctl.reason : ""}`);
   };
-  const setArc = (p, a) => { ringP.style.strokeDashoffset = String(100 - p * 100); ringA.style.strokeDashoffset = String(100 - a * 100); };
+  const setArc = (p, a) => { ringP.style.strokeDashoffset = String(100 - p * 100); ringA.style.strokeDashoffset = String(100 - a * 100);
+    ringP.style.opacity = p > .004 ? "1" : "0"; ringA.style.opacity = a > .004 ? "1" : "0"; };   /* a round cap on a zero-length dash would leave a stray dot at 12 o'clock */
   el.addEventListener("pointerenter", () => { const b = box(); if (b && !ctl.spent) b.classList.add("is-hot"); });
   el.addEventListener("pointerleave", () => { const b = box(); if (b && !el.classList.contains("is-holding")) b.classList.remove("is-hot", "is-aim"); });
   el.addEventListener("focus", () => { const b = box(); if (b && !ctl.spent && el.matches(":focus-visible")) b.classList.add("is-hot"); });
   el.addEventListener("blur", () => { const b = box(); if (b) b.classList.remove("is-hot", "is-aim"); });
   const engine = ctl.engine = LL.hold(el, {
-    onStart() { clearTimeout(noteT); el.classList.remove("is-noted"); const b = box(); if (b) b.classList.add("is-hot", "is-aim"); live.textContent = "Stamping…"; },
-    onProgress(p) { setArc(p, +getComputedStyle(el).getPropertyValue("--arm") || 0); },
-    onCancel() { const b = box(); if (b) b.classList.remove("is-aim"); el.classList.add("is-noted"); clearTimeout(noteT); noteT = later(() => el.classList.remove("is-noted"), 1800); live.textContent = "Released early. Nothing was stamped."; o.onCancel && o.onCancel(); },
+    onStart() { clearTimeout(noteT); el.classList.remove("is-noted"); const b = box(); if (b) b.classList.add("is-hot", "is-aim"); live.textContent = "Stamping…"; spr.stop(); spr = LL.sfx.spring(); },
+    onProgress(p, st) { setArc(p, +getComputedStyle(el).getPropertyValue("--arm") || 0); if (st === "holding") spr.set(p); },
+    onCancel() { spr.stop(true); const b = box(); if (b) b.classList.remove("is-aim"); el.classList.add("is-noted"); clearTimeout(noteT); noteT = later(() => el.classList.remove("is-noted"), 1800); live.textContent = "Released early. Nothing was stamped."; o.onCancel && o.onCancel(); },
     onArm() { ctl.relabel("armed"); live.textContent = `Raised. Press again within 5 seconds to ${what}.`; const b = box(); if (b) b.classList.add("is-hot", "is-aim"); },
     onArmTick(r) { setArc(1, r); },
     onDisarm() { ctl.relabel("idle"); setArc(0, 0); const b = box(); if (b) b.classList.remove("is-aim"); },
     onRefuse() { o.onRefuse && o.onRefuse(); },
-    onComplete() { ctl.strike(); }
+    onComplete() { spr.stop(); ctl.strike(); }
   });
   ctl.strike = () => {
     engine.spend(); setArc(1, 0);
@@ -689,7 +774,7 @@ LL.stamper = (el, o = {}) => {
     if (o.tip) { el.setAttribute("data-tip", o.tip); el.setAttribute("data-tip-d", o.tipD || ""); } else { el.removeAttribute("data-tip"); el.removeAttribute("data-tip-d"); } setArc(0, 0); ctl.relabel(); };
   ctl.cool = (ms = 1000, reason = "Changes just made: wait") => {
     ctl.disable(reason); el.classList.add("is-cooling"); const t0 = performance.now();
-    const f = now => { if (!el.classList.contains("is-cooling")) return; const r = Math.max(0, 1 - (now - t0) / ms); setArc(0, r); if (r > 0) requestAnimationFrame(f); };
+    const f = now => { if (!el.classList.contains("is-cooling")) return; const r = Math.max(0, Math.min(1, 1 - (now - t0) / ms)); setArc(0, r); if (r > 0) requestAnimationFrame(f); };
     requestAnimationFrame(f); clearTimeout(coolT); coolT = later(() => ctl.enable(), ms);
   };
   ctl.reset = () => {
@@ -718,9 +803,9 @@ LL.sigline = (el, o = {}) => {
     <span class="ll-sigline__rule"></span>
     <span class="ll-sigline__cap"><span>${esc(o.role || el.dataset.role || "Signature")}</span><b>${esc(o.date || el.dataset.date || "")}</b></span>
     <span class="ll-sigline__why"></span>
-    <span class="ll-sr" role="status" aria-live="polite"></span>`;
+`;
   const rect = el.querySelector(".r"), txt = el.querySelector(".ll-sigline__name"), fl = el.querySelector(".ll-sigline__fl"), nib = el.querySelector(".ll-sigline__nibg"),
-    why = el.querySelector(".ll-sigline__why"), live = el.querySelector("[role=status]");
+    why = el.querySelector(".ll-sigline__why"), live = {set textContent(v) { LL.say(v); }};
   let tw = Math.max(120, name.length * 23);
   const measure = () => { try { const w = txt.getComputedTextLength(); if (w > 20) tw = w + 8; } catch (e) {} };
   measure(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
@@ -751,24 +836,26 @@ LL.sigline = (el, o = {}) => {
 
 LL.pen = (el, o = {}) => {
   const sig = o.sigline; el.classList.add("ll-pen"); if (el.tagName === "BUTTON") el.type = "button";
-  el.innerHTML = `<span class="ll-pen__nib" aria-hidden="true">${ICON.nib}</span><span class="ll-pen__txt"><span class="ll-pen__verb"></span><span class="ll-pen__slot" aria-hidden="true"><span class="ll-pen__fill"></span></span></span><span class="ll-keycap ll-pen__key" aria-hidden="true">Space</span>`;
-  const verbEl = el.querySelector(".ll-pen__verb"), keyEl = el.querySelector(".ll-pen__key");
-  const ctl = {el, o, spent: false, reason: ""}; let stop = () => {}, coolT = 0;
+  el.innerHTML = `<span class="ll-pen__nib" aria-hidden="true">${ICON.nib}</span><span class="ll-pen__txt"><span class="ll-pen__verb"></span><span class="ll-pen__slot" aria-hidden="true"><span class="ll-pen__fill"></span></span></span><span class="ll-keycap ll-pen__key" aria-hidden="true">Space</span>
+    <span class="ll-pen__note" aria-hidden="true">Hold until the flourish</span>`;
+  const verbEl = el.querySelector(".ll-pen__verb"), keyEl = el.querySelector(".ll-pen__key"), live = {set textContent(v) { LL.say(v); }};
+  const ctl = {el, o, spent: false, reason: ""}; let stop = () => {}, coolT = 0, noteT = 0;
   const verb = o.verb || "SIGN";
   ctl.relabel = (s) => { s = s || (ctl.spent ? "spent" : el.classList.contains("is-armed") ? "armed" : "idle");
     verbEl.textContent = s === "spent" ? "SIGNED" : s === "armed" ? `AGAIN TO ${verb}` : LL.mode() === "two" ? `PRESS TWICE · ${verb}` : `HOLD TO ${verb}`;
     keyEl.textContent = LL.mode() === "two" ? "Space ×2" : "Space"; keyEl.hidden = s === "spent";
     el.setAttribute("aria-label", s === "spent" ? "Signed" : `${verbEl.textContent.toLowerCase()}. Irreversible.${ctl.reason ? " " + ctl.reason : ""}`); };
   const engine = ctl.engine = LL.hold(el, {
-    onStart() { sig && sig.write(); stop = LL.sfx.scratch(); },
+    onStart() { clearTimeout(noteT); el.classList.remove("is-noted"); sig && sig.write(); stop = LL.sfx.scratch(); live.textContent = "Signing…"; },
     onProgress(p) { if (sig && !el.classList.contains("is-armed") && !ctl.spent) sig.progress(p); },
-    onCancel() { stop(); sig && sig.abandon(); o.onCancel && o.onCancel(); },
+    onCancel() { stop(); sig && sig.abandon(); el.classList.add("is-noted"); clearTimeout(noteT); noteT = later(() => el.classList.remove("is-noted"), 1800);
+      live.textContent = "Lifted early. Nothing was signed."; o.onCancel && o.onCancel(); },
     onArm() { ctl.relabel("armed"); sig && (sig.progress(0), sig.pencil(true)); LL.sfx.pencil(); },
     onDisarm() { ctl.relabel("idle"); sig && sig.pencil(false); },
     onRefuse() { o.onRefuse && o.onRefuse(); },
     onComplete() {
       stop(); engine.spend();
-      const finish = () => { sig && sig.sign(); LL.sfx.seat(); ctl.spent = true; el.classList.add("is-spent"); el.setAttribute("aria-disabled", "true"); ctl.relabel("spent");
+      const finish = () => { sig && sig.sign(); LL.sfx.seat(); live.textContent = "Signed."; ctl.spent = true; el.classList.add("is-spent"); el.setAttribute("aria-disabled", "true"); ctl.relabel("spent");
         el.dispatchEvent(new CustomEvent("ll-strike", {bubbles: true, detail: {kind: "signature"}})); o.onSign && o.onSign(ctl); };
       if (LL.mode() === "two" && sig && !calm()) {   /* the second press writes the signature quickly */
         sig.pencil(false); sig.write(); const s2 = LL.sfx.scratch(); const t0 = performance.now();
@@ -780,7 +867,7 @@ LL.pen = (el, o = {}) => {
   ctl.enable = () => { if (ctl.spent) return; ctl.reason = ""; clearTimeout(coolT); el.removeAttribute("aria-disabled"); el.classList.remove("is-cooling"); el.removeAttribute("data-tip"); el.removeAttribute("data-tip-d"); ctl.relabel(); };
   ctl.cool = (ms = 1000, reason = "Terms just changed: read them again") => {
     ctl.disable(reason); el.classList.add("is-cooling"); const t0 = performance.now();
-    const f = now => { if (!el.classList.contains("is-cooling")) return; const r = Math.max(0, 1 - (now - t0) / ms); el.style.setProperty("--arm", r.toFixed(3)); if (r > 0) requestAnimationFrame(f); };
+    const f = now => { if (!el.classList.contains("is-cooling")) return; const r = Math.max(0, Math.min(1, 1 - (now - t0) / ms)); el.style.setProperty("--arm", r.toFixed(3)); if (r > 0) requestAnimationFrame(f); };
     requestAnimationFrame(f); clearTimeout(coolT); coolT = later(() => { el.style.setProperty("--arm", "0"); ctl.enable(); }, ms);
   };
   ctl.reset = () => { ctl.spent = false; el.classList.remove("is-spent", "is-cooling"); engine.reset(); ctl.enable(); };
@@ -817,7 +904,7 @@ LL.chit = (o = {}) => {
     pre.innerHTML = phase === "undone" ? (o.previewUndone || "") : (o.preview || "");
     btn.setAttribute("aria-label", `${verb.textContent}: ${o.what} (${cap.textContent})`);
   };
-  const tick = now => { if (closed) return; if (!paused) left -= now - last; last = now; el.style.setProperty("--left", Math.max(0, left / ms).toFixed(3)); bar.style.transform = `scaleX(${Math.max(0, left / ms)})`;
+  const tick = now => { if (closed) return; if (!paused) left -= Math.min(100, now - last); last = now;   /* clamp: a hidden window must not eat the 6 s */ el.style.setProperty("--left", Math.max(0, left / ms).toFixed(3)); bar.style.transform = `scaleX(${Math.max(0, left / ms)})`;
     if (left <= 0) { chit.close(); return; } raf = requestAnimationFrame(tick); };
   const restart = () => { left = ms; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
   el.addEventListener("pointerenter", () => { paused = true; }); el.addEventListener("pointerleave", () => { paused = el.contains(document.activeElement); });
@@ -937,10 +1024,18 @@ if (window.Kit) window.Kit.stamps = LL;
 .sp-pin{position:absolute; left:50%; top:-8px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#f5e2a8,#8d6a26 70%); box-shadow:0 2px 3px rgba(0,0,0,.5)}
 .sp-cap{font-family:var(--f-display); font-size:22px; color:#efe6cf; letter-spacing:.03em; text-shadow:0 1px 0 rgba(0,0,0,.6)}
 .sp-cap-d{font-family:var(--f-body); font-size:18px; color:rgba(239,230,207,.88); line-height:1.35; font-style:italic}
-.sp-link{display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 4px; border:0; background:none; cursor:pointer; font-family:var(--f-type); font-size:16px; letter-spacing:.08em; text-transform:uppercase; color:#efe6cf; text-decoration:underline 1px; text-underline-offset:5px}
-.sp-link:focus-visible{outline:3px solid var(--brass-hi); outline-offset:3px; border-radius:2px}
-[data-surface="paper"] .sp-link{color:var(--ink-soft)}
-[data-surface="paper"] .sp-link:focus-visible{outline-color:var(--blue)}
+/* specimen "draw a fresh one" controls: pressable, so japanned plate + brass inlay (§L1), never an underlined web link */
+.sp-link{position:relative; display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 16px 0 12px; border:0; border-radius:4px; cursor:pointer; outline:none;
+  font-family:var(--f-type); font-size:16px; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; color:var(--brass-hi); text-shadow:0 -1px 0 rgba(0,0,0,.7);
+  background:linear-gradient(180deg,#2c2017,#1a120c); box-shadow:inset 0 1px 0 rgba(255,220,160,.16), inset 0 0 0 1px rgba(0,0,0,.6), 0 0 0 1.5px #8d6a26, 0 3px 0 #120c07, 0 5px 8px rgba(0,0,0,.35);
+  transition:transform var(--m-hover) var(--e-out), color var(--m-hover), box-shadow var(--m-hover)}
+.sp-link::before{content:""; width:16px; height:16px; flex:none; background:currentColor; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.4-5.7'/%3E%3Cpath d='M4 3.5v4.8h4.8'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.4-5.7'/%3E%3Cpath d='M4 3.5v4.8h4.8'/%3E%3C/svg%3E") center/contain no-repeat}
+.sp-link:hover{transform:translateY(-2px); color:#fbe9b0; box-shadow:inset 0 1px 0 rgba(255,220,160,.22), inset 0 0 0 1px rgba(0,0,0,.6), 0 0 0 1.5px #b08d3c, 0 5px 0 #120c07, 0 8px 12px rgba(0,0,0,.4)}
+.sp-link.is-down{transform:translateY(2px); transition-duration:var(--m-press); box-shadow:inset 0 2px 5px rgba(0,0,0,.7), 0 0 0 1.5px #7a5c22, 0 1px 0 #120c07}
+.sp-link:focus-visible{transform:translateY(-2px); outline:3px solid var(--brass-hi); outline-offset:3px}
+[data-surface="paper"] .sp-link{box-shadow:inset 0 1px 0 rgba(255,220,160,.16), inset 0 0 0 1px rgba(0,0,0,.6), 0 0 0 2px rgba(42,28,10,.85), 0 3px 0 #120c07, 0 5px 8px rgba(0,0,0,.3)}
+[data-surface="paper"] .sp-link:focus-visible{outline-color:var(--blue); box-shadow:0 0 0 3px var(--paper)}
+html.ll-rm .sp-link:hover,html.ll-rm .sp-link:focus-visible{transform:translateY(-1px)}
 .ll-btn:focus-visible{outline:3px solid var(--brass-hi); outline-offset:3px}
 [data-surface="paper"] .ll-btn:focus-visible{outline-color:var(--blue); box-shadow:var(--sh-btn-hi), 0 0 0 3px var(--paper)}
 [data-surface="paper"] .ll-btn{box-shadow:var(--sh-btn), 0 0 0 2px rgba(42,28,10,.85)}
@@ -1007,8 +1102,12 @@ if (window.Kit) window.Kit.stamps = LL;
 .sp-item.is-changed .tick{opacity:1}
 #sigRow{display:flex; justify-content:space-between; gap:40px; margin-top:auto}
 #notarySeal{position:absolute; left:50%; bottom:40px; width:280px; height:120px; margin-left:-140px}
-#dealSide{position:absolute; left:1060px; top:24px; width:760px}
+#dealSide{position:absolute; left:1060px; top:24px; width:760px; height:var(--deal-h,640px); display:flex; flex-direction:column}
+/* a printed pointer from the pen to the line it signs: the control sits level with your signature line */
+.sp-sighere{position:relative; flex:none; white-space:nowrap; display:inline-flex; align-items:center; height:36px; padding:0 14px 0 26px; margin-left:-40px; font-family:var(--f-type); font-size:16px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink);
+  background:var(--manila); background-image:repeating-linear-gradient(0deg, rgba(107,74,43,.06) 0 1px, transparent 1px 3px); clip-path:polygon(0 50%,18px 0,100% 0,100% 100%,18px 100%); filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
 .sp-actions{display:flex; align-items:center; gap:24px; flex-wrap:wrap}
+#dealActions{flex-wrap:nowrap; gap:18px}
 #voidMark{position:absolute; left:50%; top:46%; width:1px; height:1px}
 /* ----- sheet IV: bankruptcy ----- */
 #court{left:40px; top:20px; width:1100px; height:840px; rotate:.15deg}
@@ -1018,7 +1117,7 @@ if (window.Kit) window.Kit.stamps = LL;
 #court .band .eb{font-family:var(--f-type); font-size:16px; letter-spacing:.24em; opacity:.92}
 #court .band .fno{margin-left:auto; font-family:var(--f-type); font-size:16px; letter-spacing:.12em; color:#ffd9cf}
 #court .in{position:absolute; left:44px; right:44px; top:130px; bottom:30px}
-#court .grid{display:grid; grid-template-columns:1fr 340px; gap:34px}
+#court .grid{display:grid; grid-template-columns:1fr 390px; gap:40px}
 .sp-row{display:flex; align-items:center; gap:14px; min-height:52px; padding:0 0 0 12px; border-bottom:1px solid #a9bdd6; font-size:20px}
 .sp-row .c{margin-left:auto; font-family:var(--f-type); font-size:18px; color:var(--gain); white-space:nowrap}
 .sp-arrow{display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:4px; cursor:pointer; background:var(--brass-face); color:var(--engrave); outline:none;
@@ -1030,7 +1129,7 @@ if (window.Kit) window.Kit.stamps = LL;
 .sp-conseq{margin:6px 0 0; padding:0; list-style:none; font-size:20px; line-height:1.4}
 .sp-conseq li{position:relative; padding-left:26px; margin-bottom:4px}
 .sp-conseq li::before{content:"—"; position:absolute; left:0; color:var(--red)}
-#courtSeal{position:relative; width:330px; height:160px; margin-top:16px}
+#courtSeal{position:relative; flex:none; width:330px; height:150px; margin:0 0 22px}
 #courtActions{position:absolute; left:0; right:0; bottom:0; display:flex; align-items:flex-end; justify-content:space-between}
 #table{position:absolute; left:1176px; top:20px; width:640px}
 .sp-chip{position:relative; display:flex; align-items:center; gap:14px; width:420px; height:84px; margin-bottom:14px; padding:0 18px 0 24px; color:var(--ink); background-color:var(--onion); background-image:var(--grain,none); border-radius:2px;
@@ -1040,7 +1139,8 @@ if (window.Kit) window.Kit.stamps = LL;
 .sp-chip .nm{font-family:var(--f-fell); font-size:22px}
 .sp-chip .cash{margin-left:auto; font-family:var(--f-type); font-size:18px; color:var(--ink-soft)}
 .sp-chip.is-out{opacity:.55}
-#tableRail{position:relative; height:410px}
+#ruinSeg{box-shadow:0 0 0 2px rgba(42,28,10,.85), 0 3px 0 #2a1c08, 0 5px 8px rgba(0,0,0,.35)}  /* brass on manila needs the engrave rim (§7.3) */
+#tableRail{position:relative; height:386px}
 /* ----- sheet V: undo ----- */
 #mockHud{position:absolute; left:40px; top:20px; width:1776px; height:108px; border-radius:6px; background:rgba(0,0,0,.22); box-shadow:inset 0 0 0 1px rgba(217,184,102,.15)}
 #mockYou{left:16px; top:10px; width:420px; height:88px}
@@ -1167,29 +1267,24 @@ html.ll-rm .sp-sheet.is-in{animation:none}
           <li><b>Rectangle with a strike bar</b>: no. DENIED, VOID, BANKRUPT.</li>
           <li><b>Notched hexagon</b>: a charge on a deed. LIEN.</li>
           <li>Inks: green settled, red authority or refusal, carbon blue the notary and the Bourse, violet aniline the Council and the Court, black cancelled.</li>
-          <li>Every strike lands at a fresh tilt between −4° and +3° (never level), at 78–93% ink, with a patchy rubber texture. One in five shows a faint double strike. Wet ink dries lighter over 0.9 s.</li>
+          <li>Each strike: a fresh tilt of −4° to +3°, never level; 78–93% ink with a patchy rubber texture; now and then a faint double strike; wet ink dries lighter.</li>
+          <li>Switch to greyscale below: shape and word still say it all.</li>
         </ul>
       </div>
-      <div style="display:flex;flex-direction:column;gap:18px;margin-top:30px">
-        <div style="display:flex;align-items:center;gap:18px">
-          <button class="ll-btn" id="btnRestrike" type="button" data-press="clunk">Strike a fresh set <span class="ll-keycap">R</span></button>
+      <div style="display:flex;align-items:center;gap:22px;margin-top:26px">
+        <button class="ll-btn" id="btnRestrike" type="button" data-press="clunk">Strike again <span class="ll-keycap">R</span></button>
+        <div class="ll-seg" role="radiogroup" aria-label="Ink check" id="inkSeg">
+          <button type="button" role="radio" aria-checked="true" data-value="colour" id="inkColour">Colour</button>
+          <button type="button" role="radio" aria-checked="false" data-value="grey" id="inkGrey">Greyscale</button>
         </div>
-        <div class="sp-setting">
-          <span class="lab">Ink</span>
-          <div class="ll-seg" role="radiogroup" aria-label="Ink check" id="inkSeg">
-            <button type="button" role="radio" aria-checked="true" data-value="colour" id="inkColour">Colour</button>
-            <button type="button" role="radio" aria-checked="false" data-value="grey" id="inkGrey">Greyscale</button>
-          </div>
-        </div>
-        <p class="sp-cap-d" style="margin:0;max-width:480px" id="greyNote">Switch to greyscale: every stamp still says what it is by shape and word, never by colour alone (§7.4).</p>
       </div>
-      <div class="sp-eb" style="color:rgba(239,230,207,.88);margin-top:34px">Tier 2 · routine money · one press, no hold</div>
+      <div class="sp-eb" style="color:rgba(239,230,207,.88);margin-top:26px">Tier 2 · routine money · one press, no hold</div>
       <div id="tier2" data-surface="paper" style="margin-top:12px">
         <div class="sp-doc" style="position:relative;width:250px;height:60px;display:flex;align-items:center;padding:0 16px" id="t2slip">
           <span class="sp-small" style="color:var(--ink)">Tram fare · ƒ40</span>
           <div class="ll-target" id="t2Target" style="position:absolute;right:10px;top:6px;width:110px;height:48px;border-color:transparent"></div>
         </div>
-        <button class="ll-btn" id="btnTier2" type="button" data-press="clunk" data-tip="Tier 2: one press" data-tip-d="Routine money below half your cash. Cash ƒ2,240 → ƒ2,200. The impression lands on the slip, no hold.">Pay ƒ40</button>
+        <button class="ll-btn" id="btnTier2" type="button" data-press="chock" data-tip="Tier 2: one press" data-tip-d="Routine money below half your cash. Cash ƒ2,240 → ƒ2,200. The impression lands on the slip, no hold.">Pay ƒ40</button>
       </div>
     </div>
   </section>
@@ -1266,24 +1361,15 @@ html.ll-rm .sp-sheet.is-in{animation:none}
           <li>Rents falling due after signing belong to the purchaser.</li>
           <li>Any change to these terms voids every signature on this memorandum.</li></ol></div>
         <div id="sigRow">
-          <div id="sigYou" data-name="M. Vandermeer" data-role="For the vendor · you" data-date="Q1 · Year 1"></div>
           <div id="sigVell" data-name="H. Vell" data-role="For the purchaser" data-date="Q1 · Year 1"></div>
+          <div id="sigYou" data-name="M. Vandermeer" data-role="For the vendor · you" data-date="Q1 · Year 1"></div>
         </div>
       </div>
       <div class="ll-target" id="notarySeal"><span class="ll-target__cap">Seal of the Notary</span></div>
       <span id="voidMark"></span>
     </div>
     <div id="dealSide">
-      <div class="sp-actions" style="margin-top:8px">
-        <button id="penSign"></button>
-        <button class="ll-btn ll-btn--secondary" id="btnDecline" type="button" data-press="click" data-tip="Decline the offer" data-tip-d="Strikes VOID across the memorandum. Nothing changes hands.">Decline · void</button>
-      </div>
-      <p class="sp-cap-d" style="margin:18px 0 0;max-width:700px">Hold the pen: your signature writes itself in time with the hold and closes with a flourish. Let go early and the ink lifts away. Decline has the default focus because it is the safe answer.</p>
-      <div style="margin-top:30px;display:flex;align-items:center;gap:18px">
-        <button class="ll-btn ll-btn--sm ll-btn--secondary" id="btnAmend" type="button" data-press="click">Simulate: Vell amends the terms</button>
-        <button class="sp-link" id="btnFreshDeal" type="button">Draw a fresh contract</button>
-      </div>
-      <div class="sp-note" style="position:relative;margin-top:34px;width:700px">
+      <div class="sp-note" style="position:relative;width:700px">
         <span class="sp-pin"></span>
         <h3>Bait-and-switch protection (§5.3.7)</h3>
         <ul>
@@ -1293,31 +1379,34 @@ html.ll-rm .sp-sheet.is-in{animation:none}
           <li>Once both have signed, the Notary's SIGNED seal strikes on its own and the deed passes. In multiplayer this is the moment the pencil turns to ink.</li>
         </ul>
       </div>
+      <div style="margin-top:26px;display:flex;align-items:center;gap:18px">
+        <button class="ll-btn ll-btn--sm ll-btn--secondary" id="btnAmend" type="button" data-press="click">Simulate: Vell amends the terms</button>
+        <button class="sp-link" id="btnFreshDeal" type="button">Draw a fresh contract</button>
+      </div>
+      <p class="sp-cap-d" id="dealCap" style="margin:auto 0 22px;max-width:700px">Hold the pen: your signature writes itself in time with the hold and closes with a flourish. Let go early and the ink lifts away. Decline has the default focus because it is the safe answer.</p>
+      <div class="sp-actions" id="dealActions">
+        <span class="sp-sighere" aria-hidden="true">your line</span>
+        <button id="penSign"></button>
+        <button class="ll-btn ll-btn--secondary" id="btnDecline" type="button" data-press="click" data-tip="Decline the offer" data-tip-d="Strikes VOID across the memorandum. Nothing changes hands.">Decline · void</button>
+      </div>
     </div>
   </section>
 
   <!-- ================= IV. BANKRUPTCY ================= -->
   <section class="sp-sheet" id="sheet-ruin" role="tabpanel" aria-labelledby="tab-ruin" hidden>
     <div class="sp-doc" id="court" data-doc data-surface="paper">
-      <div class="band"><div><div class="eb">INSOLVENCY COURT OF PORTHAVEN</div><h2>Petition in Bankruptcy</h2></div><span class="fno">File IC-044</span></div>
+      <div class="band" id="ruinBand"><div><div class="eb" id="ruinEb">INSOLVENCY COURT OF PORTHAVEN</div><h2 id="ruinTitle">Petition in Bankruptcy</h2></div><span class="fno" id="ruinFno">File IC-044</span></div>
       <div class="in">
         <div class="grid">
           <div>
             <p class="sp-verdict" id="ruinVerdict">You owe ƒ2,340 and hold ƒ1,910 in cash. You are short ƒ430.</p>
-            <div class="sp-eb" style="margin-top:16px">Ways out, best first</div>
+            <p class="sp-p" id="concedeNote" style="margin-top:14px" hidden>Nothing is owed. The game runs until the last player stands, with no clock, so a bad lap can still turn.</p>
+            <div id="ruinWays"><div class="sp-eb" style="margin-top:16px">Ways out, best first</div>
             <div class="sp-row"><span>Mortgage <b>Wharf Row</b></span><span class="c" id="wayA">+ƒ450 · covers it</span>
               <button class="sp-arrow" id="btnWayA" type="button" data-tip="Mortgage Wharf Row" data-tip-d="Pencil: Cash ƒ1,910 → ƒ2,360. Undo until you end your turn." aria-label="Mortgage Wharf Row, plus ƒ450"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg></button></div>
             <div class="sp-row"><span>Sell 40 <b>Harbour Gas</b> shares</span><span class="c">+ƒ1,180 · covers it</span>
-              <button class="sp-arrow" id="btnWayB" type="button" aria-label="Sell 40 Harbour Gas shares, plus ƒ1,180" data-tip="Sell 40 Harbour Gas" data-tip-d="Opens the Bourse ticket with the remote and floor costs side by side."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg></button></div>
-            <p class="ll-warn" id="ruinWarn" style="margin-top:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3.5 21.5 20h-19Z"/><path d="M12 10v4.5M12 17.4v.2"/></svg><span>You can still cover this debt. Declaring now forfeits ƒ6,120 of property.</span></p>
-            <div class="sp-eb" style="margin-top:18px">If you declare</div>
-            <ul class="sp-conseq">
-              <li>Every deed you hold goes to public auction.</li>
-              <li>Your shares are sold at the market price.</li>
-              <li>Your creditors share what the sale raises.</li>
-              <li>You leave the table and watch the rest of the game.</li>
-              <li><b>This cannot be undone.</b></li>
-            </ul>
+              <button class="sp-arrow" id="btnWayB" type="button" aria-label="Sell 40 Harbour Gas shares, plus ƒ1,180" data-tip="Sell 40 Harbour Gas" data-tip-d="Opens the Bourse ticket with the remote and floor costs side by side."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg></button></div></div>
+            <p class="ll-warn" id="ruinWarn" style="margin-top:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3.5 21.5 20h-19Z"/><path d="M12 10v4.5M12 17.4v.2"/></svg><span id="ruinWarnT">You can still cover this debt. Declaring now forfeits ƒ6,120 of property.</span></p>
           </div>
           <div>
             <dl class="ll-ba" id="ruinBA">
@@ -1325,14 +1414,23 @@ html.ll-rm .sp-sheet.is-in{animation:none}
               <dt>Deeds</dt><dd><s>6</s>→<b>0</b><i class="dn">▼</i></dd>
               <dt>Seat</dt><dd class="is-flag"><s>Playing</s>→<b>Out</b><i class="dn">▼</i></dd>
             </dl>
-            <div class="ll-target" id="courtSeal"><span class="ll-target__cap">For the<br>Court's stamp</span></div>
+            <div class="sp-eb" style="margin-top:22px" id="ruinIf">If you declare</div>
+            <ul class="sp-conseq" id="ruinConseq">
+              <li>Every deed you hold goes to public auction.</li>
+              <li>Your shares are sold at the market price.</li>
+              <li>Your creditors share what the sale raises.</li>
+              <li>You leave the table and watch the rest of the game.</li>
+              <li><b>This cannot be undone.</b></li>
+            </ul>
           </div>
         </div>
         <div id="courtActions">
           <button id="ruinStamp" class="ll-stamper--sm"></button>
+          <button id="concedeStamp" class="ll-stamper--sm" hidden></button>
+          <div class="ll-target" id="courtSeal"><span class="ll-target__cap">For the<br>Court's stamp</span></div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding-bottom:20px">
-            <button class="ll-btn ll-btn--lg" id="btnRaise" type="button" data-press="clunk" data-tip="Raise ƒ430" data-tip-d="Mortgages Wharf Row in pencil: Cash ƒ1,910 → ƒ2,360. The debt is covered.">Raise ƒ430 <span class="ll-keycap">Return</span></button>
-            <span class="sp-small">The safe answer has the focus. Return raises the money.</span>
+            <button class="ll-btn ll-btn--lg" id="btnRaise" type="button" data-press="chock" data-tip="Raise ƒ430" data-tip-d="Mortgages Wharf Row in pencil: Cash ƒ1,910 → ƒ2,360. The debt is covered."><span id="raiseLbl">Raise ƒ430</span> <span class="ll-keycap">Return</span></button>
+            <span class="sp-small" id="raiseCap" style="text-align:right">The safe answer has the focus.<br>Return raises the money.</span>
           </div>
         </div>
       </div>
@@ -1345,16 +1443,23 @@ html.ll-rm .sp-sheet.is-in{animation:none}
         <div class="sp-chip" data-ink="green" style="position:absolute;top:196px"><span class="mono">A</span><span class="nm">Baron Ashgrove</span><span class="cash">ƒ5–6k</span></div>
         <div class="sp-chip" data-ink="brass" style="position:absolute;top:294px"><span class="mono">C</span><span class="nm">“Lucky” Corran</span><span class="cash">ƒ1–2k</span></div>
       </div>
-      <div class="sp-note" style="position:relative;width:600px;margin-top:6px">
+      <div class="sp-note" style="position:relative;width:640px;margin-top:6px">
         <span class="sp-pin"></span>
         <h3>The destructive pattern (§5.2)</h3>
         <ul>
-          <li>No “Are you sure?”. The document says what happens, in full figures, before anything is armed.</li>
-          <li>The safe answer (<span class="k">RAISE ƒ430</span>) has the focus and sits where the primary always sits, bottom right.</li>
-          <li>The ruinous one is a danger stamp, bottom left: red lacquer label, ⚠ on the knob, hold 800 ms.</li>
-          <li>On the strike: hitstop, the petition shakes (not the screen), thud and sting, and your slip is struck VOID for everyone.</li>
+          <li>No “Are you sure?”: the document states the outcome in full figures before anything is armed.</li>
+          <li>The safe answer has the focus and sits bottom right, where the primary always sits.</li>
+          <li>The ruinous one is a danger stamp, bottom left: red lacquer, ⚠ on the knob, hold 800 ms.</li>
+          <li><b>Concede</b> is the multiplayer twin (§5.1): same parts, a black VOID bar, no thud.</li>
+          <li>On the strike the document shakes (never the screen) and your slip is struck VOID for everyone.</li>
         </ul>
-        <button class="sp-link" id="btnFreshRuin" type="button" style="color:var(--ink-soft);margin-top:4px">Draw a fresh petition</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:10px">
+          <button class="sp-link" id="btnFreshRuin" type="button">Draw a fresh copy</button>
+          <div class="ll-seg" role="radiogroup" aria-label="Which document" id="ruinSeg">
+            <button type="button" role="radio" aria-checked="true" data-value="bankrupt" id="ruinSegB">Bankruptcy</button>
+            <button type="button" role="radio" aria-checked="false" data-value="concede" id="ruinSegC">Concede</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1473,7 +1578,11 @@ function pressSound(root = document) {
     b.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && !e.repeat && !dis()) LL.play(b.dataset.press || "click"); });
   });
 }
+$$(".sp-link").forEach(b => { if (!b.dataset.press) b.dataset.press = "click"; });
 pressSound();
+/* a click on empty wood or the blotter answers with a quiet desk knock (§3.4), so even "nothing" responds */
+$("#stage").addEventListener("pointerdown", e => { if (e.button) return; const t = e.target;
+  if (t === e.currentTarget || t.matches(".sp-blotter, .sp-sheet, #bottomBar, #galGrid, .sp-gcell, #liveCol, #liveStampWrap, #dealSide, #undoSide, #impSide, #table, #tableRail, #mockHud, .sp-actions, .sp-btnrow")) LL.play("knock"); });
 $$('[data-glyph="undo"]').forEach(k => k.textContent = LL.glyph.undo);
 $$('[data-glyph="redo"]').forEach(k => k.textContent = LL.glyph.redo);
 
@@ -1548,8 +1657,8 @@ function buildGallery() {
     const el = $("#" + g.id), c = galCtl[g.id] = LL.stamper(el, {impWidth: 150});
     c.reset();
     if (g.cls) el.classList.add(...g.cls.split(" "));
-    if (g.p != null) { el.style.setProperty("--p", g.p); el.querySelector(".ll-stamper__ring .p").style.strokeDashoffset = String(100 - (g.cls && g.cls.includes("is-armed") ? 100 : g.p * 100)); }
-    if (g.arm != null) { el.style.setProperty("--arm", g.arm); el.querySelector(".ll-stamper__ring .a").style.strokeDashoffset = String(100 - g.arm * 100); c.relabel("armed"); }
+    if (g.p != null) { el.style.setProperty("--p", g.p); const rp = el.querySelector(".ll-stamper__ring .p"), pv = g.cls && g.cls.includes("is-armed") ? 0 : g.p; rp.style.strokeDashoffset = String(100 - pv * 100); rp.style.opacity = pv > 0 ? "1" : "0"; }
+    if (g.arm != null) { el.style.setProperty("--arm", g.arm); const ra = el.querySelector(".ll-stamper__ring .a"); ra.style.strokeDashoffset = String(100 - g.arm * 100); ra.style.opacity = "1"; c.relabel("armed"); }
     if (g.cls && g.cls.includes("is-noted")) el.classList.add("is-noted");
     const b = $("#" + g.id + "-t"); if (g.hot) b.classList.add("is-hot"); if (g.aim) b.classList.add("is-aim");
     if (g.dis) { c.disable(g.dis); const tag = document.createElement("span"); tag.className = "ll-tag is-static"; tag.setAttribute("aria-hidden", "true"); tag.innerHTML = `<span class="ll-tag__k">Not yet</span><span class="ll-tag__d">${g.dis}</span>`; b.parentElement.replaceWith(tag); }
@@ -1616,50 +1725,76 @@ $("#btnAmend").addEventListener("click", () => {
   pen.reset(); pen.cool(1000, "Terms just changed: read them again");
   LL.sfx.pencil(); LL.play("paper");
   /* Vell signs her own amended offer a moment later (an opponent action) */
-  later(() => { if (dealVoid || dealDone) return; sigVell.write(); const s = LL.sfx.scratch(.45), t0 = performance.now();
+  later(() => { if (dealVoid || dealDone) return; sigVell.write(); const s = LL.room(() => LL.sfx.scratch(), 0) || (() => {}), t0 = performance.now();   /* her pen, heard through the next-room filter (§3.6) */
     const f = n => { const k = Math.min(1, (n - t0) / 700); sigVell.progress(k); if (k < 1) requestAnimationFrame(f); else { s(); sigVell.sign(); } }; requestAnimationFrame(f); }, 1500);
 });
 
-/* ---------------- IV. bankruptcy ---------------- */
-let ruinCtl = null;
+/* ---------------- IV. bankruptcy · and its multiplayer twin, concede ---------------- */
+let ruinCtl = null, concCtl = null, ruinMode = "bankrupt";
+const RUIN = {
+  bankrupt: {eb: "INSOLVENCY COURT OF PORTHAVEN", title: "Petition in Bankruptcy", fno: "File IC-044", band: "#5a3f7a",
+    verdict: "You owe ƒ2,340 and hold ƒ1,910 in cash. You are short ƒ430.", warn: "You can still cover this debt. Declaring now forfeits ƒ6,120 of property.",
+    ifl: "If you declare", conseq: ["Every deed you hold goes to public auction.", "Your shares are sold at the market price.", "Your creditors share what the sale raises.", "You leave the table and watch the rest of the game."],
+    safe: "Raise ƒ430", tip: "Raise ƒ430", tipD: "Mortgages Wharf Row in pencil: Cash ƒ1,910 → ƒ2,360. The debt is covered.", cap: "The safe answer has the focus.<br>Return raises the money.", seal: "For the<br>Court's stamp"},
+  concede: {eb: "THE TABLE · PORTHAVEN", title: "Notice of Concession", fno: "File T-012", band: "#2a3f6b",
+    verdict: "You are leaving a live game. You hold ƒ1,910 in cash and six deeds.", warn: "Conceding forfeits ƒ1,910 in cash and ƒ6,120 of property to the bank.",
+    ifl: "If you concede", conseq: ["Every deed you hold goes to public auction.", "Your cash and shares return to the bank.", "Your seat closes. The others play on to the end.", "You can watch, but you cannot trade."],
+    safe: "Stay at the table", tip: "Stay at the table", tipD: "Files this notice unsigned. Nothing changes.", cap: "The safe answer has the focus.<br>Return keeps your seat.", seal: "For the<br>Table's stamp"}
+};
+function outAtTable() {
+  $("#btnRaise").setAttribute("aria-disabled", "true");
+  $("#btnRaise").setAttribute("data-tip-d", ruinMode === "concede" ? "You have conceded. Your seat is closed." : "The petition is granted. Nothing is owed now.");
+  $$("#btnWayA, #btnWayB").forEach(b => b.setAttribute("aria-disabled", "true"));
+  const chip = $("#chipYou"); later(() => {
+    LL.impress(chip, "void", {width: 150, at: {x: 300, y: 42}, tilt: -3, sound: false});
+    chip.classList.add("is-out"); chip.style.transform = "translateY(294px)";
+    $$("#tableRail .sp-chip:not(#chipYou)").forEach(c => c.style.transform = "translateY(-98px)");
+    $("#chipYouCash").textContent = "out";
+  }, 700);
+}
 function freshRuin() {
-  const el = $("#ruinStamp");
-  ruinCtl = LL.stamper(el, {kind: "bankrupt", verb: "DECLARE BANKRUPTCY", danger: true, tier: "catastrophe", target: "#courtSeal", impWidth: 300,
-    onStrike() {
-      $("#btnRaise").setAttribute("aria-disabled", "true"); $("#btnRaise").setAttribute("data-tip-d", "The petition is granted. Nothing is owed now.");
-      $$("#btnWayA, #btnWayB").forEach(b => b.setAttribute("aria-disabled", "true"));
-      const chip = $("#chipYou"); later(() => {
-        LL.impress(chip, "void", {width: 150, at: {x: 300, y: 42}, tilt: -3, sound: false});
-        chip.classList.add("is-out"); chip.style.transform = "translateY(294px)";
-        $$("#tableRail .sp-chip:not(#chipYou)").forEach(c => c.style.transform = "translateY(-98px)");
-        $("#chipYouCash").textContent = "out";
-      }, 700);
-    }});
-  el.setAttribute("data-surface", "paper");
-  $("#btnRaise").removeAttribute("aria-disabled"); $("#btnRaise").setAttribute("data-tip-d", "Mortgages Wharf Row in pencil: Cash ƒ1,910 → ƒ2,360. The debt is covered.");
+  const T = RUIN[ruinMode], rs = $("#ruinStamp"), cs = $("#concedeStamp");
+  if (ruinCtl) ruinCtl.reset(); else { ruinCtl = LL.stamper(rs, {kind: "bankrupt", verb: "DECLARE BANKRUPTCY", danger: true, tier: "catastrophe", target: "#courtSeal", impWidth: 300, onStrike: outAtTable}); rs.setAttribute("data-surface", "paper"); }
+  if (concCtl) concCtl.reset(); else { concCtl = LL.stamper(cs, {kind: "void", word: "CONCEDED", verb: "CONCEDE THE GAME", danger: true, tier: "decision", target: "#courtSeal", impWidth: 300, onStrike: outAtTable}); cs.setAttribute("data-surface", "paper"); }
+  rs.hidden = ruinMode !== "bankrupt"; cs.hidden = ruinMode !== "concede";
+  $("#ruinEb").textContent = T.eb; $("#ruinTitle").textContent = T.title; $("#ruinFno").textContent = T.fno; $("#ruinBand").style.backgroundColor = T.band;
+  $("#ruinVerdict").textContent = T.verdict; $("#ruinWarnT").textContent = T.warn; $("#ruinWarn").hidden = false;
+  $("#ruinIf").textContent = T.ifl; $("#ruinConseq").innerHTML = T.conseq.map(c => `<li>${c}</li>`).join("") + "<li><b>This cannot be undone.</b></li>";
+  $("#ruinWays").hidden = ruinMode !== "bankrupt"; $("#concedeNote").hidden = ruinMode !== "concede";
+  $("#raiseLbl").textContent = T.safe; $("#raiseCap").innerHTML = T.cap; $("#courtSeal .ll-target__cap").innerHTML = T.seal;
+  const r = $("#btnRaise"); r.removeAttribute("aria-disabled"); r.setAttribute("data-tip", T.tip); r.setAttribute("data-tip-d", T.tipD);
   $$("#btnWayA, #btnWayB").forEach(b => b.removeAttribute("aria-disabled"));
-  $("#ruinVerdict").textContent = "You owe ƒ2,340 and hold ƒ1,910 in cash. You are short ƒ430.";
-  $("#ruinWarn").hidden = false; $("#wayA").textContent = "+ƒ450 · covers it";
+  $("#wayA").textContent = "+ƒ450 · covers it";
   const chip = $("#chipYou"); chip.classList.remove("is-out"); chip.style.transform = ""; chip.querySelectorAll(".ll-imp").forEach(n => n.remove()); $("#chipYouCash").textContent = "ƒ1,910";
   $$("#tableRail .sp-chip:not(#chipYou)").forEach(c => c.style.transform = "");
   const t = $("#courtSeal"); t.querySelectorAll(".ll-imp").forEach(n => n.remove()); t.classList.remove("is-struck");
+  $$("#sheet-ruin .ll-chit").forEach(c => c._chit && c._chit.close());
 }
 freshRuin();
 function raise() {
   if ($("#btnRaise").getAttribute("aria-disabled") === "true") return;
+  const t = $("#courtSeal");
+  if (ruinMode === "concede") {   /* stay: the notice is filed unsigned; nothing pencilled, nothing to undo */
+    $("#btnRaise").setAttribute("aria-disabled", "true"); $("#btnRaise").setAttribute("data-tip-d", "You stayed. The notice is filed.");
+    $("#ruinVerdict").textContent = "You stay at the table. The notice is filed unsigned and nothing changes.";
+    $("#ruinWarn").hidden = true; concCtl.disable("You chose to stay at the table.");
+    t.classList.add("is-struck"); LL.impress(t, "filed", {width: 250, word: "WITHDRAWN", top: "THE TABLE · PORTHAVEN", sound: true});
+    return;
+  }
   $("#btnRaise").setAttribute("aria-disabled", "true"); $("#btnRaise").setAttribute("data-tip-d", "Already raised.");
   $("#btnWayA").setAttribute("aria-disabled", "true");
   $("#ruinVerdict").textContent = "Wharf Row is mortgaged in pencil. You can pay the ƒ2,340 in full.";
   $("#ruinWarn").hidden = true; $("#wayA").textContent = "pencilled · +ƒ450";
   ruinCtl.disable("Nothing owed: the debt is covered."); $("#chipYouCash").textContent = "ƒ2,360";
-  const t = $("#courtSeal"); t.classList.add("is-struck"); LL.impress(t, "notice", {width: 280, word: "WITHDRAWN", top: "INSOLVENCY COURT", sound: true});
+  t.classList.add("is-struck"); LL.impress(t, "notice", {width: 280, word: "WITHDRAWN", top: "INSOLVENCY COURT", sound: true});
   LL.chit({host: $("#sheet-ruin"), what: "Mortgaged Wharf Row", preview: `Cash ƒ1,910 → <b>ƒ2,360</b> <span class="up">▲</span>`, previewUndone: "Cash back to ƒ1,910",
-    onUndo() { freshRuin(); LL.sfx.erase(); $$("#sheet-ruin .ll-chit").forEach(c => c._chit && c._chit.close()); }, ms: 6000});
+    onUndo() { freshRuin(); LL.sfx.erase(); }, ms: 6000});
 }
 $("#btnRaise").addEventListener("click", raise);
 $("#btnWayA").addEventListener("click", raise);
 $("#btnWayB").addEventListener("click", () => { if ($("#btnWayB").getAttribute("aria-disabled") === "true") return; const k = window.Kit; if (k && k.showTag) k.showTag($("#btnWayB")); });
 $("#btnFreshRuin").addEventListener("click", () => { freshRuin(); LL.play("slide"); LL.destructive($("#court"), {safe: "#btnRaise"}); });
+$("#ruinSeg").addEventListener("ll-change", e => { ruinMode = e.detail.value === "concede" ? "concede" : "bankrupt"; freshRuin(); LL.play("slide"); });
 
 /* ---------------- V. pencil & undo ---------------- */
 const ledger = LL.ledger($("#ledgerList"));
@@ -1790,7 +1925,7 @@ function buildScene(name) {
       <p class="ll-warn" style="margin-top:10px;font-size:19px">${LL.ICON.warn}<span>Mortgaging Wharf Row covers it. Declaring forfeits ƒ6,120 of property and your seat. It cannot be undone.</span></p>
       <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:8px"><button id="ctxRuinStamp" class="ll-stamper--sm"></button>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:14px"><div class="ll-target" id="ctxRuinT" style="width:230px;height:110px"><span class="ll-target__cap">For the<br>Court's stamp</span></div>
-        <button class="ll-btn ll-btn--lg" type="button" id="ctxRaise" data-press="clunk">Raise ƒ430</button></div></div></div>`;
+        <button class="ll-btn ll-btn--lg" type="button" id="ctxRaise" data-press="chock">Raise ƒ430</button></div></div></div>`;
     cards.appendChild(card);
     const rc = LL.stamper($("#ctxRuinStamp"), {kind: "bankrupt", verb: "DECLARE BANKRUPTCY", danger: true, tier: "catastrophe", target: "#ctxRuinT", impWidth: 220,
       onStrike() { $("#ctxRaise").setAttribute("aria-disabled", "true"); later(() => { LL.impress($("#ctxYou"), "void", {width: 230, at: {x: 230, y: 56}, tilt: -3}); ctxSetCash(0); $("#ctxYou").classList.add("ctx-void"); }, 600); }});

@@ -131,9 +131,7 @@ export const SHORT_COLLATERAL = 1.5;
 export const SHORT_FEE_PER_QUARTER = 0.015;
 export const RECALL_CHANCE = 0.1;
 
-// ------------------------------------------------------------------ Unlocks (GAME_DESIGN §5.5)
-
-export const UNLOCK = { equities: 1, margin: 1, playerBonds: 3, shorts: 5, ipo: 5, takeovers: 5 } as const;
+// Nothing is time-gated: every instrument is open from the first turn (GAME_DESIGN §3.2, §5.5).
 
 // ------------------------------------------------------------------ IPO & takeovers (§8.10, GAME_DESIGN §5.5)
 

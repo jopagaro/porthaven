@@ -9,11 +9,12 @@ import { WARDS } from "../../core/board";
 import type { DocketItem } from "../../core/module";
 import { bondsOf, sharesOf } from "../../core/tables";
 import type { Action, GameState, SeatId, Ticker } from "../../core/types";
-import { BOND_FACE, INITIAL_MARGIN, OPENING_BELL_CAP, PERMANENT_SHARE, RUMOUR_COST, RUMOUR_COST_PGZ, SHORT_COLLATERAL, UNLOCK } from "./params";
-import { bourseOf, mustCompany, quote, refCents } from "./market";
-import { bankingLive, bankingPledged, politicsMarginBan } from "./integration";
+import { BOND_FACE, INITIAL_MARGIN, OPENING_BELL_CAP, PERMANENT_SHARE, RUMOUR_COST, RUMOUR_COST_PGZ, SHORT_COLLATERAL } from "./params";
+import { bourseOf, mustCompany, quote, refCents, tradingRestriction } from "./market";
+import { bankingLive, bankingPledged, contractsEncumbered, contractsForbidSale, politicsMarginBan } from "./integration";
 import {
   absorbAllowed,
+  carryDue,
   controllerOf,
   defenderOf,
   isMunicipal,
@@ -28,8 +29,8 @@ import {
   shortPos,
   shortQty,
 } from "./ops";
-import { openingBellOpen } from "./trading";
-import { activeOffer, bondIssueCheck, freeShares, ipoEligibility, minOfferPrice, sharesToControl } from "./corporate";
+import { openingBellOpen, openingBellPrice } from "./trading";
+import { activeOffer, bondIssueCheck, freeShares, ipoEligibility, minOfferPrice, sharesToControl, squeezeOutOpen } from "./corporate";
 import { bondFair, dealerTotal } from "./bonds";
 import { issueTerms } from "./bonds";
 
@@ -59,6 +60,10 @@ function blocked(action: Action, label: string, group: string, reason: string): 
 const WARD_TICKERS = ["DOC", "TAN", "MKT", "FDY", "CNL", "UNI", "EMB", "CRH"];
 
 export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDocketItem[] {
+  return gatedBourseDocket(state, seat);
+}
+
+function rawBourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDocketItem[] {
   const b = bourseOf(state);
   if (!b?.companies || !marketOpen(state)) return [];
   const seatState = state.seats.find((s) => s.id === seat);
@@ -66,7 +71,6 @@ export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDo
   const out: BourseDocketItem[] = [];
   const floor = onFloor(state, seat);
   const myCash = cash(state, seat);
-  const q = state.clock.quarter;
   const bell = openingBellOpen(state, seat);
 
   for (const t of b.order) {
@@ -76,16 +80,17 @@ export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDo
     // Opening bell: buy at the listing price, up to ƒ500.
     if (bell) {
       const left = OPENING_BELL_CAP - (b.openingBell[seat] ?? 0);
-      const n = Math.min(Math.floor(left / c.listingPriceCents), Math.floor(myCash / c.listingPriceCents), sharesOf(state as GameState, "ECONOMY", t));
+      const px = openingBellPrice(state, t);
+      const n = Math.min(Math.floor(left / px), Math.floor(myCash / px), sharesOf(state as GameState, "ECONOMY", t));
       if (n > 0)
         out.push(
-          item({ type: "bourse/openingBell", seat, ticker: t, qty: n }, `Opening bell: buy ${n} ${t} at ${f(c.listingPriceCents)}`, "Bourse", n * c.listingPriceCents, "Listing price, no impact or commission (ƒ500 per seat before your first roll)."),
+          item({ type: "bourse/openingBell", seat, ticker: t, qty: n }, `Opening bell: buy ${n} ${t} at ${f(px)}`, "Bourse", n * px, "Listing price (or the market, if higher), no impact or commission (ƒ500 per seat before your first roll)."),
         );
     }
     // Buys.
     for (const n of [5, 25]) {
       if (sharesOf(state as GameState, "ECONOMY", t) < n) continue;
-      const fl = quote(state, t, n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, n) });
+      const fl = quote(state, t, n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, n), seat });
       const cost = -fl.cashDelta;
       const a: Action = { type: "bourse/buy", seat, ticker: t, qty: n };
       const label = `Buy ${n} ${t} @ ${f(fl.avgPrice)}`;
@@ -94,8 +99,8 @@ export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDo
       else if (n === 5) out.push(blocked(a, label, "Bourse", `needs ${f(cost)}`));
     }
     // Margin buy of 10 shares, borrowing up to half.
-    if (q >= UNLOCK.margin && !bankingLive(state) && !politicsMarginBan(state, seat) && sharesOf(state as GameState, "ECONOMY", t) >= 10) {
-      const fl = quote(state, t, 10, { onFloor: floor, absorb: absorbAllowed(state, seat, t, 10) });
+    if (!bankingLive(state) && !politicsMarginBan(state, seat) && sharesOf(state as GameState, "ECONOMY", t) >= 10) {
+      const fl = quote(state, t, 10, { onFloor: floor, absorb: absorbAllowed(state, seat, t, 10), seat });
       const cost = -fl.cashDelta;
       const pos = marginPos(state, seat, t);
       const refAfter = ref * detExp(PERMANENT_SHARE * fl.logImpact);
@@ -108,24 +113,25 @@ export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDo
     }
     // Sells.
     const held = sharesOf(state as GameState, seat, t);
-    const sellable = held - bankingPledged(state, seat, t);
+    const sellable = contractsForbidSale(state, seat, t) ? 0 : held - bankingPledged(state, seat, t) - contractsEncumbered(state, seat, t);
     if (sellable > 0) {
       for (const n of sellable > 5 ? [5, sellable] : [sellable]) {
-        const fl = quote(state, t, -n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, -n) });
+        const fl = quote(state, t, -n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, -n), seat });
         out.push(item({ type: "bourse/sell", seat, ticker: t, qty: n }, `Sell ${n === held ? "all " : ""}${n} ${t} @ ${f(fl.avgPrice)}`, "Bourse", undefined, `Receive ${f(fl.cashDelta)} (impact ${pct(fl.logImpact)}).`));
       }
     }
     const mp = marginPos(state, seat, t);
-    if (mp && mp.principal > 0 && myCash > 0) {
-      const amt = Math.min(mp.principal, myCash);
+    const mpCash = mp ? myCash - carryDue(state, mp) : 0;
+    if (mp && mp.principal > 0 && mpCash > 0) {
+      const amt = Math.min(mp.principal, mpCash);
       out.push(item({ type: "bourse/repayMargin", seat, ticker: t, cents: amt }, `Repay ${f(amt)} of the ${t} margin loan`, "Bourse", amt, `Loan ${f(mp.principal)} on ${pledged(mp)} pledged shares.`));
     }
     // Shorts.
     const sp = shortPos(state, seat, t);
     if (sp) {
       const n = shortQty(sp);
-      const fl = quote(state, t, n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, n) });
-      const cost = -fl.cashDelta;
+      const fl = quote(state, t, n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, n), seat });
+      const cost = -fl.cashDelta + carryDue(state, sp);
       if (cost <= myCash + shortCollateral(sp))
         out.push(item({ type: "bourse/cover", seat, ticker: t, qty: n }, `Cover the ${n}-share ${t} short`, "Bourse", Math.max(0, cost - shortCollateral(sp)), `Buy back at ${f(fl.avgPrice)}; collateral ${f(shortCollateral(sp))} is released.`));
     }
@@ -133,15 +139,13 @@ export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDo
       const n = 10;
       const a: Action = { type: "bourse/short", seat, ticker: t, qty: n };
       const label = `Short ${n} ${t}`;
-      if (q < UNLOCK.shorts) {
-        if (t === b.order[0]) out.push(blocked(a, label, "Bourse", `short selling unlocks in quarter ${UNLOCK.shorts}`));
-      } else if (politicsMarginBan(state, seat)) {
+      if (politicsMarginBan(state, seat)) {
         if (t === b.order[0]) out.push(blocked(a, label, "Bourse", "short selling is suspended while your scandal is 75 or more"));
       } else if (lendable(state, t) >= n) {
-        const fl = quote(state, t, -n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, -n) });
+        const fl = quote(state, t, -n, { onFloor: floor, absorb: absorbAllowed(state, seat, t, -n), seat });
         const refAfter = ref * detExp(PERMANENT_SHARE * fl.logImpact);
         const need = SHORT_COLLATERAL * refAfter * (shortQty(sp) + n) - shortCollateral(sp);
-        const netCost = Math.max(0, need) - fl.cashDelta;
+        const netCost = Math.max(0, need) - fl.cashDelta + (sp ? carryDue(state, sp) : 0);
         if (netCost + 100 <= myCash)
           out.push(item(a, label, "Bourse", Math.max(0, roundHalfEven(netCost)), `Borrowed from MBP; 150% collateral in escrow, fee 1.5% a quarter, you pay the dividends.`));
       }
@@ -159,10 +163,7 @@ export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDo
     // Takeovers.
     if (ownDesk(state, seat)) {
       const need = sharesToControl(state, seat, t);
-      const a0: Action = { type: "bourse/tenderOffer", seat, ticker: t, priceCents: 1, qty: Math.max(1, need) };
-      if (q < UNLOCK.takeovers) {
-        if (t === b.order[0]) out.push(blocked(a0, `Tender offer for ${t}`, "Takeovers", `takeovers unlock in quarter ${UNLOCK.takeovers}`));
-      } else if (need > 0) {
+      if (need > 0) {
         const off = activeOffer(state, t);
         let price = minOfferPrice(state, t);
         if (off) price = Math.max(price, Math.ceil(off.priceCents * 1.05 - 1e-9));
@@ -194,7 +195,7 @@ export function bourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDo
     }
   }
   for (const [t, last] of Object.entries(b.lastOfferPrice)) {
-    if (last.bidder !== seat || !ownDesk(state, seat) || !b.companies[t] || b.companies[t]!.municipalised) continue;
+    if (last.bidder !== seat || !ownDesk(state, seat) || !b.companies[t] || b.companies[t]!.municipalised || !squeezeOutOpen(state, last)) continue;
     const n = state.shares.outstanding[t]!;
     const mine = sharesOf(state as GameState, seat, t);
     if (mine * 10000 >= 9000 * n && mine < n) {
@@ -263,4 +264,12 @@ export function availableBourseActions(state: Readonly<GameState>, seat: SeatId)
   return bourseDocket(state, seat)
     .filter((i) => i.available)
     .map(({ available: _a, reason: _r, ...rest }) => rest);
+}
+
+/** The Docket with the condition gate applied: everything but margin repayment is greyed out when the seat may not trade. */
+export function gatedBourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDocketItem[] {
+  const items = rawBourseDocket(state, seat);
+  const why = tradingRestriction(state, seat);
+  if (!why) return items;
+  return items.map((i) => (i.action.type === "bourse/repayMargin" || !i.available ? i : { ...i, available: false, reason: why, hint: why }));
 }

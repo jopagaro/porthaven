@@ -1,0 +1,37 @@
+{
+  "name": "@lien/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Authoritative LAN multiplayer server for Lien & Ledger (Node + ws).",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "lien-server": "dist/lien-server.mjs"
+  },
+  "scripts": {
+    "dev": "vite-node src/main.ts --",
+    "build": "node scripts/build.mjs",
+    "start": "node dist/lien-server.mjs",
+    "sidecar": "node scripts/sidecar.mjs",
+    "bot": "vite-node src/bot.ts --",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lien/engine": "0.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.6.3",
+    "vite-node": "^2.1.8",
+    "vitest": "^2.1.8"
+  }
+}

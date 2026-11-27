@@ -26,7 +26,7 @@ import {
   seatMay,
 } from "./calc";
 import { AUCTION_INCREMENT, AUCTION_OPENING_BP } from "./constants";
-import { clearDevelopment, moveDeed, payable, recordForeclosure, toDeficiency } from "./ops";
+import { clearDevelopment, contractBlocks, moveDeed, payable, recordForeclosure, toDeficiency } from "./ops";
 import type { AuctionSubject, EnglishAuction, LiquidationClaim, SealedAuction } from "./state";
 
 export const MAX_AI_STEPS = 100_000;
@@ -35,9 +35,14 @@ function seatKind(state: GameState, seat: SeatId): "human" | "ai" {
   return state.seats[seatIndex(seat)]!.kind;
 }
 
-/** Solvent seats allowed to bid (events: not in Gaol, Injured, In Hiding or receivership). */
-function eligibleBidders(state: GameState): SeatId[] {
-  return state.seats.filter((s) => s.status === "active" && seatMay(state, s.id, "canBidAtAuction")).map((s) => s.id);
+/**
+ * Solvent seats allowed to bid on `sq` (events: not in Gaol, Injured, In Hiding
+ * or receivership; contracts: no registered no_bid clause or injunction on it).
+ */
+function eligibleBidders(state: GameState, sq: number): SeatId[] {
+  return state.seats
+    .filter((s) => s.status === "active" && seatMay(state, s.id, "canBidAtAuction") && !contractBlocks(state, s.id, "bid", sq))
+    .map((s) => s.id);
 }
 
 function removeAuction(state: GameState, id: string): void {
@@ -58,7 +63,7 @@ export function englishNextMin(a: EnglishAuction): Cents {
 
 export function openEnglish(state: GameState, ctx: ModuleContext, subject: AuctionSubject, initiator: SeatId | null): EnglishAuction {
   const list = ownable(subject.square)!.price;
-  const bidders = eligibleBidders(state);
+  const bidders = eligibleBidders(state, subject.square);
   const aiLimits: Record<string, Cents> = {};
   for (const s of bidders) if (seatKind(state, s) === "ai") aiLimits[s] = aiBidLimit(state, s, subject);
   const a: EnglishAuction = {
@@ -74,6 +79,7 @@ export function openEnglish(state: GameState, ctx: ModuleContext, subject: Aucti
     aiLimits,
     initiator,
     pendingId: null,
+    escrow: null,
   };
   pstate(state).auctions.push(a);
   ctx.emit({ type: "property/auctionOpened", auction: a.id, kind: "english", subject, minimum: a.openingBid, bidders: [...bidders] });
@@ -95,8 +101,26 @@ function rotation(seats: SeatId[], after: SeatId | null): SeatId[] {
   return [...seats].sort((x, y) => ((seatIndex(x) - k + 8) % 8 || 8) - ((seatIndex(y) - k + 8) % 8 || 8));
 }
 
+/** Return the escrowed high bid (if any) to its bidder. */
+function releaseEnglishEscrow(ctx: ModuleContext, a: EnglishAuction): void {
+  const e = a.escrow ?? null;
+  if (e && e.cents > 0) ctx.transfer("ESCROW", e.seat, e.cents, "property:auctionEscrowRelease", { ref: a.id });
+  a.escrow = null;
+}
+
+/** Lock the standing high bid in ESCROW while the auction waits on other seats. */
+function holdEnglishEscrow(state: GameState, ctx: ModuleContext, a: EnglishAuction): void {
+  if (a.leader === null || a.highBid === null || a.highBid <= 0) return;
+  const amt = Math.min(a.highBid, payable(state, a.leader));
+  if (amt <= 0) return;
+  ctx.transfer(a.leader, "ESCROW", amt, "property:auctionEscrow", { ref: a.id });
+  a.escrow = { seat: a.leader, cents: amt };
+}
+
 /** Let AI seats respond, drop seats that can no longer bid, then close or wait for humans. */
 export function advanceEnglish(state: GameState, ctx: ModuleContext, a: EnglishAuction): void {
+  // The standing bid comes out of escrow while the bidding moves (so every seat's cash is its own again).
+  releaseEnglishEscrow(ctx, a);
   for (let step = 0; step < MAX_AI_STEPS; step++) {
     const need = englishNextMin(a);
     for (const s of [...a.bidders]) {
@@ -114,6 +138,7 @@ export function advanceEnglish(state: GameState, ctx: ModuleContext, a: EnglishA
   }
   const waiting = a.bidders.filter((s) => s !== a.leader && seatKind(state, s) === "human");
   if (waiting.length === 0) return closeEnglish(state, ctx, a);
+  holdEnglishEscrow(state, ctx, a);
   if (a.pendingId === null) {
     a.pendingId = ctx.addPending({
       kind: "englishAuction",
@@ -121,8 +146,7 @@ export function advanceEnglish(state: GameState, ctx: ModuleContext, a: EnglishA
       data: { auction: a.id, subject: subjectJson(a.subject) },
     });
   } else {
-    const pend = ctx.myPending().find((p) => p.id === a.pendingId);
-    if (pend) pend.seats = waiting;
+    if (ctx.myPending().some((p) => p.id === a.pendingId)) ctx.updatePending(a.pendingId, { seats: waiting });
   }
 }
 
@@ -151,6 +175,7 @@ export function englishPass(state: GameState, ctx: ModuleContext, a: EnglishAuct
 }
 
 function closeEnglish(state: GameState, ctx: ModuleContext, a: EnglishAuction): void {
+  releaseEnglishEscrow(ctx, a);
   if (a.pendingId !== null && ctx.myPending().some((p) => p.id === a.pendingId)) ctx.resolvePending(a.pendingId);
   a.pendingId = null;
   removeAuction(state, a.id);
@@ -173,6 +198,8 @@ export interface LiquidationParams {
   claims: LiquidationClaim[];
   proceedsTo: EntityId | null;
   ifUnsold: SealedAuction["ifUnsold"];
+  /** Overrides the 40%-of-assessed liquidation reserve (the government land sale). */
+  reserve?: Cents;
 }
 
 export function openSealed(state: GameState, ctx: ModuleContext, p: LiquidationParams): SealedAuction {
@@ -180,8 +207,8 @@ export function openSealed(state: GameState, ctx: ModuleContext, p: LiquidationP
   if (lot.owner === null) ctx.fail("PROPERTY_UNOWNED", `square ${p.square} has no owner to liquidate`);
   const seller = lot.owner;
   if (p.reason === "foreclosure") recordForeclosure(state, p.square);
-  const reserve = liquidationReserve(state, p.square);
-  const bidders = eligibleBidders(state).filter((s) => s !== seller);
+  const reserve = p.reserve ?? liquidationReserve(state, p.square);
+  const bidders = eligibleBidders(state, p.square).filter((s) => s !== seller);
   const bids: Record<string, Cents> = {};
   const awaiting: SeatId[] = [];
   const subject = { kind: "lot" as const, square: p.square };
@@ -213,6 +240,20 @@ export function openSealed(state: GameState, ctx: ModuleContext, p: LiquidationP
   return a;
 }
 
+/**
+ * A seat that went bankrupt while a sealed auction waited on its bid is dropped from the
+ * auction; if nobody else is left to bid, the bids are revealed. Called at every hook.
+ */
+export function pruneBankruptBidders(state: GameState, ctx: ModuleContext): void {
+  const active = new Set(state.seats.filter((s) => s.status === "active").map((s) => s.id));
+  for (const a of [...pstate(state).auctions]) {
+    if (a.kind !== "sealed" || a.awaiting.every((s) => active.has(s))) continue;
+    a.awaiting = a.awaiting.filter((s) => active.has(s));
+    if (a.awaiting.length === 0) revealSealed(state, ctx, a);
+    else if (a.pendingId !== null && ctx.myPending().some((p) => p.id === a.pendingId)) ctx.updatePending(a.pendingId, { seats: [...a.awaiting] });
+  }
+}
+
 /** Smallest legal non-zero sealed bid (whole florins, at least the reserve). */
 export function sealedMinimum(a: SealedAuction): Cents {
   return Math.max(100, Math.ceil(a.reserve / 100) * 100);
@@ -228,24 +269,24 @@ export function sealedBid(state: GameState, ctx: ModuleContext, a: SealedAuction
   ctx.emit({ type: "property/sealedBidSubmitted", auction: a.id, seat });
   if (a.awaiting.length === 0) revealSealed(state, ctx, a);
   else {
-    const pend = ctx.myPending().find((p) => p.id === a.pendingId);
-    if (pend) pend.seats = [...a.awaiting];
+    if (a.pendingId !== null && ctx.myPending().some((p) => p.id === a.pendingId)) ctx.updatePending(a.pendingId, { seats: [...a.awaiting] });
   }
 }
 
-/** Winner and price of a sealed second-price auction among seats that can still pay. */
+/**
+ * Winner and price of a sealed second-price auction. A bid counts only if its bidder is still
+ * solvent and can still fund the whole bid at the reveal: a bid that was spent away after it
+ * was submitted can neither win nor set the price (no unfunded shill bids). Bids are not
+ * escrowed, because a journal posting would reveal the sealed amount.
+ */
 export function sealedOutcome(state: GameState, a: SealedAuction): { winner: SeatId; price: Cents } | null {
   const valid = Object.keys(a.bids)
     .map((s) => ({ seat: s as SeatId, cents: a.bids[s]! }))
-    .filter((b) => b.cents > 0 && b.cents >= a.reserve && state.seats[seatIndex(b.seat)]!.status === "active")
+    .filter((b) => b.cents > 0 && b.cents >= a.reserve && state.seats[seatIndex(b.seat)]!.status === "active" && payable(state, b.seat) >= b.cents)
     .sort((x, y) => y.cents - x.cents || seatIndex(x.seat) - seatIndex(y.seat));
-  while (valid.length > 0) {
-    const top = valid[0]!;
-    const price = Math.max(valid[1]?.cents ?? 0, a.reserve);
-    if (payable(state, top.seat) >= price) return { winner: top.seat, price };
-    valid.shift();
-  }
-  return null;
+  const top = valid[0];
+  if (!top) return null;
+  return { winner: top.seat, price: Math.max(valid[1]?.cents ?? 0, a.reserve) };
 }
 
 function revealSealed(state: GameState, ctx: ModuleContext, a: SealedAuction): void {
@@ -301,7 +342,7 @@ function revealSealed(state: GameState, ctx: ModuleContext, a: SealedAuction): v
   }
   if (left > 0) dist.push({ to: a.proceedsTo, cents: left, ref: null });
   const postings: Posting[] = dist.filter((d) => d.to !== winner && d.cents > 0).map((d) => ({ from: winner, to: d.to, cents: d.cents }));
-  ctx.post(postings, "property:liquidation", { ref: a.id });
+  ctx.post(postings, a.reason === "landSale" ? "property:landSale" : "property:liquidation", { ref: a.id });
   setLotMortgaged(state, sq, false);
   moveDeed(state, ctx, sq, winner, price);
   ctx.emit({ type: "property/auctionWon", auction: a.id, seat: winner, price, subject: a.subject, bids });

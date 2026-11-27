@@ -7,6 +7,7 @@ import { amortizationSchedule, annuityPaymentExact } from "../../finance/finance
 import { assertCents, interestCents, roundHalfEven, type Cents } from "../../math/money";
 import { square } from "../../core/board";
 import { cashOf } from "../../core/ledger";
+import { isEngineError } from "../../core/errors";
 import type { ModuleContext } from "../../core/module";
 import { openPosition, closePosition, setLotMortgaged, transferShares } from "../../core/tables";
 import type { Collateral, EntityId, GameState, Position, PositionId, SeatId } from "../../core/types";
@@ -28,6 +29,7 @@ import {
   owedNow,
   resetAccrualPeriod,
   tauNow,
+  tryDispatch,
 } from "./common";
 import {
   COVENANT_CALL_QUARTERS,
@@ -39,9 +41,13 @@ import {
   MAINTENANCE_BP,
   MARGIN_RESTORE_BP,
   MISSED_REPUTATION_HIT,
+  UNSECURED_RECEIVERSHIP_MISSES,
 } from "./constants";
+
+/** The Harbourmaster's ledger entity (as harbourmaster.ts's HM; not imported, to avoid a cycle). */
+const HM_ENTITY = "HARBOURMASTER";
 import { currentRating, effectiveRating, marginSpreadBp, mortgageSpreadBp, ratingSpreadBp, rerate } from "./credit";
-import { startForeclosure } from "./insolvency";
+import { enterReceivership, startForeclosure } from "./insolvency";
 import { baseRateBp } from "./readers";
 import type { LoanKind, LoanTerms } from "./state";
 import { fillOrder } from "../../finance/finance";
@@ -254,6 +260,7 @@ export function openMortgage(ctx: ModuleContext, seat: SeatId, sq: number): Posi
 export function maintenanceBp(state: Readonly<GameState>): number {
   const b = bk(state);
   if (b.maintenanceUntilQuarter !== null && state.clock.quarter <= b.maintenanceUntilQuarter) return b.maintenanceBp;
+  if (b.maintenanceUntilTurn != null && state.turn.turnNumber <= b.maintenanceUntilTurn) return b.maintenanceBp;
   return MAINTENANCE_BP;
 }
 
@@ -306,17 +313,48 @@ export function openOrTopUpMargin(ctx: ModuleContext, seat: SeatId, ticker: stri
   return p;
 }
 
+/** True when a Bourse module is present and prices `ticker` itself. */
+function bourseQuotes(state: Readonly<GameState>, ticker: string): boolean {
+  const b = (state.modules as unknown as Record<string, { companies?: Record<string, unknown> } | undefined>).bourse;
+  return !!b && typeof b.companies === "object" && b.companies !== null && !!b.companies[ticker];
+}
+
 /**
- * Sell `qty` shares of `ticker` from `seat` to the public through the jobber at P_ref
- * with impact, spread and commission (ECONOMY_MATH §8.5). Returns the proceeds.
- * The price impact is the Bourse's to apply: a forcedSale notice is published.
+ * Sell `qty` shares of `ticker` from `seat` to the public through the jobber (ECONOMY_MATH
+ * §8.5) and return the cash the seat received.
+ *
+ * When the Bourse module prices the ticker, the sale goes through its own market
+ * (`bourse/sell`): the real mid (P_ref × e^T, not P_ref), impact that actually moves the
+ * price, commission and capital-gains tax. Selling at P_ref while the market trades
+ * below it would be a risk-free round trip, and an order banking priced on its own
+ * would never move the price. The caller must already have released the pledge on
+ * these shares. A forced sale that the Bourse refuses (e.g. during the quarter-end
+ * settlement, when the Bourse is closed) falls back to banking's own pricing.
+ *
+ * Banking's own pricing (no Bourse) fills at P_ref with impact, spread and commission;
+ * slices sold earlier in the same turn push the price down for later ones, so
+ * splitting an order never avoids impact.
  */
-export function sellToJobber(ctx: ModuleContext, seat: EntityId, ticker: string, qty: number, reason: string): Cents {
+export function sellToJobber(ctx: ModuleContext, seat: EntityId, ticker: string, qty: number, reason: string, forced = true): Cents {
   const state = ctx.state;
   if (qty <= 0) return 0;
+  if (isSeat(seat) && bourseQuotes(state, ticker)) {
+    const before = cashOf(state, seat);
+    try {
+      if (tryDispatch(ctx, { type: "bourse/sell", seat, ticker, qty })) return cashOf(state, seat) - before;
+    } catch (e) {
+      if (!forced || !isEngineError(e)) throw e;
+    }
+  }
   const mid = refPriceCents(state, ticker);
   const float = state.shares.outstanding[ticker] ?? 0;
-  const proceeds = mid > 0 && float > 0 ? Math.max(0, fillOrder({ midCents: mid, qty: -qty, float, halfSpread: JOBBER_HALF_SPREAD, commission: JOBBER_COMMISSION }).cashDelta) : 0;
+  const b = bk(state);
+  b.jobberSold ??= {};
+  const prior = b.jobberSold[ticker]?.turn === state.turn.turnNumber ? b.jobberSold[ticker]!.qty : 0;
+  const cash = (n: number) =>
+    n <= 0 || mid <= 0 || float <= 0 ? 0 : Math.max(0, fillOrder({ midCents: mid, qty: -n, float, halfSpread: JOBBER_HALF_SPREAD, commission: JOBBER_COMMISSION }).cashDelta);
+  const proceeds = Math.max(0, cash(prior + qty) - cash(prior));
+  b.jobberSold[ticker] = { turn: state.turn.turnNumber, qty: prior + qty };
   transferShares(state, seat, "ECONOMY", ticker, qty);
   ctx.transfer("ECONOMY", seat, proceeds, reason, { ref: ticker });
   notice(ctx, { seat: isSeat(seat) ? seat : null, kind: "forcedSale", delta: -qty, reason, ticker });
@@ -342,31 +380,54 @@ export function sharesToRestoreWithImpact(state: Readonly<GameState>, p: Readonl
   return held;
 }
 
-/** Sell pledged shares and apply the proceeds to the margin loan; surplus stays with the seat. */
-export function marginSell(ctx: ModuleContext, p: Position, qty: number, reason: string): Cents {
+/**
+ * Sell pledged shares and apply the proceeds to the margin loan; surplus stays with the
+ * seat. If no pledged shares remain afterwards, the rest of the loan falls due at once
+ * (from cash, which may go negative and open a shortfall), as on the Bourse.
+ */
+export function marginSell(ctx: ModuleContext, p: Position, qty: number, reason: string, forced = true): Cents {
   const state = ctx.state;
   const t = T(p);
-  const proceeds = sellToJobber(ctx, p.debtor, t.ticker!, qty, reason);
-  t.qty -= qty;
-  p.collateral = { kind: "shares", ticker: t.ticker!, qty: Math.max(0, t.qty) };
+  const ticker = t.ticker!;
+  const held = Math.max(0, state.shares.holdings[p.debtor]?.[ticker] ?? 0);
+  const n = Math.max(0, Math.min(qty, t.qty, held));
+  // release the pledge first, so the Bourse lets the shares be sold
+  t.qty -= n;
+  p.collateral = { kind: "shares", ticker, qty: Math.max(0, t.qty) };
+  const proceeds = sellToJobber(ctx, p.debtor, ticker, n, reason, forced);
   const toLoan = Math.min(proceeds, owedNow(state, p));
   if (toLoan > 0) payLoan(ctx, p, toLoan, p.debtor, { forced: true });
-  if (p.status === "open" && t.qty <= 0 && owedNow(state, p) > 0) {
-    // collateral gone: the remainder becomes an unsecured MBP claim
-    p.collateral = null;
-    p.seniority = "unsecured";
-  }
+  if (p.status === "open") collateralGone(ctx, p);
   return proceeds;
+}
+
+/** A margin loan with no pledged shares left in the debtor's hands is due now (ECONOMY_MATH §8.8). */
+export function collateralGone(ctx: ModuleContext, p: Position): boolean {
+  const state = ctx.state;
+  const t = T(p);
+  if (p.status !== "open" || t.loan !== "marginLoan") return false;
+  const held = Math.max(0, state.shares.holdings[p.debtor]?.[t.ticker ?? ""] ?? 0);
+  if (Math.min(t.qty, held) > 0) return false;
+  t.qty = 0;
+  t.callTurn = null;
+  p.collateral = null;
+  p.seniority = "unsecured";
+  // In receivership the remainder is an ordinary unsecured claim in the waterfall.
+  if (bk(state).receiverships[p.debtor]) return true;
+  const owed = owedNow(state, p);
+  if (owed > 0) payLoan(ctx, p, owed, p.debtor, { forced: true });
+  return true;
 }
 
 /** Close-of-business margin step for one seat (GAME_DESIGN §5.5). */
 export function marginStep(ctx: ModuleContext, seat: SeatId): void {
   const state = ctx.state;
+  if (bk(state).receiverships[seat]) return;
   const turns = hmSeat(state, seat).turns;
   const maint = maintenanceBp(state);
   for (const p of bankingPositions(state, { debtor: seat, loan: "marginLoan" })) {
     const t = T(p);
-    if (t.qty <= 0) continue;
+    if (collateralGone(ctx, p)) continue;
     const ratio = marginRatioBp(state, p);
     const below = ratio < maint;
     if (t.callTurn !== null) {
@@ -482,8 +543,10 @@ export function serviceLoan(ctx: ModuleContext, p: Position): void {
   if (t.loan === "mbpRefi") return serviceRefi(ctx, p);
   const q = state.clock.quarter;
   accrueTo(p, QUARTER_END);
+  // The Harbourmaster's capped note (§7.2) never grows past its face: no default interest, no late fee.
+  const capped = t.loan === "hmNote" && p.creditor === HM_ENTITY;
   const arrearsBase = t.arrearsPrincipal + t.arrearsInterest;
-  if (arrearsBase > 0) t.arrearsInterest += interestCents(arrearsBase, t.rateBp + DEFAULT_INTEREST_BP);
+  if (arrearsBase > 0 && !capped) t.arrearsInterest += interestCents(arrearsBase, t.rateBp + DEFAULT_INTEREST_BP);
   const currentInterest = t.accrued;
   let currentPrincipal = 0;
   if (t.loan === "termLoan") {
@@ -523,7 +586,7 @@ export function serviceLoan(ctx: ModuleContext, p: Position): void {
   const instalment = currentInterest + currentPrincipal;
   const unpaid = owedTotal(alloc.remaining);
   if (unpaid > 0 && instalment > 0) {
-    const lateFee = bpOf(instalment, LATE_FEE_BP);
+    const lateFee = capped ? 0 : bpOf(instalment, LATE_FEE_BP);
     t.fees += lateFee;
     t.missedConsecutive += 1;
     t.missedTotal += 1;
@@ -542,7 +605,20 @@ export function serviceLoan(ctx: ModuleContext, p: Position): void {
     closeLoan(ctx, p, "repaid");
     return;
   }
-  if (isSecuredByLots(state, p) && t.missedConsecutive >= 2 && t.foreclosure === null) startForeclosure(ctx, p);
+  if (t.missedConsecutive < 2 || bk(state).receiverships[p.debtor]) return; // the receiver deals with secured claims
+  // Two consecutive misses on a secured loan: automatic foreclosure (ECONOMY_MATH §5.3, §12.2).
+  if (isSecuredByLots(state, p) && t.foreclosure === null) startForeclosure(ctx, p);
+  else if (t.loan === "marginLoan" && t.qty > 0) {
+    // share-secured: the pledged shares are sold and the proceeds applied (the rest falls due)
+    const qty = Math.min(t.qty, Math.max(0, state.shares.holdings[p.debtor]?.[t.ticker ?? ""] ?? 0));
+    const ticker = t.ticker!;
+    const proceeds = marginSell(ctx, p, t.qty, "banking:marginForeclosure");
+    ctx.emit({ type: "banking/marginLiquidated", seat: p.debtor as SeatId, position: p.id, ticker, qty, proceeds });
+  } else if (t.missedConsecutive >= UNSECURED_RECEIVERSHIP_MISSES && isSeat(p.debtor)) {
+    // An unsecured debt left unpaid three quarter-ends running: the creditors call in the Receiver (§15.1).
+    ctx.emit({ type: "banking/unpaidDebtReceivership", seat: p.debtor, position: p.id, missed: t.missedConsecutive });
+    enterReceivership(ctx, p.debtor);
+  }
 }
 
 /** Deeds securing a loan that the debtor still owns. */

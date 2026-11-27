@@ -93,6 +93,8 @@
 /* figures on brass: IM Fell's old-style digits read as letters at 22 px ("Io"), so numeric labels engrave in Caslon lining figures */
 .ll-bkey--fig{font-family:var(--f-body); font-size:21px; letter-spacing:.01em}
 .ll-bkey--md.ll-bkey--fig{font-size:24px}
+/* a figure inside Fell lettering (a verb + amount key, a verdict): Caslon lining figures, optically matched */
+.ll-fig{font-family:var(--f-body); font-size:.88em; letter-spacing:0; font-variant-numeric:lining-nums tabular-nums; text-transform:none}
 .ll-bkey svg{width:26px; height:26px; flex:none; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 0 rgba(255,238,185,.55))}
 .ll-bkey small{font-family:var(--f-type); font-size:16px; letter-spacing:.06em}
 @media (hover:hover){
@@ -100,7 +102,7 @@
   .ll-bkey:hover:not([aria-disabled="true"]):not(.is-down)::after{animation:ll-n-sweep var(--m-sweep) ease-out}
 }
 .ll-bkey.is-hover{transform:translateY(var(--lift)); background:var(--brass-face-hi); box-shadow:var(--sh-btn-hi), var(--rim-tarnish)}
-.ll-bkey.is-hover::after{opacity:1; transform:skewX(-22deg) translateX(260%)}
+.ll-bkey.is-hover::after{opacity:0}
 .ll-bkey:focus-visible,.ll-bkey.is-focus{transform:translateY(var(--lift)); background:var(--brass-face-hi); box-shadow:var(--sh-btn-hi), var(--rim-tarnish), 0 0 0 3px var(--ring-band); outline:3px solid var(--ring); outline-offset:3px}
 .ll-bkey.is-down,.ll-bkey.is-active{transform:translateY(var(--seat))!important; background:var(--brass-face-dn); box-shadow:var(--sh-btn-dn), var(--rim-tarnish); transition-duration:var(--m-press)}
 .ll-bkey.is-down::before,.ll-bkey.is-active::before{border-color:rgba(40,26,6,.6)}
@@ -147,11 +149,16 @@
 .ll-nkey::selection{background:none}
 @media (hover:hover){ .ll-nkey:hover:not([aria-disabled="true"]):not(.is-down){transform:translateY(var(--lift)); box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.45), 0 5px 0 #2b2a26, 0 10px 12px rgba(0,0,0,.45)} }
 .ll-nkey.is-hover{transform:translateY(var(--lift)); box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.45), 0 5px 0 #2b2a26, 0 10px 12px rgba(0,0,0,.45)}
-.ll-nkey:focus-visible,.ll-nkey.is-focus{outline:3px solid var(--ring); outline-offset:3px}
+@media (hover:hover){ .ll-nkey:hover:not([aria-disabled="true"]):not(.is-down){filter:brightness(1.07) contrast(1.04)} }
+.ll-nkey.is-hover{filter:brightness(1.07) contrast(1.04)}
+.ll-nkey.is-down::before,.ll-nkey.is-active::before{background:radial-gradient(circle at 50% 50%,#ece5d2 0 52%,#d6ccb2 100%); box-shadow:inset 0 2px 5px rgba(0,0,0,.6), inset 0 0 0 1px rgba(55,55,50,.65)}
+.ll-nkey.is-down::after,.ll-nkey.is-active::after{opacity:.6}
+.ll-nkey.is-down svg,.ll-nkey.is-active svg{transform:translateY(.5px)}
+.ll-nkey:focus-visible,.ll-nkey.is-focus{transform:translateY(var(--lift)); outline:3px solid var(--ring); outline-offset:3px; box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 1px rgba(0,0,0,.45), 0 5px 0 #2b2a26, 0 10px 12px rgba(0,0,0,.45)}
 .ll-nkey.is-down,.ll-nkey.is-active{transform:translateY(var(--seat)) scale(.97)!important; transition-duration:var(--m-press); box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 1px rgba(0,0,0,.45), 0 1px 0 #2b2a26, 0 2px 3px rgba(0,0,0,.4)}
 .ll-nkey.is-up{transition:transform var(--m-release) var(--e-settle), box-shadow var(--m-release) var(--e-out)}
 .ll-nkey[aria-disabled="true"]{cursor:not-allowed; filter:brightness(.82) saturate(.6); transform:none; box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 1px 0 #2b2a26, 0 2px 3px rgba(0,0,0,.35)}
-.ll-nkey[aria-disabled="true"] svg{stroke:rgba(29,20,10,.42)}
+.ll-nkey[aria-disabled="true"] svg{stroke:rgba(29,20,10,.58)}  /* disabled glyph still 3:1 (§7.3) */
 [data-surface="paper"] .ll-nkey{box-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 1px rgba(0,0,0,.45), 0 0 0 2px rgba(42,28,10,.85), 0 3px 0 #2b2a26, 0 6px 8px rgba(0,0,0,.3)}
 
 /* ------------------------------------------------------------------ amount: stepper + typed window + chips (§8.10, §5.3) */
@@ -219,7 +226,7 @@
 .ll-slot__tick{position:absolute; top:0; width:1px; height:8px; background:rgba(42,28,10,.8); box-shadow:1px 0 0 rgba(255,238,185,.55); transform:translateX(-.5px)}
 .ll-slot__tick.is-major{height:13px; width:2px; transform:translateX(-1px)}
 .ll-slot__num{position:absolute; top:15px; transform:translateX(-50%); font-family:var(--f-type); font-size:16px; letter-spacing:.02em; line-height:1; color:var(--engrave); text-shadow:0 1px 0 rgba(255,238,185,.6), 0 -1px 0 rgba(60,40,10,.3); white-space:nowrap}
-.ll-slot__num.is-danger{color:var(--lacquer-red)}
+.ll-slot__num.is-danger{color:#6e1a12} /* lacquer red darkened for 4.5:1 on the brass strip at 16 px */
 .ll-slot__num.is-edge-l{transform:none} .ll-slot__num.is-edge-r{transform:translateX(-100%)}
 .ll-slot.is-danger .ll-slot__read{color:#ff9a6a; text-shadow:0 0 6px rgba(255,120,80,.55)}
 .ll-slot.is-danger .ll-slot__read::before{content:""; position:absolute; left:8px; top:9px; width:14px; height:12px; background:currentColor; clip-path:polygon(50% 0,100% 100%,0 100%)}
@@ -297,7 +304,12 @@
   background:radial-gradient(ellipse 60% 42% at 38% 28%,rgba(255,250,225,.42),transparent 62%), radial-gradient(circle at 50% 50%,transparent 60%,rgba(40,26,6,.22) 100%)}
 .ll-qdial__boss{position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; pointer-events:none;
   background:radial-gradient(circle at 38% 32%,#fae7a8,#c9a24c 55%,#7a5c22); box-shadow:inset 0 0 0 1px rgba(60,40,10,.6), 0 2px 3px rgba(0,0,0,.45)}
-.ll-qdial__boss::after{content:""; position:absolute; left:13px; right:13px; top:26px; height:2px; background:#3d2b0e; box-shadow:0 1px 0 rgba(255,240,190,.5)}
+/* the boss carries an engine-turned rosette, not a slot: a horizontal slot on a quantity dial reads as "minus" */
+.ll-qdial__boss::before{content:""; position:absolute; inset:5px; border-radius:50%;
+  background:repeating-conic-gradient(from 7deg,rgba(61,43,14,.38) 0 1.6deg,transparent 1.6deg 15deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 6px,#000 6.5px 80%,transparent 81%); mask:radial-gradient(circle,transparent 0 6px,#000 6.5px 80%,transparent 81%)}
+.ll-qdial__boss::after{content:""; position:absolute; left:50%; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#f5e2a8,#8d6a26 75%); box-shadow:0 0 0 1px rgba(61,43,14,.6), 0 1px 0 rgba(255,240,190,.5)}
 .ll-qdial__index{position:absolute; left:50%; top:-3px; width:18px; height:16px; margin-left:-9px; background:var(--index-red); clip-path:polygon(0 0,100% 0,50% 100%); filter:drop-shadow(0 1px 0 rgba(0,0,0,.5)); pointer-events:none}
 @media (hover:hover){ .ll-qdial__dial:hover .ll-qdial__knob{filter:brightness(1.07)} }
 .ll-qdial.is-hover .ll-qdial__knob{filter:brightness(1.07)}
@@ -326,14 +338,14 @@
 /* ------------------------------------------------------------------ forecast line + before→after + warn (§5.3, L8) */
 .ll-forecast{position:relative; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; margin:0; padding:9px 14px 9px 40px; min-height:44px;
   font-family:var(--f-type); font-size:18px; letter-spacing:.02em; line-height:1.4; color:var(--ink);
-  background:linear-gradient(180deg,transparent calc(100% - 1px),var(--ledger-rule) 0), linear-gradient(90deg,transparent 30px,rgba(192,80,74,.55) 30px 31px,transparent 31px), rgba(243,238,223,.72);
-  border-radius:2px; box-shadow:0 0 0 1px rgba(107,74,43,.28)}
+  background:linear-gradient(180deg,transparent calc(100% - 1px),var(--ledger-rule) 0), linear-gradient(90deg,transparent 30px,rgba(192,80,74,.55) 30px 31px,transparent 31px), #f3eedf;
+  border-radius:2px; box-shadow:0 0 0 1px rgba(107,74,43,.32), 0 1px 0 rgba(255,255,255,.35) inset, 0 2px 4px rgba(20,12,4,.16)}
 .ll-forecast::before{content:""; position:absolute; left:9px; top:15px; width:14px; height:12px; background:var(--sepia); clip-path:polygon(0 30%,55% 30%,55% 0,100% 50%,55% 100%,55% 70%,0 70%)}
 .ll-forecast__seg{position:relative; white-space:nowrap; font-variant-numeric:tabular-nums}
 .ll-forecast__seg::before{content:""; position:absolute; inset:-1px -5px; border-radius:2px; background:rgba(220,197,144,.75); opacity:0; transition:opacity 900ms var(--e-out); z-index:-1}
 .ll-forecast__seg.is-new::before,.ll-forecast__seg.is-changed::before{opacity:1; transition:none}
 .ll-forecast__seg.is-gain{color:var(--gain)} .ll-forecast__seg.is-owe{color:var(--owe)} .ll-forecast__seg.is-soft{color:var(--ink-soft)}
-.ll-forecast__seg b{font-weight:400; font-family:var(--f-body); font-size:15px; vertical-align:1px; margin-right:4px}
+.ll-forecast__seg b{font-weight:400; font-family:var(--f-body); font-size:16px; vertical-align:1px; margin-right:4px}
 .ll-forecast__dot{color:var(--ink-soft)}
 .ll-forecast > *{isolation:isolate}
 .ll-ba{display:grid; grid-template-columns:repeat(var(--n,4),minmax(0,1fr)); border-top:1px solid rgba(107,74,43,.45); border-bottom:3px double rgba(107,74,43,.6)}
@@ -371,16 +383,30 @@
   background:linear-gradient(180deg,rgba(255,255,255,.25) 0 40%,transparent 40%), var(--enamel-green); box-shadow:0 1px 2px rgba(0,0,0,.35); transform:rotate(8deg)}
 .ll-paddle.is-out{opacity:.55}
 .ll-paddle.is-out .ll-paddle__card{background:linear-gradient(135deg,transparent calc(50% - 2px),#1a1816 calc(50% - 2px) calc(50% + 2px),transparent calc(50% + 2px)), radial-gradient(circle at 40% 35%,#fffdf4,#efe4c8)}
-.ll-going{position:relative; width:132px; height:132px; display:grid; place-items:center}
-.ll-going svg{position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg)}
-.ll-going__track{fill:none; stroke:#1a120b; stroke-width:9}
-.ll-going__arc{fill:none; stroke:var(--brass-hi); stroke-width:7; stroke-linecap:butt; filter:drop-shadow(0 0 2px rgba(232,205,131,.45))}
-.ll-going.is-going .ll-going__arc{stroke:var(--amber)}
+/* going clock: an information instrument, so NOT polished brass (§L1). Bronze bezel (§4.6), enamel dial,
+   engraved second ticks, an ink sector that drains, and the seconds as a lining figure in the centre. */
+.ll-going{--sz:132px; position:relative; width:var(--sz); height:var(--sz); flex:none; display:grid; place-items:center; border-radius:50%;
+  background:var(--bronze-rim); box-shadow:inset 0 1px 2px rgba(0,0,0,.45), 0 1px 0 rgba(255,240,200,.1), 0 0 0 1px rgba(34,22,6,.85), 0 4px 10px rgba(0,0,0,.35)}
+.ll-going::before{content:""; position:absolute; inset:7%; border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#fdfbf4 0%,var(--enamel-white) 46%,#e6dfcb 100%);
+  box-shadow:inset 0 2px 4px rgba(40,26,6,.45), inset 0 0 0 1px rgba(40,26,6,.5)}
+.ll-going::after{content:""; position:absolute; inset:7%; border-radius:50%; pointer-events:none;
+  background:radial-gradient(ellipse 62% 40% at 36% 24%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%)}
+.ll-going > svg{position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); z-index:1}
+.ll-going__track{fill:none; stroke:rgba(43,42,38,.09); stroke-width:10}
+.ll-going__arc{fill:none; stroke:var(--sepia); stroke-width:10; stroke-linecap:butt; transition:stroke var(--m-small)}
+.ll-going__tick{stroke:rgba(43,42,38,.62); stroke-width:1.4}
+.ll-going__tick.is-major{stroke:var(--ink); stroke-width:2.2}
+.ll-going.is-going .ll-going__arc{stroke:#b2601a}
 .ll-going.is-gone .ll-going__arc{stroke:var(--red)}
-.ll-going__boss{position:relative; width:72px; height:72px; border-radius:50%; display:grid; place-items:center; color:var(--engrave);
-  background:radial-gradient(circle at 38% 32%,#fae7a8,#c9a24c 55%,#7a5c22); box-shadow:inset 0 0 0 1px rgba(60,40,10,.6), 0 2px 4px rgba(0,0,0,.45)}
-.ll-going__boss svg{position:static; width:32px; height:32px; transform:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round}
-.ll-going__s{position:absolute; bottom:15px; font-family:var(--f-type); font-size:16px; color:var(--engrave); text-shadow:0 1px 0 rgba(255,238,185,.6)}
+.ll-going__boss{position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; width:50%; height:50%; border-radius:50%; color:var(--ink)}
+.ll-going__s{font-family:var(--f-body); font-size:calc(var(--sz) * .27); line-height:1; font-variant-numeric:tabular-nums lining-nums; color:var(--ink); letter-spacing:-.01em}
+.ll-going__u{margin-top:2px; font-family:var(--f-type); font-size:16px; line-height:1; letter-spacing:.14em; color:var(--ink-soft)}
+.ll-going__boss svg{display:none; width:calc(var(--sz) * .3); height:calc(var(--sz) * .3); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.ll-going.is-going .ll-going__s{color:#8a4512}
+.ll-going.is-gone .ll-going__boss{color:var(--red)}
+.ll-going.is-gone .ll-going__boss svg{display:block}
+.ll-going.is-gone .ll-going__s,.ll-going.is-gone .ll-going__u{display:none}
 .ll-going.is-knock .ll-going__boss{animation:ll-n-knock 260ms var(--e-impact)}
 @keyframes ll-n-knock{0%{transform:none}35%{transform:translateY(3px) scale(.97)}100%{transform:none}}
 
@@ -429,6 +455,8 @@ N.fmt = (v, o = {}) => {
   const s = Math.abs(v).toLocaleString("en-GB", {minimumFractionDigits: dp, maximumFractionDigits: dp});
   return (v < 0 || (o.neg && v !== 0) ? "−" : (o.sign && v > 0 ? "+" : "")) + (o.prefix == null ? "ƒ" : o.prefix) + s;
 };
+/* wrap money and figures in .ll-fig so Fell's old-style digits never read as letters ("ƒ5oo") */
+N.figs = s => esc(s).replace(/[−+]?ƒ?\d[\d,.]*%?/g, m => `<span class="ll-fig">${m}</span>`);
 N.parse = s => { const d = String(s).replace(/[^\d]/g, ""); return d ? +d.slice(0, 9) : 0; };
 
 /* ---------- modifier state (held ⇧ / ⌥ change a stepper's stride, §8.10) ---------- */
@@ -778,7 +806,7 @@ N.amount = (host, o = {}) => {
   [[minus, -1], [plus, 1]].forEach(([b, d]) => N.pressable(b, {keepFocus: true, sound: () => {}, repeat: {delay: 400, onStep: () => stepBy(d, "key")}}));
   [minus, plus].forEach(b => b.addEventListener("ll-refused", e => { e.stopPropagation(); N.flash(lim); }));
   /* chips */
-  chipEls.forEach((el, i) => N.pressable(el, {sound: () => sfx.click(), onCommit: () => { set(chips[i].value(ctl), "chip", {quiet: true}); commit(); inp.focus({preventScroll: true}); }}));
+  chipEls.forEach((el, i) => N.pressable(el, {sound: () => sfx.click(), onCommit: () => { set(chips[i].value(ctl), "chip", {quiet: true}); commit(); }}));
   /* typing: digits only, live clamp, thousands commas as you go, caret kept at the end */
   inp.addEventListener("beforeinput", e => {
     if (disabled()) { e.preventDefault(); return; }
@@ -952,6 +980,9 @@ N.forecast = (el, segs) => {
   }).join("");
   el._fc = nowMap;
   requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll(".is-new").forEach(n => n.classList.remove("is-new"))));
+  /* a separator never dangles at the end of a wrapped line */
+  el.querySelectorAll(".ll-forecast__dot").forEach(d => { const a = d.previousElementSibling, b = d.nextElementSibling;
+    d.style.visibility = a && b && Math.abs(a.offsetTop - b.offsetTop) < 4 ? "" : "hidden"; });
   return el;
 };
 /* BEFORE → AFTER (§5.3.4): LLNum.ba(el, [{k:'Cash', from:'ƒ1,240', to:'ƒ1,740', dir:'up'|'dn'|'', cross:'reason'}]) */
@@ -967,10 +998,10 @@ N.ba = (el, rows) => {
    LLNum.going(el, {seconds:10, onGoing(n), onGone()}) → {start(), reset(), stop(), left}
    ===================================================================================== */
 N.going = (el, o = {}) => {
-  const secs = o.seconds || 10, C = 2 * Math.PI * 58;
+  const secs = o.seconds || 10, C = 2 * Math.PI * 52;
   el.classList.add("ll-going");
-  el.innerHTML = `<svg viewBox="0 0 132 132" aria-hidden="true"><circle class="ll-going__track" cx="66" cy="66" r="58"/><circle class="ll-going__arc" cx="66" cy="66" r="58" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="0"/></svg>
-    <div class="ll-going__boss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9 L11 3 L15 7 L9 13Z"/><path d="M12 10 L20 18"/><path d="M3 21 H12"/></svg></div><span class="ll-going__s" aria-hidden="true"></span>`;
+  el.innerHTML = `<svg viewBox="0 0 132 132" aria-hidden="true"><circle class="ll-going__track" cx="66" cy="66" r="52"/><circle class="ll-going__arc" cx="66" cy="66" r="52" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="0"/>${Array.from({length: secs}, (_, i) => { const a = i / secs * 2 * Math.PI, r0 = i % 5 ? 41 : 38; return `<line class="ll-going__tick${i % 5 ? "" : " is-major"}" x1="${(66 + r0 * Math.cos(a)).toFixed(1)}" y1="${(66 + r0 * Math.sin(a)).toFixed(1)}" x2="${(66 + 46 * Math.cos(a)).toFixed(1)}" y2="${(66 + 46 * Math.sin(a)).toFixed(1)}"/>`; }).join("")}</svg>
+    <div class="ll-going__boss" aria-hidden="true"><span class="ll-going__s">${secs}</span><span class="ll-going__u">SEC</span><svg viewBox="0 0 24 24"><path d="M5 9 L11 3 L15 7 L9 13Z"/><path d="M12 10 L20 18"/><path d="M3 21 H12"/></svg></div>`;
   const arc = el.querySelector(".ll-going__arc"), sEl = el.querySelector(".ll-going__s");
   let t0 = 0, raf = 0, stage = 0, run = false, lastS = -1;
   const knock = () => { el.classList.remove("is-knock"); void el.offsetWidth; el.classList.add("is-knock"); };
@@ -978,7 +1009,7 @@ N.going = (el, o = {}) => {
     if (!run) return;
     const left = Math.max(0, secs - (performance.now() - t0) / 1000);
     arc.style.strokeDashoffset = (C * (1 - left / secs)).toFixed(1);
-    const s = Math.ceil(left); if (s !== lastS) { lastS = s; sEl.textContent = left > 0 ? s + " s" : ""; if (left > 0 && left <= 5) sfx.soft(); }
+    const s = Math.ceil(left); if (s !== lastS) { lastS = s; sEl.textContent = left > 0 ? s : ""; if (left > 0 && left <= 5) sfx.soft(); }
     if (stage === 0 && left <= 3) { stage = 1; el.classList.add("is-going"); sfx.gavel(1); knock(); o.onGoing && o.onGoing(1); }
     if (stage === 1 && left <= 1) { stage = 2; sfx.gavel(1); knock(); o.onGoing && o.onGoing(2); }
     if (left <= 0) { run = false; el.classList.remove("is-going"); el.classList.add("is-gone"); sfx.gavel(2); knock(); o.onGone && o.onGone(); return; }
@@ -988,6 +1019,8 @@ N.going = (el, o = {}) => {
     start() { cancelAnimationFrame(raf); t0 = performance.now(); stage = 0; lastS = -1; run = true; el.classList.remove("is-going", "is-gone"); raf = requestAnimationFrame(frame); },
     reset() { if (!run) return; t0 = performance.now(); stage = 0; el.classList.remove("is-going"); o.onGoing && o.onGoing(0); },
     stop() { run = false; cancelAnimationFrame(raf); },
+    /* back to a full dial, idle */
+    clear() { run = false; cancelAnimationFrame(raf); stage = 0; lastS = -1; arc.style.strokeDashoffset = 0; sEl.textContent = secs; el.classList.remove("is-going", "is-gone", "is-knock"); },
     get left() { return run ? Math.max(0, secs - (performance.now() - t0) / 1000) : 0; },
     get running() { return run; }
   };
@@ -1157,17 +1190,22 @@ button,input{font:inherit; color:inherit}
 
 /* ---------- sheet II: state gallery ---------- */
 .gal{position:absolute; top:184px; bottom:40px; display:flex; flex-direction:column; gap:14px}
-#galA,#galB{left:48px; width:1824px; top:178px; bottom:28px}
-.gsplit{display:flex; gap:14px} .gsplit > .grow{flex:none}
+#galA,#galB{left:48px; width:1824px; top:170px; bottom:20px}
+#galB{gap:12px}
+.gsplit{display:flex; gap:14px} .gsplit > .grow{flex:none; display:flex; flex-direction:column}
+.gsplit > .grow > .cells{margin:auto 0}  /* specimens sit centred in a panel stretched by its neighbour */
 .grow{position:relative; padding:14px 16px 14px; border-radius:8px; background:linear-gradient(180deg,rgba(26,18,11,.5),rgba(18,12,7,.5)); box-shadow:inset 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 3px rgba(217,184,102,.12)}
 .grow[data-surface="paper"]{background:radial-gradient(circle at 18% 10%,rgba(255,255,255,.45),transparent 42%), var(--grain,none), var(--paper); box-shadow:0 0 0 1px rgba(160,135,90,.5), 0 10px 20px rgba(0,0,0,.4)}
 .grow h3{margin:0 0 10px; font-family:var(--f-type); font-weight:400; font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:#efe0b8}
 .grow[data-surface="paper"] h3{color:var(--sepia)}
 .cells{display:flex; gap:22px; align-items:flex-end; flex-wrap:nowrap}
-.cell{display:flex; flex-direction:column; align-items:center; gap:10px; min-width:0}
+.cell{position:relative; display:flex; flex-direction:column; align-items:center; gap:10px; min-width:0}
+/* the reason line hangs below the caption so a disabled specimen stays level with its neighbours */
+.cells:has(.why){padding-bottom:26px}
 .cell > .cap{font-family:var(--f-type); font-size:16px; letter-spacing:.06em; color:rgba(239,230,207,.8); white-space:nowrap}
 .grow[data-surface="paper"] .cell > .cap{color:var(--ink-soft)}
-.cell .why{font-family:var(--f-type); font-size:16px; color:#ffb08a; max-width:200px; text-align:center; line-height:1.25}
+.cell .why{position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:4px; font-family:var(--f-type); font-size:16px; color:#ffb08a; text-align:center; line-height:1.25; white-space:nowrap}
+.cell:last-child .why{left:auto; right:0; transform:none; text-align:right}
 .grow[data-surface="paper"] .cell .why{color:var(--red)}
 .gal-note{position:absolute; right:48px; top:120px; font-family:var(--f-type); font-size:16px; color:rgba(239,230,207,.7); letter-spacing:.04em}
 
@@ -1204,7 +1242,7 @@ button,input{font:inherit; color:inherit}
   background:var(--thumb-polish), var(--brass-face); box-shadow:var(--sh-btn), var(--rim-tarnish); font-family:var(--f-display); font-size:24px; letter-spacing:.04em; text-shadow:0 1px 0 rgba(255,238,185,.6)}
 .door svg{width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
 .door .ll-cap{position:absolute; right:7px; bottom:7px; min-width:22px; height:22px; font-size:16px; box-shadow:inset 0 1px 2px rgba(0,0,0,.3), 0 0 0 1px rgba(42,28,10,.6)}
-.door--book{left:48px} .door--post{right:48px} .door--bourse{left:892px; width:136px}
+.door--book{left:48px} .door--post{right:48px} .door--bourse{left:876px; width:168px}
 .door--bourse .tape{position:absolute; left:10px; right:10px; top:8px; height:22px; border-radius:2px; overflow:hidden; background:#0b0f0a; box-shadow:inset 0 1px 2px #000, 0 1px 0 rgba(255,238,185,.4)}
 .door--bourse .tape span{position:absolute; left:0; top:0; white-space:nowrap; font-family:var(--f-crt); font-size:20px; line-height:22px; color:var(--amber); animation:tape 18s linear infinite}
 .ll-calm .door--bourse .tape span{animation:none}
@@ -1412,7 +1450,7 @@ button,input{font:inherit; color:inherit}
     <div class="closex"><button type="button" class="knob" id="bankClose" aria-label="Close the loan form" data-tip="Close" data-tip-d="Files the form back into the Book. Esc does the same."><svg viewBox="0 0 24 24"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>
     <span class="fileno" style="right:84px">No. 0417-L</span>
     <div class="eyebrow">Porthaven Mercantile Bank · Loans counter</div>
-    <h2 class="verdict" id="bankV">Borrow up to <span id="bankCeil">ƒ1,500</span> at 8.00% a year.</h2>
+    <h2 class="verdict" id="bankV">Borrow up to <span id="bankCeil" class="ll-fig">ƒ1,500</span> at <span class="ll-fig">8.00%</span> a year.</h2>
     <p class="lede">Level instalments each quarter; repay early at no charge. Your rating sets the ceiling.</p>
     <hr class="rule">
     <div class="twocol">
@@ -1550,6 +1588,7 @@ button,input{font:inherit; color:inherit}
 const N = window.LLNum, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const fmt = N.fmt, f2 = v => N.fmt(v, {dp: 2}), clamp = N.clamp, later = (f, ms) => setTimeout(f, ms);
 const stage = $("#stage");
+const isField = e => e.target instanceof Element && e.target.matches("input, textarea");
 let K = 1;
 
 /* ---------- stage fit (same rule as ingame.html) ---------- */
@@ -1570,12 +1609,19 @@ function showTag(t, instant) {
   const tip = t.dataset.tip || t.getAttribute("aria-label") || "", v = t.dataset.tipV, d = t.dataset.tipD;
   if (!tip && !d) return;
   tagFor = t; clearTimeout(graceT);
-  tag.innerHTML = `<b>${tip}</b>${v ? `<span class="v">${v}</span>` : ""}${d ? `<span class="d${t.getAttribute("aria-disabled") === "true" ? " why" : ""}">${d}</span>` : ""}`;
+  tag.innerHTML = `<b>${N.figs(tip)}</b>${v ? `<span class="v">${v}</span>` : ""}${d ? `<span class="d${t.getAttribute("aria-disabled") === "true" ? " why" : ""}">${d}</span>` : ""}`;
   tag.classList.toggle("is-warm", instant || performance.now() < warmUntil); tag.classList.remove("is-on");
   /* a tag never covers its own control: anchor on the whole instrument (readout included) */
   const r = toStage(t.closest(".ll-vfader, .ll-slot, .ll-qdial__dial, .ll-amount__row") || t), tw = tag.offsetWidth, th = tag.offsetHeight;
-  let x = r.x + r.w / 2 - 30, y = r.y - th - 14;
+  /* a quick chip opens its tag BELOW: above it sits the amount window the chip is about to change */
+  const bh = t.closest(".ll-amount__chips") ? t.closest(".ll-amount") : t.closest("[data-tag-below]");   /* clear the limit line too */
+  const below = bh && toStage(bh);
+  let x = r.x + r.w / 2 - 30, y = below ? below.y + below.h + 10 : r.y - th - 14;
   if (y < 64) y = r.y + r.h + 14;
+  if (below && y + th > 1080 - 24) y = r.y - th - 14;
+  /* a tag never covers a live going clock: slide it clear, sideways */
+  document.querySelectorAll(".sheet.is-on .ll-going").forEach(g => { const a = toStage(g); if (!a.w) return;
+    if (x < a.x + a.w + 8 && x + tw > a.x - 8 && y < a.y + a.h + 8 && y + th > a.y - 8) x = a.x - tw - 12 >= 24 ? a.x - tw - 12 : a.x + a.w + 12; });
   tag.style.left = clamp(x, 24, 1920 - 24 - tw) + "px"; tag.style.top = clamp(y, 24, 1080 - 24 - th) + "px";
   void tag.offsetWidth; tag.classList.add("is-on");
 }
@@ -1584,7 +1630,7 @@ function hideTag(now) { clearTimeout(tagT); const go = () => { if (tagFor) warmU
 const tipOf = el => el && el.closest && el.closest("[data-tip],[data-tip-d]");
 document.addEventListener("pointerover", e => { const t = tipOf(e.target); if (t === tagFor) { clearTimeout(graceT); return; } clearTimeout(tagT);
   if (!t) { if (tagFor) hideTag(); return; } tagT = later(() => showTag(t), performance.now() < warmUntil ? 0 : 300); });
-document.addEventListener("focusin", e => { const t = tipOf(e.target); if (t && e.target.matches(":focus-visible")) showTag(t, true); else if (tagFor) hideTag(true); });
+document.addEventListener("focusin", e => { const t = tipOf(e.target); if (t && e.target instanceof Element && e.target.matches(":focus-visible")) showTag(t, true); else if (tagFor) hideTag(true); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && tagFor) { hideTag(true); } }, true);
 /* an open tag follows the live value of its control */
 document.addEventListener("ll-input", e => { if (tagFor && e.target.contains(tagFor)) showTag(tagFor, true); });
@@ -1651,7 +1697,7 @@ fdefs.forEach(([id, nm, v]) => {
   if (id === "fAlerts") f.plate.dataset.tipD = "Stops at 10 so your turn bell is never lost. Mute (M) is the only way below.";
 });
 N.setVolume("master", .85 * .8); N.setVolume("sfx", .9);
-document.addEventListener("keydown", e => { if ((e.key === "m" || e.key === "M") && !e.target.matches("input") && !e.metaKey && !e.ctrlKey && !e.repeat) { soundR.pick(N.audio.muted ? 0 : 1); if (!N.audio.muted) N.sfx.click(); } });
+document.addEventListener("keydown", e => { if ((e.key === "m" || e.key === "M") && !isField(e) && !e.metaKey && !e.ctrlKey && !e.repeat) { soundR.pick(N.audio.muted ? 0 : 1); if (!N.audio.muted) N.sfx.click(); } });
 
 /* loan amount + paired lever + preview */
 const LOAN_CEIL = 1500, CASH_I = 1240, Q = .02;
@@ -1761,7 +1807,7 @@ function Auction(c) {
     if (w && w.id === "you") { A.cash -= A.bid; c.onWin && c.onWin(A.bid); }
     paint(); c.onGone && c.onGone(w);
   }
-  function reset() { going.stop(); clearTimeout(A.aiT); A.bid = 100; A.lead = null; A.passed.clear(); A.run = false; A.done = false; A.cash = c.cash();
+  function reset() { going.clear(); clearTimeout(A.aiT); A.bid = 100; A.lead = null; A.passed.clear(); A.run = false; A.done = false; A.cash = c.cash();
     c.going.classList.remove("is-gone", "is-going"); c.st.textContent = c.idleText || "Bidding open"; c.st.classList.remove("is-gone"); paint(); }
   INCS.forEach(n => N.pressable($(`#${c.id}-k${n}`), {sound: () => {}, onCommit: () => { if (A.done) { reset(); } bid("you", A.bid + n); }}));
   if (c.customBtn) N.pressable(c.customBtn, {sound: () => {}, onCommit: () => bid("you", c.custom.value)});
@@ -1771,7 +1817,7 @@ function Auction(c) {
 }
 const mini = Auction({id: "mini", restartOnKey: true, cash: () => 1240, paddles: $("#miniPaddles"), going: $("#miniGoing"), st: $("#miniSt"), keys: $("#miniKeys"), bidText: $("#miniBid"), idleText: "Bid to open",
   onGone: () => later(() => { if (cur === 0) { $("#miniSt").textContent = "Next lot: bid to open"; } }, 2400)});
-$("#miniGoing").style.cssText = "width:120px;height:120px";
+$("#miniGoing").style.setProperty("--sz", "120px");
 onHide[0] = () => mini.stop();
 
 /* ======================= III · AT THE BANK ======================= */
@@ -1797,7 +1843,7 @@ function updBank() {
   const w = $("#bankWarn"), heavy = r.pay > 180; w.hidden = !heavy || !P;
   if (heavy) w.textContent = `Instalments of ${f2(r.pay)} a quarter are more than this quarter's rent income (ƒ180).`;
   const label = P ? `Borrow ${fmt(P)}` : "Borrow";
-  if (bankGo.textContent !== label) { bankGo.textContent = label; }
+  if (bankGo.textContent !== label) { bankGo.innerHTML = N.figs(label); }
   N.disable(bankGo, !bankCeil() ? `Nothing left to borrow at rating ${G.rating}` : !P ? "Set an amount first" : false);
   bankGo.dataset.tip = "Borrow"; bankGo.dataset.tipV = P ? `Cash ${fmt(G.cash)} → ${fmt(G.cash + P)}` : "";
 }
@@ -1848,7 +1894,7 @@ function updTk() {
   tier3 = !side && cashOut > G.cash * .5;
   const w = $("#tkWarn"); w.hidden = !tier3 || !q; if (tier3) w.textContent = `Over half your cash (${fmt(G.cash)}): hold the key for a moment to place it.`;
   const label = `${tier3 ? "Hold to place" : side ? "Sell" : "Place order"} · ${f2(Math.abs(cashOut))}`;
-  if (label !== lastGoLabel) { $("#tkGoLbl").textContent = label; lastGoLabel = label; }
+  if (label !== lastGoLabel) { $("#tkGoLbl").innerHTML = N.figs(label); lastGoLabel = label; }
   N.disable(tkGo, !q ? (side ? "You hold no HTR to sell" : "Choose a quantity first") : false);
   tkGo.dataset.tip = side ? "Sell" : "Place the order"; tkGo.dataset.tipV = `Cash ${fmt(G.cash)} → ${fmt(Math.round(after))}`;
 }
@@ -1891,11 +1937,11 @@ const big = Auction({id: "au", cash: () => G.cash, paddles: $("#auPaddles"), goi
 N.pressable($("#auAgain"), {sound: () => N.sfx.click(), onCommit: () => { $("#auAgain").hidden = true; big.reset(); big.start(); }});
 onShow[5] = () => { if (!big.A.run && !big.A.done) big.start(); };
 onHide[5] = () => big.stop();
-document.addEventListener("keydown", e => { if (cur !== 5 || e.target.matches("input") || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+document.addEventListener("keydown", e => { if (cur !== 5 || isField(e) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const i = "123".indexOf(e.key); if (i >= 0) { e.preventDefault(); big.bidKey(i); } else if (e.key === "0") { e.preventDefault(); big.passKey(); } });
 
 /* Esc on a context sheet files the open document (§9.9) */
-document.addEventListener("keydown", e => { if (e.key !== "Escape" || e.defaultPrevented) return; const d = {3: "#bankDoc", 4: "#ticket"}[cur]; if (d && !e.target.matches("input")) fileAway($(d)); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape" || e.defaultPrevented) return; const d = {3: "#bankDoc", 4: "#ticket"}[cur]; if (d && !isField(e)) fileAway($(d)); });
 
 /* ======================= the city (pixel world, drawn at ¼ and scaled up) ======================= */
 (() => {
@@ -1946,7 +1992,7 @@ document.addEventListener("keydown", e => { if (e.key !== "Escape" || e.defaultP
   [["idle", "", "C", "brass"], ["raised (just bid)", "is-raised", "V", "blue"], ["leading", "is-lead", "A", "green"], ["passed", "is-out", "Y", "red"]].forEach(([cap, cls, m, ink]) => {
     const s = cell(cs, cap); s.innerHTML = `<div class="ll-paddle ${cls}" data-ink="${ink}"><div class="ll-paddle__card"><b>${m}</b></div><div class="ll-paddle__handle"></div></div>`; });
   [["open · 7 s left", ""], ["going · 2 s left", "is-going"], ["gone", "is-gone"]].forEach(([cap, cls], i) => { const s = cell(cs, cap); const h = document.createElement("div"); s.appendChild(h); N.going(h, {});
-    h.style.cssText = "width:112px;height:112px"; if (cls) h.classList.add(cls); h.querySelector(".ll-going__arc").style.strokeDashoffset = (2 * Math.PI * 58 * [0.3, 0.8, 1][i]).toFixed(1); h.querySelector(".ll-going__s").textContent = ["7 s", "2 s", ""][i]; });
+    h.style.setProperty("--sz", "116px"); if (cls) h.classList.add(cls); h.querySelector(".ll-going__arc").style.strokeDashoffset = (2 * Math.PI * 52 * [0.3, 0.8, 1][i]).toFixed(1); h.querySelector(".ll-going__s").textContent = ["7", "2", ""][i]; });
   const mkAmt = (s, v, max, o = {}) => { const h = document.createElement("div"); h.id = uid("a"); s.appendChild(h); const a = N.amount(h, {label: "Amount", min: 0, max, value: v, step: 10, limitText: m => m ? `max ${fmt(m)}` : "ceiling reached", ...o}); h.style.setProperty("--w", "190px"); return a; };
   cs = row(A, "Amount · .ll-amount (stepper + typed window + limit line) · on paper", "paper");
   let a = mkAmt(cell(cs, "idle"), 500, 1500);
@@ -1977,7 +2023,7 @@ document.addEventListener("keydown", e => { if (e.key !== "Escape" || e.defaultP
   sl = mkSlot(cell(cs, "pushed past the end"), 2); sl.el.classList.add("is-limit");
   sl = mkSlot(cell(cs, "disabled", "Leverage applies to buying only"), 1); sl.disable("Leverage applies to buying only");
   const sp2 = split(B);
-  const mkF = (s, v, o = {}) => { const h = document.createElement("div"); h.id = uid("f"); s.appendChild(h); const f = N.fader(h, {label: "Music", name: o.name || "Music", min: 0, max: 100, value: v, ticks: volTicks, floor: o.floor}); h.style.setProperty("--h", "168px"); return f; };
+  const mkF = (s, v, o = {}) => { const h = document.createElement("div"); h.id = uid("f"); s.appendChild(h); const f = N.fader(h, {label: "Music", name: o.name || "Music", min: 0, max: 100, value: v, ticks: volTicks, floor: o.floor}); h.style.setProperty("--h", "150px"); return f; };
   cs = row(sp2, "Fader · .ll-vfader", "", "width:720px");
   let f = mkF(cell(cs, "idle"), 60);
   f = mkF(cell(cs, "hover"), 60); f.el.classList.add("is-hover");

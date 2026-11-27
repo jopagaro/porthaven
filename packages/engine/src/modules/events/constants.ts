@@ -83,6 +83,13 @@ export const DIRECTORS_OFFICERS_PREMIUM: Cents = f(50);
 /** D&O halves fines from audits and investigations. */
 export const DIRECTORS_OFFICERS_FINE_BP = 5000;
 
+/**
+ * Rent a mortgaged deed still earns under the modern mortgage rule (property's
+ * MODERN_MORTGAGE_RENT_MILLIS = 500); used only for events' rent estimates
+ * (Rent Guarantee premium, a break-in's lost round of rent).
+ */
+export const MODERN_MORTGAGE_RENT_FACTOR = 0.5;
+
 // ------------------------------------------------------------------ §11.4 Crime
 
 /** Starting crime: Docks 6, Tannery 5, Old Market 4, Foundry 5, Canal 4, University 2, Embassy 1, Crown 1. */

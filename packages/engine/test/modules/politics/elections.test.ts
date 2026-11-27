@@ -31,8 +31,8 @@ describe("campaign spending (§9.7)", () => {
     const s = game();
     const c = s.modules.politics.councillors[0]!; // ward 1
     s.lots[1]!.owner = "s2";
-    s.modules.politics.campaign[c.id]!.challenger.s2 = 100;
-    expect(incumbentShare(s, c)).toBeCloseTo(52 - campaignShift(100) - 10, 12);
+    s.modules.politics.campaign[c.id]!.challenger.s2 = 10_000;
+    expect(incumbentShare(s, c)).toBeCloseTo(52 - campaignShift(10_000) - 10, 12);
   });
 });
 
@@ -66,7 +66,7 @@ describe("elections and the Mayor (§9.5, §9.7)", () => {
     expect(t.votes[t.winner!]).toBe(max);
   });
   it("Mayor of Porthaven victory: 7 councillors at +30 for 2 consecutive quarters", () => {
-    let s = game({ victory: "mayor", seed: 6 });
+    let s = game({ instantVictories: ["mayor"], seed: 6 });
     for (const c of s.modules.politics.councillors.slice(0, 7)) c.bonus.s1 = 50_000;
     expect(councilControl(s, "s1")).toBe(7);
     s = toNextQuarter(s);

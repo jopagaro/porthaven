@@ -7,7 +7,7 @@ import { isOwnable, square } from "../../core/board";
 import { isListed } from "../../core/tables";
 import type { GameState, SeatId } from "../../core/types";
 import type { BankingAction } from "./actions";
-import { T, bk, owedNow } from "./common";
+import { T, bk, owedNow, readHmSeat } from "./common";
 import { HM_BODYGUARDS, HM_POLICE, TERM_MAX_QUARTERS, TERM_MIN_QUARTERS } from "./constants";
 import { effectiveRating, hmCapacity, inReceivership, mortgagesAllowed, pledgedSquares, termCapacity, termLoanQuote } from "./credit";
 import {
@@ -23,7 +23,8 @@ import {
 } from "./harbourmaster";
 import { rescueResultCash, rescueTargets } from "./insolvency";
 import { marginHeadroom, onMarginWatch, pledgedShares } from "./loans";
-import { inGaol } from "./readers";
+import { bourseMunicipal, inGaol } from "./readers";
+import { restrictions as eventsRestrictions } from "../events/queries";
 import { formatFlorins } from "../../math/money";
 
 export interface Refusal {
@@ -44,6 +45,12 @@ function cashOf(state: Readonly<GameState>, id: string): number {
 /** MBP is open during the desk phase (before and after the roll), not mid close-of-business. */
 function deskOpen(state: Readonly<GameState>): boolean {
   return state.status === "playing" && (state.turn.phase === "desk" || state.turn.phase === "resolve");
+}
+
+/** The property module is registered (it owns deed mortgages). */
+export function propertyModuleLive(state: Readonly<GameState>): boolean {
+  const p = (state.modules as unknown as Record<string, unknown>)["property"] as { lvi?: unknown } | undefined;
+  return !!p && typeof p === "object" && p.lvi !== undefined;
 }
 
 function mbpGate(state: Readonly<GameState>, seat: SeatId): Refusal | null {
@@ -90,6 +97,10 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       return null;
     }
     case "banking/mortgage": {
+      // One owner for deed mortgages: when the property module is running it
+      // writes them (property/mortgage, ECONOMY_MATH §5.1); banking's own
+      // mortgage remains for engines without a property module.
+      if (propertyModuleLive(state)) return r("BANKING_USE_PROPERTY", "Deed mortgages are arranged at the property desk (property/mortgage)");
       const g = mbpGate(state, a.seat);
       if (g) return g;
       const e = ownedFreeDeed(state, a.seat, a.square);
@@ -121,6 +132,10 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
     case "banking/marginSell": {
       const p = state.positions[a.position];
       if (!p || p.module !== "banking" || p.status !== "open" || T(p).loan !== "marginLoan" || p.debtor !== a.seat) return r("INVALID_ARGUMENT", "not your margin loan");
+      if (state.turn.phase === "quarterEnd" || state.turn.phase === "gameOver") return r("WRONG_PHASE", "the Bourse is closed while the quarter is being settled");
+      if (bourseMunicipal(state, T(p).ticker ?? "")) return r("BOURSE_DELISTED", `${T(p).ticker} has been municipalised`);
+      // A voluntary margin sale is a Bourse order: a seat In Hiding or in Receivership places none (§8.1).
+      if (!eventsRestrictions(state, a.seat).canTradeStocks) return r("BOURSE_RESTRICTED", "you cannot place Bourse orders under your current condition");
       const held = state.shares.holdings[a.seat]?.[T(p).ticker ?? ""] ?? 0;
       if (!posInt(a.qty) || a.qty > Math.min(T(p).qty, held)) return r("INVALID_ARGUMENT", "bad quantity of pledged shares");
       return null;
@@ -165,6 +180,8 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       if (!state.config.rules.harbourmaster) return r("BANKING_HM_REFUSES", "The Harbourmaster is not in this game");
       if (hmVanished(state)) return r("BANKING_HM_REFUSES", "He has already vanished");
       if (!hmLoanOf(state, a.seat)) return r("BANKING_NO_LOAN", "You owe the Harbourmaster nothing");
+      if (T(hmLoanOf(state, a.seat)!).reported) return r("BANKING_HM_REFUSES", "You have already reported him over this debt");
+      if (readHmSeat(state, a.seat).reportFailed) return r("BANKING_HM_REFUSES", "Your last report failed: the police will not listen twice");
       return null;
     case "banking/hireBodyguards":
       if (bodyguardsActive(state, a.seat)) return r("ILLEGAL_ACTION", "Bodyguards already hired this quarter");
@@ -201,13 +218,13 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       if (rescueTargets(state).includes(a.seat)) return r("ILLEGAL_ACTION", "You are insolvent yourself");
       if (!Number.isSafeInteger(a.cents) || a.cents < 0) return r("INVALID_ARGUMENT", "cents must be ≥ 0");
       if (cashOf(state, a.seat) < a.cents) return r("INSUFFICIENT_FUNDS", "You cannot fund that rescue");
-      return rescueAssets(state, a.target, a.squares ?? [], a.shares ?? [], a.assumeLoans ?? []);
+      return rescueAssets(state, a.seat, a.target, a.squares ?? [], a.shares ?? [], a.assumeLoans ?? []);
     }
     case "banking/acceptRescue": {
       const o = b.rescueOffers.find((x) => x.id === a.offer);
       if (!o || o.target !== a.seat) return r("INVALID_ARGUMENT", "no such offer to you");
       if (cashOf(state, o.rescuer) < o.cents) return r("INSUFFICIENT_FUNDS", "The rescuer can no longer fund it");
-      const e = rescueAssets(state, o.target, o.squares, o.shares, o.assumeLoans);
+      const e = rescueAssets(state, o.rescuer, o.target, o.squares, o.shares, o.assumeLoans);
       if (e) return e;
       if (rescueResultCash(state, o) < 0) return r("BANKING_RESCUE_SHORT", "The offer does not cover your shortfall");
       return null;
@@ -225,6 +242,7 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       return null;
     case "banking/setMaintenance":
       if (!Number.isInteger(a.bp) || a.bp < 0 || a.bp > 10000 || !posInt(a.quarters)) return r("INVALID_ARGUMENT", "bad maintenance");
+      if (a.turns !== undefined && (!Number.isInteger(a.turns) || a.turns < 0)) return r("INVALID_ARGUMENT", "bad maintenance turns");
       return null;
     case "banking/companyLoan":
       if (typeof a.company !== "string" || a.company === "MBP" || !isListed(state as GameState, a.company)) return r("INVALID_ARGUMENT", "MBP lends to other listed companies only");
@@ -246,6 +264,7 @@ export function mortgageOn(state: Readonly<GameState>, seat: SeatId, sq: number)
 
 function rescueAssets(
   state: Readonly<GameState>,
+  rescuer: SeatId | null,
   target: SeatId,
   squares: readonly number[],
   shares: ReadonlyArray<{ ticker: string; qty: number }>,
@@ -267,6 +286,14 @@ function rescueAssets(
   for (const id of loans) {
     const p = state.positions[id];
     if (!p || p.module !== "banking" || p.status !== "open" || p.debtor !== target || T(p).loan === "mbpRefi") return r("INVALID_ARGUMENT", `${id} is not a loan of ${target}`);
+    const t = T(p);
+    if (rescuer !== null && p.creditor === rescuer) return r("INVALID_ARGUMENT", `${id} is owed to you: forgive it instead of assuming it`);
+    if (t.loan === "harbourmaster") return r("ILLEGAL_ACTION", "The Harbourmaster's loan cannot be assumed: pay it off or buy it");
+    // collateral must travel with the loan, or the rescuer's own assets would silently secure it
+    if (t.loan === "mortgage" && !(p.collateral?.kind === "lot" && squares.includes(p.collateral.square)))
+      return r("INVALID_ARGUMENT", `${id}: a mortgage is assumed only with its deed`);
+    if (t.loan === "marginLoan" && t.qty > 0 && !shares.some((s) => s.ticker === t.ticker && s.qty >= t.qty))
+      return r("INVALID_ARGUMENT", `${id}: a margin loan is assumed only with its ${t.qty} pledged ${t.ticker} shares`);
   }
   return null;
 }

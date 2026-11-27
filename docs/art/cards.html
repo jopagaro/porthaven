@@ -81,12 +81,14 @@ section.deck{margin:0 0 64px}
 .lb.is-open{display:flex}
 .lb .stage{width:min(560px,92vw,calc((100vh - 120px) * 5 / 7))}
 .lb .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+/* the decks get their own stacking context so shadowed, transformed cards never paint over the sticky bar */
+main#decks{position:relative;z-index:0;isolation:isolate}
 footer.note{max-width:900px;margin:0 auto;font:15px/1.5 "Libre Caslon Text",Georgia,serif;color:#a99872;text-align:center}
 footer.note code{font-family:"Special Elite",monospace;color:#cdbd99}
 
 @media (max-width:760px){
   .wrap{padding:24px 16px 72px}
-  .bar{margin:0 -16px 22px;gap:10px}
+  .bar{position:relative;margin:0 -16px 22px;gap:10px}
   .deck-head{grid-template-columns:1fr;gap:16px;text-align:left}
   .pile{width:84px}
   .deck-head .acts{flex-direction:row;flex-wrap:wrap}

@@ -24,9 +24,9 @@ function noNegativeHoldings(s: GameState): void {
   expect(s.ledger.cash.ESCROW).toBeGreaterThanOrEqual(0);
 }
 
-function run(engine: Engine, seed: number, picks: number[], unlocked: boolean): void {
+function run(engine: Engine, seed: number, picks: number[], richLateGame: boolean): void {
   let s = start(seed, 3 + (seed % 4), engine);
-  if (unlocked) {
+  if (richLateGame) {
     s = setQuarter(s, 5);
     for (const seat of s.seats) s = giveCash(s, seat.id, 400_000);
   }
@@ -63,7 +63,7 @@ describe("random play keeps M, S, B and the Docket contract", () => {
     );
   });
 
-  it("bourse + macro, everything unlocked (shorts, IPOs, takeovers, player bonds)", () => {
+  it("bourse + macro, later in the game with deep pockets (shorts, IPOs, takeovers, player bonds)", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 1e6 }), fc.array(fc.nat(), { minLength: 50, maxLength: 160 }), (seed, picks) => run(bEngine, seed, picks, true)),
       { numRuns: 20 },
@@ -93,7 +93,7 @@ describe("random play keeps M, S, B and the Docket contract", () => {
   });
 });
 
-describe("a long unlocked game exercises the whole module", () => {
+describe("a long, well-funded game exercises the whole module", () => {
   it.each([bEngine, fullEngine].map((e, i) => [i === 0 ? "stubbed" : "full", e] as const))("%s engine", (_n, engine) => {
     let s = start(4242, 4, engine);
     s = setQuarter(s, 5);

@@ -14,11 +14,13 @@ import { addLotBuildSpend, getPosition, sharesOf, setLotUnderConstruction } from
 import type { DevLevel, EntityId, GameConfig, GameState, SeatId } from "../../core/types";
 import { MONEY_CREATING_SECTORS } from "../../core/types";
 import type { PropertyAction } from "./actions";
-import { englishBid, englishPass, getAuction, openEnglish, openSealed, sealedBid } from "./auctions";
+import { englishBid, englishPass, getAuction, openEnglish, openSealed, pruneBankruptBidders, sealedBid } from "./auctions";
 import {
   arrearsOf,
   assessedValue,
+  lviOf,
   chartersOf,
+  chartersSuspended,
   collectsRent,
   constructionAt,
   effectiveLevel,
@@ -38,8 +40,8 @@ import {
   wardState,
 } from "./calc";
 import { LVI_START } from "./constants";
-import { propertyDocket } from "./docket";
-import { completeConstruction, dropLevels, moveDeed, newMortgage, payable, payOffMortgage, reducePosition, sellAllBuildings, setLvi, wardsOf } from "./ops";
+import { explainPropertyActions, propertyDocket } from "./docket";
+import { completeConstruction, dropLevels, moveDeed, newMortgage, payable, payOffMortgage, reducePosition, reportPerformed, reportRent, sellAllBuildings, setLvi, wardsOf } from "./ops";
 import { onQuarterEnd as runQuarterStep } from "./quarter";
 import { buildCostFor, checkBuild, checkDemolish, checkMortgage, checkPayArrears, checkRedeem, checkSetPolicy, type Check } from "./rules";
 import type { PropertyState, UtilityLedger, WardState } from "./state";
@@ -77,6 +79,7 @@ export function initialPropertyState(_config?: GameConfig): PropertyState {
       gentrified: false,
       policy: "fair",
       policySetBy: null,
+      nextPolicy: null,
       newLevelsThisQuarter: 0,
       towersBuiltThisQuarter: 0,
       foreclosuresThisQuarter: 0,
@@ -182,6 +185,7 @@ function landOnSquare(state: GameState, seat: SeatId, sq: number, ctx: ModuleCon
   const reason = kind === "rent" ? "property:rent" : kind === "tram" ? "property:tramFee" : "property:utilityFee";
   ctx.transfer(seat, owner, quote.cents, reason, { allowNegative: true, ref: String(sq) });
   ctx.emit({ type: "property/rentPaid", payer: seat, owner, square: sq, cents: quote.cents, kind });
+  reportRent(ctx, sq, seat, owner, quote.cents);
 }
 
 // ------------------------------------------------------------------ Turn hooks
@@ -228,7 +232,9 @@ function handleAction(state: GameState, action: PropertyAction, ctx: ModuleConte
     case "property/bid": {
       const a = getAuction(state, action.auction);
       if (!a || a.kind !== "english") ctx.fail("PROPERTY_NO_AUCTION", `no English auction ${action.auction}`);
+      const bidSq = a.subject.square;
       englishBid(state, ctx, a, action.seat, action.cents);
+      reportPerformed(ctx, action.seat, "bid", bidSq);
       return;
     }
     case "property/pass": {
@@ -240,7 +246,9 @@ function handleAction(state: GameState, action: PropertyAction, ctx: ModuleConte
     case "property/sealedBid": {
       const a = getAuction(state, action.auction);
       if (!a || a.kind !== "sealed") ctx.fail("PROPERTY_NO_AUCTION", `no sealed auction ${action.auction}`);
+      const sealedSq = a.subject.square;
       sealedBid(state, ctx, a, action.seat, action.cents);
+      if (action.cents > 0) reportPerformed(ctx, action.seat, "bid", sealedSq);
       return;
     }
 
@@ -260,6 +268,7 @@ function handleAction(state: GameState, action: PropertyAction, ctx: ModuleConte
       ws.newLevelsThisQuarter += 1;
       if (target === 4) ws.towersBuiltThisQuarter += 1;
       ctx.emit({ type: "property/constructionStarted", owner: action.seat, square: sq, level: target, cost });
+      reportPerformed(ctx, action.seat, "build", sq);
       return;
     }
     case "property/demolish": {
@@ -267,7 +276,12 @@ function handleAction(state: GameState, action: PropertyAction, ctx: ModuleConte
       enforce(ctx, checkDemolish(state, action.seat, sq));
       const s = streetSquare(sq)!;
       const refund = Math.floor((s.buildCost * DEMOLITION_REFUND_BP) / 10000);
+      const wasTower = state.lots[sq]!.level === 4;
       dropLevels(state, sq, 1);
+      // ΔLVI counts net new levels: a level demolished this quarter cancels one built (no build/demolish wash).
+      const wsD = wardState(state, s.ward);
+      wsD.newLevelsThisQuarter -= 1;
+      if (wasTower && wsD.towersBuiltThisQuarter > 0) wsD.towersBuiltThisQuarter -= 1;
       ctx.transfer("EXCHEQUER", action.seat, refund, "property:demolish", { ref: String(sq) });
       ctx.emit({ type: "property/demolished", owner: action.seat, square: sq, level: state.lots[sq]!.level, refund });
       return;
@@ -295,9 +309,9 @@ function handleAction(state: GameState, action: PropertyAction, ctx: ModuleConte
       const w = assertWard(ctx, action.ward);
       enforce(ctx, checkSetPolicy(state, action.seat, w, action.policy));
       const ws = wardState(state, w);
-      ws.policy = action.policy;
-      ws.policySetBy = action.seat;
-      ctx.emit({ type: "property/rentPolicySet", ward: w, policy: action.policy, by: action.seat });
+      if (ws.policy === action.policy && ws.policySetBy === action.seat) ws.nextPolicy = null; // back to the policy in force
+      else ws.nextPolicy = { policy: action.policy, by: action.seat, fromQuarter: state.clock.quarter + 1 };
+      ctx.emit({ type: "property/modifierChanged", what: `rentPolicyQueued:${action.policy}`, ward: w, value: state.clock.quarter + 1 });
       return;
     }
     case "property/payArrears": {
@@ -407,7 +421,17 @@ function handleAction(state: GameState, action: PropertyAction, ctx: ModuleConte
 export function propertyNetWorth(state: Readonly<GameState>, entity: EntityId): Cents {
   let nw = 0;
   for (const l of state.lots) if (l.owner === entity) nw += assessedValue(state, l.square);
+  // A level still under scaffolding is not yet a building (GAME_DESIGN §2: construction takes
+  // one turn): count its spend at cost, not marked up by the ward's LVI, so building on the
+  // last turn cannot raise a score (ECONOMY_MATH §13.9; audit).
+  for (const c of pstate(state).construction) {
+    if (state.lots[c.square]?.owner !== entity) continue;
+    const uplift = mulDivHalfEven([c.cost, lviOf(state, c.square)], 1000) - c.cost;
+    if (uplift > 0) nw -= uplift;
+  }
   if (powerStationHolder(state) === entity) nw += UTILITY_PRICE;
+  // Auction bids held in escrow are still the bidder's money.
+  for (const a of pstate(state).auctions) if (a.kind === "english" && a.escrow && a.escrow.seat === entity) nw += a.escrow.cents;
   for (const pos of propertyPositions(state)) {
     const claim = positionClaim(state, pos);
     if (pos.creditor === entity) nw += claim;
@@ -420,6 +444,7 @@ export function propertyNetWorth(state: Readonly<GameState>, entity: EntityId): 
 
 /** Hold 3 Ward Charters plus a utility, plus a majority stake in 2 listed companies. */
 export function isMonopolist(state: Readonly<GameState>, seat: SeatId): boolean {
+  if (chartersSuspended(state, seat)) return false; // Indictment: the charters are suspended
   if (chartersOf(state, seat).length < 3) return false;
   if (!UTILITIES.some((u) => utilityHolder(state, u.id) === seat)) return false;
   let majorities = 0;
@@ -431,7 +456,7 @@ export function isMonopolist(state: Readonly<GameState>, seat: SeatId): boolean 
 }
 
 function victoryCheck(state: Readonly<GameState>): VictoryResult | null {
-  if (state.config.victory !== "monopolist") return null;
+  if (!state.config.instantVictories.includes("monopolist")) return null;
   for (const s of state.seats) if (s.status === "active" && isMonopolist(state, s.id)) return { winner: s.id, reason: "Monopolist: three Ward Charters, a utility and two controlling stakes" };
   return null;
 }
@@ -477,8 +502,22 @@ export const propertyModule = defineModule({
   onLand,
   onTurnStart,
   onQuarterEnd,
+  onSeatBankrupt: (state, _seat, ctx) => {
+    pruneBankruptBidders(state as GameState, ctx);
+    syncMirrors(state as GameState);
+  },
   netWorthContribution: propertyNetWorth,
   availableActions: (state, seat) => propertyDocket(state as GameState, seat),
+  docketLines: (state, seat) =>
+    explainPropertyActions(state as GameState, seat).map((l) => ({
+      action: l.action,
+      label: l.label,
+      group: l.group,
+      hint: l.effect,
+      available: l.available,
+      reason: l.reason,
+      ...(l.cost !== null ? { cost: l.cost } : {}),
+    })),
   victoryCheck,
 });
 

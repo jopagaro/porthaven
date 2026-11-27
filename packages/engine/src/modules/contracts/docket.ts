@@ -11,7 +11,7 @@ import type { DocketItem } from "../../core/module";
 import type { Action, GameState, SeatId } from "../../core/types";
 import { cannotDeliver, cs } from "./assets";
 import { appealCost, appealIssues, counselUpgradeCost, damagesCap, exactDamages, filingCost, filingIssues, TIER_RANK } from "./court";
-import { COND_BROKEN_FINGERS, getHost } from "./host";
+import { COND_BROKEN_FINGERS, getHost, signingBar } from "./host";
 import { COUNSEL, COUNSEL_TIERS, type CounselTier } from "./judge";
 import { arrearsOf, intrinsicPerShare, loanTerms, optionTerms, payoffOf } from "./loans";
 import { tauOf } from "./networth";
@@ -62,7 +62,7 @@ export function contractsDocket(state: Rd, seat: SeatId): DocketLine[] {
     if (c.status === "offered") {
       if (!c.signatures.includes(seat)) {
         const last = c.signatures.length === c.draft.parties.length - 1;
-        let reason: string | null = getHost().hasCondition(state, seat, COND_BROKEN_FINGERS) ? "Broken Fingers: you cannot sign" : null;
+        let reason: string | null = signingBar(state, seat);
         if (!reason && last) {
           const issues = draftIssues(state, c.draft, c.proposer, true, c.id);
           if (issues.length) reason = issues[0]!;
@@ -131,7 +131,7 @@ export function contractsDocket(state: Rd, seat: SeatId): DocketLine[] {
         seen.add(key);
         const probe = { id: "", contract: c.id, clause: b.clause, plaintiff: seat, defendant: b.party, counsel: { plaintiff: "clerk" as CounselTier, defendant: "none" as CounselTier }, claimCents: Number.MAX_SAFE_INTEGER };
         const est = exactDamages(state, probe as never);
-        const claim = Math.max(1, Math.min(Math.max(damagesCap(state, c), 10_000), est || b.lossCents || 1));
+        const claim = Math.max(1, Math.min(Math.max(damagesCap(state, c, b.party), 10_000), est || b.lossCents || 1));
         const fi = { plaintiff: seat, defendant: b.party, contract: c.id, clause: b.clause, claimCents: claim, counsel: "clerk" as CounselTier };
         const issues = filingIssues(state, fi);
         const kind = c.draft.clauses.find((x) => x.id === b.clause) ? "exact" : c.draft.governing;
@@ -224,9 +224,10 @@ export function contractsDocket(state: Rd, seat: SeatId): DocketLine[] {
       }
       if (!k.offers.some((o) => o.from === seat && o.status === "open")) {
         const cents = Math.max(0, Math.floor(k.claimCents / 2));
+        const payable = side !== "defendant" || cents <= k.courtBondCents + Math.max(0, cash);
         push(
           { action: { type: "contracts/offerSettlement", seat, case: k.id, cents }, label: `Offer to settle ${k.id} for ${f(cents)}`, group: "Court", cost: 0, effect: side === "defendant" ? "payable if accepted" : "you would accept this much" },
-          null,
+          payable ? null : `you cannot pay ${f(cents)}`,
         );
       }
       if (side === "plaintiff")

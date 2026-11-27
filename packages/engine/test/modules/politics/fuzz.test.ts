@@ -49,7 +49,7 @@ function checkPoliticsInvariants(s: GameState): void {
 }
 
 function seeded(seed: number): GameState {
-  let s = pEngine.newGame(makeConfig({ seatCount: 4, seed, length: "sprint" }));
+  let s = pEngine.newGame(makeConfig({ seatCount: 4, seed }));
   // Hand out some deeds so utility and ward motions are reachable.
   s = own(own(own(own(s, 12, "s0"), 24, "s1"), 28, "s2"), 1, "s3", 2);
   for (const seat of ["s0", "s1", "s2", "s3"] as const) s = fund(s, seat, 500_000);

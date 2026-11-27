@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { deepClone, engine, makeConfig, newGame, replay, stateHash, type GameState } from "../../src/index";
-import { playUntil } from "./helpers";
+import {
+  deepClone,
+  makeConfig,
+  stateHash,
+  type GameState,
+} from "../../src/index";
+import { playUntil, engine, newGame, replay } from "./helpers";
 
 function deepFreeze<T>(o: T): T {
   if (o && typeof o === "object") {
@@ -46,10 +51,10 @@ describe("replay determinism", () => {
     }
   });
 
-  it("a full replayed game matches end to end", () => {
-    const config = makeConfig({ seatCount: 6, seed: 2024, length: "sprint" });
-    const played = playUntil(engine, newGame(config), () => false);
-    expect(played.state.status).toBe("over");
+  it("a long replayed game (16 quarters) matches end to end", () => {
+    const config = makeConfig({ seatCount: 6, seed: 2024 });
+    const played = playUntil(engine, newGame(config), (s) => s.clock.quarter > 16);
+    expect(played.state.clock.quarter).toBe(17);
     expect(stateHash(replay(config, played.actions))).toBe(stateHash(played.state));
   });
 });

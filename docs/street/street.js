@@ -266,7 +266,7 @@ function van(x,by,o){
   wheel(d>0?x+7:x+len-8,by-3,3,f); wheel(d>0?x+len-7:x+6,by-3,3,f);
   m(len-1,by-8,1,1,o.lights?"#fff2b0":"#d8d0b0");
   if(o.bars) for(let k=0;k<3;k++) m(4+k*5,by-17,3,4,"#151410");
-  if(o.text) txt(o.text,(d>0?x+3:x+len-11-textW(o.text)),by-13,o.textC||"#efe6cf");
+  if(o.text) txt(o.text,(d>0?x+1:x+9)+Math.floor((len-10)/2),by-13,o.textC||"#efe6cf",true);
   if(o.ladder){ m(2,by-22,len-12,1,"#9a7a4a"); m(2,by-23,len-12,1,"#9a7a4a"); for(let k=3;k<len-11;k+=3) m(k,by-23,1,2,"#7a5a3a"); }
   if(o.bell){ m(len-8,by-17,2,2,"#d2ad58"); }
 }
@@ -345,7 +345,8 @@ function win(x,y,w,h,o){
     R(x,y,w,h,INK.glass); if(o.arch){ P(x,y,fr); P(x+w-1,y,fr); } if(o.point){ P(x,y,fr); P(x+w-1,y,fr); }
     P(x+(o.arch?1:0),y+(o.arch?1:0),INK.glassHi);
     if(w>=4&&!o.plain) R(x+(w>>1),y,1,h,fr); if(h>=6&&!o.plain) R(x,y+Math.floor(h/3),w,1,fr);
-    const cu=hash(seed,x,y,13); if(cu<.35&&h>=4&&w>=3){ const cc=cu<.15?"#d8d0bc":cu<.25?"#a3473a":"#c9b98a"; P(x,y+1,cc); P(x+w-1,y+1,cc); }
+    // curtains only where there is room for them to read as cloth, not as specks
+    const cu=hash(seed,x,y,13); if(cu<.35&&h>=7&&w>=5&&!o.plain){ const cc=cu<.15?"#d8d0bc":cu<.25?"#a3473a":"#c9b98a", ch=Math.min(h-2,Math.max(3,h>>1)); R(x,y+1,1,ch,cc); R(x+w-1,y+1,1,ch,cc); if(w>=7){ P(x+1,y+1,cc); P(x+w-2,y+1,cc); } }
   }
   if(st==="glass"||st==="broken"){
     if(md.dark){ if(!md.vacant&&id2<.22) CANDLES.push([x+(w>>1),y+h-2,seed+x]); }
@@ -520,7 +521,8 @@ function lot0(x,st,L){
     for(let xx=x;xx<x+w;xx+=4) if(hash(s,xx,65,1)<.7){ const lean=hash(s,xx,66,1)<.3; R(xx+(lean?1:0),GY-8,1,8,"#8a7a5a"); } R(x,GY-6,44,1,"#8a7a5a"); R(x+60,GY-7,44,1,"#8a7a5a");
     CUR.top=GY-hh-14;
   }
-  saleBoard(x+(k==="crown"?4:k==="docks"?72:66),GY,oc);
+  // the agent's board comes down once the builders move in
+  if(!CUR.mods.building&&!L.underConstruction){ const bx=x+(k==="crown"?4:k==="docks"?72:66); CUR.posts.push(()=>saleBoard(bx,GY,oc)); }
 }
 
 /* ---------- level 1: terrace ---------- */
@@ -655,22 +657,29 @@ function lot3(x,st,L){
     const col=k==="foundry"?shade(c0,.82):k==="tannery"?"#a8705a":c0; wall(x+1,GY-hh,w-2,hh,col,"brick",s); if(k==="foundry") weathering(x+1,GY-hh,w-2,hh,col,s,.3);
     R(x+w-5,GY-hh,4,hh,shade(col,.8));
     for(let p=0;p<5;p++) R(x+1+p*25,GY-hh,3,hh,shade(col,.9));
-    for(let f=0;f<6;f++) for(let c=0;c<4;c++) win(x+9+c*25,GY-hh+12+f*14,9,9,{arch:true,key:true,frame:"#c8b898"});
+    for(let f=0;f<6;f++) for(let c=0;c<4;c++){ if(k==="foundry"&&f===5&&c===0) continue; win(x+9+c*25,GY-hh+12+f*14,9,9,{arch:true,key:true,frame:"#c8b898"}); }
     R(x+1,GY-hh+2,w-2,8,k==="docks"?"#2f4f3a":"#3a3530"); txt(k==="docks"?"BONDED STORES":k==="tannery"?"HIDE & CO":"ANVIL WORKS",x+w/2,GY-hh+4,INK.brass,true);
     cornice(x+1,GY-hh-2,w-2,"#b8a888");
     if(k==="docks"){ R(x+70,GY-hh-20,3,18,"#3a3a40"); R(x+60,GY-hh-20,26,2,"#3a3a40"); line(x+62,GY-hh-18,x+71,GY-hh-10,"#3a3a40"); line(x+82,GY-hh-18,x+82,GY-hh+14+Math.round(Math.sin(SC.t*.6)*6),"#6b5a3a"); R(x+80,GY-hh+14+Math.round(Math.sin(SC.t*.6)*6),5,3,INK.iron); }
     if(k==="tannery"){ for(let kk=0;kk<3;kk++){ const sx=x+6+kk*30; for(let r=0;r<10;r++) R(sx,GY-hh-3-r,Math.max(1,30-r*3),1,r%2?"#6a4a3a":"#5a3e30"); R(sx+28-27+r0(0),GY-hh-12,1,9,"#8fa2a4"); } }
     if(k==="foundry"){ R(x+80,GY-hh-40,8,40,"#5e3a30"); R(x+79,GY-hh-42,10,2,"#3a2a20"); for(let yy=GY-hh-38;yy<GY-hh;yy+=6) R(x+80,yy,8,1,"#4a2a20"); CHIMS.push([x+84,GY-hh-44,"#6a645e",true]); }
-    if(k==="foundry"){ R(x+8,GY-20,24,20,"#2b2520"); disc(x+20,GY-20,12,"#2b2520"); GLOWS.push({x:x+10,y:GY-18,w:20,h:18,c:"#ff8a2a",pulse:true}); R(x+10,GY-18,20,18,"#7a3a1a"); }
+    if(k==="foundry"){ // the casting-shop arch: a dark hall, the furnace mouth glowing at the back, a stoker with his rake
+      const fx=x+7, fy=GY-20, dkb=shade(col,.62), hall=CUR.mods.dark?"#0e0b0a":"#17110e";
+      R(fx-1,fy,26,20,dkb); disc(fx+12,fy,13,dkb); R(fx+1,fy,22,20,hall); disc(fx+12,fy,11,hall);
+      for(let a=0;a<11;a++){ const an=Math.PI*(a/10); P(fx+12-Math.round(Math.cos(an)*12),fy-Math.round(Math.sin(an)*12),"#b8a888"); } R(fx+11,fy-13,3,2,"#c8b898");
+      R(fx+8,fy+6,10,9,"#2a1610"); R(fx+9,fy+5,8,1,"#2a1610"); R(fx+7,fy+15,12,5,"#241a14"); R(fx+7,fy+15,12,1,"#3a2a20");
+      const hot=!CUR.mods.charred; if(hot){ GLOWS.push({x:fx+10,y:fy+8,w:6,h:6,c:"#ff8a2a",pulse:true}); GLOWS.push({x:fx+11,y:fy+11,w:4,h:2,c:"#ffd27a",pulse:true}); GLOWS.push({x:fx+2,y:GY-1,w:20,h:1,c:"#a8401a",pulse:true}); }
+      R(fx+3,fy+9,3,9,"#0c0908"); R(fx+3,fy+7,3,2,"#0c0908"); R(fx+2,fy+7,5,1,"#0c0908"); P(fx+3,fy+18,"#0c0908"); P(fx+5,fy+18,"#0c0908"); line(fx+6,fy+12,fx+9,fy+15,"#0c0908");
+      R(fx,GY-1,24,1,"#2a1e16"); }
     else shopfront(x+4,GY-16,42,16,aw,{goods:["#c9a54a","#8a5a3a"],sign:k==="docks"?"SHIPPING":"OFFICE"});
     door(x+56,GY-18,12,18,oc||st.door,{main:true,arch:true}); R(x+74,GY-20,24,20,"#4a3a2a"); for(let yy=GY-19;yy<GY;yy+=3) R(x+74,yy,24,1,"#5a4a3a");
     if(oc) flag(x+20,GY-hh-26,oc,L.mortgaged); CUR.top=GY-hh-14;
   } else if(k==="market"){
     const col="#d8c8a0"; wall(x+1,GY-hh,w-2,hh,col,"ashlar",s);
     for(let a=0;a<5;a++){ const ax=x+3+a*20; R(ax,GY-20,18,20,"#3a3530"); R(ax+1,GY-22,16,2,"#3a3530"); R(ax+3,GY-23,12,1,"#3a3530"); R(ax+2,GY-18,14,12,"#5f7376"); if(!CUR.mods.dark&&SC.dim>0) LIGHTS.push([ax+2,GY-18,14,12,"#e9b85a",null,null,false]); R(ax,GY-24,18,1,shade(col,.8)); }
-    for(let f=0;f<5;f++) for(let c=0;c<6;c++){ if(f===0&&(c===2||c===3)) continue; win(x+7+c*16,GY-hh+14+f*14,6,9,{frame:"#efe6cf",box:f===2}); }
+    for(let f=0;f<5;f++) for(let c=0;c<6;c++){ if(f<=1&&(c===2||c===3)) continue; win(x+7+c*16,GY-hh+14+f*14,6,9,{frame:"#efe6cf",box:f===2}); }
     R(x+40,GY-hh+8,24,22,shade(col,1.05)); disc(x+52,GY-hh+19,8,"#efe6cf"); disc(x+52,GY-hh+19,7,"#f3eedf"); R(x+52,GY-hh+13,1,6,INK.ink); R(x+52,GY-hh+19,4,1,INK.ink); for(let a=0;a<12;a++) P(x+52+Math.round(Math.cos(a*Math.PI/6)*6),GY-hh+19+Math.round(Math.sin(a*Math.PI/6)*6),INK.ink);
-    if(SC.dim>0) GLOWS.push({x:x+45,y:GY-hh+12,w:14,h:14,c:"#f6e9b8"});
+    if(SC.dim>0&&!SC.outage&&!CUR.mods.dark) GLOWS.push({clock:true,x:x+52,y:GY-hh+19,r:7,c:"#f6e9b8"});
     cornice(x+1,GY-hh-2,w-2,shade(col,.9)); mansard(x+2,GY-hh-3,w-4,14,INK.slate,4,s);
     for(let k2=0;k2<26;k2++) R(x+1+k2*4,GY-27,2,3,k2%2?aw:"#e6dcc0"); txt("EXCHANGE",x+w/2,GY-hh+34,INK.ink,true);
     CUR.door={x:x+45,y:GY-18,w:14,h:18}; DOORS.push({x:x+45,y:GY-18,w:14,h:18,lot:CUR.i,main:true});
@@ -711,6 +720,8 @@ function lot3(x,st,L){
 function r0(v){ return v; }
 
 /* ---------- level 4: the Art Deco tower ---------- */
+// a lettered fascia on its own dark panel with a gilt edge, so the name never fights the window grid
+function towerSign(cx,y,s,gold){ const w=textW(s)+8, x=Math.round(cx-w/2); R(x-1,y-1,w+2,11,gold); R(x,y,w,9,"#24211c"); R(x,y+8,w,1,"#1a1814"); txt(s,cx,y+2,gold,true); }
 function lot4(x,st,L){
   const s=CUR.seed, k=st.k, oc=L.owner, w=LW, sc=st.tower, dk=shade(sc,.86), gold="#c9a54a";
   const tiers=[[2,w-4,0,60],[14,w-28,60,104],[24,w-48,104,128],[32,w-64,128,140]];
@@ -723,13 +734,13 @@ function lot4(x,st,L){
   // chevrons and the crown
   for(let kk=0;kk<7;kk++) P(x+w/2-7+kk*2,GY-142+(kk%2),gold);
   const cx=x+w/2;
-  if(k==="docks"){ R(cx-1,GY-160,2,18,"#5a5a5a"); for(let yy=GY-158;yy<GY-142;yy+=4) R(cx-3,yy,6,1,"#5a5a5a"); const bl=SC.dim>0&&((SC.f>>3)%2===0); R(cx-1,GY-162,2,2,bl?"#ff4a3a":"#7a2c22"); if(bl) GLOWS.push({x:cx-2,y:GY-163,w:4,h:4,c:"#ff6a5a"}); for(let f=0;f<3;f++) disc(x+10,GY-46+f*12,2,INK.glass); txt("PORTHAVEN LINE",cx,GY-56,gold,true); }
+  if(k==="docks"){ R(cx-1,GY-160,2,18,"#5a5a5a"); for(let yy=GY-158;yy<GY-142;yy+=4) R(cx-3,yy,6,1,"#5a5a5a"); const bl=SC.dim>0&&((SC.f>>3)%2===0); R(cx-1,GY-162,2,2,bl?"#ff4a3a":"#7a2c22"); if(bl) GLOWS.push({x:cx-2,y:GY-163,w:4,h:4,c:"#ff6a5a"}); for(let f=0;f<3;f++) disc(x+10,GY-46+f*12,2,INK.glass); CUR.posts.push(()=>towerSign(cx,GY-58,"PORTHAVEN LINE",gold)); }
   else if(k==="canal"){ for(let r=0;r<22;r++) R(cx-Math.floor((22-r)/5),GY-142-r,Math.max(1,Math.floor((22-r)/2.5)),1,INK.copper); P(cx,GY-166,gold); }
   else if(k==="univ"){ dome(cx,GY-141,12,INK.copper,{noLantern:true}); R(cx-1,GY-150,2,6,INK.ink); R(cx,GY-149,8,2,"#8a8a8a"); }
   else if(k==="embassy"){ for(let f=-1;f<=1;f++) flag(cx+f*14-1,GY-158,f===0?(oc||"#7a3c4a"):f<0?"#2a3f6b":"#2f4f3a",L.mortgaged); }
   else if(k==="crown"){ for(let t=0;t<4;t++){ const tx=x+36+t*9; R(tx,GY-146,1,4,"#4b3a2a"); disc(tx,GY-148,3,SC.season==="winter"?"#5a6a5a":"#4d6b37"); } R(cx-6,GY-154,12,2,gold); for(let t=0;t<5;t++) R(cx-6+t*3,GY-157+(t%2),1,3,gold); }
   else if(k==="foundry"){ for(let r=0;r<26;r++){ const hw=Math.floor((26-r)/6); P(cx-hw,GY-142-r,"#5a5a62"); P(cx+hw,GY-142-r,"#5a5a62"); if(r%4===0) R(cx-hw,GY-142-r,hw*2+1,1,"#5a5a62"); } const bl=SC.dim>0&&((SC.f>>2)%2===0); P(cx,GY-169,bl?"#ff4a3a":"#7a2c22"); if(bl) GLOWS.push({x:cx-1,y:GY-170,w:3,h:3,c:"#ff6a5a"}); }
-  else if(k==="market"){ disc(cx,GY-136,6,"#efe6cf"); R(cx,GY-140,1,4,INK.ink); R(cx,GY-136,3,1,INK.ink); if(SC.dim>0) GLOWS.push({x:cx-6,y:GY-142,w:12,h:12,c:"#f6e9b8"}); txt("EMPORIUM",cx,GY-56,gold,true); }
+  else if(k==="market"){ disc(cx,GY-136,6,"#efe6cf"); R(cx,GY-140,1,4,INK.ink); R(cx,GY-136,3,1,INK.ink); if(SC.dim>0&&!SC.outage&&!CUR.mods.dark) GLOWS.push({clock:true,x:cx,y:GY-136,r:6,c:"#f6e9b8"}); CUR.posts.push(()=>towerSign(cx,GY-58,"EMPORIUM",gold)); }
   else { R(cx-1,GY-152,2,10,gold); R(cx-3,GY-146,6,1,gold); }
   // entrance
   R(x+4,GY-16,w-8,16,"#3a3530"); R(cx-9,GY-15,18,15,"#7a5a2a"); R(cx,GY-15,1,15,gold); R(cx-11,GY-19,22,3,gold); for(let kk=0;kk<7;kk++) P(cx-9+kk*3,GY-21+Math.abs(3-kk)%3,gold);
@@ -820,7 +831,7 @@ function gapLandmark(gp,st,ward){
     R(cx-10,GY-100,20,40,st.walls[1]); for(let yy=GY-96;yy<GY-60;yy+=4) R(cx-10,yy,20,1,shade(st.walls[1],.92)); disc(cx,GY-86,6,"#efe6cf"); R(cx,GY-90,1,4,INK.ink); R(cx,GY-86,3,1,INK.ink);
     for(let r=0;r<16;r++) R(cx-Math.floor((16-r)/1.8),GY-101-r,Math.max(1,Math.floor((16-r)/0.9)),1,INK.slate); P(cx,GY-118,INK.brass); R(cx-12,GY-62,24,2,shade(st.walls[1],.8));
     for(let k2=0;k2<4;k2++) R(cx-gw/2+2+k2*((gw-4)/3),GY-63,2,3,shade(st.walls[0],.9));
-    if(SC.dim>0) GLOWS.push({x:cx-6,y:GY-92,w:12,h:12,c:"#f6e9b8"}); ivy(cx-gw/2,GY-60,gw,60,s,false);
+    if(SC.dim>0&&!SC.outage) GLOWS.push({clock:true,x:cx,y:GY-86,r:6,c:"#f6e9b8"}); ivy(cx-gw/2,GY-60,gw,60,s,false);
     if(w-gw>16){ tree(x+4,GY,{blightable:true}); tree(x+w-6,GY,{blightable:true}); }
   } else if(k==="embassy"){
     R(x,GY-3,w,3,"#d8ceb4"); railings(x+2,GY-3,w-4,12); R(x+2,GY-16,4,16,"#e6dcc8"); R(x+w-6,GY-16,4,16,"#e6dcc8"); R(x+1,GY-18,6,2,"#d8ceb4"); R(x+w-7,GY-18,6,2,"#d8ceb4");
@@ -858,7 +869,7 @@ function drawSky(){
     else if(SC.tod==="dusk") { disc(410,GY-78,16,"#f3b46c"); alpha(.3,()=>disc(410,GY-78,22,"#f6c88a")); }
   }
   if(SC.tod==="night"&&SC.weather!=="storm"&&SC.weather!=="fog"){ if(clear){ disc(62,26,7,"#e8e4cf"); disc(65,24,6,c[0]); }
-    for(let k=0;k<110;k++){ const sx=Math.floor(hash(k,4,4,4)*W), sy=Math.floor(hash(k,5,4,4)*(GY-60)); if(!clear&&hash(k,6,6,6)<.8) continue; P(sx,sy,hash(k,Math.floor(SC.t*2),1,1)<.92?"#cfd4e8":"#6a7290"); } }
+    for(let k=0;k<110;k++){ const sx=Math.floor(hash(k,4,4,4)*W), sy=Math.floor(hash(k,5,4,4)*(GY-60)); if(!clear&&(SC.weather!=="overcast"||hash(k,6,6,6)<.8)) continue; P(sx,sy,hash(k,Math.floor(SC.t*2),1,1)<.92?"#cfd4e8":"#6a7290"); } }
   // clouds
   const nC=clear?5:SC.weather==="overcast"||SC.weather==="rain"||SC.weather==="snow"?11:SC.weather==="storm"?13:4;
   for(let k=0;k<nC;k++){ const cw=34+((k*37)%40), cx=((SC.t*(2+k%3*1.2)+k*97)%(W+cw*2))-cw, cy=Math.round(8+((k*23)%(clear?60:44)));
@@ -867,6 +878,8 @@ function drawSky(){
     R(cx+6,cy,cw-12,3,cc); R(cx,cy+3,cw,4,cc); R(cx+cw*.3,cy-3,cw*.35,3,cc); R(cx+cw*.55,cy-1,cw*.25,2,cc); R(cx+2,cy+7,cw-4,2,cs); }
 }
 
+/* a church spire, point at the top: cx, the y of its tip, its height and the width at its foot */
+function spire(cx,yTop,h,maxW,col){ for(let r=0;r<h;r++){ let w=Math.max(1,Math.round(1+(maxW-1)*r/Math.max(1,h-1))); if(w%2===0) w++; R(cx-(w>>1),yTop+r,w,1,col); } }
 function skyline(seed,base,minH,maxH,col,o){ o=o||NOMODS; let x=-4,k=0; while(x<W){ const fw=8+Math.floor(hash(k,1,seed,1)*(o.wide||12)), fh=minH+Math.floor(hash(k,2,seed,2)*(maxH-minH));
     R(x,base-fh,fw-1,fh,col); const r=hash(k,3,seed,3);
     if(o.gables&&r<.5){ for(let rr=0;rr<Math.floor(fw/2);rr++) R(x+rr,base-fh-rr-1,fw-1-2*rr,1,col); }
@@ -877,11 +890,13 @@ function skyline(seed,base,minH,maxH,col,o){ o=o||NOMODS; let x=-4,k=0; while(x<
 
 function drawBackdrop(ward){
   const st=WARDS[ward], k=st.k, fc=SC.farC, mc=shade(fc,.86), T=SC.tod;
-  const sea=T==="day"?"#7a9aa0":T==="dawn"?"#8a7a90":T==="dusk"?"#7a5a6a":"#14203a";
+  let sea=T==="day"?"#7a9aa0":T==="dawn"?"#8a7a90":T==="dusk"?"#7a5a6a":"#14203a"; const wx=SC.weather;
+  if(wx==="overcast"||wx==="rain"||wx==="snow"||wx==="rain-light") sea=mix(sea,T==="night"?"#0e1420":"#6a767c",.45);
+  else if(wx==="storm") sea=mix(sea,"#28323a",.62); else if(wx==="fog") sea=mix(sea,T==="night"?"#2a3038":"#b8bcb6",.5);
   // distant hills
   for(let x=0;x<W;x++){ const hh=8+Math.round(5*Math.sin(x/53+ward)+3*Math.sin(x/17+ward*2)); R(x,GY-70-hh,1,hh+2,shade(fc,1.08)); }
   if(k==="docks"||k==="crown"){
-    const hz=GY-74; R(0,hz,W,74,sea); for(let r=0;r<12;r++) for(let x=((r*13)%17);x<W;x+=17) R(x+Math.round((SC.t*(1+r%3))%17),hz+3+r*5,4+(r%3),1,shade(sea,1.14));
+    const hz=GY-74; R(0,hz,W,74,sea); R(0,hz,W,6,shade(sea,.94)); R(0,hz+16,W,74-16,shade(sea,1.05)); for(let x=0;x<W;x+=2){ P(x,hz+6,shade(sea,.94)); P(x+1,hz+16,sea); } for(let r=0;r<12;r++) for(let x=((r*13)%17);x<W;x+=17) R(x+Math.round((SC.t*(1+r%3))%17),hz+3+r*5,4+(r%3),1,shade(sea,1.14));
     if(T==="dusk"||T==="dawn") for(let r=0;r<12;r++) R((T==="dusk"?400:60)+Math.floor(hash(r,Math.floor(SC.t*3),1,1)*10)-6,hz+2+r*3,8,1,"#f3b46c");
     if(T==="night") for(let r=0;r<10;r++) R(62+Math.floor(hash(r,Math.floor(SC.t*3),2,1)*6),hz+2+r*3,3,1,"#c9c6b0");
     BOATS.forEach(b=>drawBoat(b,hz));
@@ -891,37 +906,42 @@ function drawBackdrop(ward){
     R(446,GY-111,12,1,INK.ink); R(448,GY-116,8,5,SC.dim>0?"#fff2b0":"#d8d4b8"); R(447,GY-117,10,1,INK.ink); R(450,GY-119,4,2,INK.ink);
     if(SC.dim>0) LIGHTHOUSE.on=true;
     const cc=shade(fc,.75); for(const [cx,hh] of [[300,62],[360,54]]){ R(cx,GY-hh,3,hh,cc); R(cx-30,GY-hh,48,2,cc); for(let q=0;q<12;q++) P(cx-28+q*4,GY-hh+2,cc); line(cx-28,GY-hh+2,cx+1,GY-hh+20,cc); R(cx-20,GY-hh+2,1,16+Math.round(Math.sin(SC.t*.3+cx)*5),cc); }
+    // the far side of the harbour: a stone quay the old town stands on, so it never sits in the water
+    const qy=GY-34, qc=shade(fc,.84); R(0,qy,W,GY-qy,qc); R(0,qy,W,1,shade(fc,1.12)); R(0,qy+1,W,1,shade(fc,.7)); for(let x=6;x<W;x+=23) R(x,qy-2,1,2,shade(fc,.6));
+    alpha(.5,()=>{ for(let x=0;x<W;x+=2) P(x+((x>>1)%2),qy-1,shade(sea,1.2)); });
     const gh=shade(fc,.9); R(30,GY-52,44,52,gh); for(let c2=0;c2<7;c2++) R(30+c2*7,GY-58,1,58,shade(fc,.72)); R(28,GY-58,48,1,shade(fc,.72)); R(28,GY-38,48,1,shade(fc,.72)); R(28,GY-20,48,1,shade(fc,.72));
     skyline(11,GY,18,40,mc,{gables:true});
   } else if(k==="tannery"){
     for(const kx of [70,140,380]){ for(let r=0;r<24;r++){ const ww=Math.round(16*(1-r/30)); R(kx-ww,GY-40-r,ww*2,1,mc); } CHIMS_BG.push([kx,GY-66,"#a89070"]); }
     for(const cx of [210,250,430]){ R(cx,GY-90,5,60,shade(fc,.8)); CHIMS_BG.push([cx+2,GY-92,"#9a8060"]); }
-    R(300,GY-60,14,30,mc); for(let r=0;r<18;r++) R(307-Math.floor((18-r)/4),GY-78+r,Math.max(1,Math.floor((18-r)/2)),1,mc);
+    R(300,GY-60,14,30,mc); spire(307,GY-78,18,12,mc);
     skyline(22,GY,16,36,mc,{});
   } else if(k==="market"){
     skyline(33,GY,24,50,fc,{gables:true,wide:9});
     const cx=300; R(cx-26,GY-80,52,80,mc); R(cx-30,GY-120,12,80,mc); R(cx+18,GY-120,12,80,mc); for(let r=0;r<34;r++){ const ww=Math.max(1,Math.round(7*(1-r/34))); R(cx-24-ww,GY-120-r,ww*2,1,mc); R(cx+24-ww,GY-120-r,ww*2,1,mc); }
-    for(let r=0;r<20;r++) R(cx-26+r,GY-81-r,52-2*r,1,mc); disc(cx,GY-100,4,shade(mc,1.25)); if(SC.dim>0) GLOWS.push({x:cx-3,y:GY-103,w:6,h:6,c:"#e8c870"});
-    R(110,GY-110,12,70,mc); R(108,GY-114,16,4,mc); for(let r=0;r<12;r++) R(116-Math.floor((12-r)/2),GY-126+r,Math.max(1,12-r),1,mc);
+    for(let r=0;r<20;r++) R(cx-26+r,GY-81-r,52-2*r,1,mc); disc(cx,GY-100,4,shade(mc,1.25)); if(SC.dim>0&&!SC.outage){ alpha(.22,()=>disc(cx,GY-100,6,"#e8c870")); disc(cx,GY-100,4,"#c9a85a"); P(cx,GY-102,shade(mc,.7)); P(cx+1,GY-100,shade(mc,.7)); }
+    R(110,GY-110,12,70,mc); R(108,GY-114,16,4,mc); spire(116,GY-126,12,14,mc);
     skyline(34,GY,14,34,shade(fc,.8),{gables:true,wide:8});
   } else if(k==="foundry"){
     const glow=SC.dim>0; for(const [cx,hh] of [[40,120],[90,104],[170,140],[330,112],[400,130],[450,96]]){ R(cx,GY-hh,6,hh,mc); R(cx-1,GY-hh-2,8,2,shade(mc,.8)); CHIMS_BG.push([cx+3,GY-hh-4,glow?"#4a4048":"#8a847c",true]); }
     R(230,GY-90,40,90,mc); R(238,GY-110,24,20,mc); R(244,GY-124,12,14,mc); for(let r=0;r<6;r++) R(226+r*2,GY-60+r*8,48-4*r,1,shade(mc,.7));
     R(270,GY-70,60,3,mc); for(let q=0;q<15;q++) line(270+q*4,GY-67,274+q*4,GY-62,mc); R(200,GY-30,30,30,mc);
-    if(glow||true){ alpha(glow?.45:.18,()=>{ for(let r=0;r<20;r++) R(220-r*2,GY-70-r,80+r*4,1,"#d8602a"); }); }
+    // the works' glow on its own smoke at night; a brown industrial haze by day
+    if(glow) [[1,.07],[.72,.08],[.46,.1],[.24,.12]].forEach(([s2,a])=>alpha(a,()=>ell(252,GY-74,Math.round(86*s2),Math.round(30*s2),"#e0702e")));
+    else [[1,.035],[.75,.04],[.5,.045]].forEach(([s2,a])=>alpha(a,()=>ell(250,GY-78,Math.round(130*s2),Math.round(24*s2),"#8a7a6a")));
     skyline(44,GY,22,46,shade(fc,.82),{steps:true});
   } else if(k==="canal"){
     skyline(55,GY,30,56,fc,{steps:true,wide:8});
     const mx=96, my=GY-70; R(mx-6,my,12,40,mc); for(let r=0;r<12;r++) R(mx-6+Math.floor(r/3),my-r,12-2*Math.floor(r/3),1,mc);
     const a=reduced?0.4:SC.t*.5; for(let s2=0;s2<4;s2++){ const an=a+s2*Math.PI/2; for(let l=2;l<26;l++){ const px=mx+Math.cos(an)*l, py=my-8+Math.sin(an)*l; P(px,py,shade(mc,.8)); if(l>8){ P(px+Math.cos(an+Math.PI/2)*2,py+Math.sin(an+Math.PI/2)*2,shade(mc,.9)); } } } disc(mx,my-8,1,shade(mc,.7));
-    R(360,GY-118,10,90,mc); for(let r=0;r<30;r++) R(365-Math.floor((30-r)/6),GY-148+r,Math.max(1,Math.floor((30-r)/3)),1,mc);
+    R(360,GY-118,10,90,mc); spire(365,GY-148,30,11,mc);
     skyline(56,GY,18,36,shade(fc,.82),{gables:true,wide:7});
   } else if(k==="univ"){
     for(let x=0;x<W;x++){ const hh=14+Math.round(6*Math.sin(x/70)); R(x,GY-30-hh,1,hh,shade(fc,1.04)); }
     skyline(66,GY,22,44,fc,{steps:true});
     const dx=360; R(dx-18,GY-74,36,44,mc); for(let y=0;y<=18;y++){ const ww=Math.floor(Math.sqrt(324-y*y)); R(dx-ww,GY-74-y,ww*2,1,mc); } R(dx-2,GY-92,3,16,shade(mc,.7));
     const d2=150; R(d2-22,GY-70,44,40,mc); for(let y=0;y<=14;y++){ const ww=Math.floor(Math.sqrt(196-y*y)); R(d2-ww,GY-70-y,ww*2,1,mc); } R(d2-1,GY-90,2,6,mc);
-    for(const sx of [60,250,430]){ R(sx,GY-90,6,60,mc); for(let r=0;r<20;r++) R(sx+3-Math.floor((20-r)/6),GY-110+r,Math.max(1,Math.floor((20-r)/3)),1,mc); }
+    for(const sx of [60,250,430]){ R(sx,GY-90,6,60,mc); spire(sx+3,GY-110,20,7,mc); }
     skyline(67,GY,16,30,shade(fc,.82),{});
   } else if(k==="embassy"){
     skyline(77,GY,28,52,fc,{});
@@ -931,14 +951,19 @@ function drawBackdrop(ward){
     for(const fx of [140,330,400]){ R(fx,GY-104,1,40,mc); R(fx+1,GY-104,8,5,shade(mc,1.25)); }
     skyline(78,GY,18,36,shade(fc,.82),{});
   } else if(k==="crown"){
-    for(let x=0;x<300;x++){ const hh=40+Math.round(18*Math.sin(x/90+.6)+6*Math.sin(x/23)); R(x,GY-hh,1,hh,shade(fc,1.05)); }
-    for(let v=0;v<9;v++){ const vx=20+v*32, vy=GY-40-Math.round(18*Math.sin((20+v*32)/90+.6)); R(vx,vy-6,10,8,mc); for(let r=0;r<4;r++) R(vx-1+r,vy-7-r,12-2*r,1,shade(mc,.9)); }
-    for(let c2=0;c2<14;c2++){ const cx=10+c2*21+Math.floor(hash(c2,1,1,1)*8); const by=GY-30-Math.round(18*Math.sin(cx/90+.6)); for(let r=0;r<14;r++) R(cx-Math.floor((r<4?r:14-r)/3),by-r,1+2*Math.floor((r<4?r:14-r)/3),1,shade(fc,.7)); }
-    const px=180, py=GY-96; R(px-20,py,40,14,mc); R(px-6,py-10,12,10,mc); for(let r=0;r<8;r++) R(px-6+r*.75,py-11-r,12-r*1.5,1,mc); R(px,py-26,1,8,mc); R(px+1,py-26,5,3,"#a3271f");
+    // the headland: green land, not more sea, with villas, cypresses and the summer palace sitting on its crest
+    const hillH=x=>40+Math.round(18*Math.sin(x/90+.6)+6*Math.sin(x/23)), land=mix(fc,T==="night"?"#1c2a22":"#6f8a5a",.4);
+    for(let x=0;x<300;x++){ const hh=hillH(x); R(x,GY-hh,1,hh,land); P(x,GY-hh,shade(land,1.12)); }
+    for(let x=0;x<300;x+=2) P(x+(x>>1)%2,GY-hillH(x)+3,shade(land,.93));
+    for(let v=0;v<9;v++){ const vx=20+v*32, vy=GY-Math.min(hillH(vx),hillH(vx+10))+3; R(vx,vy-6,10,8,mc); for(let r=0;r<4;r++) R(vx-1+r,vy-7-r,12-2*r,1,shade(mc,.9)); }
+    for(let c2=0;c2<14;c2++){ const cx=10+c2*21+Math.floor(hash(c2,1,1,1)*8); const by=GY-hillH(cx)+4; for(let r=0;r<14;r++) R(cx-Math.floor((r<4?r:14-r)/3),by-r,1+2*Math.floor((r<4?r:14-r)/3),1,shade(land,.72)); }
+    const px=180, py=GY-Math.min(hillH(px-20),hillH(px),hillH(px+19))-12; R(px-20,py,40,14,mc); R(px-6,py-10,12,10,mc); for(let r=0;r<8;r++) R(px-6+r*.75,py-11-r,12-r*1.5,1,mc); R(px,py-26,1,8,mc); R(px+1,py-26,5,3,"#a3271f");
     for(let x=300;x<W;x++){ const ch=Math.max(0,40-Math.round((x-300)*.3)+Math.round(3*Math.sin(x/9))); R(x,GY-ch,1,ch,shade(fc,.92)); }
   }
   // the mid row of neighbours, just behind the street
-  skyline(ward*7+3,GY,30,62,mix(mc,"#000000",.08),{gables:k==="canal"||k==="market",steps:k==="canal"||k==="univ",wide:14});
+  if(k==="crown"){ const tc=mix(mc,"#2f4a30",.35); for(let v=0;v<6;v++){ const vx=20+v*80+Math.floor(hash(v,3,3,3)*20); R(vx,GY-26,22,26,shade(mc,1.12)); for(let r2=0;r2<7;r2++) R(vx-2+r2*1.5,GY-27-r2,26-r2*3,1,mix(mc,"#8a4a30",.4)); }
+    for(let t2=0;t2<26;t2++){ const tx=Math.floor(hash(t2,8,8,8)*W), r=6+Math.floor(hash(t2,9,9,9)*7), ty=GY-8-Math.floor(hash(t2,7,7,7)*14); R(tx-1,ty,2,GY-ty,shade(tc,.8)); ell(tx,ty-r+2,r,r-1,tc); } }
+  else skyline(ward*7+3,GY,30,62,mix(mc,"#000000",.08),{gables:k==="canal"||k==="market",steps:k==="canal"||k==="univ",wide:14});
   CHIMS_BG.forEach(([x,y,c,heavy])=>{ if(!reduced&&hash(Math.floor(SC.t*6),x,1,1)<(heavy?.7:.35)) BGPARTS.push({x,y,vx:.18+Math.random()*.1,vy:-.22-Math.random()*.1,life:heavy?110:70,max:heavy?110:70,c,s:heavy?3:2}); });
   CHIMS_BG.length=0;
   BGPARTS=BGPARTS.filter(p=>{ if(!reduced){ p.x+=p.vx*SC.dt; p.y+=p.vy*SC.dt; p.vx*=1+.004*SC.dt; p.life-=SC.dt; } const a=clamp(p.life/p.max,0,1); alpha(a*.85,()=>R(p.x,p.y,p.s+(1-a)*3,p.s+(1-a)*2,p.c)); return p.life>0; });
@@ -1017,7 +1042,11 @@ function furniture(st,ward){
   const bnx=ward%2?236:56; R(bnx,GY+1,14,1,"#6b4a2b"); R(bnx,GY-2,14,1,"#6b4a2b"); R(bnx+1,GY+2,1,3,INK.iron); R(bnx+12,GY+2,1,3,INK.iron);
 }
 function drawLamps(){ // emissive pass
-  LAMPS.forEach(([lx,ly])=>{ R(lx-1,ly,3,3,"#ffd27a"); alpha(.15,()=>{ for(let r=0;r<34;r++) R(lx-2-r*.5,ly+3+r,5+r,1,"#ffd27a"); }); alpha(.25,()=>disc(lx,ly+1,4,"#ffe6a0")); if(SC.wet) alpha(.35,()=>R(lx-3,ROAD+6+(lx%5),7,1,"#ffd27a")); });
+  LAMPS.forEach(([lx,ly])=>{ R(lx-1,ly,3,3,"#ffd27a"); P(lx,ly+1,"#fff4d0");
+    for(let r=0;r<34;r++){ const a=.07+.17*(1-r/34); if(a>.01) alpha(a,()=>R(lx-2-Math.floor(r*.5),ly+3+r,5+(Math.floor(r*.5)*2),1,"#ffd27a")); }
+    alpha(.12,()=>ell(lx,KERB-2,16,3,"#ffcf6a")); alpha(.12,()=>ell(lx,KERB-2,9,2,"#ffe6a0"));
+    alpha(.22,()=>disc(lx,ly+1,4,"#ffe6a0")); alpha(.1,()=>disc(lx,ly+1,7,"#ffd27a"));
+    if(SC.wet){ for(let r=0;r<10;r++) alpha(.3*(1-r/10),()=>R(lx-1+((r*3)%3)-1,ROAD+3+r*2,3,1,"#ffd27a")); } });
 }
 
 /* =====================================================================
@@ -1060,10 +1089,33 @@ function drawTramSprite(x,by,o){
 let LIGHTS_EMIT=[];
 function drawTram(ward){
   if(SC.noTram) return;
-  if(!reduced){ if(TRAM.x<-70){ TRAM.next-=SC.dt/20; if(TRAM.next<=0){ TRAM.x=-68; } } else { TRAM.x+= (SC.tramStop?0:30)*SC.dt/20; if(TRAM.x>W+10){ TRAM.x=-80; TRAM.next=10+Math.random()*8; } } }
-  const x=SC.tramStop?SC.tramStopX:(reduced?300:Math.round(TRAM.x)); if(x<-70) return;
+  if(!reduced){ const hold=SC.tramHold;
+    if(TRAM.x<-70){ TRAM.next-=SC.dt/20; if(TRAM.next<=0&&!(hold!=null&&hold<-60)){ TRAM.x=-68; } }
+    else { let nx=TRAM.x+(SC.tramStop?0:30)*SC.dt/20; if(hold!=null&&TRAM.x<=hold+.01&&nx>hold) nx=hold; TRAM.x=nx; if(TRAM.x>W+10){ TRAM.x=-80; TRAM.next=10+Math.random()*8; } } }
+  const x=SC.tramStop?SC.tramStopX:(reduced?(SC.tramHold!=null?Math.round(SC.tramHold):300):Math.round(TRAM.x)); if(x<-70) return;
   drawTramSprite(x,RAIL+1,{ward,lit:SC.dim>0&&!SC.outage,lights:SC.dim>0&&!SC.outage});
   if(!reduced&&!SC.outage&&!SC.tramStop&&hash(Math.floor(SC.t*10),5,5,5)<.06) PARTS.push({x:x+14-Math.floor((RAIL-24-WIRE)*.5),y:WIRE+2,vx:Math.random()-.5,vy:.5,life:6,max:6,c:"#cfe8ff",t:"spark"});
+}
+/* ambient traffic in the near lane: carts, lorries and motorcars, by ward */
+function hcart(x,by,d,f,load){ const len=24, m=mirror(x,len,d); horse(d>0?x+len+8:x-9,by,d,f,"#6a4a2a",true); m(len-2,by-10,9,1,"#4a3a2a");
+  m(1,by-12,len-4,6,"#7a5a3a"); m(1,by-12,len-4,1,"#9a7a4a"); m(1,by-7,len-4,1,"#5a4028");
+  if(load==="barrels") for(let k=0;k<3;k++){ m(3+k*6,by-17,5,5,"#6b4a2b"); m(3+k*6,by-15,5,1,"#3a2a1e"); }
+  else if(load==="hides") { m(2,by-15,len-6,3,"#c8a878"); m(4,by-16,len-10,1,"#a8885a"); }
+  else for(let k=0;k<8;k++) m(3+k*2,by-13-(k%2),2,1,pick(["#c8402e","#e3cc7e","#6f8f4a","#e8a040"],hash(k,x|0,1,1)));
+  const wx=d>0?x+9:x+len-10; disc(wx,by-4,4,"#3a2a1e"); disc(wx,by-4,3,"#5a4028"); P(wx,by-4,"#a8a8a0"); line(wx-3,by-4,wx+3,by-4,"#3a2a1e"); line(wx,by-7,wx,by-1,"#3a2a1e");
+  m(len-8,by-17,3,5,"#3a3530"); m(len-8,by-19,3,2,"#d8b08a"); m(len-9,by-20,4,1,"#3a3530"); }
+function drawTraffic(ward){
+  if(SC.noTram||SC.hush||SC.festive||SC.outage&&false) { TRAFFIC.length=0; return; }
+  const k=WARDS[ward].k;
+  if(!reduced){ if(!TRAFFIC.length&&!SC.noTraffic&&Math.random()<.012*SC.dt){ const d=Math.random()<.5?1:-1; const kinds={docks:["lorry","cart","car"],tannery:["cart","cart","lorry"],market:["cart","cart","car"],foundry:["lorry","lorry","cart"],canal:["car","cart","car"],univ:["car","car","cart"],embassy:["car","car","car"],crown:["car","car","cart"]}[k];
+      TRAFFIC.push({x:d>0?-60:W+20,d,kind:pick(kinds,Math.random()),col:pick(["#1d1c18","#2f4f3a","#5a1f2a","#2a3f6b","#4a4038"],Math.random()),sp:d>0?24:20,load:pick(["barrels","hides","veg"],Math.random())}); }
+    TRAFFIC.forEach(v=>{ v.x+=v.d*v.sp*SC.dt/20; }); for(let i=TRAFFIC.length-1;i>=0;i--) if(TRAFFIC[i].x<-90||TRAFFIC[i].x>W+90) TRAFFIC.splice(i,1); }
+  const by=KERB_N-1, f=Math.floor(SC.t*8);
+  TRAFFIC.forEach(v=>{ const x=Math.round(v.x);
+    if(v.kind==="car") car(x,by,{dir:v.d,col:v.col,len:30,f,lights:SC.dim>0});
+    else if(v.kind==="lorry") lorry(x,by,{dir:v.d,col:"#3d5a48",load:k==="docks"?"barrels":"bricks",f,lights:SC.dim>0});
+    else hcart(x,by,v.d,f,k==="tannery"?"hides":v.load);
+    if(SC.dim>0&&v.kind!=="cart") LIGHTS_EMIT.push(["cone",v.d>0?x+(v.kind==="car"?30:40):x-1,by-8,v.d]); });
 }
 function drawBirds(){
   if(SC.tod==="night"||SC.weather==="storm") return;
@@ -1086,10 +1138,10 @@ function stepParts(list,limit){
 function drawParts(list){
   for(const p of list){ const a=clamp(p.life/p.max,0,1);
     switch(p.t){
-      case "smoke": { const s=(p.s||2)+(1-a)*(p.grow||4); alpha(a*(p.a||.8),()=>R(p.x-s/2,p.y-s/2,s,s,p.c)); break; }
+      case "smoke": { const s=(p.s||2)+(1-a)*(p.grow||4); alpha(a*(p.a||.8),()=>{ if(s<3.5) R(p.x-s/2,p.y-s/2,s,s,p.c); else disc(p.x,p.y,Math.round(s/2),p.c); }); break; }
       case "steam": { const s=2+(1-a)*3; alpha(a*.6,()=>R(p.x-s/2,p.y-s/2,s,s,p.c)); break; }
       case "spark": case "ember": alpha(Math.min(1,a*1.6),()=>P(p.x,p.y,p.c)); break;
-      case "rain": alpha(.55,()=>{ R(p.x,p.y,1,3,p.c); }); break;
+      case "rain": { const n=p.len||5; alpha(.4,()=>{ for(let k=0;k<n;k++) P(p.x+p.vx*k/p.vy*1.6,p.y+k,p.c); }); alpha(.22,()=>P(p.x+p.vx*n/p.vy*1.6,p.y+n,p.c)); break; }
       case "splash": alpha(a,()=>{ P(p.x-1,p.y,p.c); P(p.x+1,p.y,p.c); }); break;
       case "snow": P(p.x+Math.sin((p.y+p.seed)/9)*1.5,p.y,p.c); break;
       case "paper": { const fl=Math.floor((p.x+p.y)/4)%2; R(p.x,p.y,fl?3:2,fl?1:2,p.c); break; }
@@ -1104,7 +1156,7 @@ const ALIAS={"tenant-strike":"strike","tenants-strike":"strike",picket:"strike",
   building:"construction",scaffold:"construction","typhoid-scare":"typhoid",quarantine:"typhoid","harbourmaster-visit":"harbourmaster",visit:"harbourmaster",
   "council-inspection":"inspection",inspector:"inspection","tram-derailment":"derailment",derail:"derailment","royal-visit":"royal",motorcade:"royal"};
 const EVENT_INFO={
-  strike:{title:"Tenants' strike",marker:"a picket sign",dur:0,key:6,actions:["Negotiate with the union","Hire strikebreakers","Wait it out"],
+  strike:{title:"Tenants' strike",marker:"a picket sign",dur:0,key:6,actions:["Concede fair rents","Hire strikebreakers, ƒ150","Wait it out"],
     cap:(l,w)=>`Tenants' strike in ${w}: the picket is out in front of ${l}, and the ward pays no rent for one or two rounds.`},
   fire:{title:"Fire",marker:"smoke and flame",dur:44,key:15,actions:["Pay for repairs","Claim on the fire policy"],
     cap:(l,w)=>`Fire on ${l}, ${w}. The brigade is on its way; the building will lose levels.`},
@@ -1127,12 +1179,12 @@ const EVENT_INFO={
   derailment:{title:"Tram derailment",marker:"a tilted tram",dur:0,key:14,actions:["Visit the injured"],
     cap:(l,w)=>`A tram has come off the rails outside ${l}, ${w}. No tram fees for a round.`},
   royal:{title:"Royal visit",marker:"bunting",dur:0,key:9,actions:["Line the route"],
-    cap:(l,w)=>`The royal motorcade comes through ${w}. Land values here rise 5%, and the city's mood lifts.`}
+    cap:(l,w)=>`The royal motorcade comes through ${w}. Land values on Embassy Row and in Crown Heights rise 5%, and the city's mood lifts.`}
 };
 const EVENT_TYPES=Object.keys(EVENT_INFO);
 
 function lotOf(e){ const i=e.lot; return (i!=null&&STATE.lots[i|0])?(i|0):defaultLot(e.type); }
-function defaultLot(type){ let best=0; const lots=STATE.lots;
+function defaultLot(type,lots){ let best=0; lots=lots||STATE.lots;
   if(type==="construction"){ for(let i=0;i<lots.length;i++) if((lots[i].level|0)<(lots[best].level|0)) best=i; return best; }
   if(type==="fire"||type==="arson"||type==="inspection"){ for(let i=0;i<lots.length;i++) if((lots[i].level|0)>(lots[best].level|0)) best=i; return best; }
   return Math.min(lots.length-1,Math.floor((lots.length-1)/2)); }
@@ -1143,13 +1195,19 @@ const F={IGN:0,IN:5,STOP:10,HOSE:12.5,OUT:25,CH0:15,CH1:27,LEAVE:36};
 function fireI(e,et){ const a=e.type==="arson"?1.6:0; if(et<a) return 0; if(et<a+6) return ease((et-a)/6); if(et<F.HOSE+1.5) return 1; return clamp(1-(et-F.HOSE-1.5)/(F.OUT-F.HOSE-1.5),0,1); }
 const EV={};
 EV.fire=EV.arson={
+  baseBuild:true,   // the charring and the fallen roof belong to the building itself
+  // the brigade closes the road: no new traffic, and the tram waits short of the engine
+  pre(e,et){ if(et<F.IN-1||et>F.LEAVE+2) return; SC.noTraffic=true; const L=(LAYOUT||layout(STATE.lots.length)).lots[lotOf(e)]; if(L){ const hold=clamp(L.x-14,0,W-50)-64; SC.tramHold=SC.tramHold==null?hold:Math.min(SC.tramHold,hold); } },
   mods(e,et,i,m){ if(i!==e.li) return; m.charred=clamp((et-F.CH0)/(F.CH1-F.CH0),0,1); m.dark=true; if(et>1) m.vacant=true; },
   build(e,et,lg){ const ch=clamp((et-F.CH0)/(F.CH1-F.CH0),0,1); if(ch<=0) return;
     g.save(); g.beginPath(); g.rect(lg.x-3,0,lg.w+6,GY+1); g.clip(); g.globalCompositeOperation="source-atop"; g.fillStyle=`rgba(24,18,16,${(ch*.72).toFixed(3)})`; g.fillRect(lg.x-3,0,lg.w+6,GY+1);
     g.fillStyle=`rgba(10,8,8,${(ch*.5).toFixed(3)})`; for(let k=0;k<14;k++){ const sx=lg.x+Math.floor(hash(k,e.li,3,3)*lg.w); g.fillRect(sx,lg.top,2+Math.floor(hash(k,e.li,4,3)*4),Math.floor((GY-lg.top)*(.3+hash(k,e.li,5,3)*.5))); }
     g.restore();
     if(ch>.7){ const a=(ch-.7)/.3; for(let x=lg.x;x<lg.x+lg.w;x++){ const d=Math.floor((noise1(x/5,e.li)*.8+.2)*22*a); if(d>0) g.clearRect(x,lg.top-14,1,d+14); }
-      for(let k=0;k<5;k++){ const rx=lg.x+8+k*21; line(rx,lg.top+20*a,rx+8,lg.top+4,"#1a1412"); line(rx+8,lg.top+4,rx+16,lg.top+18*a,"#1a1412"); } }
+      // charred rafters, each footed on what is left of the wall and snapped off at the top
+      const tp=xx=>lg.top+Math.floor((noise1(xx/5,e.li)*.8+.2)*22*a);
+      for(let k=0;k<4;k++){ const rx=lg.x+10+k*24+Math.floor(hash(k,e.li,8,8)*6), lean=hash(k,e.li,9,8)<.5?1:-1, x1=rx+lean*9, y0=tp(rx)+1, y1=Math.max(lg.top-6,Math.min(tp(rx),tp(x1))-6-Math.floor(hash(k,e.li,10,8)*5));
+        line(rx,y0,x1,y1,"#1a1412"); line(rx+1,y0,x1+1,y1,"#2e241c"); P(x1,y1-1,"#3a2e24"); } }
   },
   back(e,et,lg){
     const f=Math.floor(SC.t*8), stopX=clamp(lg.x-14,0,W-50);
@@ -1188,9 +1246,10 @@ EV.fire=EV.arson={
     }
     // smoke
     const I=fireI(e,et), ch=clamp((et-F.CH0)/(F.CH1-F.CH0),0,1);
-    if(!reduced){ const n=I*2.2*SC.dt; for(let k=0;k<n||(Math.random()<n-k&&k<1);k++) PARTS.push({x:lg.x+10+Math.random()*(lg.w-20),y:lg.top+Math.random()*8,vx:.25+Math.random()*.25,vy:-.55-Math.random()*.3,life:80,max:80,c:I>.5?"#3a3430":"#5a5450",t:"smoke",s:3,grow:7,a:.85});
+    if(!reduced){ const n=I*2.2*SC.dt; for(let k=0;k<n||(Math.random()<n-k&&k<1);k++) EPARTS.push({x:lg.x+10+Math.random()*(lg.w-20),y:(e._roof||lg.top)+Math.random()*8,vx:.25+Math.random()*.25,vy:-.55-Math.random()*.3,life:80,max:80,c:SC.dim>0?(Math.random()<.35?"#6a4434":"#3e3634"):(I>.5?"#3a3430":"#5a5450"),t:"smoke",s:3,grow:7,a:.85});
       if(ch>.9&&Math.random()<.25*SC.dt) PARTS.push({x:lg.x+20+Math.random()*(lg.w-40),y:lg.top+12,vx:.12,vy:-.25,life:70,max:70,c:"#8a8682",t:"smoke",s:2,grow:4,a:.6}); }
-    else if(I>0){ for(let k=0;k<14;k++) alpha(.8-k*.04,()=>R(lg.x+30+k*6,lg.top-10-k*7,8+k,6+k/2,"#3a3430")); }
+    else if(I>0){ // a still column of smoke for reduced motion: billows that widen and thin as they drift
+      for(let k=0;k<16;k++){ const r=3+Math.floor(k*.55), bx=lg.x+lg.w/2-6+k*5+Math.round(Math.sin(k*1.3)*3), by=(e._roof||lg.top)-6-k*7; alpha((.78-k*.04)*I,()=>{ disc(bx,by,r,k<5?"#3a3430":"#55504c"); disc(bx-r+1,by+2,Math.max(2,r-2),k<5?"#2e2a28":"#4a4644"); }); } }
   },
   glow(e,et,lg){ const I=fireI(e,et); if(I<=0) return;
     const wins=WINS.filter(w=>w.lot===e.li);
@@ -1199,11 +1258,14 @@ EV.fire=EV.arson={
     for(let j=0;j<nb;j++){ const w=order[j].w; const fl=noise1(SC.t*6+j,j);
       R(w.x,w.y,w.w,w.h,fl<.5?"#ff8a2a":"#ffb040"); R(w.x,w.y+w.h-2,w.w,2,"#ffd040");
       const tg=Math.floor(2+fl*6*I); for(let c=0;c<w.w;c++){ const th=Math.floor(tg*(.5+.5*noise1(SC.t*8+c+j*3,c))); R(w.x+c,w.y-th,1,th,"#ff8a2a"); if(th>2) R(w.x+c,w.y-th+2,1,th-2,"#ffc040"); } }
-    // the roof is ablaze
-    for(let x=lg.x-2;x<lg.x+lg.w+2;x++){ const n=noise1(x/3+SC.t*5,e.li), n2=noise1(x/2-SC.t*7,e.li+3); const hh=Math.floor(I*(4+n*18+n2*6)); const base=lg.top+6;
-      if(hh<=0) continue; R(x,base-hh,1,hh,"#c8401e"); if(hh>3) R(x,base-hh+3,1,hh-3,"#ff8a2a"); if(hh>8) R(x,base-hh+8,1,hh-8,"#ffd040"); }
-    alpha(.16*I,()=>{ ell(lg.x+lg.w/2,lg.top+20,lg.w*.8,40,"#ff8a2a"); }); alpha(.14*I,()=>R(lg.x-30,GY,lg.w+60,KERB_N-GY,"#ff7a2a"));
-    if(!reduced&&Math.random()<I*.9*SC.dt) EPARTS.push({x:lg.x+Math.random()*lg.w,y:lg.top,vx:(Math.random()-.3)*.6,vy:-.8-Math.random()*.6,life:30,max:30,c:Math.random()<.5?"#ffd040":"#ff8a2a",t:"ember"});
+    // the roof is ablaze: flames follow the building's own skyline, traced from its top row of windows
+    const top=new Array(lg.w+8).fill(9999); wins.forEach(w=>{ for(let c=w.x-3;c<w.x+w.w+3;c++){ const k=c-lg.x+4; if(k>=0&&k<top.length) top[k]=Math.min(top[k],w.y-5); } });
+    let sumY=0,nY=0; for(let k=0;k<top.length;k++){ const x=lg.x-4+k, base=top[k]; if(base>9000) continue; sumY+=base; nY++;
+      const n=noise1(x/3+SC.t*5,e.li), n2=noise1(x/2-SC.t*7,e.li+3); const hh=Math.floor(I*(3+n*16+n2*6)); if(hh<=0) continue;
+      R(x,base-hh,1,hh,"#c8401e"); if(hh>3) R(x,base-hh+3,1,hh-3,"#ff8a2a"); if(hh>8) R(x,base-hh+8,1,hh-8,"#ffd040"); }
+    const gx=lg.x+lg.w/2, gy=nY?Math.round(sumY/nY)+16:lg.top+24; e._roof=nY?Math.min(...top.filter(v=>v<9000)):lg.top; const dayK=SC.dim>0?1:.45; [[1,.05],[.78,.06],[.56,.07],[.36,.08]].forEach(([k,a])=>alpha(a*I*dayK,()=>ell(gx,gy,Math.round(lg.w*.85*k),Math.round(46*k),"#ff8a2a")));
+    [[1,.06],[.7,.07],[.42,.08]].forEach(([k,a])=>alpha(a*I*dayK,()=>ell(gx,KERB+2,Math.round((lg.w*.9)*k),Math.round(12*k),"#ff7a2a")));
+    if(!reduced&&Math.random()<I*.9*SC.dt) EPARTS.push({x:lg.x+Math.random()*lg.w,y:gy-16,vx:(Math.random()-.3)*.6,vy:-.8-Math.random()*.6,life:30,max:30,c:Math.random()<.5?"#ffd040":"#ff8a2a",t:"ember"});
   },
   sound(e,et,pt){ const I=fireI(e,et); AU.loop("crackle",I*.5,"bandpass",2400,.7); AU.loop("hiss",(et>F.HOSE&&et<F.OUT+3)?.25:0,"highpass",3000,.3);
     if(et>F.IN-.5&&et<F.STOP+2.5) everyCue(et,pt,.55,()=>AU.bell());
@@ -1221,8 +1283,8 @@ EV.strike={
   back(e,et,lg){
     const f=Math.floor(SC.t*6), cx=lg.x+lg.w/2, a=lg.w/2+2, cy=(WALK_B+ROAD+5)/2, ry=(ROAD+5-WALK_B)/2, n=9, WORDS=["STRIKE","UNION","NO RENT","FAIR"];
     const ppl=[]; for(let k=0;k<n;k++){ const u=((reduced?0:et*.045)+k/n)%1, th=u*Math.PI*2; ppl.push({k,x:cx-a*Math.cos(th),y:cy-ry*Math.sin(th),d:Math.sin(th)>=0?1:-1}); }
-    ppl.sort((p,q)=>p.y-q.y).forEach(p=>{ const sign=p.k%3===0||p.k===4; const h=person(p.x,p.y,{look:look("striker",p.k+40),dir:p.d,pose:sign?"sign":"march",f:f+p.k});
-      if(sign){ const bob=(f+p.k)%2; line(h.hx,h.hy,h.hx,h.hy-6-bob,"#6b4a2b"); const word=WORDS[[0,0,0,1,2,0,3][p.k%7]]; placard(h.hx,h.hy-15-bob,word,"#efe6cf",word==="UNION"?INK.blue:INK.red,"#6b5a3a"); } });
+    ppl.sort((p,q)=>p.y-q.y).forEach(p=>{ const sign=p.k%3===0; const h=person(p.x,p.y,{look:look("striker",p.k+40),dir:p.d,pose:sign?"sign":"march",f:f+p.k});
+      if(sign){ const bob=(f+p.k)%2; line(h.hx,h.hy,h.hx,h.hy-6-bob,"#6b4a2b"); const word=WORDS[[0,1,2][(p.k/3)|0]]; placard(h.hx,h.hy-15-bob,word,"#efe6cf",word==="UNION"?INK.blue:INK.red,"#6b5a3a"); } });
     // the brazier and the speaker on his soapbox
     const bx=clamp(lg.x+lg.w+8,8,W-12); R(bx,WALK_B-7,7,7,"#3a3530"); R(bx,WALK_B-5,7,1,"#2b2a26"); for(let k=0;k<3;k++) P(bx+1+k*2,WALK_B-4,"#ff8a2a");
     person(bx-5,WALK_B,{look:look("striker",61),dir:1,pose:"warm",f}); person(bx+12,WALK_B,{look:look("striker",62),dir:-1,pose:"warm",f});
@@ -1328,7 +1390,10 @@ EV.riot={
     const rl=look("police",730); R(hx-3,KERB_N-22,5,7,rl.coat); R(hx-2,KERB_N-25,3,3,rl.skin); R(hx-2,KERB_N-27,3,2,rl.hatC); R(hx-3,KERB_N-25,5,1,rl.hatC);
     if(et>8) van(clamp(lg.x+lg.w+56,0,W-36)+Math.max(0,(12-et))*30,LANE,{dir:-1,col:"#1f2a44",text:"POLICE",bars:true,bell:true,f:et<12?f:0,lights:SC.dim>0});
   },
-  glow(e,et,lg){ if(!e._cart) return; const c=e._cart; for(let k=0;k<20;k++){ const h=2+Math.floor(noise1(SC.t*7+k,k)*9); R(c.x+1+k,c.y-h,1,h,k%2?"#ff8a2a":"#ffc040"); } alpha(.2,()=>disc(c.x+11,c.y-4,14,"#ff8a3a"));
+  glow(e,et,lg){ if(!e._cart) return; const c=e._cart, dayK=SC.dim>0?1:.5;
+    alpha(.1*dayK,()=>ell(c.x+11,c.y-5,18,11,"#ff8a3a")); alpha(.12*dayK,()=>ell(c.x+11,c.y-3,11,6,"#ffb050")); alpha(.18*dayK,()=>ell(c.x+11,KERB_N-1,16,2,"#ff9a40"));
+    for(let k=0;k<22;k++){ const n=noise1(SC.t*6+k*.7,7), n2=noise1(SC.t*9-k*.5,9), h=Math.floor(2+n*9+n2*4*(1-Math.abs(k-11)/11)); if(h<=0) continue;
+      R(c.x+k,c.y-h,1,h,"#c8401e"); if(h>3) R(c.x+k,c.y-h+3,1,h-3,"#ff8a2a"); if(h>7) R(c.x+k,c.y-h+7,1,h-7,"#ffd040"); }
     if(!reduced&&Math.random()<.6*SC.dt) PARTS.push({x:c.x+4+Math.random()*16,y:c.y-8,vx:.2,vy:-.5,life:60,max:60,c:"#3a3430",t:"smoke",s:2,grow:5,a:.8}); },
   sound(e,et,pt){ AU.loop("crowd",.42,"bandpass",520,.6); const per=6.5; if(Math.floor((et-1.95)/per)!==Math.floor((pt-1.95)/per)&&et>2) AU.smash(); if(et>3) everyCue(et,pt,1.9,()=>Math.random()<.8&&AU.whistle()); everyCue(et,pt,2.3,()=>Math.random()<.5&&AU.shout()); }
 };
@@ -1362,13 +1427,14 @@ EV.harbourmaster={
     R(Math.round(cx)+18,LANE-16,3,3,"#1d1c18");
     const t1=clamp((et-5)/3.5,0,1), ax=stopX+4+(d.x-5-stopX-4)*t1, bx=stopX+12+(d.x+d.w+5-stopX-12)*clamp((et-5.3)/3.5,0,1);
     if(et>5){ const knocking=(et>9.2&&et<10.1)||(et>11&&et<11.9); const ku=knocking&&Math.floor((et-9.2)*3.4)%2===0;
-      person(ax,WALK_B,{look:look("raincoat",1),dir:1,pose:t1<1?"walk":"knock",knockUp:ku,f}); }
-    if(et>5.3){ const t2=clamp((et-5.3)/3.5,0,1); person(bx,WALK_B,{look:look("raincoat",2),dir:t2<1?-1:-1,pose:t2<1?"walk":"stand",f,cig:et>14,glowCig:false}); e._bx=bx; }
+      const oa={look:look("raincoat",1),dir:1,pose:t1<1?"walk":"knock",knockUp:ku,f}; person(ax,WALK_B,oa); e._A={x:ax,o:oa}; }
+    if(et>5.3){ const t2=clamp((et-5.3)/3.5,0,1); const ob={look:look("raincoat",2),dir:-1,pose:t2<1?"walk":"stand",f,cig:et>14,glowCig:false}; person(bx,WALK_B,ob); e._bx=bx; e._B={x:bx,o:ob}; }
     if(et>12.5){ R(d.x,d.y,Math.min(d.w,Math.ceil((et-12.5)*6)),d.h,"#2a2016"); }
     if(et>15&&et<18){ R(ax+3,WALK_B-8,2,2,"#efe6cf"); }
   },
   glow(e,et,lg){ const d=doorOf(lg);
-    if(e._car!=null){ const hx=e._car; alpha(.18,()=>{ for(let r=0;r<44;r++) R(hx-r,LANE-8-r*.12,1,2+r*.28,"#fff2c0"); }); R(hx,LANE-8,1,1,"#fff8d8"); alpha(.3,()=>R(hx-46,LANE+1,40,2,"#fff2c0")); }
+    const lit=et>12.5?.62:.42; [e._A,e._B].forEach(m=>{ if(m) alpha(lit,()=>person(m.x,WALK_B,m.o)); }); e._A=e._B=null;
+    if(e._car!=null){ const hx=e._car; for(let r=0;r<46;r++){ const a=.06+.24*(1-r/46), hh=2+Math.floor(r*.28); alpha(a,()=>R(hx-r,LANE-8-Math.floor(hh/2)+Math.floor(r*.14),1,hh,"#ffe9a8")); } R(hx,LANE-8,1,1,"#fff8d8"); alpha(.16,()=>ell(hx-26,LANE+1,20,2,"#ffe9a8")); alpha(.14,()=>ell(hx-18,LANE+1,10,1,"#fff2c0")); }
     if(et>12.5){ const op=Math.min(d.w,Math.ceil((et-12.5)*6)); R(d.x+d.w-op,d.y,op,d.h,"#ffcf7a"); alpha(.3,()=>{ for(let r=0;r<10;r++) R(d.x+d.w-op-r,d.y+d.h+r,op+r*2,1,"#ffcf7a"); }); if(et>13) { R(d.x+d.w-op+1,d.y+3,3,d.h-3,"#1d1814"); P(d.x+d.w-op+2,d.y+2,"#1d1814"); } }
     if(e._bx&&et>14){ const pulse=(Math.sin(SC.t*2.5)+1)/2; P(e._bx-2,WALK_B-10,pulse>.5?"#ffb060":"#c85a20"); alpha(.25*pulse,()=>disc(e._bx-2,WALK_B-10,2,"#ff9a40")); if(!reduced&&Math.random()<.15*SC.dt) PARTS.push({x:e._bx-2,y:WALK_B-11,vx:.06,vy:-.18,life:50,max:50,c:"#a8a8b0",t:"steam"}); }
     const nb=WINS.find(w=>w.lot!==e.li&&w.lot>=0&&w.y<GY-30&&w.st==="glass"); if(nb&&et<10.5){ R(nb.x,nb.y,nb.w,nb.h,"#f2c45a"); if(et>9.4){ R(nb.x+1,nb.y+1,Math.max(1,nb.w-2),Math.max(1,nb.h-2),"#3a2a1a"); } }
@@ -1530,11 +1596,11 @@ function computeSC(now,dtMs){
   const T=SC.tod; SC.dim=T==="day"?((SC.weather==="storm"||SC.weather==="fog")?.5:0):1; SC.lightP={dawn:.24,day:.14,dusk:.42,night:.64}[T];
   SC.farC=FARC[T]; if(SC.weather==="fog") SC.farC=mix(SC.farC,T==="night"?"#2a3038":"#b8bcb6",.55); else if(SC.weather!=="clear"&&SC.weather!=="auto") SC.farC=mix(SC.farC,T==="night"?"#151a26":"#7a8288",.3);
   SC.waterC=T==="day"?"#6b9298":T==="dawn"?"#7a7090":T==="dusk"?"#7a5a6a":"#101c30";
-  LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.pre) ev.pre(l.e); });
+  LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.pre) ev.pre(l.e,l.et); });
   if(SC.outage){ SC.tramStopX=Math.round(W*.62); }
 }
 function drawLotAt(i,L,x,st,filler){
-  CUR={i:filler?-1:i,seed:filler?(9000+x*7+STATE.ward):(STATE.ward*97+i*13+7),mods:{},trim:st.trim,door:null,top:GY-60};
+  CUR={i:filler?-1:i,seed:filler?(9000+x*7+STATE.ward):(STATE.ward*97+i*13+7),mods:{},trim:st.trim,door:null,top:GY-60,posts:[]};
   const m=CUR.mods, lv=L.level|0;
   if(lv===0){ m.vacant=!L.owner; m.board=.32; m.broken=.18; m.weather=true; }
   if(SC.blight){ m.board=Math.max(m.board||0,.42); m.broken=Math.max(m.broken||0,.16); m.weather=true; }
@@ -1545,20 +1611,43 @@ function drawLotAt(i,L,x,st,filler){
   if(m.weather&&lv>0){ g.save(); g.beginPath(); g.rect(x,0,LW,GY); g.clip(); g.globalCompositeOperation="source-atop"; weathering(x,CUR.top,LW,GY-CUR.top,shade(st.walls[0],.9),CUR.seed+3,.9); g.restore(); }
   if(!filler){
     const door=CUR.door||{x:x+48,y:GY-14,w:8,h:14};
-    if(L.underConstruction&&!m.building) scaffold(x,L,true,SC.t);
-    if(L.mortgaged) lienNotice(clamp(door.x+door.w+3,x+2,x+LW-17),Math.max(door.y,GY-24));
+    // things hung on the facade go in the facade pass, in front of the lit windows
+    const posts=CUR.posts;
+    if(L.underConstruction&&!m.building) posts.push(()=>scaffold(x,L,true,SC.t));
+    if(L.mortgaged){ const lx=clamp(door.x+door.w+3,x+2,x+LW-17), ly=Math.max(door.y,GY-24); posts.push(()=>lienNotice(lx,ly)); }
+    POSTS.push(...posts);
     LG[i]={x,w:LW,top:CUR.top,door};
   }
 }
+let POSTS=[];
+/* the night/dusk/weather grade, laid over whatever the layer holds */
+function grade(){
+  g.globalCompositeOperation="source-atop";
+  const T=SC.tod; const gc=T==="night"?"rgba(14,22,52,.6)":T==="dusk"?"rgba(110,48,62,.28)":T==="dawn"?"rgba(96,72,120,.2)":null; if(gc){ g.fillStyle=gc; g.fillRect(0,0,W,H); }
+  if(SC.weather==="overcast"||SC.weather==="rain"||SC.weather==="snow"){ g.fillStyle="rgba(70,80,92,.14)"; g.fillRect(0,0,W,H); }
+  if(SC.weather==="storm"){ g.fillStyle="rgba(28,34,46,.3)"; g.fillRect(0,0,W,H); }
+  if(SC.weather==="fog"){ g.fillStyle=T==="night"?"rgba(40,46,56,.25)":"rgba(206,210,204,.22)"; g.fillRect(0,0,W,H); }
+  if(SC.sickly){ g.fillStyle="rgba(120,132,60,.07)"; g.fillRect(0,0,W,H); }
+  g.globalCompositeOperation="source-over";
+}
+/* finish a layer: grade it, lay it on the frame, and leave the layer empty for the next pass */
+function layDown(){ grade(); g=OUT; g.drawImage(SCN,0,0); g=SG; SG.clearRect(0,0,W,H); }
+function drawGlow(gw){ if(gw.clock){ alpha(.2,()=>disc(gw.x,gw.y,gw.r+2,gw.c)); disc(gw.x,gw.y,gw.r,gw.c); R(gw.x,gw.y-gw.r+2,1,gw.r-2,INK.ink); R(gw.x,gw.y,gw.r-3,1,INK.ink); return; }
+  const fl=gw.pulse?(.75+.25*noise1(SC.t*5+gw.x,2)):1; alpha(fl,()=>R(gw.x,gw.y,gw.w,gw.h,gw.c)); alpha(.18*fl,()=>R(gw.x-2,gw.y-2,gw.w+4,gw.h+4,gw.c)); if(gw.cone) alpha(.12,()=>{ for(let r=0;r<16;r++) R(gw.x-r*.5,gw.y+3+r,gw.w+r,1,gw.c); }); }
+function drawLighthouse(){ if(!(LIGHTHOUSE.on&&STATE.ward===1)) return; const a=(reduced?2.2:SC.t*.9), c=Math.cos(a), s=Math.sin(a);
+  if(Math.abs(c)>.12){ const len=330*Math.abs(c), dir=c>0?1:-1, sp=4+9*Math.abs(s);
+    // three nested wedges: bright at the lamp, fading out over the bay (behind the street, which hides it)
+    [[1,.07],[.62,.07],[.3,.08]].forEach(([k,al])=>{ g.save(); g.fillStyle="#fff1b8"; g.globalAlpha=al*(SC.tod==="night"?1.3:1); g.beginPath(); g.moveTo(452,GY-114); g.lineTo(452+dir*len*k,GY-114-sp*k); g.lineTo(452+dir*len*k,GY-114+sp*k); g.closePath(); g.fill(); g.restore(); }); }
+  alpha(.4+.5*Math.max(0,s),()=>disc(452,GY-114,3+Math.round(4*Math.max(0,s)),"#fff1b8")); }
 function render(now){
   if(!OUT) return;
   const dtMs=LAST?now-LAST:50; LAST=now;
   LIVE.forEach(l=>{ l.et=eventTime(l,now); });
   computeSC(now-START,dtMs);
   const ward=STATE.ward, st=WARDS[ward];
-  WINS=[]; LIGHTS=[]; GLOWS=[]; CANDLES=[]; LAMPS=[]; CHIMS=[]; DOORS=[]; LIGHTS_EMIT=[]; CUR_BRIDGES=[]; LIGHTHOUSE.on=false;
+  WINS=[]; LIGHTS=[]; GLOWS=[]; CANDLES=[]; LAMPS=[]; CHIMS=[]; DOORS=[]; LIGHTS_EMIT=[]; CUR_BRIDGES=[]; POSTS=[]; LIGHTHOUSE.on=false;
   // sky and the far city
-  g=OUT; g.imageSmoothingEnabled=false; g.globalAlpha=1; drawSky(); drawBackdrop(ward);
+  g=OUT; g.imageSmoothingEnabled=false; g.globalAlpha=1; drawSky(); drawBackdrop(ward); drawLighthouse();
   // the street layer
   g=SG; SG.clearRect(0,0,W,H); SG.imageSmoothingEnabled=false; CUR=null;
   LAYOUT=layout(STATE.lots.length);
@@ -1574,7 +1663,15 @@ function render(now){
   LG=[]; STATE.lots.forEach((L,i)=>drawLotAt(i,L,LAYOUT.lots[i].x,st,false));
   CUR=null;
   if(HILITE>=0&&LG[HILITE]){ const l=LG[HILITE]; g.save(); g.beginPath(); g.rect(l.x,0,l.w,GY); g.clip(); g.globalCompositeOperation="source-atop"; g.fillStyle="rgba(255,244,214,.12)"; g.fillRect(l.x,0,l.w,GY); g.restore(); }
-  LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.build&&LG[l.e.li]) ev.build(l.e,l.et,LG[l.e.li]); });
+  LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.build&&ev.baseBuild&&LG[l.e.li]) ev.build(l.e,l.et,LG[l.e.li]); });
+  // pass 1 done: the buildings go down, then their own light (windows, clock faces, the furnace), then what hangs in front of them
+  layDown(); g=OUT; const nB=GLOWS.length;
+  LIGHTS.forEach(l=>{ const [x,y,w,h,c,mv,mh]=l; R(x,y,w,h,c); if(mv) R(x+(w>>1),y,1,h,"#6a5432"); if(mh) R(x,y+Math.floor(h/3),w,1,"#6a5432"); alpha(.1,()=>R(x-1,y-1,w+2,h+2,c)); });
+  GLOWS.forEach(drawGlow);
+  CANDLES.forEach(([x,y,s])=>{ const fl=noise1(SC.t*10+s,s); P(x,y,"#ffe6a0"); if(fl>.4) P(x,y-1,"#fff6c8"); alpha(.25+.15*fl,()=>R(x-1,y-1,3,3,"#ffc870")); });
+  g=SG; POSTS.forEach(fn=>fn());
+  LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.build&&!ev.baseBuild&&LG[l.e.li]) ev.build(l.e,l.et,LG[l.e.li]); });
+  layDown();
   // chimney smoke
   if(!reduced) CHIMS.forEach(([x,y,c,heavy])=>{ if(Math.random()<(heavy?.5:.18)*SC.dt) PARTS.push({x,y,vx:.15+Math.random()*.08,vy:-.25-Math.random()*.1,life:heavy?90:60,max:heavy?90:60,c:typeof c==="string"?c:"#c9c4b8",t:"smoke",s:heavy?3:2,grow:heavy?6:3,a:.7}); });
   // ground and furniture
@@ -1588,6 +1685,7 @@ function render(now){
   LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.back&&LG[l.e.li]) ev.back(l.e,l.et,LG[l.e.li]); });
   drawTram(ward);
   LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.road&&LG[l.e.li]) ev.road(l.e,l.et,LG[l.e.li]); });
+  drawTraffic(ward);
   if(!festive) drawWalkers(p=>p.y>=WALK_N&&!hush&&(!SC.blight||p.seed%2===0));
   drawForeground(st,ward);
   LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.front&&LG[l.e.li]) ev.front(l.e,l.et,LG[l.e.li]); });
@@ -1595,27 +1693,17 @@ function render(now){
   if(!reduced){ if(SC.season==="autumn"&&Math.random()<.3*SC.dt) PARTS.push({x:Math.random()*W,y:GY-60-Math.random()*40,vx:.4,vy:.3,g:0,life:120,max:120,c:pick(["#c88a3a","#a85d2a","#d9a441"],Math.random()),t:"leaf",floor:WALK_B+Math.random()*30});
     if(SC.season==="spring"&&Math.random()<.2*SC.dt) PARTS.push({x:Math.random()*W,y:GY-50-Math.random()*40,vx:.3,vy:.2,life:140,max:140,c:"#f0c8cc",t:"leaf",floor:WALK_B+Math.random()*30}); }
   stepParts(PARTS,700); drawParts(PARTS);
-  // light: grade the street, then lay the lamps and windows on top
-  g.globalCompositeOperation="source-atop";
-  const T=SC.tod; const gc=T==="night"?"rgba(14,22,52,.6)":T==="dusk"?"rgba(110,48,62,.28)":T==="dawn"?"rgba(96,72,120,.2)":null; if(gc){ g.fillStyle=gc; g.fillRect(0,0,W,H); }
-  if(SC.weather==="overcast"||SC.weather==="rain"||SC.weather==="snow"){ g.fillStyle="rgba(70,80,92,.14)"; g.fillRect(0,0,W,H); }
-  if(SC.weather==="storm"){ g.fillStyle="rgba(28,34,46,.3)"; g.fillRect(0,0,W,H); }
-  if(SC.weather==="fog"){ g.fillStyle=T==="night"?"rgba(40,46,56,.25)":"rgba(206,210,204,.22)"; g.fillRect(0,0,W,H); }
-  if(SC.sickly){ g.fillStyle="rgba(120,132,60,.07)"; g.fillRect(0,0,W,H); }
-  g.globalCompositeOperation="source-over";
-  g=OUT; g.drawImage(SCN,0,0);
-  // emissive pass
-  if(LIGHTHOUSE.on&&STATE.ward===1){ const a=SC.t*.9, c=Math.cos(a), s=Math.sin(a); if(Math.abs(c)>.12){ const len=330*Math.abs(c), dir=c>0?1:-1, sp=4+9*Math.abs(s); g.save(); g.fillStyle="#fff1b8"; g.globalAlpha=.16; g.beginPath(); g.moveTo(452,GY-114); g.lineTo(452+dir*len,GY-114-sp); g.lineTo(452+dir*len,GY-114+sp); g.closePath(); g.fill(); g.restore(); } alpha(.4+.5*Math.max(0,s),()=>disc(452,GY-114,3+Math.round(4*Math.max(0,s)),"#fff1b8")); }
-  LIGHTS.forEach(l=>{ const [x,y,w,h,c,mv,mh,arch]=l; R(x,y,w,h,c); if(mv) R(x+(w>>1),y,1,h,"#6a5432"); if(mh) R(x,y+Math.floor(h/3),w,1,"#6a5432"); if(arch){ } alpha(.1,()=>R(x-1,y-1,w+2,h+2,c)); });
-  LIGHTS_EMIT.forEach(l=>{ if(l[0]==="cone"){ alpha(.16,()=>{ for(let r=0;r<40;r++) R(l[1]+r,l[2]-r*.1,1,2+r*.25,"#fff2c0"); }); } else R(l[0],l[1],l[2],l[3],l[4]); });
+  // pass 3: the street in front, graded, then the light that falls on it
+  const T=SC.tod; layDown(); g=OUT;
+  LIGHTS_EMIT.forEach(l=>{ if(l[0]==="cone"){ const d=l[3]<0?-1:1; for(let r=0;r<40;r++){ const a=.05+.22*(1-r/40); const hh=2+Math.floor(r*.25); alpha(a,()=>R(l[1]+d*r,l[2]-Math.floor(hh/2)+Math.floor(r*.12),1,hh,"#ffe9a8")); } }
+    else R(l[0],l[1],l[2],l[3],l[4]); });
   drawLamps();
-  GLOWS.forEach(gw=>{ const fl=gw.pulse?(.75+.25*noise1(SC.t*5+gw.x,2)):1; alpha(fl,()=>R(gw.x,gw.y,gw.w,gw.h,gw.c)); alpha(.18*fl,()=>R(gw.x-2,gw.y-2,gw.w+4,gw.h+4,gw.c)); if(gw.cone) alpha(.12,()=>{ for(let r=0;r<16;r++) R(gw.x-r*.5,gw.y+3+r,gw.w+r,1,gw.c); }); });
-  CANDLES.forEach(([x,y,s])=>{ const fl=noise1(SC.t*10+s,s); P(x,y,"#ffe6a0"); if(fl>.4) P(x,y-1,"#fff6c8"); alpha(.25+.15*fl,()=>R(x-1,y-1,3,3,"#ffc870")); });
+  for(let k=nB;k<GLOWS.length;k++) drawGlow(GLOWS[k]);
   LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.glow&&LG[l.e.li]) ev.glow(l.e,l.et,LG[l.e.li]); });
-  stepParts(EPARTS,400); drawParts(EPARTS);
+  stepParts(EPARTS,700); drawParts(EPARTS);
   // weather
   if(!reduced){ const wx=SC.weather;
-    if(wx==="rain"||wx==="storm"||wx==="rain-light"){ const n=(wx==="storm"?9:wx==="rain"?5:1.6)*SC.dt; for(let k=0;k<n;k++) WPARTS.push({x:Math.random()*(W+60),y:-6,vx:-1.6,vy:8+Math.random()*2,life:60,max:60,c:SC.tod==="night"?"#8a9ab8":"#c8d4e0",t:"rain",floor:GY+Math.random()*(H-GY)}); }
+    if(wx==="rain"||wx==="storm"||wx==="rain-light"){ const n=(wx==="storm"?9:wx==="rain"?5:1.6)*SC.dt; for(let k=0;k<n;k++) WPARTS.push({x:Math.random()*(W+60),y:-6,vx:wx==="storm"?-2.8:-1.6,vy:8+Math.random()*2,len:wx==="storm"?7:wx==="rain"?5:4,life:60,max:60,c:SC.tod==="night"?"#8a9ab8":"#c8d4e0",t:"rain",floor:GY+Math.random()*(H-GY)}); }
     if(wx==="snow"){ for(let k=0;k<2.2*SC.dt;k++) WPARTS.push({x:Math.random()*(W+40),y:-3,vx:-.25,vy:.5+Math.random()*.4,life:600,max:600,c:"#ffffff",t:"snow",seed:Math.random()*99}); } }
   for(let i=WPARTS.length-1;i>=0;i--){ const p=WPARTS[i]; if(p.t==="rain"&&p.y+p.vy*SC.dt>=p.floor){ WPARTS.splice(i,1); if(Math.random()<.5) EPARTS.push({x:p.x,y:p.floor,vx:0,vy:0,life:3,max:3,c:"#c8d4e0",t:"splash"}); } }
   stepParts(WPARTS,900); drawParts(WPARTS);
@@ -1629,7 +1717,7 @@ function render(now){
   else LIVE.forEach(l=>{ l.pt=l.et; });
 }
 function loop(now){ RAF=requestAnimationFrame(loop); if(document.hidden) return; if(now-LAST<32) return; try{ render(now); }catch(err){ if(window.console) console.error("PorthavenStreet:",err); } }
-function redraw(){ if(reduced&&OUT){ const n=performance.now(); LAST=n-50; render(n); } }
+function redraw(){ if(!OUT) return; const n=performance.now(); if(reduced) LAST=n-50; try{ render(n); }catch(err){ if(window.console) console.error("PorthavenStreet:",err); } }
 
 /* =====================================================================
    PUBLIC API
@@ -1651,7 +1739,8 @@ function mount(canvas,opts){
   ["pointerdown","keydown","touchstart"].forEach(t=>{ window.addEventListener(t,unlock,{passive:true}); LISTENERS.push([window,t,unlock]); });
   const click=ev=>{ const i=lotAt(ev.clientX,ev.clientY); if(i>=0&&typeof OPTS.onLotClick==="function") OPTS.onLotClick(i,STATE.lots[i]); };
   const move=ev=>{ if(typeof OPTS.onLotHover==="function"){ const i=lotAt(ev.clientX,ev.clientY); if(i!==move.last){ move.last=i; OPTS.onLotHover(i,i>=0?STATE.lots[i]:null); } } };
-  canvas.addEventListener("click",click); canvas.addEventListener("pointermove",move); LISTENERS.push([canvas,"click",click],[canvas,"pointermove",move]);
+  const leave=()=>{ if(move.last!=null&&move.last>=0&&typeof OPTS.onLotHover==="function") OPTS.onLotHover(-1,null); move.last=-1; };
+  canvas.addEventListener("click",click); canvas.addEventListener("pointermove",move); canvas.addEventListener("pointerleave",leave); LISTENERS.push([canvas,"click",click],[canvas,"pointermove",move],[canvas,"pointerleave",leave]);
   syncEvents(performance.now()); describeCanvas();
   if(reduced) redraw(); else RAF=requestAnimationFrame(loop);
   return API;
@@ -1668,7 +1757,7 @@ function lotAt(cx,cy){ if(!CANVAS||!LG.length) return -1; const r=CANVAS.getBoun
   for(let i=0;i<LG.length;i++){ const l=LG[i]; if(l&&x>=l.x&&x<l.x+l.w&&y>=l.top-6&&y<=KERB+2) return i; } return -1; }
 function lotRects(){ return LG.map((l,i)=>({index:i,name:STATE.lots[i].name,x:l.x/W,y:l.top/H,w:l.w/W,h:(GY-l.top)/H,plaqueX:(l.x+l.w/2)/W,plaqueY:(KERB+1)/H,doorX:(l.door.x+l.door.w/2)/W,doorY:(l.door.y)/H})); }
 function describe(ev,state){ state=state||STATE; if(typeof ev==="string") ev={type:ev}; if(!ev) return null; let t=String(ev.type||"").toLowerCase(); t=ALIAS[t]||t; const info=EVENT_INFO[t]; if(!info) return null;
-  const s=normState(state||{},null); const li=ev.lot!=null&&s.lots[ev.lot]?ev.lot:0; const lot=s.lots[li]?s.lots[li].name:"the street", wn=WARDS[s.ward].n;
+  const s=normState(state||{},null); const li=ev.lot!=null&&s.lots[ev.lot]?(ev.lot|0):defaultLot(t,s.lots); const lot=s.lots[li]?s.lots[li].name:"the street", wn=WARDS[s.ward].n;
   return {type:t,title:info.title,marker:info.marker,caption:info.cap(lot,wn),actions:info.actions.slice(),ward:wn,lot}; }
 function describeCanvas(){ if(!CANVAS||!STATE) return; const wn=WARDS[STATE.ward]; const evs=STATE.events.map(e=>EVENT_INFO[e.type].title.toLowerCase()); CANVAS.setAttribute("aria-label",`Side-on street in Ward ${ROMAN[STATE.ward]}, ${wn.n}: ${STATE.lots.map(l=>l.name).join(", ")}. ${STATE.season}, ${STATE.timeOfDay}${evs.length?". Now: "+evs.join(", "):""}.`); }
 function setSound(on,vol){ AU.want=!!on; if(vol!=null){ AU.vol=vol; if(AU.master) AU.master.gain.value=vol; } if(on) AU.ensure(); else { AU.stopAll(); if(AU.ctx) AU.ctx.suspend(); } return API; }

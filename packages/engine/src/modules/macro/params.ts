@@ -50,6 +50,8 @@ export const BASE_STEP_CAP_BP: Bp = 50;
 export const BASE_GRID_BP: Bp = 25;
 /** Number of points on the base-rate grid (0, 25, ..., 2000). */
 export const BASE_GRID_POINTS = BASE_MAX_BP / BASE_GRID_BP + 1; // 81
+/** States per phase in the exact distribution: 3 age buckets (1, 2, 3+) × 81 base points. */
+export const AGE_AND_BASE_STATES = 3 * BASE_GRID_POINTS;
 /** Ministry Memo 1/2 and Market Tip 10 move the rate by one point. */
 export const MEMO_RATE_SHOCK_BP: Bp = 100;
 

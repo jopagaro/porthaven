@@ -7,6 +7,7 @@
  * - read-only mirrors in property state that other modules probe for
  *   (lvi, blightedWards, gentrifiedWards, rentPolicy, assessed).
  */
+import { pruneBankruptBidders } from "./auctions";
 import type { ModuleContext } from "../../core/module";
 import { setLotMortgaged, setLotUnderConstruction } from "../../core/tables";
 import type { GameState } from "../../core/types";
@@ -24,12 +25,15 @@ function intOr(v: unknown, d: number): number {
 }
 
 export function syncInbox(state: GameState, ctx: ModuleContext): void {
+  pruneBankruptBidders(state, ctx);
   const p = pstate(state);
   for (const e of effectsFor(state, "property", p.eventsSeq)) {
     p.eventsSeq = Math.max(p.eventsSeq, e.seq);
     const d = e.data as Record<string, unknown>;
     switch (e.kind) {
       case "lviShift": {
+        // Skip it if events already delivered it as property/adjustLvi (applying both doubled every LVI card).
+        if ((e as { delivered?: unknown }).delivered === true) break;
         const w = d["ward"];
         if (!isWard(w)) break;
         const bp = intOr(d["pctBp"], 0);
@@ -57,9 +61,25 @@ export function syncInbox(state: GameState, ctx: ModuleContext): void {
     if (seq <= p.politicsSeq) continue;
     p.politicsSeq = seq;
     const d = (n["data"] ?? {}) as Record<string, unknown>;
-    if (n["kind"] === "lviShock" && isWard(d["ward"])) wardState(state, d["ward"]).pendingLviBp += intOr(d["pctBp"], 0);
+    // Politics dispatches property/adjustLvi (nextUpdate) and then logs the notice with delivered = true;
+    // only an undelivered notice still needs queueing here (otherwise every bill's LVI effect counted twice).
+    if (n["kind"] === "lviShock" && n["delivered"] !== true && isWard(d["ward"])) wardState(state, d["ward"]).pendingLviBp += intOr(d["pctBp"], 0);
   }
+  applyDuePolicies(state, ctx);
   reconcile(state);
+}
+
+/** Bring queued rent-policy changes into force once their quarter has started. */
+export function applyDuePolicies(state: GameState, ctx: ModuleContext): void {
+  for (let w = 1; w <= 8; w++) {
+    const ws = wardState(state, w);
+    const n = ws.nextPolicy;
+    if (!n || n.fromQuarter > state.clock.quarter || state.turn.phase === "quarterEnd") continue;
+    ws.policy = n.policy;
+    ws.policySetBy = n.by;
+    ws.nextPolicy = null;
+    ctx.emit({ type: "property/rentPolicySet", ward: w, policy: n.policy, by: n.by });
+  }
 }
 
 /** Clean up after another module changed a lot directly through the core helpers. */

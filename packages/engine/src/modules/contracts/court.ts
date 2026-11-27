@@ -95,8 +95,13 @@ export function docketBacklog(state: Rd): number {
   return Math.min(BACKLOG_MAX, Math.floor(openCaseCount(state) / BACKLOG_PER_CASES));
 }
 
-export function damagesCap(state: Rd, c: ContractRecord | null): Cents {
-  return c ? DAMAGES_CAP_MULT * stakeValue(state, c.draft) : MAX_GENERAL_CLAIM;
+/**
+ * The damages cap (§13.5, §14.3): 2× the contract's face value plus the collateral
+ * the defendant pledged (its own stake). Collateral pledged by anyone else cannot
+ * inflate what the defendant can be made to pay.
+ */
+export function damagesCap(state: Rd, c: ContractRecord | null, defendant: SeatId | null): Cents {
+  return c ? DAMAGES_CAP_MULT * stakeValue(state, c.draft, defendant) : MAX_GENERAL_CLAIM;
 }
 
 function getCase(ctx: ModuleContext, id: string): CourtCase {
@@ -115,11 +120,12 @@ function claimKind(c: ContractRecord | null, cl: Clause | null): "exact" | "ambi
   return c.draft.governing;
 }
 
-function breachesFor(k: { contract: string | null; clause: string | null; defendant: SeatId }, state: Rd): BreachRecord[] {
+/** Breaches by the defendant this case is about: not already before (or decided by) another case. */
+function breachesFor(k: { id?: string; contract: string | null; clause: string | null; defendant: SeatId }, state: Rd): BreachRecord[] {
   if (!k.contract) return [];
   const c = cs(state).contracts[k.contract];
   if (!c) return [];
-  return c.breaches.filter((b) => b.party === k.defendant && (k.clause === null || b.clause === k.clause));
+  return c.breaches.filter((b) => b.party === k.defendant && (k.clause === null || b.clause === k.clause) && (b.caseId === null || b.caseId === (k.id ?? "")));
 }
 
 function payCounsel(ctx: ModuleContext, seat: SeatId, cents: Cents, ref: string): void {
@@ -160,7 +166,7 @@ export function filingIssues(state: Rd, f: FileInput): string[] {
       if (!cl) out.push(`no clause ${f.clause} in ${c.id}`);
     }
   } else if (f.clause !== null) out.push("a clause needs a contract");
-  const cap = damagesCap(state, c);
+  const cap = damagesCap(state, c, f.defendant);
   if (f.claimCents > Math.max(cap, FILING_FEE_EXACT)) out.push(`the claim exceeds the cap of ƒ${(cap / 100).toFixed(2)}`);
   for (const k of Object.values(st.cases))
     if ((k.status === "open" || k.status === "appealed") && k.plaintiff === f.plaintiff && k.defendant === f.defendant && k.contract === f.contract && k.clause === f.clause)
@@ -290,7 +296,7 @@ export function openAutoCase(ctx: ModuleContext, c: ContractRecord, b: BreachRec
       return k;
     }
   }
-  const cap = damagesCap(st, c);
+  const cap = damagesCap(st, c, b.party);
   const claim = Math.max(1, Math.min(cap, Math.max(b.lossCents, c.faceValueCents)));
   const k = newCase(
     ctx,
@@ -335,6 +341,9 @@ export function offerSettlement(ctx: ModuleContext, seat: SeatId, caseId: string
   if (!side) ctx.fail("ILLEGAL_ACTION", `${seat} is not a party to ${caseId}`);
   if (k.status !== "open") ctx.fail("CONTRACTS_CASE_CLOSED", `case ${caseId} is ${k.status}`);
   if (!Number.isSafeInteger(cents) || cents < 0) ctx.fail("INVALID_ARGUMENT", "the offer must be non-negative integer cents");
+  // A defendant's offer must be payable (court bond + cash), or it could bait the offer-to-settle rule.
+  if (side === "defendant" && cents > k.courtBondCents + Math.max(0, cashOf(ctx.state, seat)))
+    ctx.fail("INSUFFICIENT_FUNDS", `${seat} cannot pay ${cents}¢`);
   for (const o of k.offers) if (o.from === seat && o.status === "open") o.status = "lapsed";
   const id = `${k.id}-o${k.offers.length + 1}`;
   k.offers.push({ id, from: seat, cents, status: "open" });
@@ -394,6 +403,8 @@ export function withdrawSuit(ctx: ModuleContext, seat: SeatId, caseId: string): 
   if (k.status !== "open") ctx.fail("CONTRACTS_CASE_CLOSED", `case ${caseId} is ${k.status}`);
   releaseLiens(ctx, k);
   k.status = "withdrawn";
+  // The breaches were never adjudicated: they may be sued on again.
+  if (k.contract) for (const b of cs(ctx.state).contracts[k.contract]?.breaches ?? []) if (b.caseId === k.id) b.caseId = null;
   for (const o of k.offers) if (o.status === "open") o.status = "lapsed";
   ctx.emit({ type: "contracts/suitWithdrawn", case: k.id });
 }
@@ -415,7 +426,7 @@ function sanitizeTarget(t: unknown): RestrictTarget | null {
 export function sanitizeRuling(state: Rd, k: CourtCase, r: unknown): JudgeRuling | null {
   if (!isObj(r)) return null;
   const c = k.contract ? cs(state).contracts[k.contract] ?? null : null;
-  const cap = damagesCap(state, c);
+  const cap = damagesCap(state, c, k.defendant);
   const ev = typeof r["evidenceBp"] === "number" && Number.isFinite(r["evidenceBp"]) ? clampBp(r["evidenceBp"], -EVIDENCE_MAX_BP, EVIDENCE_MAX_BP) : null;
   const dmg = typeof r["damagesCents"] === "number" && Number.isFinite(r["damagesCents"]) ? Math.max(0, Math.min(cap, Math.round(r["damagesCents"]))) : null;
   if (ev === null || dmg === null || typeof r["liable"] !== "boolean") return null;
@@ -465,7 +476,7 @@ export function buildJudgeBrief(state: Rd, caseId: string, submissions: { plaint
     defendant: k.defendant,
     claimCents: k.claimCents,
     faceValueCents: c ? c.faceValueCents : 0,
-    damagesCapCents: damagesCap(state, c),
+    damagesCapCents: damagesCap(state, c, k.defendant),
     contract: c ? JSON.parse(JSON.stringify(c.draft)) : null,
     clause: c && k.clause ? JSON.parse(JSON.stringify(clauseOf(c, k.clause))) : null,
     evidence,
@@ -508,7 +519,7 @@ export function fallbackRuling(state: Rd, caseId: string): JudgeRuling {
     reasons.push("the plaintiff has brought frivolous suits before");
   }
   ev = clampBp(ev, -EVIDENCE_MAX_BP, EVIDENCE_MAX_BP);
-  const cap = damagesCap(state, c);
+  const cap = damagesCap(state, c, k.defendant);
   const remedies: Remedy[] = [{ kind: "damages" }];
   const a = cl?.action;
   if (a?.kind === "restrict") remedies.push({ kind: "injunction", what: a.what, target: a.target, quarters: 4 });
@@ -518,12 +529,18 @@ export function fallbackRuling(state: Rd, caseId: string): JudgeRuling {
 
 // ------------------------------------------------------------------ Judgment
 
-/** Exact claims: damages = unapplied liquidated damages, else actual loss not yet recovered; ±10% per counsel tier. */
-export function exactDamages(state: Rd, k: CourtCase): Cents {
+/**
+ * Exact claims: damages = unapplied liquidated damages, else actual loss not yet
+ * recovered; ±10% per counsel tier. Breaches of a loan clause carry no damages: the
+ * unpaid amount stays owed on the loan itself (arrears, foreclosure deficiency), and
+ * awarding it again would let the lender collect twice.
+ */
+export function exactDamages(state: Rd, k: Pick<CourtCase, "contract" | "clause" | "defendant" | "counsel" | "claimCents"> & { id?: string }): Cents {
   const c = k.contract ? cs(state).contracts[k.contract] ?? null : null;
   let d = 0;
   for (const b of breachesFor(k, state)) {
     const cl = c && b.clause ? clauseOf(c, b.clause) : null;
+    if (cl?.action.kind === "loan") continue;
     if (cl?.penalty?.kind === "liquidated_damages" && !b.ldApplied) d += cl.penalty.cents;
     else d += Math.max(0, b.lossCents - b.recoveredCents);
   }
@@ -568,6 +585,8 @@ export function judgeCase(ctx: ModuleContext, k: CourtCase): void {
       paidCents: 0,
       remedies: has ? remedies : [],
       frivolous: !has,
+      awardCents: 0,
+      delivered: null,
       quarter: st.clock.quarter,
       source: "exact",
       reasoning: has ? "the action log shows the breach" : "the action log shows no breach",
@@ -582,16 +601,20 @@ export function judgeCase(ctx: ModuleContext, k: CourtCase): void {
       pBp,
       roll,
       evidenceBp: r.evidenceBp,
-      damagesCents: win ? Math.min(r.damagesCents, damagesCap(st, c)) : 0,
+      damagesCents: win ? Math.min(r.damagesCents, damagesCap(st, c, k.defendant)) : 0,
       paidCents: 0,
       remedies: win ? r.remedies : [],
       frivolous: !win && r.evidenceBp < FRIVOLOUS_EVIDENCE_BP,
+      awardCents: 0,
+      delivered: null,
       quarter: st.clock.quarter,
       source: k.ruling ? "judge" : "fallback",
       reasoning: r.reasoning,
     };
   }
   k.outcome = outcome;
+  // Everything this hearing looked at is now adjudicated (incl. breaches recorded after filing).
+  for (const b of breachesFor(k, st)) b.caseId = k.id;
   for (const o of k.offers) if (o.status === "open") o.status = "lapsed";
   if (outcome.plaintiffWins) {
     applyWin(ctx, k, c, cl, outcome, !k.ruling);
@@ -601,9 +624,9 @@ export function judgeCase(ctx: ModuleContext, k: CourtCase): void {
     seatStats(ctx, k.plaintiff).casesLost += 1;
     if (outcome.frivolous) penalizeFrivolous(ctx, k);
   }
-  // Offer-to-settle rule (§14.4): rejecting more than you then win costs the defendant's fees.
+  // Offer-to-settle rule (§14.4): rejecting more than you then win (cash + specific performance) costs the defendant's fees.
   const best = Math.max(0, ...k.offers.filter((o) => o.from === k.defendant && o.status === "rejected").map((o) => o.cents));
-  if (best > 0 && best > outcome.damagesCents && k.fees.defendant > 0)
+  if (best > 0 && best > outcome.awardCents && k.fees.defendant > 0)
     ctx.transfer(k.plaintiff, k.defendant, k.fees.defendant, "contracts:offerToSettle", { ref: k.id, allowNegative: true });
   releaseLiens(ctx, k);
   cs(st).notices.push({
@@ -626,6 +649,7 @@ function penalizeFrivolous(ctx: ModuleContext, k: CourtCase): void {
 function applyWin(ctx: ModuleContext, k: CourtCase, c: ContractRecord | null, cl: Clause | null, o: CaseOutcome, fallback: boolean): void {
   const st = ctx.state;
   let damages = o.damagesCents;
+  let delivered = 0;
   for (const r of o.remedies) {
     if (r.kind === "specific_performance" && cl) {
       const a = cl.action;
@@ -634,7 +658,10 @@ function applyWin(ctx: ModuleContext, k: CourtCase, c: ContractRecord | null, cl
         if (lot.owner === k.defendant && !lot.mortgaged) {
           if (k.lienPosition) st.positions[k.lienPosition]!.status = "closed";
           moveDeed(ctx, a.square, k.plaintiff);
-          damages = Math.max(0, damages - getHost().assessedValue(st, a.square));
+          const v = getHost().assessedValue(st, a.square);
+          delivered += v;
+          o.delivered = { kind: "deed", square: a.square };
+          damages = Math.max(0, damages - v);
           ctx.emit({ type: "contracts/clauseExecuted", contract: c!.id, clause: cl.id, kind: "specific_performance", detail: `${square(a.square).name} → ${k.plaintiff}` });
         }
       }
@@ -643,7 +670,10 @@ function applyWin(ctx: ModuleContext, k: CourtCase, c: ContractRecord | null, cl
         if (sharesOf(st, k.defendant, a.ticker) >= a.qty && cashOf(st, k.plaintiff) >= price) {
           transferShares(st, k.defendant, k.plaintiff, a.ticker, a.qty);
           if (price > 0) ctx.transfer(k.plaintiff, k.defendant, price, "contracts:shareConsideration", { ref: k.id });
-          damages = Math.max(0, damages - getHost().refPrice(st, a.ticker) * a.qty);
+          const v = Math.max(0, getHost().refPrice(st, a.ticker) * a.qty - price);
+          delivered += v;
+          o.delivered = { kind: "shares", ticker: a.ticker, qty: a.qty, priceCents: a.priceCents };
+          damages = Math.max(0, damages - v);
           ctx.emit({ type: "contracts/clauseExecuted", contract: c!.id, clause: cl.id, kind: "specific_performance", detail: `${a.qty} ${a.ticker} → ${k.plaintiff}` });
         }
       }
@@ -655,6 +685,7 @@ function applyWin(ctx: ModuleContext, k: CourtCase, c: ContractRecord | null, cl
     }
   }
   o.damagesCents = damages;
+  o.awardCents = damages + delivered;
   const paid = payFromDefendant(ctx, k, damages, "contracts:damages", true);
   o.paidCents = paid;
   const unpaid = damages - paid;
@@ -688,6 +719,8 @@ export function appealIssues(state: Rd, seat: SeatId, k: CourtCase | undefined, 
   if (!k.outcome || state.clock.quarter > k.outcome.quarter + 1) return ["the time to appeal has passed"];
   const loser = k.outcome.plaintiffWins ? k.defendant : k.plaintiff;
   if (seat !== loser) return ["only the losing side may appeal"];
+  // An exact claim is read off the action log (§14.3): a dismissal for want of any breach is not a matter of odds.
+  if (k.kind === "exact" && !k.outcome.plaintiffWins) return ["the action log shows no breach: there is nothing to appeal"];
   if (!COUNSEL_TIERS.includes(tier)) return [`counsel must be one of ${COUNSEL_TIERS.join(", ")}`];
   const cost = appealCost(state, k, seat, tier);
   if ((state.ledger.cash[seat] ?? 0) < cost) return [`the appeal costs ƒ${(cost / 100).toFixed(2)}`];
@@ -742,28 +775,12 @@ export function decideAppeal(ctx: ModuleContext, k: CourtCase): void {
   ap.roll = roll;
   ap.status = reversed ? "reversed" : "upheld";
   if (reversed) {
-    if (o.plaintiffWins) {
-      // Judgment for the defendant: damages paid come back; the judgment debt is cancelled.
-      for (const p of contractsPositions(st, "judgment"))
-        if (p.terms["case"] === k.id) {
-          p.principal = 0;
-          p.status = "closed";
-        }
-      const refund = Math.min(o.paidCents, Math.max(0, cashOf(st, k.plaintiff)));
-      if (refund > 0) ctx.transfer(k.plaintiff, k.defendant, refund, "contracts:appealRefund", { ref: k.id });
-      if (o.paidCents > refund) openJudgmentDebt(ctx, k.defendant, k.plaintiff, o.paidCents - refund, { contract: k.contract, case: k.id, reason: "appeal refund" });
-      cs(st).injunctions = cs(st).injunctions.filter((i) => i.caseId !== k.id);
-      adjustRep(ctx, k.defendant, -REP_JUDGED_BREACH, `judgment reversed on appeal (${k.id})`);
-      seatStats(ctx, k.plaintiff).casesWon -= 1;
-      seatStats(ctx, k.defendant).casesLost -= 1;
-      o.plaintiffWins = false;
-      o.damagesCents = 0;
-      o.paidCents = 0;
-    } else {
+    if (o.plaintiffWins) reversePlaintiffWin(ctx, k);
+    else {
       const c = k.contract ? cs(st).contracts[k.contract] ?? null : null;
       const cl = c && k.clause ? clauseOf(c, k.clause) : null;
       o.plaintiffWins = true;
-      o.damagesCents = k.kind === "exact" ? Math.max(exactDamages(st, k), 0) || Math.min(k.claimCents, damagesCap(st, c)) : (k.ruling ?? fallbackRuling(st, k.id)).damagesCents;
+      o.damagesCents = k.kind === "exact" ? exactDamages(st, k) : Math.min((k.ruling ?? fallbackRuling(st, k.id)).damagesCents, damagesCap(st, c, k.defendant));
       o.remedies = [{ kind: "damages" }];
       seatStats(ctx, k.plaintiff).casesLost -= 1;
       applyWin(ctx, k, c, cl, o, true);
@@ -771,6 +788,56 @@ export function decideAppeal(ctx: ModuleContext, k: CourtCase): void {
   }
   k.status = "closed";
   ctx.emit({ type: "contracts/appealDecided", case: k.id, reversed, pBp, roll });
+}
+
+/**
+ * A judgment for the plaintiff is reversed on appeal: everything the plaintiff
+ * collected on it comes back (the damages paid at judgment, plus anything later
+ * collected on the judgment debt by close-of-business collection or garnishment),
+ * whatever specific performance delivered is returned, the judgment debt and the
+ * injunctions are cancelled, and the Reputation hit is restored.
+ */
+export function reversePlaintiffWin(ctx: ModuleContext, k: CourtCase): void {
+  const st = ctx.state;
+  const o = k.outcome!;
+  let owedBack = o.paidCents;
+  for (const p of contractsPositions(st, "judgment"))
+    if (p.terms["case"] === k.id && p.creditor === k.plaintiff && p.debtor === k.defendant) {
+      const original = typeof p.terms["originalCents"] === "number" ? (p.terms["originalCents"] as number) : p.principal;
+      owedBack += Math.max(0, original - p.principal);
+      p.principal = 0;
+      p.status = "closed";
+    }
+  const d = o.delivered;
+  if (d && d.kind === "deed") {
+    const lot = st.lots[d.square]!;
+    if (lot.owner === k.plaintiff && !lot.mortgaged) moveDeed(ctx, d.square, k.defendant);
+    else owedBack += getHost().assessedValue(st, d.square);
+  } else if (d && d.kind === "shares") {
+    const back = Math.min(d.qty, sharesOf(st, k.plaintiff, d.ticker));
+    if (back > 0) transferShares(st, k.plaintiff, k.defendant, d.ticker, back);
+    // The defendant returns the consideration for the shares it gets back; missing shares are owed at P_ref.
+    const px = getHost().refPrice(st, d.ticker);
+    owedBack += (d.qty - back) * px - back * d.priceCents;
+  }
+  if (owedBack < 0) {
+    const pay = Math.min(-owedBack, Math.max(0, cashOf(st, k.defendant)));
+    if (pay > 0) ctx.transfer(k.defendant, k.plaintiff, pay, "contracts:appealRefund", { ref: k.id });
+    if (-owedBack > pay) openJudgmentDebt(ctx, k.plaintiff, k.defendant, -owedBack - pay, { contract: k.contract, case: k.id, reason: "appeal refund" });
+  } else if (owedBack > 0) {
+    const refund = Math.min(owedBack, Math.max(0, cashOf(st, k.plaintiff)));
+    if (refund > 0) ctx.transfer(k.plaintiff, k.defendant, refund, "contracts:appealRefund", { ref: k.id });
+    if (owedBack > refund) openJudgmentDebt(ctx, k.defendant, k.plaintiff, owedBack - refund, { contract: k.contract, case: k.id, reason: "appeal refund" });
+  }
+  cs(st).injunctions = cs(st).injunctions.filter((i) => i.caseId !== k.id);
+  adjustRep(ctx, k.defendant, -REP_JUDGED_BREACH, `judgment reversed on appeal (${k.id})`);
+  seatStats(ctx, k.plaintiff).casesWon -= 1;
+  seatStats(ctx, k.defendant).casesLost -= 1;
+  o.plaintiffWins = false;
+  o.damagesCents = 0;
+  o.paidCents = 0;
+  o.awardCents = 0;
+  o.delivered = null;
 }
 
 export function counterSue(ctx: ModuleContext, seat: SeatId, caseId: string, claim: Cents, tier: CounselTier): CourtCase {
@@ -782,7 +849,7 @@ export function counterSue(ctx: ModuleContext, seat: SeatId, caseId: string, cla
   if (!COUNSEL_TIERS.includes(tier)) ctx.fail("INVALID_ARGUMENT", `unknown counsel ${tier}`);
   if (!Number.isSafeInteger(claim) || claim <= 0) ctx.fail("INVALID_ARGUMENT", "the claim must be positive integer cents");
   const c = k.contract ? cs(st).contracts[k.contract] ?? null : null;
-  const cap = damagesCap(st, c);
+  const cap = damagesCap(st, c, k.plaintiff);
   if (claim > Math.max(cap, FILING_FEE_EXACT)) ctx.fail("INVALID_ARGUMENT", `the claim exceeds the cap of ${cap}¢`);
   const fee = feeFor(st, seat, filingFee(k.kind));
   const counsel = feeFor(st, seat, COUNSEL[tier].feeCents);

@@ -1000,7 +1000,7 @@ Every role has a deterministic stand-in that produces the same kind of output.
 
 ## 14. Worked examples
 
-All five assume Q3 of a Term game, with these seats:
+All five assume Q3 of a game, with these seats:
 - s0 Ada Penhallow (you)
 - s1 Cassius Vell
 - s2 Ottilie Marsh
@@ -1369,11 +1369,11 @@ All passed. The engine warnings quoted in §14 are verbatim. A negative control 
 - **G1 · contracts:** `assign` and `first_refusal`. Both are in GAME_DESIGN §13.3 and §13.4, and
   neither is in the DSL. Until they exist the Drafter answers `inexpressible`, and an
   inexpressible answer does not use up a ribbon sheet.
-- **G2 · core / contracts:** the no-time-limit decision. `draftIssues` still bounds
-  every expiry and quarter trigger by `clock.lengthQuarters` (8 / 16 / 40), and
-  `turn.ts` still ends the game there. Until the clock is open-ended, the digest's
-  `horizonQuarter` passes on whatever bound the engine enforces, so the Drafter never
-  proposes an expiry the engine will refuse.
+- **G2 · core / contracts:** *closed.* The clock is open-ended (no game length), and
+  `draftIssues` bounds every expiry, quarter trigger and option expiry by the fixed
+  maximum contract term: the current quarter + `MAX_CONTRACT_TERM_QUARTERS` (40). The
+  digest's `horizonQuarter` should pass on that bound, so the Drafter never proposes
+  an expiry the engine will refuse.
 - **G3 · contracts:** **standing-only contracts have face value ƒ0.** `clauseValue`
   is 0 for rent shares, waivers, restrictions, votes and gentleman's clauses. So their
   ambiguous-claim damages cap (2× stake) is ƒ0, and the registration fee is always the
