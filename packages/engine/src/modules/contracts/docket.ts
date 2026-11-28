@@ -8,6 +8,8 @@
 import type { Cents } from "../../math/money";
 import { square } from "../../core/board";
 import type { DocketItem } from "../../core/module";
+import { greyByTurn } from "../../core/turnRules";
+import { OFF_TURN_ACTIONS } from "./actions";
 import type { Action, GameState, SeatId } from "../../core/types";
 import { cannotDeliver, cs } from "./assets";
 import { appealCost, appealIssues, counselUpgradeCost, damagesCap, exactDamages, filingCost, filingIssues, TIER_RANK } from "./court";
@@ -43,6 +45,10 @@ function dueText(d: DueObligation): string {
 }
 
 export function contractsDocket(state: Rd, seat: SeatId): DocketLine[] {
+  return greyByTurn({ name: "contracts", offTurnActions: OFF_TURN_ACTIONS }, state, rawContractsDocket(state, seat));
+}
+
+function rawContractsDocket(state: Rd, seat: SeatId): DocketLine[] {
   const out: DocketLine[] = [];
   if (state.status !== "playing") return out;
   const st = cs(state);

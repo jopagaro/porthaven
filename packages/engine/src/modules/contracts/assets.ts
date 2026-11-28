@@ -94,10 +94,25 @@ function collateralPositions(state: Rd, exceptPosition: string | null = null): P
 }
 
 /** Why a deed cannot be transferred, sold, mortgaged or pledged; null if it is free. `exceptContract` ignores that contract's own pledge. */
+/**
+ * The deed is the subject of an open auction: a property auction (English or sealed
+ * liquidation) or an item in a banking foreclosure / receiver's sale. A contract must
+ * not move it from under the hammer (a deal signed on another seat's turn included).
+ */
+export function deedInAuction(state: Rd, sq: number): boolean {
+  const mods = state.modules as unknown as Record<string, unknown>;
+  const p = mods["property"] as { auctions?: Array<{ subject?: { square?: number } }> } | undefined;
+  if (p?.auctions?.some((a) => a.subject?.square === sq)) return true;
+  const b = mods["banking"] as { auctions?: Record<string, { items?: Array<{ kind: string; square?: number }> }> } | undefined;
+  for (const a of Object.values(b?.auctions ?? {})) if (a.items?.some((i) => i.kind === "lot" && i.square === sq)) return true;
+  return false;
+}
+
 export function deedEncumbrance(state: Rd, sq: number, exceptContract: string | null = null, exceptPosition: string | null = null): string | null {
   const lot = state.lots[sq];
   if (!lot) return "no such square";
   if (lot.mortgaged) return "it is mortgaged";
+  if (deedInAuction(state, sq)) return "it is being auctioned";
   for (const { c, e } of heldEscrow(state))
     if (e.asset.kind === "deed" && e.asset.square === sq && c.id !== exceptContract) return `it is pledged under contract ${c.id}`;
   for (const p of collateralPositions(state, exceptPosition))

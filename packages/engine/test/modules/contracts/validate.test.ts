@@ -87,7 +87,7 @@ describe("validation at signing: both parties can perform", () => {
     ]);
     expect(draftIssues(s, d, "s0", true).join()).toMatch(/free PTC shares/);
     const cashD = draft(["s0", "s1"], [clause("a", { kind: "pay", from: "s1", to: "s0", cents: 150_000 }), clause("b", { kind: "pay", from: "s1", to: "s0", cents: 60_000 })]);
-    expect(draftIssues(s, cashD, "s0", true).join()).toMatch(/s1 needs ƒ2100/);
+    expect(draftIssues(s, cashD, "s0", true).join()).toMatch(/s1 has less than the ƒ2100\.00 due at signing/);
     const pledged = draft(["s0", "s1"], [clause("a", { kind: "pay", from: "s1", to: "s0", cents: 1 }, { trigger: { kind: "at_quarter", n: 2 } })], {
       collateral: [{ party: "s1", asset: { kind: "shares", ticker: "PTC", qty: 11 } }],
     });

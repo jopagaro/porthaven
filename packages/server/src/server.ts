@@ -2,10 +2,15 @@
  * The HTTP + WebSocket front door: rooms by 4-letter code, the wire protocol, the
  * status page, heartbeats, and (optionally) saves on disk.
  *
- *   GET /             a tiny status page (LAN address, rooms, seats)
- *   GET /status.json  the same as JSON (CORS-open, for a web client's "find a game")
- *   GET /healthz      "ok"
- *   WS  /ws           the game protocol (see protocol.ts); any path is accepted
+ *   GET /                  the game (the built client) when `clientDir` is set; else the status page
+ *   GET /<file>            the built client's files (clientDir)
+ *   GET /join/<CODE>       302 to the client's join flow for that room (`joinPath`, default /index.html?join=CODE)
+ *   GET /status            the status page (LAN address, rooms, seats)
+ *   GET /status.json       the same as JSON (CORS-open, for a web client's "find a game")
+ *   GET /api/rooms         every room's public summary (JSON, CORS-open)
+ *   GET /api/rooms/<CODE>  one room: seats, settings (no seed), clocks, and where to connect (JSON; 404 if none)
+ *   GET /healthz           "ok"
+ *   WS  /ws                the game protocol (see protocol.ts); any path is accepted
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -15,6 +20,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { engine as defaultEngine, type Engine, type SeatId } from "@lien/engine";
 import { loadAiPackage, type LoadedAi } from "./ai";
 import { serverUrls, lanAddresses } from "./lan";
+import { staticRoot, type StaticRoot } from "./static";
 import { PROTOCOL_VERSION, type ClientMsg, type SaveFile, type ServerMsg } from "./protocol";
 import { cleanName, normaliseSettings, Room, type Peer, type RoomOptions } from "./room";
 
@@ -40,7 +46,41 @@ export interface ServerOptions {
   /** Rooms with nobody connected are closed after this long, ms. Default 6 hours. */
   emptyRoomTtlMs?: number;
   maxRooms?: number;
+  /**
+   * Serve the built client (packages/client/dist, or the Mac app's www/) from this
+   * port, so friends open http://<host>:<port>/ in a browser. Null/absent: only the
+   * status page at /. A directory without index.html is ignored (with a log line).
+   */
+  clientDir?: string | null;
+  /**
+   * Where /join/<CODE> sends a browser: a path on this server with `{code}` in it.
+   * Default "/index.html?join={code}" (the title page's Friends screen will read it).
+   */
+  joinPath?: string;
   log?: (msg: string) => void;
+}
+
+/** The public summary of one room, as /api/rooms/<CODE> serves it (what the lobby needs). */
+export interface RoomSummary {
+  room: string;
+  protocol: number;
+  started: boolean;
+  over: boolean;
+  quarter: number | null;
+  turn: number | null;
+  active: string | null;
+  actions: number;
+  seats: import("./protocol").SeatInfo[];
+  /** Seats nobody has claimed (the AI plays them until someone does). */
+  open: string[];
+  /** The room's settings, with the clocks resolved and without the seed. */
+  settings: import("./protocol").RoomSettings;
+  /** The table: people seated, AI rivals and their difficulty, chairs still open. */
+  table: import("./protocol").TableInfo | undefined;
+  /** Where to connect: ws:// URLs (the same host the request came in on first). */
+  ws: string[];
+  /** The browser link friends can open: http://<host>:<port>/join/<CODE>. */
+  join: string[];
 }
 
 export interface LienServer {
@@ -48,7 +88,9 @@ export interface LienServer {
   readonly wss: WebSocketServer;
   readonly rooms: Map<string, Room>;
   readonly ai: LoadedAi | null;
-  listen(): Promise<{ port: number; host: string; urls: { http: string[]; ws: string[] } }>;
+  /** The built client this server serves, if any. */
+  readonly clientDir: string | null;
+  listen(): Promise<{ port: number; host: string; urls: { http: string[]; ws: string[]; game: string[]; join: string[] } }>;
   close(): Promise<void>;
   /** Create a room programmatically (the CLI uses this for --load). */
   createRoom(settings?: Parameters<typeof normaliseSettings>[0]): Room;
@@ -68,6 +110,13 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
   const ttl = opts.emptyRoomTtlMs ?? 6 * 3600_000;
   const maxRooms = opts.maxRooms ?? 64;
   let boundPort = opts.port ?? 8787;
+  const client: StaticRoot | null = opts.clientDir ? staticRoot(opts.clientDir) : null;
+  if (opts.clientDir && !client) log(`no client build at ${opts.clientDir} (no index.html): serving the status page only`);
+  const joinPath = opts.joinPath ?? "/index.html?join={code}";
+  const allUrls = () => {
+    const u = serverUrls(host, boundPort);
+    return { ...u, game: client ? u.http : [], join: client ? u.http.map((h) => `${h}join/`) : [] };
+  };
 
   const writeSave = (room: Room, save: SaveFile, label: string) => {
     if (!opts.saveDir) return null;
@@ -125,30 +174,86 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
   const http = createServer((req, res) => handleHttp(req, res));
 
   function handleHttp(req: IncomingMessage, res: ServerResponse): void {
-    const url = new URL(req.url ?? "/", "http://x");
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", "http://x");
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
+    if (req.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
+      res.writeHead(204, { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, HEAD", "access-control-max-age": "600" }).end();
+      return;
+    }
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405).end();
       return;
     }
-    if (url.pathname === "/healthz") {
+    const json = (code: number, body: unknown) => {
+      res.writeHead(code, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "no-store" });
+      res.end(req.method === "HEAD" ? undefined : JSON.stringify(body));
+    };
+    const path = url.pathname;
+    if (path === "/healthz") {
       res.writeHead(200, { "content-type": "text/plain" }).end("ok");
       return;
     }
-    if (url.pathname === "/status.json") {
-      res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "no-store" });
-      res.end(JSON.stringify(status()));
-      return;
-    }
-    if (url.pathname === "/" || url.pathname === "/index.html") {
+    if (path === "/status.json") return json(200, status());
+    if (path === "/status" || path === "/status/" || (!client && (path === "/" || path === "/index.html"))) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(statusPage(status()));
       return;
     }
+    if (path === "/api/rooms" || path === "/api/rooms/") return json(200, { rooms: [...rooms.values()].map((r) => summary(r, req)) });
+    const apiRoom = /^\/api\/rooms\/([A-Za-z]{4})(?:\.json)?\/?$/.exec(path);
+    if (apiRoom) {
+      const r = rooms.get(apiRoom[1]!.toUpperCase());
+      if (!r) return json(404, { error: "NO_SUCH_ROOM", message: `no room ${apiRoom[1]!.toUpperCase()}` });
+      return json(200, summary(r, req));
+    }
+    const join = /^\/join\/([A-Za-z]{4})\/?$/.exec(path);
+    if (join) {
+      const code = join[1]!.toUpperCase();
+      res.writeHead(302, { location: joinPath.replace("{code}", encodeURIComponent(code)), "cache-control": "no-store" }).end();
+      return;
+    }
+    if (client && client.serve(req, res, path)) return;
     res.writeHead(404, { "content-type": "text/plain" }).end("not found");
   }
 
+  /** The ws:// URLs for a request: the host it came in on first, then every LAN address. */
+  function wsFor(req: IncomingMessage | null): { ws: string[]; http: string[] } {
+    const u = serverUrls(host, boundPort);
+    const hdr = req?.headers.host;
+    if (!hdr || !/^[A-Za-z0-9.\-:\[\]]+$/.test(hdr)) return u;
+    const ws = `ws://${hdr}/ws`;
+    const http = `http://${hdr}/`;
+    return { ws: [ws, ...u.ws.filter((x) => x !== ws)], http: [http, ...u.http.filter((x) => x !== http)] };
+  }
+
+  function summary(r: Room, req: IncomingMessage | null): RoomSummary {
+    const lobby = r.lobby();
+    const where = wsFor(req);
+    return {
+      room: r.code,
+      protocol: PROTOCOL_VERSION,
+      started: r.started,
+      over: r.over,
+      quarter: r.state?.clock.quarter ?? null,
+      turn: r.state?.turn.turnNumber ?? null,
+      active: r.state?.turn.active ?? null,
+      actions: r.version,
+      seats: lobby.seats,
+      open: lobby.seats.filter((s) => !s.claimed).map((s) => s.seat),
+      settings: lobby.settings,
+      table: lobby.table,
+      ws: where.ws,
+      join: where.http.map((h) => `${h}join/${r.code}`),
+    };
+  }
+
   function status() {
-    const urls = serverUrls(host, boundPort);
+    const urls = allUrls();
     return {
       server: SERVER_NAME,
       protocol: PROTOCOL_VERSION,
@@ -220,6 +325,11 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
     switch (msg.t) {
       case "ping":
         return peer.send({ t: "pong", n: typeof msg.n === "number" ? msg.n : null });
+      case "prefs":
+        if (msg.views === "each" || msg.views === "coalesced") peer.views = msg.views;
+        return;
+      case "back":
+        return needRoom()?.back(peer);
       case "create": {
         if (room) return peer.send({ t: "error", code: "ALREADY_IN_ROOM", message: `you are in room ${room.code}` });
         let r: Room;
@@ -251,6 +361,8 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
         return needRoom()?.leave(peer);
       case "start":
         return needRoom()?.start(peer, String(msg.hostToken ?? ""));
+      case "table":
+        return needRoom()?.setTable(peer, String(msg.hostToken ?? ""), { aiRivals: msg.aiRivals, aiDifficulty: msg.aiDifficulty });
       case "action":
         return needRoom()?.submit(peer, msg);
       case "read":
@@ -321,6 +433,7 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
     wss,
     rooms,
     ai,
+    clientDir: client?.dir ?? null,
     createRoom,
     loadRoom,
     listen() {
@@ -329,7 +442,7 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
         http.listen(opts.port ?? 8787, host, () => {
           const addr = http.address();
           boundPort = typeof addr === "object" && addr ? addr.port : boundPort;
-          resolve({ port: boundPort, host, urls: serverUrls(host, boundPort) });
+          resolve({ port: boundPort, host, urls: allUrls() });
         });
       });
     },
@@ -353,7 +466,7 @@ function esc(s: unknown): string {
 function statusPage(st: {
   server: string;
   port: number;
-  urls: { http: string[]; ws: string[] };
+  urls: { http: string[]; ws: string[]; game: string[] };
   ai: string;
   rooms: Array<{ code: string; started: boolean; over: boolean; quarter: number | null; turn: number | null; active: string | null; actions: number; seats: Array<{ seat: string; name: string; claimed: boolean; connected: boolean; controller: string }> }>;
 }): string {
@@ -364,7 +477,8 @@ function statusPage(st: {
           const seats = r.seats
             .map((s) => `<li><b>${esc(s.seat)}</b> ${esc(s.name)} <span class="tag">${s.claimed ? (s.connected ? "player" : s.controller === "ai" ? "away · AI" : "away") : "AI · open"}</span></li>`)
             .join("");
-          return `<section class="room"><h2>${esc(r.code)}</h2><p>${state} · ${r.actions} actions</p><ul>${seats}</ul></section>`;
+          const join = st.urls.game.length ? ` · <a href="/join/${esc(r.code)}">join</a>` : "";
+          return `<section class="room"><h2>${esc(r.code)}</h2><p>${state} · ${r.actions} actions${join}</p><ul>${seats}</ul></section>`;
         })
         .join("")
     : `<p class="muted">No rooms yet. A client creates one with <code>{"t":"create"}</code>.</p>`;
@@ -379,6 +493,7 @@ main{max-width:720px;margin:0 auto}h1{font-size:1.6rem;margin:0 0 4px}h2{margin:
 .room{border-top:1px solid var(--rule);padding:12px 0}ul{margin:4px 0 0;padding-left:18px}
 </style></head><body><main>
 <h1>Lien &amp; Ledger</h1><p class="muted">${esc(st.server)} · AI: ${esc(st.ai)}</p>
+${st.urls.game.length ? `<p>Friends on this Wi-Fi open the game in a browser at:</p><ul>${st.urls.game.map((u) => `<li><a href="${esc(u)}"><code>${esc(u)}</code></a></li>`).join("")}</ul>` : ""}
 <p>Players on this network join at:</p><ul>${st.urls.ws.map((u) => `<li><code>${esc(u)}</code></li>`).join("")}</ul>
 ${rooms}
 <p class="muted">Machine-readable: <a href="/status.json">/status.json</a></p>

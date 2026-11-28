@@ -82,8 +82,10 @@ export interface Personality {
   /** 0..1 propensity to sue (Dmitri Sol ≈ 1). */
   litigation: number;
   harbourmaster: SharkStyle;
-  /** Ever give up a deed voluntarily (pay-in-kind, contracts)? Baron Ashgrove never does. */
+  /** Ever give up a deed voluntarily (pay-in-kind, contracts)? */
   sellsDeeds: boolean;
+  /** Multiplier on what giving up a deed by contract costs this seat (default 1; Baron Ashgrove sells only at a steep premium). */
+  deedPremium?: number;
   /** Quarters of scheduled obligations kept as a cash buffer. */
   bufferQuarters: number;
   /** Share of the worst rival rent kept in reserve, bp. */

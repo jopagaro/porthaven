@@ -1,0 +1,106 @@
+/** The city board (city.js, ported from docs/ingame.html). Typed loosely: it is the mock-up's art code. */
+export interface CityHooks {
+  /** The engine's 40 squares: kind, name, list price, deck (the board's printed facts). */
+  board: Array<{ kind: string; name: string; price: number; deck?: string }>;
+  florins(cents: number): string;
+  onPrimary(phase: "roll" | "end"): void;
+  onChip(seatIndex: number, el: HTMLElement): void;
+  canOffer(seatIndex: number): boolean;
+  offer(seatIndex: number, square: number | null, opener: HTMLElement): void;
+  openBook(opener: HTMLElement): void;
+  openPost(opener: HTMLElement): void;
+  openBourse(opener: HTMLElement): void;
+  openMenu(opener: HTMLElement): void;
+  panelOpen(): boolean;
+  /** Put aside the top panel if it is a card the player may close (not a decision); true when nothing is left open. */
+  yieldPanel?(): boolean;
+  busy(): boolean;
+  seen(ev: CityEvent): void;
+  eventFacts(ev: CityEvent): { line: string; facts: string[] };
+  eventLines(ev: CityEvent): Array<{ action: unknown; label: string; cost?: number; hint?: string; available?: boolean; reason?: string | null }>;
+  propose(action: unknown): Promise<{ ok: boolean; message?: string }>;
+  streetOpened(el: HTMLElement): void;
+  streetClosed(el: HTMLElement): void;
+}
+
+export interface CityEvent {
+  id: string;
+  type: string;
+  sq: number;
+  ward: number;
+  seen?: boolean;
+  [k: string]: unknown;
+}
+
+export interface CitySeat {
+  id: string;
+  name: string;
+  short: string;
+  ink: string;
+  portrait: string | null;
+  cash: number;
+  grade: string;
+  gone: boolean;
+  pos: number;
+}
+
+export interface CityModel {
+  me: number;
+  active: number;
+  seats: CitySeat[];
+  /** Ownable squares: owner seat index (-1 the city has it unsold; seats.length = another holder), level, mortgaged, building. */
+  lots: Record<number, { own: number; lv: number; mort: boolean; build: boolean }>;
+  quarterOfYear: number;
+  year: number;
+  round: number;
+  rounds: number;
+  baseBp: number;
+  wardCond: string[];
+  events: CityEvent[];
+  unread: number;
+  quotes: Array<{ sym: string; px: number; chg: number; own?: boolean }>;
+}
+
+export interface AnimOpts {
+  speed?: number;
+  instant?: boolean;
+  follow?: boolean;
+  fast?: boolean;
+}
+
+export interface City {
+  boot(m: CityModel): void;
+  sync(m: CityModel, opt?: { keepCash?: boolean; animate?: boolean }): void;
+  readonly booted: boolean;
+  setPrompt(html: string, phase: string | null, o?: Record<string, unknown>): void;
+  quiet(on: boolean): void;
+  throwDice(a: number, b: number): Promise<void>;
+  clearDice(): void;
+  walk(k: number, from: number, steps: number, o?: AnimOpts): Promise<void>;
+  finishWalk(): void;
+  readonly walking: boolean;
+  moneyIn(k: number, cents: number, from: [number, number], quick?: boolean): void;
+  moneyOut(k: number, cents: number, to: [number, number], quick?: boolean): void;
+  adjustCash(k: number, delta: number): void;
+  chipPt(k: number): [number, number];
+  lotStagePt(sq: number): [number, number];
+  cashPt(): [number, number];
+  slip(html: string, ms?: number): void;
+  setLot(sq: number, lot: { own: number; lv: number; mort: boolean; build: boolean }, o?: { flag?: boolean; build?: boolean }): void;
+  sfx: Record<string, (...a: unknown[]) => unknown>;
+  snd(name: string, o?: Record<string, unknown>): unknown;
+  room(fn: () => void): void;
+  focusLot(sq: number): void;
+  unfocus(): void;
+  readonly framed: number;
+  camHome(ms?: number): void;
+  flyTo(sq: number): void;
+  follow(k: number | null): void;
+  setActive(k: number): void;
+  readonly streetOpen: boolean;
+  exitStreet(): void;
+  enterStreet(id: string): void;
+  debug: Record<string, unknown>;
+}
+
+export function createCity(hooks: CityHooks): City;

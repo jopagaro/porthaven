@@ -8,7 +8,7 @@
 import { defineModule, type ModuleContext } from "../../core/module";
 import type { GameConfig, GameState, SeatId } from "../../core/types";
 import { SEAT_IDS } from "../../core/types";
-import type { BankingAction } from "./actions";
+import { BANKING_ANSWER_ACTIONS, BANKING_OFF_TURN_ACTIONS, type BankingAction } from "./actions";
 import { T, bankingPositions, bk, creditFile, hmSeat, newHmSeat, owedNow } from "./common";
 import { ASSET_FALL_TRIGGER_BP, OLD_MONEY_START_RATING, START_RATING, TERM_MAX_QUARTERS } from "./constants";
 import { computeCreditScore, flowIncome, outlookFor, rerate, termLoanQuote, unpaidJudgments } from "./credit";
@@ -29,7 +29,7 @@ import {
   smuggle,
   tickConditions,
 } from "./harbourmaster";
-import { acceptRescue, shortfallStep, submitBids } from "./insolvency";
+import { releaseBidder, acceptRescue, shortfallStep, submitBids } from "./insolvency";
 import {
   applyCovenants,
   closeLoan,
@@ -264,6 +264,8 @@ function quarterEnd(state: GameState, step: string, ctx: ModuleContext): void {
 export const bankingModule = defineModule({
   name: "banking",
   internalActions: ["banking/audit", "banking/recordJudgment", "banking/setMaintenance", "banking/companyLoan", "banking/rerate"],
+  offTurnActions: BANKING_OFF_TURN_ACTIONS,
+  answerActions: BANKING_ANSWER_ACTIONS,
   initState(config): BankingState {
     const credit: BankingState["credit"] = {};
     const seats: BankingState["hm"]["seats"] = {};
@@ -338,6 +340,7 @@ export const bankingModule = defineModule({
     }
   },
   onQuarterEnd: quarterEnd,
+  onSeatBankrupt: (_state, seat, ctx) => releaseBidder(ctx, seat),
   netWorthContribution: bankingNetWorthContribution,
   availableActions: bankingAvailableActions,
   docketLines: (state, seat) => bankingDocket(state, seat).map((e) => ({ ...e, hint: e.hint ?? e.effect })),

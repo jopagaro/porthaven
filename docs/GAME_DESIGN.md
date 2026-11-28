@@ -270,9 +270,9 @@ stipend = ƒ300 × seats / 8      (rounded to ƒ10)
 2. **Desk phase (free actions, any order):** trade stocks; take or repay loans;
    mortgage or redeem deeds; draft, register or sign contracts; lobby councillors;
    table motions; file lawsuits; develop property; buy insurance; hire bodyguards.
-   - In **multiplayer**, the desk phase is **simultaneous**. Everyone acts on their
-     desk while the active seat rolls. Market orders are batched and filled in
-     timestamp order at close of turn.
+   - In **multiplayer**, the Bourse and the Notary's desk stay open to everyone
+     while the active seat plays its turn; everything else waits for your own
+     desk (§3.7).
 3. **Roll.** Two dice. Doubles roll again, and three doubles in a row sends you to the
    Gaol for "irregular accounting".
 4. **Resolve the square:** buy, auction, pay rent, draw a card, pay tax, go to court,
@@ -327,6 +327,35 @@ stipend = ƒ300 × seats / 8      (rounded to ƒ10)
 9. Credit ratings are recalculated.
 10. Strikes and disasters are rolled.
 11. The Gazette prints the quarterly edition (a summary of everything above).
+
+### 3.7 On other players' turns
+While another seat plays its turn you watch it (Space skips ahead), and two desks
+stay open to you:
+- **The Bourse:** buy and sell shares and bonds, margin and short trades (opening
+  and covering, margin loans against your shares, repaying them), the opening bell,
+  and tendering into (or withdrawing from) a standing takeover bid.
+- **The Notary's desk:** propose a contract, sign it, decline it, withdraw your
+  own offer, and accept or refuse a settlement offer made to you. A counter-offer is
+  a decline plus a new proposal.
+
+Everything else is **only on your turn**: building and demolishing, mortgages,
+loans and the Harbourmaster, the Council, the Court (suits, counsel, appeals, your
+own settlement offers), performing or exercising contracts, insurance, rumours and
+reports, and every corporate action (IPOs, bids and defences, bond issues, payout).
+
+You always answer what is put to you, whoever's turn it is: an auction you were
+invited to, a sealed bid, the Assessor's choice, a tender, a rescue offer.
+
+Orders and deals fill at once, in the order they reach the table, also while the
+active seat decides on a deed or an auction runs. Two guards keep that honest:
+- Cash you have bid is not spendable: the standing English high bid is held in
+  escrow, and a sealed bid you can no longer fund at the reveal is void (it can
+  neither win nor set the price).
+- Nothing is dealt from under the hammer: a deed in an auction or a receiver's
+  sale cannot change hands by contract until the sale is over.
+
+While the active seat closes its books, during the morning post and while the
+quarter is settled (§3.6), other seats' orders and deals wait for the next desk.
 
 ---
 
@@ -1382,7 +1411,7 @@ AI action is a normal engine action, and every AI deal is legible DSL.
 
 | Rival | Style |
 |---|---|
-| **Baron Ashgrove** | Land hoarder. Never sells deeds, borrows heavily to develop. |
+| **Baron Ashgrove** | Land hoarder. Sells a deed only at a steep premium, borrows heavily to develop. |
 | **Mrs. Vell** | Value investor. Buys stocks in busts, hates debt. |
 | **"Lucky" Corran** | Speculator. Margin, momentum, frequent default risk. A Harbourmaster regular. |
 | **Councillor Brask** | Political. Buys influence and tables motions against the leader. |

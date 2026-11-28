@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Book II · Money · harness</title>
+<!-- A dev-only check page for Chapter II (not part of the build): play.html's stage, a LocalSource game set up to a
+     scenario (#fresh, #debts, #late, #many), and the Book binding with the Money chapter drawn into it, as the Book
+     shell will after integration. Serve with `npx vite --port 4201 --strictPort` and open
+     /src/screens/book-money/harness.html#debts. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="/ui/kit-v2.css">
+<style>
+  html,body{margin:0;height:100%;background:#0b0f11}
+  .ll-screen{position:absolute;inset:0;pointer-events:none}
+  .ll-screen>*{pointer-events:auto}
+  #backdrop{position:absolute;inset:0;background:radial-gradient(80% 70% at 50% 45%, #33403a 0%, #1b2420 55%, #0d1210 100%)}
+  #backdrop::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg, rgba(255,255,255,.015) 0 2px, transparent 2px 9px)}
+  #hstatus{position:absolute;left:24px;bottom:16px;font:16px/1.4 "Special Elite",monospace;color:#cbbf9a;opacity:.7}
+</style>
+</head>
+<body>
+<div id="frame" class="ll-frame">
+<div id="stage" class="ll-stage" data-ll-stage>
+  <div id="backdrop" aria-hidden="true"></div>
+  <div id="book" class="ll-screen" data-screen-mount="harness-book"></div>
+  <div class="ll-scrim"></div>
+  <div class="ll-layer ll-layer--fx" id="tagLayer" aria-hidden="false"></div>
+  <div id="hstatus">booting…</div>
+</div>
+</div>
+<script src="/ui/kit-v2.js"></script>
+<script src="/art/portraits.js"></script>
+<script src="/art/cards.js"></script>
+<script src="/audio/audio.js"></script>
+<script type="module" src="./harness.ts"></script>
+</body>
+</html>

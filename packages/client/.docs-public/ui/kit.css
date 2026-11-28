@@ -1,0 +1,725 @@
+/* =====================================================================
+   LIEN & LEDGER · UI KIT · kit.css
+   The shared component library for every in-game screen.
+   Visual standard: docs/title.html (approved). Spec: INGAME_UI.md, GAME_UX.md.
+   Materials rule: wood = frame, paper = read, BRASS = press, ink = decide,
+   phosphor = live data. Single theme by design (dusk harbour, walnut desk).
+   Every class is prefixed `ll-`. Tokens keep title.html's names.
+   Fonts (put this <link> in the page head):
+   https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   0. TOKENS
+   --------------------------------------------------------------------- */
+:root{
+  color-scheme: dark;
+  /* wood */
+  --walnut:#2e2118; --walnut-2:#3a2a1e; --walnut-3:#1a120b; --walnut-4:#120c07;
+  /* paper */
+  --paper:#efe6cf; --paper-2:#e4d7b6; --paper-edge:#cdbb92; --onion:#f3eedf; --news:#e7e0ca; --manila:#dcc590; --card:#fbf6e6;
+  /* ink */
+  --ink:#2b2a26; --ink-soft:#5a5446; --ink-faint:#8a8270;
+  --green:#2f4f3a; --sepia:#6b4a2b; --red:#a3271f; --blue:#2a3f6b;
+  --gain:#2f6b3f; --owe:#a3271f;                  /* semantic: money in / you owe (always with a sign) */
+  /* brass */
+  --brass:#b08d3c; --brass-hi:#e8cd83; --brass-lo:#7a5c22; --brass-dk:#3d2b0e; --engrave:#2a1c0a; --gilt:#d9b866;
+  --brass-face:linear-gradient(180deg,#f0d892 0%,#d2ad58 14%,#b38c38 40%,#a88330 52%,#c9a24e 70%,#9a7629 88%,#7d5e20 100%);
+  --brass-face-hi:linear-gradient(180deg,#fae7a8 0%,#dfbb63 14%,#c19a43 40%,#b58e39 52%,#d6b05a 70%,#a8822f 88%,#86652a 100%);
+  --brass-face-dn:linear-gradient(180deg,#a8853a 0%,#b89443 30%,#c6a24c 60%,#9a7629 100%);
+  --brass-rim:linear-gradient(160deg,#f4dd98 0%,#c9a24e 22%,#8d6a26 48%,#d7b664 66%,#7a5c22 100%);
+  --gilt-text:linear-gradient(180deg,#fbe9b0 0%,#d9b866 45%,#9e7b32 55%,#e3c57a 100%);
+  /* leather (the Book) */
+  --leather:#4a2117; --leather-2:#5e2b1e; --leather-dk:#26100a;
+  /* phosphor */
+  --crt-glass:#0b160d; --phos:#7cff7a; --phos-dim:#3c9a44; --phos-faint:#1f4a24; --amber:#ffb347; --amber-dim:#9a6a26;
+  /* player inks (ownership only) */
+  --ink-red:#a3271f; --ink-blue:#2a3f6b; --ink-green:#2f4f3a; --ink-brass:#c09a3c;
+  --ink-claret:#7a3c4a; --ink-teal:#3c6b6b; --ink-violet:#5a4a7a; --ink-black:#2b2a26;
+  /* ward inks (board groups I–VIII) */
+  --ward-0:#5d6b74; --ward-1:#8a5a3c; --ward-2:#6b7a3c; --ward-3:#4a4a52;
+  --ward-4:#3c6b6b; --ward-5:#5a4a7a; --ward-6:#7a3c4a; --ward-7:#9a7a2c;
+
+  /* type faces */
+  --f-display:"IM Fell English SC","Cormorant SC","Iowan Old Style",Georgia,serif;
+  --f-fell:"IM Fell English","Iowan Old Style",Georgia,serif;
+  --f-body:"Libre Caslon Text","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --f-type:"Special Elite","American Typewriter","Courier Prime","Courier New",monospace;
+  --f-crt:"VT323",ui-monospace,monospace;
+  --f-sign:"Pinyon Script","Snell Roundhand",cursive;
+  --f-pencil:"Reenie Beanie","Bradley Hand","Marker Felt",cursive;
+  /* type scale at 1080p (GAME_UX §2) */
+  --fs-d1:64px; --fs-d2:44px; --fs-d3:32px;      /* display: IM Fell English SC */
+  --fs-h4:24px;                                   /* small display heads */
+  --fs-body:20px;                                 /* document body: Libre Caslon */
+  --fs-ui:16px;                                   /* UI labels: Special Elite */
+  --fs-crt:22px;                                  /* terminal: VT323 */
+  --fs-min:14px;                                  /* the floor, anywhere */
+  --fs-num-xl:64px; --fs-num-lg:52px; --fs-num-md:44px;   /* engraved numerals */
+  --ts:1;                                         /* text scale 1–1.5 for documents */
+
+  /* spacing (24px gutter between UI objects; 48px safe area) */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px; --sp-8:64px;
+  --gutter:24px; --safe:48px;
+  /* radii: one per construction */
+  --r-plate:8px; --r-btn:4px; --r-card:3px; --r-tab:6px; --r-crt:14px;
+  /* shadows */
+  --sh-btn:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 3px 0 #2a1c08, 0 6px 9px rgba(0,0,0,.45);
+  --sh-btn-hi:inset 0 1px 0 rgba(255,250,225,.95), inset 0 -2px 0 rgba(70,48,12,.55), inset 0 0 0 1px rgba(80,56,16,.6), 0 5px 0 #2a1c08, 0 10px 14px rgba(0,0,0,.5);
+  --sh-btn-dn:inset 0 1px 0 rgba(255,248,215,.6), inset 0 0 0 1px rgba(80,56,16,.6), 0 1px 0 #2a1c08, 0 2px 3px rgba(0,0,0,.45);
+  --sh-plate:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.6), inset 0 0 0 1px rgba(80,56,16,.7), 0 3px 0 #22170a, 0 12px 24px rgba(0,0,0,.5), 0 2px 4px rgba(0,0,0,.4);
+  --sh-paper:0 1px 0 rgba(255,255,255,.5) inset, 0 0 0 1px rgba(160,135,90,.5), 0 28px 50px rgba(0,0,0,.55), 0 4px 8px rgba(0,0,0,.35);
+  --sh-card:0 0 0 1px rgba(107,74,43,.45), 2px 3px 0 rgba(0,0,0,.1), 0 8px 16px rgba(0,0,0,.18);
+  --sh-lift:0 0 0 1px rgba(107,74,43,.6), 3px 6px 10px rgba(0,0,0,.22), 0 14px 24px rgba(0,0,0,.2);
+  --ring-brass:0 0 0 3px #12191c, 0 0 0 6px var(--brass-hi);
+  --ring-paper:0 0 0 2px var(--paper), 0 0 0 4px var(--blue);
+  /* motion */
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  --ease-io:cubic-bezier(.65,0,.35,1);
+  --ease-back:cubic-bezier(.3,1.45,.5,1);
+  --t-fast:.14s; --t-ui:.22s; --t-doc:.3s;
+}
+
+/* player ink + pattern (ownership reads without colour, GAME_UX §9) */
+[data-ink]{--pat-c:rgba(241,232,208,.62)}
+[data-ink="red"]   {--ink-c:var(--ink-red);    --pat:repeating-linear-gradient(135deg,var(--pat-c) 0 2px,transparent 2px 6px)}
+[data-ink="blue"]  {--ink-c:var(--ink-blue);   --pat:radial-gradient(circle,var(--pat-c) 0 1.5px,transparent 1.9px) 0 0/6px 6px}
+[data-ink="green"] {--ink-c:var(--ink-green);  --pat:repeating-linear-gradient(45deg,var(--pat-c) 0 1px,transparent 1px 5px),repeating-linear-gradient(-45deg,var(--pat-c) 0 1px,transparent 1px 5px)}
+[data-ink="brass"] {--ink-c:var(--ink-brass);  --pat-c:rgba(42,28,10,.5); --pat:linear-gradient(135deg,var(--pat-c) 25%,transparent 25%) -4px 0/8px 8px,linear-gradient(225deg,var(--pat-c) 25%,transparent 25%) -4px 0/8px 8px}
+[data-ink="claret"]{--ink-c:var(--ink-claret); --pat:conic-gradient(from 45deg,var(--pat-c) 0 25%,transparent 0 50%,var(--pat-c) 0 75%,transparent 0) 0 0/8px 8px}
+[data-ink="teal"]  {--ink-c:var(--ink-teal);   --pat:radial-gradient(circle at 50% 0,transparent 2.6px,var(--pat-c) 2.6px 3.8px,transparent 4.2px) 0 0/8px 5px}
+[data-ink="violet"]{--ink-c:var(--ink-violet); --pat:conic-gradient(var(--pat-c) 0 25%,transparent 0 50%,var(--pat-c) 0 75%,transparent 0) 0 0/6px 6px}
+[data-ink="black"] {--ink-c:var(--ink-black);  --pat:linear-gradient(transparent,transparent)}
+[data-ward="0"]{--ward:var(--ward-0)} [data-ward="1"]{--ward:var(--ward-1)} [data-ward="2"]{--ward:var(--ward-2)} [data-ward="3"]{--ward:var(--ward-3)}
+[data-ward="4"]{--ward:var(--ward-4)} [data-ward="5"]{--ward:var(--ward-5)} [data-ward="6"]{--ward:var(--ward-6)} [data-ward="7"]{--ward:var(--ward-7)}
+
+/* ---------------------------------------------------------------------
+   1. BASE + THE STAGE (fixed 1920×1080, scaled, letterboxed in walnut)
+   --------------------------------------------------------------------- */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0; height:100%; overflow:hidden; background:var(--walnut-3)}
+body{font-family:var(--f-body); color:var(--ink); -webkit-font-smoothing:antialiased; user-select:none; -webkit-user-select:none; cursor:default}
+button,input,select,textarea{font:inherit; color:inherit}
+::selection{background:rgba(163,39,31,.25)}
+
+.ll-frame{position:fixed; inset:0; overflow:hidden; overflow:clip;
+  background:
+    repeating-linear-gradient(91deg, rgba(0,0,0,.13) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(88.5deg, rgba(255,220,170,.035) 0 1px, transparent 1px 23px),
+    repeating-linear-gradient(90.6deg, rgba(0,0,0,.08) 0 14px, transparent 14px 61px),
+    radial-gradient(120% 90% at 50% 40%, #3e2c1f, #1d140d 80%)}
+.ll-stage{position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; overflow:hidden; overflow:clip; background:#12191c;
+  box-shadow:0 0 0 1px #000, 0 0 60px rgba(0,0,0,.65); contain:layout paint}
+/* the layer stack (GAME_UX §10.2): world / hud / docs / scenes / overlay */
+.ll-layer{position:absolute; inset:0; pointer-events:none}
+.ll-layer > *{pointer-events:auto}
+.ll-layer--world{z-index:0} .ll-layer--hud{z-index:10} .ll-layer--docs{z-index:20} .ll-layer--scenes{z-index:30} .ll-layer--fx{z-index:60; pointer-events:none} .ll-layer--fx > *{pointer-events:none} .ll-layer--overlay{z-index:70}
+.ll-grade{position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(130% 95% at 50% 46%, transparent 52%, rgba(12,8,14,.42) 82%, rgba(6,4,8,.78) 100%),
+             linear-gradient(180deg, rgba(40,22,40,.34) 0%, transparent 26%, transparent 70%, rgba(8,10,16,.38) 100%)}
+.ll-dim{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s ease;
+  background:radial-gradient(90% 90% at 50% 50%, rgba(14,10,8,.5), rgba(8,6,4,.82))}
+.ll-dim.is-on{opacity:1; pointer-events:auto}
+/* a scroll well: long content scrolls INSIDE a frame, never the page */
+.ll-scroll{overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#9a7629 transparent}
+.ll-scroll::-webkit-scrollbar{width:10px; height:10px}
+.ll-scroll::-webkit-scrollbar-thumb{background:var(--brass-face); border-radius:5px; border:2px solid transparent; background-clip:padding-box}
+.ll-scroll::-webkit-scrollbar-track{background:transparent}
+.ll-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+
+/* ---------------------------------------------------------------------
+   2. TYPE
+   --------------------------------------------------------------------- */
+.ll-d1,.ll-d2,.ll-d3,.ll-h4{font-family:var(--f-display); font-weight:400; letter-spacing:.02em; line-height:1; margin:0}
+.ll-d1{font-size:var(--fs-d1)} .ll-d2{font-size:var(--fs-d2)} .ll-d3{font-size:var(--fs-d3)} .ll-h4{font-size:var(--fs-h4); letter-spacing:.03em}
+.ll-gilt{background:var(--gilt-text); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 2px 0 rgba(0,0,0,.8))}
+.ll-body{font-family:var(--f-body); font-size:calc(var(--fs-body) * var(--ts)); line-height:1.5}
+.ll-lede{font-family:var(--f-fell); font-style:italic; font-size:calc(22px * var(--ts)); line-height:1.35; color:var(--ink-soft)}
+.ll-label{font-family:var(--f-type); font-size:var(--fs-ui); letter-spacing:.06em; color:var(--ink-soft)}
+.ll-eyebrow{font-family:var(--f-type); font-size:var(--fs-ui); letter-spacing:.18em; text-transform:uppercase; color:var(--ink-soft)}
+.ll-fileno{font-family:var(--f-type); font-size:var(--fs-ui); letter-spacing:.12em; color:var(--red)}
+.ll-small{font-family:var(--f-type); font-size:var(--fs-min); letter-spacing:.08em; color:var(--ink-faint)}
+.ll-sign{font-family:var(--f-sign); font-size:30px; color:var(--blue); line-height:1}
+.ll-pencil{font-family:var(--f-pencil); font-size:28px; color:var(--red); line-height:1}
+.ll-gain{color:var(--gain)} .ll-owe{color:var(--owe)}
+.ll-rule{height:0; border:0; border-top:3px double var(--sepia); opacity:.7; margin:var(--sp-4) 0}
+.ll-rule--thin{border-top:1px solid rgba(107,74,43,.4); opacity:1}
+.ll-orn{display:flex; align-items:center; gap:12px; justify-content:center; color:var(--sepia)}
+.ll-orn::before,.ll-orn::after{content:""; height:1px; width:120px; background:linear-gradient(90deg,transparent,currentColor,transparent); opacity:.7}
+/* key-value rows with dotted leaders (ledger lines) */
+.ll-leaders{display:flex; flex-direction:column; margin:0; padding:0; list-style:none}
+.ll-leaders > li{display:flex; align-items:baseline; gap:8px; padding:7px 0; font-size:18px}
+.ll-leaders > li::after{content:none}
+.ll-leaders > li > :first-child{white-space:nowrap}
+.ll-leaders > li > .ll-dots{flex:1; border-bottom:2px dotted rgba(107,74,43,.45); transform:translateY(-4px)}
+.ll-leaders > li > :last-child{font-family:var(--f-type); white-space:nowrap; font-variant-numeric:tabular-nums}
+.ll-kbd{display:inline-block; min-width:28px; padding:1px 7px 2px; text-align:center; border-radius:3px; color:var(--engrave); font-family:var(--f-type); font-size:14px; line-height:1.4;
+  background:var(--brass-face); box-shadow:inset 0 1px 0 rgba(255,245,200,.7), 0 2px 0 #4a3512, 0 3px 3px rgba(0,0,0,.5); text-shadow:0 1px 0 rgba(255,236,180,.5); vertical-align:1px}
+
+/* ---------------------------------------------------------------------
+   3. BRASS BUTTONS (the only things you press)
+   --------------------------------------------------------------------- */
+.ll-btn{position:relative; display:inline-flex; align-items:center; justify-content:center; gap:12px; height:58px; padding:0 30px; border:0; border-radius:var(--r-btn); cursor:pointer;
+  background:var(--brass-face); color:var(--engrave); font-family:var(--f-display); font-size:26px; letter-spacing:.05em; white-space:nowrap; overflow:hidden; outline:none;
+  text-shadow:0 1px 0 rgba(255,238,185,.6); box-shadow:var(--sh-btn); text-decoration:none;
+  transition:transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast), filter var(--t-fast)}
+.ll-btn::before{content:""; position:absolute; inset:5px; border:1px solid rgba(70,48,12,.38); border-radius:2px; box-shadow:0 1px 0 rgba(255,240,190,.4); pointer-events:none}
+.ll-btn::after{content:""; position:absolute; top:-20%; bottom:-20%; left:-40%; width:30%; transform:skewX(-22deg) translateX(-120%);
+  background:linear-gradient(90deg,transparent,rgba(255,250,225,.7),transparent); opacity:0; pointer-events:none}
+.ll-btn:hover:not(:disabled):not([aria-disabled="true"]),.ll-btn.is-hover,.ll-btn:focus-visible{transform:translateY(-2px); background:var(--brass-face-hi); box-shadow:var(--sh-btn-hi)}
+.ll-btn:hover:not(:disabled):not([aria-disabled="true"])::after,.ll-btn.is-hover::after,.ll-btn:focus-visible::after{animation:ll-sweep .55s ease-out}
+.ll-btn:focus-visible,.ll-btn.is-focus{box-shadow:inset 0 1px 0 rgba(255,250,225,.95), inset 0 0 0 1px rgba(80,56,16,.6), 0 5px 0 #2a1c08, var(--ring-brass)}
+.ll-btn.is-focus{transform:translateY(-2px); background:var(--brass-face-hi)}
+.ll-btn:active:not(:disabled):not([aria-disabled="true"]),.ll-btn.is-active{transform:translateY(2px); background:var(--brass-face-dn); box-shadow:var(--sh-btn-dn)}
+.ll-btn:disabled,.ll-btn[aria-disabled="true"]{cursor:not-allowed; filter:saturate(.3) brightness(.66) sepia(.2); box-shadow:inset 0 1px 0 rgba(255,248,215,.4), inset 0 0 0 1px rgba(80,56,16,.6), 0 2px 0 #2a1c08}
+.ll-btn .ll-k{font-family:var(--f-type); font-size:14px; letter-spacing:.1em; opacity:.72; padding:1px 6px; border-radius:2px; box-shadow:inset 0 0 0 1px rgba(70,48,12,.5); text-shadow:0 1px 0 rgba(255,238,185,.5)}
+.ll-btn svg{width:26px; height:26px; flex:none}
+.ll-btn--sm{height:42px; padding:0 18px; font-size:20px; gap:8px}
+.ll-btn--sm::before{inset:4px}
+.ll-btn--lg{height:72px; padding:0 44px; font-size:32px}
+/* the one primary action: breathing glow so it is the single focal point */
+.ll-btn.is-ready{animation:ll-ready 2.4s ease-in-out infinite}
+@keyframes ll-ready{0%,100%{filter:brightness(1); box-shadow:var(--sh-btn), 0 0 0 0 rgba(255,214,120,0)}50%{filter:brightness(1.06); box-shadow:var(--sh-btn), 0 0 28px 4px rgba(255,214,120,.38)}}
+.ll-btn.is-ready:hover{animation:none}
+/* secondary: brass bezel around a dark walnut face (still brass, still pressable, quieter) */
+.ll-btn--secondary{border:2px solid transparent; color:var(--brass-hi); text-shadow:0 -1px 0 rgba(0,0,0,.7), 0 0 10px rgba(232,205,131,.12);
+  background:linear-gradient(180deg,#3b2c22,#231912 60%,#1c140e) padding-box, var(--brass-rim) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,220,160,.14), inset 0 0 0 1px rgba(0,0,0,.6), 0 3px 0 #120c07, 0 6px 9px rgba(0,0,0,.45)}
+.ll-btn--secondary::before{inset:4px; border-color:rgba(217,184,102,.22); box-shadow:none}
+.ll-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]),.ll-btn--secondary.is-hover,.ll-btn--secondary:focus-visible,.ll-btn--secondary.is-focus{color:#fbe9b0;
+  background:linear-gradient(180deg,#4a3729,#2c2017 60%,#21170f) padding-box, var(--brass-face-hi) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,220,160,.2), inset 0 0 0 1px rgba(0,0,0,.6), 0 5px 0 #120c07, 0 10px 14px rgba(0,0,0,.5)}
+.ll-btn--secondary:focus-visible,.ll-btn--secondary.is-focus{box-shadow:inset 0 0 0 1px rgba(0,0,0,.6), 0 5px 0 #120c07, var(--ring-brass)}
+.ll-btn--secondary:active:not(:disabled):not([aria-disabled="true"]),.ll-btn--secondary.is-active{background:linear-gradient(180deg,#1c140e,#2a1e15) padding-box, var(--brass-face-dn) border-box; box-shadow:inset 0 2px 5px rgba(0,0,0,.7), 0 1px 0 #120c07}
+.ll-btn--secondary .ll-k{box-shadow:inset 0 0 0 1px rgba(217,184,102,.35); text-shadow:none}
+/* danger: brass with a red enamel inlay (you owe / irreversible) */
+.ll-btn--danger{color:#7e1a14}
+.ll-btn--danger::before{border-color:rgba(163,39,31,.55); box-shadow:inset 0 0 0 1px rgba(163,39,31,.18)}
+/* the round brass knob (mute, close, menu) */
+.ll-knob{position:relative; width:50px; height:50px; border-radius:50%; border:0; padding:0; cursor:pointer; display:inline-grid; place-items:center; color:var(--engrave); outline:none;
+  background:radial-gradient(circle at 36% 30%, #fbe6a2, #d4ae57 30%, #9c7a2c 62%, #5e4416 100%);
+  box-shadow:inset 0 0 0 2px rgba(60,40,10,.55), inset 0 2px 1px rgba(255,245,210,.6), 0 3px 0 #3a280c, 0 6px 10px rgba(0,0,0,.5);
+  transition:transform .15s var(--ease-out), box-shadow .15s; font-family:var(--f-display); font-size:24px; line-height:1}
+.ll-knob svg{width:24px; height:24px}
+.ll-knob:hover:not(:disabled),.ll-knob.is-hover{transform:translateY(-2px); filter:brightness(1.06)}
+.ll-knob:active:not(:disabled),.ll-knob.is-active{transform:translateY(1px); box-shadow:inset 0 0 0 2px rgba(60,40,10,.55), 0 1px 0 #3a280c}
+.ll-knob:focus-visible,.ll-knob.is-focus{box-shadow:inset 0 0 0 2px rgba(60,40,10,.55), var(--ring-brass), 0 6px 10px rgba(0,0,0,.5)}
+.ll-knob:disabled{filter:saturate(.3) brightness(.66); cursor:not-allowed}
+.ll-knob--sm{width:38px; height:38px; font-size:19px} .ll-knob--sm svg{width:18px; height:18px}
+.ll-mute[aria-pressed="true"] .ll-waves{display:none}
+.ll-mute[aria-pressed="false"] .ll-cross{display:none}
+/* brass segmented control */
+.ll-seg{display:inline-flex; border-radius:var(--r-btn); box-shadow:0 3px 0 #2a1c08, 0 5px 8px rgba(0,0,0,.35)}
+.ll-seg > button{height:46px; min-width:64px; padding:0 18px; border:0; cursor:pointer; background:var(--brass-face); color:var(--engrave); font-family:var(--f-type); font-size:17px; letter-spacing:.04em;
+  box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset -1px 0 0 rgba(70,48,12,.5); text-shadow:0 1px 0 rgba(255,238,185,.55); outline:none; transition:filter .12s, background .12s}
+.ll-seg > button:first-child{border-radius:var(--r-btn) 0 0 var(--r-btn)} .ll-seg > button:last-child{border-radius:0 var(--r-btn) var(--r-btn) 0; box-shadow:inset 0 1px 0 rgba(255,248,215,.85)}
+.ll-seg > button:hover{background:var(--brass-face-hi)}
+.ll-seg > button[aria-checked="true"],.ll-seg > button[aria-selected="true"]{background:linear-gradient(180deg,#6e5320,#8f6d2a 30%,#a5813a); color:#fff3cf; text-shadow:0 -1px 0 rgba(0,0,0,.5); box-shadow:inset 0 3px 6px rgba(0,0,0,.55), inset 0 0 0 1px rgba(40,26,6,.8)}
+.ll-seg > button:focus-visible{position:relative; z-index:1; box-shadow:var(--ring-brass)}
+@keyframes ll-sweep{0%{opacity:0; transform:skewX(-22deg) translateX(-120%)}15%{opacity:1}100%{opacity:0; transform:skewX(-22deg) translateX(560%)}}
+
+/* ---------------------------------------------------------------------
+   4. HUD PLATE (engraved brass rim + paper face). Every HUD plate is this.
+   --------------------------------------------------------------------- */
+.ll-plate{position:relative; display:inline-flex; padding:7px; border:0; border-radius:var(--r-plate); background:var(--brass-rim); box-shadow:var(--sh-plate); color:var(--ink); text-align:left; outline:none;
+  transition:transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast), filter var(--t-fast)}
+/* engraved line + four screws in the rim */
+.ll-plate::before{content:""; position:absolute; inset:2.5px; border-radius:calc(var(--r-plate) - 2px); border:1px solid rgba(70,48,12,.45); box-shadow:inset 0 1px 0 rgba(255,240,190,.35); pointer-events:none;
+  background:
+    radial-gradient(circle at 35% 30%, #f5e2a8 0 .8px, #8d6a26 2.2px, rgba(61,43,14,.9) 2.7px, transparent 3.1px) 1px 1px/9px 9px no-repeat,
+    radial-gradient(circle at 35% 30%, #f5e2a8 0 .8px, #8d6a26 2.2px, rgba(61,43,14,.9) 2.7px, transparent 3.1px) calc(100% - 1px) 1px/9px 9px no-repeat,
+    radial-gradient(circle at 35% 30%, #f5e2a8 0 .8px, #8d6a26 2.2px, rgba(61,43,14,.9) 2.7px, transparent 3.1px) 1px calc(100% - 1px)/9px 9px no-repeat,
+    radial-gradient(circle at 35% 30%, #f5e2a8 0 .8px, #8d6a26 2.2px, rgba(61,43,14,.9) 2.7px, transparent 3.1px) calc(100% - 1px) calc(100% - 1px)/9px 9px no-repeat}
+.ll-plate::after{content:""; position:absolute; top:-20%; bottom:-20%; left:-40%; width:26%; transform:skewX(-22deg) translateX(-120%); background:linear-gradient(90deg,transparent,rgba(255,250,225,.55),transparent); opacity:0; pointer-events:none; border-radius:inherit}
+.ll-plate__face{position:relative; z-index:1; flex:1; display:flex; align-items:center; gap:var(--sp-4); min-height:72px; padding:12px 22px; border-radius:calc(var(--r-plate) - 4px); overflow:hidden;
+  background-color:var(--paper);
+  background-image:radial-gradient(circle at 18% 12%, rgba(255,255,255,.4), transparent 46%), radial-gradient(circle at 88% 92%, rgba(107,74,43,.14), transparent 50%), var(--grain, none);
+  box-shadow:inset 0 0 0 1px rgba(70,48,12,.7), inset 0 2px 5px rgba(0,0,0,.28), inset 0 -1px 0 rgba(255,255,255,.4)}
+/* faint guilloche underprint inside the face */
+.ll-plate__face::before{content:""; position:absolute; inset:0; pointer-events:none; opacity:.5;
+  background:repeating-radial-gradient(circle at 100% 50%, transparent 0 9px, rgba(47,79,58,.09) 9px 10px), repeating-radial-gradient(circle at 0 50%, transparent 0 13px, rgba(107,74,43,.06) 13px 14px)}
+.ll-plate__face > *{position:relative}
+button.ll-plate,a.ll-plate,.ll-plate--press{cursor:pointer}
+button.ll-plate:hover,a.ll-plate:hover,.ll-plate--press:hover,.ll-plate.is-hover{transform:translateY(-2px); filter:brightness(1.04);
+  box-shadow:inset 0 1px 0 rgba(255,250,225,.95), inset 0 -2px 0 rgba(70,48,12,.6), inset 0 0 0 1px rgba(80,56,16,.7), 0 5px 0 #22170a, 0 16px 28px rgba(0,0,0,.55), 0 0 24px rgba(255,214,120,.14)}
+button.ll-plate:hover::after,.ll-plate--press:hover::after,.ll-plate.is-hover::after{animation:ll-sweep .7s ease-out}
+button.ll-plate:active,.ll-plate--press:active,.ll-plate.is-active{transform:translateY(1px); box-shadow:inset 0 1px 0 rgba(255,248,215,.6), inset 0 0 0 1px rgba(80,56,16,.7), 0 1px 0 #22170a, 0 6px 10px rgba(0,0,0,.45)}
+button.ll-plate:focus-visible,.ll-plate.is-focus{box-shadow:var(--sh-plate), var(--ring-brass)}
+.ll-plate.is-alert .ll-plate__face{box-shadow:inset 0 0 0 1px rgba(70,48,12,.7), inset 0 0 0 3px rgba(163,39,31,.5), inset 0 2px 5px rgba(0,0,0,.28)}
+.ll-plate.is-flash .ll-plate__face{animation:ll-flash .6s ease-out}
+@keyframes ll-flash{0%{background-color:#f2b9a8}100%{background-color:var(--paper)}}
+/* plate furniture */
+.ll-plate__k{font-family:var(--f-type); font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft); line-height:1}
+.ll-plate__v{font-family:var(--f-display); font-size:30px; line-height:1; color:var(--ink); white-space:nowrap}
+.ll-plate__col{display:flex; flex-direction:column; gap:6px; min-width:0}
+.ll-plate__sep{align-self:stretch; width:0; border-left:1px solid rgba(107,74,43,.45); box-shadow:1px 0 0 rgba(255,255,255,.4); margin:2px 2px}
+.ll-baro{display:block; width:88px; height:51px; flex:none}
+[data-baro]{display:inline-block; line-height:0}
+.ll-plate__name{font-family:var(--f-display); font-size:26px; line-height:1}
+
+/* the three doors (Book / Post / Bourse): brass plaques with an icon */
+.ll-door{position:relative; display:inline-flex; align-items:center; gap:12px; height:64px; padding:0 22px 0 16px; border:0; border-radius:var(--r-btn); cursor:pointer; outline:none;
+  background:var(--brass-face); color:var(--engrave); box-shadow:var(--sh-btn); font-family:var(--f-display); font-size:24px; letter-spacing:.04em; text-shadow:0 1px 0 rgba(255,238,185,.6);
+  transition:transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast), filter var(--t-fast)}
+.ll-door::before{content:""; position:absolute; inset:5px; border:1px solid rgba(70,48,12,.38); border-radius:2px; pointer-events:none}
+.ll-door svg{width:34px; height:34px; flex:none}
+.ll-door .ll-k{font-family:var(--f-type); font-size:14px; opacity:.7; padding:1px 6px; border-radius:2px; box-shadow:inset 0 0 0 1px rgba(70,48,12,.5)}
+.ll-door:hover:not([aria-disabled="true"]),.ll-door.is-hover{transform:translateY(-2px); background:var(--brass-face-hi); box-shadow:var(--sh-btn-hi)}
+.ll-door:active:not([aria-disabled="true"]),.ll-door.is-active{transform:translateY(2px); box-shadow:var(--sh-btn-dn)}
+.ll-door:focus-visible,.ll-door.is-focus{box-shadow:var(--sh-btn-hi), var(--ring-brass)}
+.ll-door[aria-disabled="true"]{cursor:not-allowed; filter:saturate(.3) brightness(.62) sepia(.25)}
+.ll-door.is-glow{animation:ll-ready 2.4s ease-in-out infinite}
+
+/* the context prompt (one plain sentence: what is happening, what is expected) */
+.ll-prompt{position:relative; display:inline-flex; align-items:center; gap:12px; min-height:58px; padding:12px 26px 12px 34px; background:var(--onion); color:var(--ink);
+  font-family:var(--f-type); font-size:20px; line-height:1.3; letter-spacing:.01em; transform:rotate(-.3deg);
+  background-image:radial-gradient(circle at 85% 30%, rgba(107,74,43,.08), transparent 50%), repeating-linear-gradient(transparent 0 29px, rgba(42,63,107,.08) 29px 30px);
+  box-shadow:0 10px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4)}
+.ll-prompt::before{content:""; position:absolute; left:14px; top:50%; width:9px; height:9px; margin-top:-4.5px; border-radius:50%; background:var(--red); opacity:.85}
+.ll-prompt b{font-weight:400; color:var(--red)}
+.ll-prompt.is-waiting::before{background:var(--blue); animation:ll-blink 1.2s steps(1) infinite}
+.ll-caret{display:inline-block; width:.55em; height:1em; vertical-align:-2px; background:rgba(43,42,38,.7); margin-left:2px; animation:ll-blink 1s steps(1) infinite}
+@keyframes ll-blink{50%{opacity:0}}
+
+/* ---------------------------------------------------------------------
+   5. PAPER: documents, cards and moment cards
+   --------------------------------------------------------------------- */
+.ll-paper{position:relative; background-color:var(--paper); color:var(--ink);
+  background-image:radial-gradient(circle at 18% 12%, rgba(255,255,255,.38), transparent 42%), radial-gradient(circle at 88% 92%, rgba(107,74,43,.13), transparent 48%), radial-gradient(circle at 60% 40%, rgba(160,120,60,.05), transparent 60%), var(--grain, none);
+  box-shadow:var(--sh-paper)}
+.ll-paper--onion{background-color:var(--onion)}
+.ll-paper--manila{background-color:var(--manila)}
+.ll-paper--lined{background-image:repeating-linear-gradient(transparent 0 31px, rgba(42,63,107,.1) 31px 32px), radial-gradient(circle at 80% 90%, rgba(107,74,43,.08), transparent 50%), var(--grain,none)}
+/* brass clip that holds a document */
+.ll-clip{position:absolute; top:-24px; left:50%; width:170px; height:48px; margin-left:-85px; border-radius:8px 8px 4px 4px; background:var(--brass-face); z-index:2;
+  box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 0 0 1px rgba(80,56,16,.6), 0 4px 6px rgba(0,0,0,.45)}
+.ll-clip::after{content:""; position:absolute; left:62px; right:62px; top:10px; height:13px; border-radius:7px; background:#1c130c; box-shadow:inset 0 2px 3px #000}
+/* a small paper card (notices, list items, summary cells) */
+.ll-card{position:relative; background:var(--onion); color:var(--ink); padding:18px 20px; border-radius:var(--r-card); box-shadow:var(--sh-card);
+  background-image:radial-gradient(circle at 85% 90%, rgba(107,74,43,.08), transparent 55%), var(--grain,none)}
+.ll-card::before{content:""; position:absolute; inset:5px; border:1px solid rgba(107,74,43,.28); pointer-events:none; border-radius:1px}
+.ll-card--press{cursor:pointer; transition:transform var(--t-ui) var(--ease-out), box-shadow var(--t-ui)}
+.ll-card--press:hover,.ll-card.is-hover{transform:translateY(-3px); box-shadow:var(--sh-lift)}
+.ll-card[aria-selected="true"],.ll-card.is-selected{background-color:var(--card); box-shadow:0 0 0 2px var(--red), 3px 6px 12px rgba(0,0,0,.22)}
+.ll-card:focus-visible{outline:none; box-shadow:var(--ring-paper)}
+.ll-card.is-muted{filter:saturate(.4); opacity:.6}
+
+/* the MOMENT card: the only interruption (INGAME_UI §4) */
+.ll-moment{position:relative; width:600px; padding:0 0 26px; background-color:var(--onion); color:var(--ink); transform:rotate(-.4deg);
+  background-image:radial-gradient(circle at 18% 10%, rgba(255,255,255,.4), transparent 42%), radial-gradient(circle at 85% 95%, rgba(107,74,43,.12), transparent 50%), var(--grain,none);
+  box-shadow:0 0 0 1px rgba(107,74,43,.55), 0 34px 60px rgba(0,0,0,.6), 0 6px 12px rgba(0,0,0,.4)}
+.ll-moment::before{content:""; position:absolute; inset:8px; border:1px solid rgba(107,74,43,.45); pointer-events:none}
+.ll-moment__band{position:relative; margin:14px 14px 0; padding:16px 20px 14px; text-align:center; color:var(--paper); background-color:var(--ward, var(--sepia));
+  background-image:repeating-linear-gradient(35deg, rgba(255,255,255,.10) 0 1px, transparent 1px 4px), repeating-linear-gradient(-35deg, rgba(0,0,0,.12) 0 1px, transparent 1px 5px);
+  box-shadow:inset 0 0 0 2px var(--onion), inset 0 0 0 3px var(--ward, var(--sepia))}
+.ll-moment__band small{display:block; font-family:var(--f-type); font-size:14px; letter-spacing:.22em; text-transform:uppercase; opacity:.92}
+.ll-moment__band b{display:block; font-family:var(--f-display); font-weight:400; font-size:44px; line-height:1.05; letter-spacing:.04em; text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.ll-moment--invoice{--ward:var(--red)}
+.ll-moment__body{padding:20px 34px 0}
+.ll-moment__lead{font-family:var(--f-fell); font-style:italic; font-size:22px; line-height:1.35; color:var(--ink-soft); margin:0 0 14px; text-align:center}
+.ll-moment__actions{display:flex; gap:var(--gutter); justify-content:center; padding:22px 34px 0}
+.ll-moment__actions .ll-btn{flex:1}
+.ll-moment__foot{display:flex; justify-content:space-between; align-items:center; padding:14px 34px 0; font-family:var(--f-type); font-size:14px; letter-spacing:.08em; color:var(--ink-faint)}
+/* the deed's rent ladder */
+.ll-ladder{width:100%; border-collapse:collapse; font-family:var(--f-type); font-size:18px; font-variant-numeric:tabular-nums}
+.ll-ladder td{padding:6px 2px; border-bottom:1px dotted var(--paper-edge)}
+.ll-ladder td:last-child{text-align:right}
+.ll-ladder tr.is-now td{color:var(--red)}
+.ll-ladder tr.is-now td:first-child::before{content:"▸ "}
+/* the PREVIEW line: every action says what it will do before you commit */
+.ll-preview{position:relative; display:block; margin-top:16px; padding:10px 14px 10px 40px; font-family:var(--f-type); font-size:17px; line-height:1.45; color:var(--blue);
+  background:rgba(42,63,107,.06); border-left:3px solid var(--blue)}
+.ll-preview::before{content:"→"; position:absolute; left:14px; top:9px; font-family:var(--f-body); color:var(--blue)}
+.ll-preview .ll-gain,.ll-preview .ll-owe{white-space:nowrap}
+.ll-emboss{width:40px; height:40px; border-radius:50%; display:inline-grid; place-items:center; font-family:var(--f-display); color:#bfb393; font-size:18px;
+  background:radial-gradient(circle at 35% 35%, #fbf7ea, #ddd2b6 60%, #cfc3a2); box-shadow:inset -1px -1px 2px rgba(0,0,0,.18), inset 1px 1px 2px rgba(255,255,255,.8)}
+
+/* ---------------------------------------------------------------------
+   6. THE BOOK (one leather ledger, five chapters, summary first)
+   --------------------------------------------------------------------- */
+.ll-book{position:relative; width:1480px; height:880px; padding:26px 30px 26px 26px; border-radius:14px 18px 18px 14px;
+  background-color:var(--leather);
+  background-image:
+    radial-gradient(120% 80% at 30% 20%, rgba(255,190,140,.10), transparent 60%),
+    radial-gradient(90% 70% at 80% 90%, rgba(0,0,0,.35), transparent 70%),
+    repeating-radial-gradient(circle at 37% 61%, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
+    repeating-radial-gradient(circle at 71% 23%, rgba(255,220,180,.025) 0 1px, transparent 1px 4px);
+  box-shadow:inset 0 0 0 1px rgba(255,200,160,.08), inset 0 2px 0 rgba(255,210,170,.12), inset 0 -6px 14px rgba(0,0,0,.45), 0 40px 70px rgba(0,0,0,.65), 0 8px 16px rgba(0,0,0,.45)}
+/* gilt tooling on the cover edge */
+.ll-book::before{content:""; position:absolute; inset:9px; border-radius:9px 13px 13px 9px; pointer-events:none;
+  border:1px solid rgba(217,184,102,.55); box-shadow:inset 0 0 0 3px transparent, inset 0 0 0 4px rgba(217,184,102,.28)}
+/* brass corner protectors */
+.ll-book__corner{position:absolute; width:46px; height:46px; z-index:3; pointer-events:none; background:var(--brass-face);
+  box-shadow:inset 0 1px 0 rgba(255,248,215,.8), 0 2px 3px rgba(0,0,0,.5)}
+.ll-book__corner.tl{left:0; top:0; border-radius:14px 0 0 0; clip-path:polygon(0 0,100% 0,0 100%)}
+.ll-book__corner.bl{left:0; bottom:0; border-radius:0 0 0 14px; clip-path:polygon(0 0,100% 100%,0 100%)}
+.ll-book__spread{position:relative; display:grid; grid-template-columns:1fr 1fr; height:100%; border-radius:4px 6px 6px 4px; overflow:hidden;
+  background:linear-gradient(90deg, #e9dfc4 0%, var(--paper) 6%, var(--paper) 44%, #d9cba8 49.2%, #b9a983 50%, #d9cba8 50.8%, var(--paper) 56%, var(--paper) 94%, #e9dfc4 100%);
+  box-shadow:0 0 0 1px rgba(30,15,8,.9), 0 2px 0 #cfc3a2, 0 4px 0 #b8ab88, 0 6px 0 #d2c6a4, 0 8px 0 #a89a76, 0 10px 12px rgba(0,0,0,.4)}
+.ll-book__spread::before{content:""; position:absolute; inset:0; background:var(--grain,none); opacity:.9; pointer-events:none}
+.ll-book__spread::after{content:""; position:absolute; top:0; bottom:0; left:50%; width:90px; margin-left:-45px; pointer-events:none;
+  background:linear-gradient(90deg, transparent, rgba(80,55,25,.10) 35%, rgba(60,40,15,.28) 50%, rgba(80,55,25,.10) 65%, transparent)}
+.ll-book__page{position:relative; z-index:1; display:flex; flex-direction:column; min-height:0; padding:44px 58px 34px 54px; font-size:calc(var(--fs-body) * var(--ts))}
+.ll-book__page + .ll-book__page{padding:44px 54px 34px 58px}
+.ll-book__folio{position:absolute; bottom:16px; font-family:var(--f-type); font-size:14px; letter-spacing:.14em; color:var(--ink-faint)}
+.ll-book__page:first-child .ll-book__folio{left:54px} .ll-book__page + .ll-book__page .ll-book__folio{right:54px}
+.ll-book__head{padding-bottom:14px; margin-bottom:22px; border-bottom:3px double rgba(107,74,43,.7)}
+.ll-book__head .ll-eyebrow{color:var(--red)}
+.ll-book__head h2{font-family:var(--f-display); font-weight:400; font-size:var(--fs-d1); line-height:1; margin:6px 0 0; letter-spacing:.02em}
+/* silk bookmark ribbon */
+.ll-book__ribbon{position:absolute; top:-6px; right:96px; width:30px; height:150px; z-index:4; pointer-events:none;
+  background:linear-gradient(90deg,#7a1d17,#a3271f 40%,#8e221b); clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%); box-shadow:0 2px 4px rgba(0,0,0,.4)}
+/* chapter tabs: brass thumb-index on the fore-edge */
+.ll-book__tabs{position:absolute; right:-172px; top:56px; display:flex; flex-direction:column; gap:10px; width:184px; z-index:0}
+.ll-book__tab{position:relative; display:grid; grid-template-columns:40px 1fr; align-items:center; gap:4px; height:118px; padding:0 14px 0 26px; border:0; border-radius:0 10px 10px 0; text-align:left; cursor:pointer; outline:none;
+  background:var(--brass-face); color:var(--engrave); box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.5), inset 0 0 0 1px rgba(80,56,16,.6), 4px 4px 0 #22170a, 6px 8px 12px rgba(0,0,0,.45);
+  text-shadow:0 1px 0 rgba(255,238,185,.6); transform:translateX(-22px); transition:transform var(--t-ui) var(--ease-out), filter var(--t-fast), background var(--t-fast)}
+.ll-book__tab::before{content:""; position:absolute; inset:5px 6px 5px 18px; border:1px solid rgba(70,48,12,.35); border-radius:0 6px 6px 0; pointer-events:none}
+.ll-book__tab b{font-family:var(--f-display); font-weight:400; font-size:34px; line-height:1; text-align:center}
+.ll-book__tab span{font-family:var(--f-display); font-size:21px; line-height:1.05; letter-spacing:.02em}
+.ll-book__tab small{display:block; font-family:var(--f-type); font-size:14px; letter-spacing:.08em; opacity:.75; margin-top:4px}
+.ll-book__tab:hover:not([aria-disabled="true"]),.ll-book__tab.is-hover{transform:translateX(-12px); background:var(--brass-face-hi)}
+.ll-book__tab[aria-selected="true"]{transform:translateX(0); background:var(--brass-face-hi); z-index:1}
+.ll-book__tab[aria-selected="true"]::after{content:""; position:absolute; left:14px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%; background:var(--red); box-shadow:0 1px 0 rgba(255,238,185,.6)}
+.ll-book__tab:focus-visible,.ll-book__tab.is-focus{box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 0 0 1px rgba(80,56,16,.6), var(--ring-brass)}
+.ll-book__tab[aria-disabled="true"]{cursor:not-allowed; filter:saturate(.25) brightness(.6) sepia(.3)}
+.ll-book__tab .ll-padlock{position:absolute; right:10px; top:10px; width:22px; height:28px}
+.ll-book__tab .ll-unread{right:-6px; top:-6px}
+.ll-book__close{position:absolute; right:-14px; top:-14px; z-index:5}
+/* summary page furniture: at most three big numbers */
+.ll-figures{display:flex; flex-wrap:nowrap; justify-content:space-between; gap:var(--gutter) 28px; margin:6px 0 22px}
+.ll-figure{display:flex; flex-direction:column; align-items:flex-start; gap:8px; flex:0 1 auto; min-width:0}
+.ll-figure__k{font-family:var(--f-type); font-size:var(--fs-ui); letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft)}
+.ll-figure__sub{font-family:var(--f-type); font-size:15px; color:var(--ink-soft); letter-spacing:.02em}
+.ll-sentence{font-family:var(--f-fell); font-size:calc(25px * var(--ts)); line-height:1.38; color:var(--ink); margin:0 0 16px}
+.ll-sentence b{font-family:var(--f-display); font-weight:400}
+.ll-suggest{display:flex; gap:var(--sp-4); flex-wrap:wrap; margin-top:auto; padding-top:18px}
+/* detail-page index (depth through sub-organisation) */
+.ll-index{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
+.ll-index li > a,.ll-index li > button{display:flex; align-items:baseline; gap:10px; width:100%; padding:12px 6px; border:0; background:none; text-align:left; cursor:pointer; color:var(--ink); text-decoration:none; outline:none; border-bottom:1px solid rgba(107,74,43,.18); transition:background .15s, padding .15s var(--ease-out)}
+.ll-index li > * > b{font-family:var(--f-display); font-weight:400; font-size:24px; white-space:nowrap}
+.ll-index li > * > i{flex:1; border-bottom:2px dotted rgba(107,74,43,.4); transform:translateY(-5px)}
+.ll-index li > * > small{font-family:var(--f-type); font-size:15px; color:var(--ink-soft); white-space:nowrap}
+.ll-index li > *:hover,.ll-index li > .is-hover{background:rgba(107,74,43,.07); padding-left:14px}
+.ll-index li > *:focus-visible{box-shadow:var(--ring-paper)}
+.ll-index li > [aria-disabled="true"]{color:var(--ink-faint); cursor:not-allowed}
+/* a two-part bar: what you owe vs what you will probably collect */
+.ll-flow{display:flex; flex-direction:column; gap:8px}
+.ll-flow__bar{display:flex; height:22px; border-radius:2px; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(43,42,38,.6)}
+.ll-flow__bar i{display:block; height:100%}
+.ll-flow__bar .in{background:repeating-linear-gradient(135deg, rgba(255,255,255,.18) 0 2px, transparent 2px 6px), var(--gain)}
+.ll-flow__bar .out{background:repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 6px), var(--owe)}
+.ll-flow__bar .gap{flex:1; background:rgba(107,74,43,.08)}
+.ll-flow__legend{display:flex; justify-content:space-between; font-family:var(--f-type); font-size:15px}
+/* tables inside documents */
+.ll-table{width:100%; border-collapse:collapse; font-family:var(--f-type); font-size:17px; font-variant-numeric:tabular-nums}
+.ll-table th{font-weight:400; text-align:left; font-size:14px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); padding:6px 8px; border-bottom:2px solid rgba(43,42,38,.7)}
+.ll-table td{padding:8px; border-bottom:1px dotted rgba(107,74,43,.5)}
+.ll-table .n{text-align:right}
+.ll-table tr.is-paid td{color:var(--ink-faint); text-decoration:line-through; text-decoration-color:rgba(163,39,31,.5)}
+.ll-table tr.is-next td{background:rgba(163,39,31,.06)}
+.ll-table tfoot td{border-bottom:0; border-top:3px double rgba(43,42,38,.7)}
+
+/* ---------------------------------------------------------------------
+   7. BIG ENGRAVED NUMERALS (44–64px, banknote line engraving)
+   --------------------------------------------------------------------- */
+.ll-num{display:inline-flex; width:max-content; align-items:baseline; font-family:var(--f-display); font-size:var(--fs-num-lg); line-height:1; letter-spacing:.01em; white-space:nowrap; font-variant-numeric:lining-nums tabular-nums;
+  color:var(--ink); background:repeating-linear-gradient(180deg, #24231f 0 1.6px, #4d483c 1.6px 2.7px); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(255,255,255,.65))}
+.ll-num .cur{font-size:.58em; margin-right:.06em; transform:translateY(-.32em); display:inline-block}
+.ll-num .dec{font-size:.55em; transform:translateY(-.62em); display:inline-block; margin-left:.04em; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px}
+.ll-num .sgn{margin-right:.05em}
+.ll-num--xl{font-size:var(--fs-num-xl)} .ll-num--md{font-size:var(--fs-num-md)} .ll-num--sm{font-size:32px}
+.ll-num--gain{background:repeating-linear-gradient(180deg, #1f3d2a 0 1.6px, #3f6b4d 1.6px 2.7px); -webkit-background-clip:text; background-clip:text}
+.ll-num--owe{background:repeating-linear-gradient(180deg, #7e1a14 0 1.6px, #b8483d 1.6px 2.7px); -webkit-background-clip:text; background-clip:text}
+.ll-num--gilt{background:var(--gilt-text); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 2px 0 rgba(0,0,0,.8))}
+
+/* the odometer (cash rolls like a till counter) */
+.ll-odo{display:inline-flex; align-items:baseline; white-space:nowrap; font-variant-numeric:tabular-nums lining-nums}
+.ll-odo .w{display:inline-block; height:1em; line-height:1; overflow:hidden; vertical-align:baseline; position:relative}
+.ll-odo .w > span{display:flex; flex-direction:column; transition:transform .7s var(--ease-back)}
+.ll-odo .w > span > i{font-style:normal; height:1em; line-height:1; display:block; text-align:center}
+.ll-odo .s{display:inline-block}
+.ll-odo.is-up{animation:ll-tint-up .9s ease-out} .ll-odo.is-down{animation:ll-tint-down .9s ease-out}
+@keyframes ll-tint-up{0%,40%{filter:drop-shadow(0 0 6px rgba(47,107,63,.7))}} @keyframes ll-tint-down{0%,40%{filter:drop-shadow(0 0 6px rgba(163,39,31,.8))}}
+
+/* ---------------------------------------------------------------------
+   8. STAMP (decisions). Tilt via --tilt (Kit.stamp randomises it).
+   --------------------------------------------------------------------- */
+.ll-stamp{--sc:var(--red); --tilt:-8deg; position:relative; display:inline-flex; flex-direction:column; align-items:center; font-family:var(--f-type); color:var(--sc); border:5px solid var(--sc); border-radius:6px;
+  padding:8px 22px 6px; text-align:center; transform:rotate(var(--tilt)); opacity:.88; pointer-events:none; mix-blend-mode:multiply; white-space:nowrap;
+  -webkit-mask-image:radial-gradient(circle at 28% 38%, #000 52%, rgba(0,0,0,.55) 60%, #000 72%), radial-gradient(circle at 76% 70%, #000 40%, rgba(0,0,0,.7) 50%);
+  mask-image:radial-gradient(circle at 28% 38%, #000 52%, rgba(0,0,0,.55) 60%, #000 72%)}
+.ll-stamp::before{content:""; position:absolute; inset:3px; border:1.5px solid var(--sc); border-radius:3px; opacity:.6}
+.ll-stamp b{display:block; font-weight:400; font-size:52px; letter-spacing:.16em; line-height:1; margin-right:-.16em}
+.ll-stamp small{display:block; font-size:14px; letter-spacing:.22em; margin-top:5px; border-top:2px solid var(--sc); padding-top:4px; align-self:stretch}
+.ll-stamp--green{--sc:var(--green)} .ll-stamp--blue{--sc:var(--blue)} .ll-stamp--black{--sc:#1f1d1a}
+.ll-stamp--sm{border-width:3px; padding:4px 12px 3px; border-radius:4px} .ll-stamp--sm b{font-size:24px; letter-spacing:.14em} .ll-stamp--sm small{font-size:11px; margin-top:3px; padding-top:2px; border-top-width:1px} .ll-stamp--sm::before{inset:2px; border-width:1px}
+.ll-stamp--lg b{font-size:76px}
+.ll-stamp--round{border-radius:50%; width:150px; height:150px; padding:0; justify-content:center; border-width:4px}
+.ll-stamp--round::before{inset:7px; border-radius:50%; border-width:1.5px; border-style:dashed}
+.ll-stamp--round b{font-size:30px; letter-spacing:.12em} .ll-stamp--round small{border-top:0; font-size:12px; align-self:center}
+.ll-stamp.is-slam{animation:ll-slam .16s var(--ease-out)}
+@keyframes ll-slam{from{transform:rotate(var(--tilt)) scale(1.6); opacity:0}}
+.ll-stamped{position:absolute; z-index:5}
+
+/* ---------------------------------------------------------------------
+   9. INK BADGE + RATING BADGE
+   --------------------------------------------------------------------- */
+.ll-ink{display:inline-block; width:18px; height:18px; flex:none; vertical-align:-3px; border-radius:2px; background:var(--pat, none), var(--ink-c, var(--ink));
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.45), 0 0 0 1px rgba(241,232,208,.6)}
+.ll-ink--lg{width:28px; height:28px} .ll-ink--flag{width:22px; height:16px; clip-path:polygon(0 0,100% 0,82% 50%,100% 100%,0 100%)}
+.ll-inkbadge{display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 12px 0 6px; border-radius:15px; background:rgba(239,230,207,.92); color:var(--ink);
+  font-family:var(--f-type); font-size:15px; letter-spacing:.04em; box-shadow:inset 0 0 0 1px rgba(107,74,43,.45), 0 1px 0 rgba(255,255,255,.4)}
+.ll-inkbadge .ll-ink{width:20px; height:20px; border-radius:50%}
+/* credit rating: an enamel seal. AAA–A green, BBB–BB sepia, B–CCC red, D black */
+.ll-rating{--rc:var(--green); position:relative; display:inline-grid; place-items:center; min-width:46px; height:46px; padding:0 8px; border-radius:50%; flex:none;
+  font-family:var(--f-display); font-size:24px; line-height:1; letter-spacing:.02em; color:var(--onion);
+  background:radial-gradient(circle at 38% 30%, rgba(255,255,255,.28), transparent 55%), var(--rc);
+  box-shadow:inset 0 0 0 2px var(--onion), inset 0 0 0 3px var(--rc), inset 0 -3px 6px rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,.35), 0 2px 3px rgba(0,0,0,.35); text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.ll-rating[data-grade="AAA"],.ll-rating[data-grade="AA"]{font-size:19px; letter-spacing:-.01em}
+.ll-rating[data-grade="BBB"],.ll-rating[data-grade="BB"],.ll-rating[data-grade="CCC"]{--rc:var(--sepia); font-size:19px; letter-spacing:-.01em}
+.ll-rating[data-grade="BB"]{font-size:21px}
+.ll-rating[data-grade="B"]{--rc:#8a3a22}
+.ll-rating[data-grade="CCC"]{--rc:var(--red)}
+.ll-rating[data-grade="D"]{--rc:#1f1d1a}
+.ll-rating--sm{min-width:32px; height:32px; font-size:17px; padding:0 5px} .ll-rating--sm[data-grade="AAA"],.ll-rating--sm[data-grade="BBB"],.ll-rating--sm[data-grade="CCC"]{font-size:13px} .ll-rating--sm[data-grade="AA"],.ll-rating--sm[data-grade="BB"]{font-size:15px}
+.ll-rating--lg{min-width:64px; height:64px; font-size:34px} .ll-rating--lg[data-grade="AAA"],.ll-rating--lg[data-grade="BBB"],.ll-rating--lg[data-grade="CCC"]{font-size:24px}
+.ll-rating.is-down{animation:ll-down .5s var(--ease-out)}
+@keyframes ll-down{0%{transform:scale(1.5) rotate(-12deg); opacity:0}60%{transform:scale(.94)}100%{transform:none}}
+
+/* ---------------------------------------------------------------------
+   10. TOOLTIP TAG + "SHOW WORKING" (hover 300ms; hold Alt for working)
+   --------------------------------------------------------------------- */
+.ll-tag{position:absolute; z-index:80; min-width:220px; max-width:440px; padding:12px 18px 12px 30px; pointer-events:none; color:var(--ink); background-color:var(--manila);
+  background-image:radial-gradient(circle at 80% 10%, rgba(255,255,255,.3), transparent 45%), repeating-linear-gradient(0deg, rgba(107,74,43,.05) 0 1px, transparent 1px 3px);
+  clip-path:polygon(14px 0,100% 0,100% 100%,14px 100%,0 calc(100% - 14px),0 14px);
+  filter:drop-shadow(0 6px 8px rgba(0,0,0,.45)); opacity:0; transform:translateY(4px) rotate(-.6deg); transition:opacity .14s, transform .18s var(--ease-out)}
+.ll-tag.is-on,.ll-tag.is-static{opacity:1; transform:rotate(-.6deg)}
+.ll-tag.is-static{position:relative; display:inline-block; vertical-align:top}
+.ll-tag::before{content:""; position:absolute; left:10px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:#1a120b; box-shadow:0 0 0 2px #b9a26a, inset 0 1px 2px #000}
+.ll-tag__k{display:block; font-family:var(--f-type); font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft)}
+.ll-tag__v{display:block; font-family:var(--f-display); font-size:26px; line-height:1.1; margin-top:2px}
+.ll-tag__d{display:block; font-family:var(--f-body); font-size:16px; line-height:1.35; margin-top:4px}
+.ll-tag__work{display:none; margin:10px 0 2px; padding-top:8px; border-top:1px dashed rgba(43,42,38,.45); font-family:var(--f-type); font-size:15px; line-height:1.5; color:var(--blue); white-space:nowrap; font-variant-numeric:tabular-nums}
+.ll-tag__work .r{display:flex; justify-content:space-between; gap:28px}
+.ll-tag__work .r > :last-child{text-align:right}
+.ll-tag__work .sub{padding-left:14px; opacity:.85}
+.ll-tag__work .tot{border-top:1px solid var(--blue); margin-top:3px; padding-top:2px; color:var(--ink)}
+.ll-tag__hint{display:block; margin-top:8px; font-family:var(--f-type); font-size:14px; letter-spacing:.06em; color:var(--ink-faint)}
+.ll-alt .ll-tag__work,.ll-tag.is-working .ll-tag__work{display:block}
+.ll-alt .ll-tag__hint,.ll-tag.is-working .ll-tag__hint{display:none}
+/* while Alt is held, every number that can explain itself is underlined in carbon blue */
+.ll-alt [data-work]{outline:1.5px dashed rgba(42,63,107,.85); outline-offset:3px; border-radius:2px; cursor:help}
+
+/* ---------------------------------------------------------------------
+   11. FORM FIELDS
+   --------------------------------------------------------------------- */
+.ll-field{display:flex; flex-direction:column; gap:8px; min-width:0}
+.ll-field > label,.ll-field__label{font-family:var(--f-type); font-size:var(--fs-ui); letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft)}
+.ll-field__hint{font-family:var(--f-type); font-size:14px; color:var(--ink-faint); letter-spacing:.06em}
+.ll-field__err{font-family:var(--f-type); font-size:15px; color:var(--red); min-height:1.2em}
+/* typewriter input on paper */
+.ll-input{width:100%; border:0; border-bottom:2px solid var(--ink); border-radius:0; background:transparent; font-family:var(--f-type); font-size:30px; padding:4px 2px 6px; color:var(--blue); outline:none;
+  caret-color:var(--red); user-select:text; -webkit-user-select:text; transition:border-color .15s, background .15s}
+.ll-input::placeholder{color:rgba(90,84,70,.42)}
+.ll-input:focus,.ll-input.is-focus{border-bottom-color:var(--red); background:linear-gradient(transparent 70%, rgba(163,39,31,.06))}
+.ll-input[aria-invalid="true"]{border-bottom-color:var(--red); border-bottom-style:dashed}
+.ll-input:disabled{color:var(--ink-faint); border-bottom-style:dotted; cursor:not-allowed}
+.ll-input--sm{font-size:22px}
+.ll-input--code{letter-spacing:.22em; text-transform:uppercase}
+.ll-shake-x{animation:ll-shake-x .32s ease}
+@keyframes ll-shake-x{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+/* brass fader (native range, so it is keyboard and screen-reader complete) */
+.ll-fader{display:flex; align-items:center; gap:16px}
+.ll-range{-webkit-appearance:none; appearance:none; width:280px; height:40px; background:transparent; cursor:pointer; outline:none; margin:0;
+  --v:50%; touch-action:none}
+.ll-range::-webkit-slider-runnable-track{height:10px; border-radius:5px; background:linear-gradient(90deg, #a3271f, #d8b862) 0 50%/var(--v) 4px no-repeat, #070504; box-shadow:inset 0 1px 3px #000, 0 1px 0 rgba(255,220,160,.18)}
+.ll-range::-moz-range-track{height:10px; border-radius:5px; background:#070504; box-shadow:inset 0 1px 3px #000}
+.ll-range::-moz-range-progress{height:4px; background:linear-gradient(90deg,#a3271f,#d8b862)}
+.ll-range::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:30px; height:44px; margin-top:-17px; border-radius:4px; border:0; background:var(--brass-face);
+  box-shadow:inset 0 1px 0 rgba(255,248,215,.9), inset 0 -2px 0 rgba(70,48,12,.6), inset 0 0 0 1px rgba(80,56,16,.7), 0 4px 0 #1c1206, 0 6px 8px rgba(0,0,0,.6);
+  background-image:linear-gradient(90deg, transparent 13px, #3d2b0e 13px 15px, rgba(255,240,190,.6) 15px 16px, transparent 16px), var(--brass-face)}
+.ll-range::-moz-range-thumb{width:30px; height:44px; border-radius:4px; border:0; background:var(--brass-face); box-shadow:inset 0 0 0 1px rgba(80,56,16,.7), 0 4px 0 #1c1206}
+.ll-range:hover::-webkit-slider-thumb{filter:brightness(1.08)}
+.ll-range:focus-visible::-webkit-slider-thumb{box-shadow:inset 0 0 0 1px rgba(80,56,16,.7), 0 0 0 3px #241810, 0 0 0 6px var(--brass-hi)}
+.ll-range:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px #241810, 0 0 0 6px var(--brass-hi)}
+.ll-range:disabled{cursor:not-allowed; filter:saturate(.3) brightness(.65)}
+.ll-range--v{writing-mode:vertical-lr; direction:rtl; width:44px; height:240px}
+.ll-range--v::-webkit-slider-runnable-track{width:10px; height:auto; background:linear-gradient(0deg, #a3271f, #d8b862) 50% 100%/4px var(--v) no-repeat, #070504}
+.ll-range--v::-webkit-slider-thumb{width:44px; height:30px; margin-top:0; margin-left:-17px;
+  background-image:linear-gradient(0deg, transparent 13px, #3d2b0e 13px 15px, rgba(255,240,190,.6) 15px 16px, transparent 16px), var(--brass-face)}
+/* a fader housing (walnut console) */
+.ll-console{display:inline-flex; gap:22px; padding:22px 26px 18px; border-radius:6px; background:linear-gradient(180deg,#3a2a1e,#241810);
+  box-shadow:inset 0 0 0 2px #120c07, inset 0 0 0 4px rgba(217,184,102,.22), 0 8px 16px rgba(0,0,0,.35)}
+.ll-console .ll-label{color:rgba(239,230,207,.85); letter-spacing:.14em; text-transform:uppercase}
+/* amber nixie-style readout */
+.ll-readout{display:inline-block; min-width:56px; padding:0 8px; border-radius:3px; text-align:center; font-family:var(--f-crt); font-size:24px; line-height:1.2; color:var(--amber);
+  text-shadow:0 0 6px rgba(255,179,71,.5); background:#120b05; box-shadow:inset 0 1px 3px #000, 0 1px 0 rgba(255,220,160,.12)}
+/* switch lever (role=switch; Kit.hydrate draws the brass) */
+.ll-lever{position:relative; display:inline-flex; flex-direction:column; align-items:center; gap:8px; width:170px; padding:0; border:0; background:none; cursor:pointer; outline:none}
+.ll-lever__plate{position:relative; width:100%; height:150px; border-radius:6px; background:linear-gradient(180deg,#3a2a1e,#221710); box-shadow:inset 0 0 0 2px #110b06, inset 0 0 0 4px rgba(217,184,102,.25), 0 6px 10px rgba(0,0,0,.3); transition:filter .15s}
+.ll-lever svg{position:absolute; left:50%; top:10px; width:120px; height:130px; margin-left:-60px; overflow:visible}
+.ll-lever .arm{transition:transform .22s cubic-bezier(.3,1.5,.5,1); transform-origin:60px 65px}
+.ll-lever[aria-checked="false"] .arm{transform:rotate(180deg)}
+.ll-lever .on-l,.ll-lever .off-l{font-family:var(--f-type); font-size:14px; letter-spacing:.12em; fill:rgba(217,184,102,.55)}
+.ll-lever[aria-checked="true"] .on-l,.ll-lever[aria-checked="false"] .off-l{fill:#f3dc96}
+.ll-lever__name{font-family:var(--f-display); font-size:21px; color:var(--ink); line-height:1.05; text-align:center; white-space:nowrap}
+.ll-lever__state{font-family:var(--f-type); font-size:14px; color:var(--ink-soft); letter-spacing:.06em; min-height:1.2em}
+.ll-lever[aria-checked="true"] .ll-lever__state{color:var(--gain)}
+.ll-lever:hover .ll-lever__plate{filter:brightness(1.12)}
+.ll-lever:focus-visible .ll-lever__plate,.ll-lever.is-focus .ll-lever__plate{box-shadow:inset 0 0 0 2px #110b06, 0 0 0 3px var(--paper), 0 0 0 6px var(--blue)}
+.ll-lever[aria-disabled="true"]{cursor:not-allowed}
+.ll-lever[aria-disabled="true"] .ll-lever__plate{filter:saturate(.4) brightness(.65)}
+.ll-lever .ll-padlock{position:absolute; right:10px; top:10px; width:20px; height:26px; display:none}
+.ll-lever[aria-disabled="true"] .ll-padlock{display:block}
+/* ink-bottle picker (radiogroup; Kit.hydrate draws the bottles) */
+.ll-bottles{display:flex; gap:10px; align-items:flex-end; height:96px}
+.ll-bottle{position:relative; width:56px; height:78px; border:0; padding:0; background:none; cursor:pointer; outline:none; transition:transform .16s var(--ease-out)}
+.ll-bottle svg{width:100%; height:100%; display:block; filter:drop-shadow(0 4px 3px rgba(0,0,0,.3))}
+.ll-bottle:hover:not([aria-disabled="true"]){transform:translateY(-4px)}
+.ll-bottle[aria-checked="true"]{transform:translateY(-12px)}
+.ll-bottle[aria-checked="true"]::after{content:""; position:absolute; left:14px; right:14px; bottom:-12px; height:4px; border-radius:2px; background:var(--red)}
+.ll-bottle:focus-visible svg,.ll-bottle.is-focus svg{filter:drop-shadow(0 0 0 var(--blue)) drop-shadow(0 0 3px var(--blue)) drop-shadow(0 0 2px var(--blue))}
+.ll-bottle[aria-disabled="true"]{cursor:not-allowed; opacity:.35; filter:grayscale(.6)}
+.ll-bottle[aria-disabled="true"]::before{content:"TAKEN"; position:absolute; left:50%; top:50%; z-index:1; transform:translate(-50%,-50%) rotate(-14deg); font-family:var(--f-type); font-size:11px; letter-spacing:.1em; color:var(--red); border:1.5px solid var(--red); padding:0 3px; background:rgba(243,238,223,.9)}
+/* ballot box (checkbox) and radio on paper */
+.ll-check{display:flex; align-items:center; gap:12px; padding:8px 6px; border:0; background:none; cursor:pointer; text-align:left; font-family:var(--f-body); font-size:18px; color:var(--ink); outline:none; border-bottom:1px dotted rgba(107,74,43,.5)}
+.ll-check .box{position:relative; width:22px; height:22px; flex:none; border:2px solid var(--ink); background:var(--onion)}
+.ll-check[aria-checked="true"] .box::after{content:"✕"; position:absolute; inset:-7px 0 0 1px; font-family:var(--f-type); font-size:26px; color:var(--blue); line-height:1}
+.ll-check[role="radio"] .box{border-radius:50%}
+.ll-check[role="radio"][aria-checked="true"] .box::after{content:""; inset:3px; border-radius:50%; background:var(--blue)}
+.ll-check:hover{background:rgba(107,74,43,.06)}
+.ll-check:focus-visible{box-shadow:0 0 0 2px var(--blue)}
+.ll-check[aria-disabled="true"]{opacity:.42; cursor:not-allowed}
+
+/* ---------------------------------------------------------------------
+   12. PHOSPHOR PANEL (live market data)
+   --------------------------------------------------------------------- */
+.ll-crt{--pc:var(--phos); position:relative; padding:16px; border-radius:18px; color:var(--pc);
+  background:linear-gradient(180deg,#2a2522,#151210); box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px #000, 0 0 0 3px #0c0a08, 0 0 0 5px rgba(217,184,102,.35), 0 18px 34px rgba(0,0,0,.55)}
+.ll-crt__glass{position:relative; overflow:hidden; border-radius:var(--r-crt); padding:18px 22px; min-height:120px; font-family:var(--f-crt); font-size:var(--fs-crt); line-height:1.18;
+  background:radial-gradient(120% 120% at 50% 40%, #12261a 0%, var(--crt-glass) 60%, #050a06 100%); text-shadow:0 0 6px rgba(124,255,122,.55), 0 0 1px rgba(124,255,122,.9);
+  box-shadow:inset 0 0 0 2px #000, inset 0 0 40px rgba(0,0,0,.85), inset 0 0 8px rgba(124,255,122,.12)}
+.ll-crt__glass::before{content:""; position:absolute; inset:0; pointer-events:none; z-index:2; background:repeating-linear-gradient(rgba(0,0,0,.28) 0 1px, transparent 1px 3px)}
+.ll-crt__glass::after{content:""; position:absolute; inset:0; pointer-events:none; z-index:3; border-radius:inherit; background:radial-gradient(140% 90% at 30% 0%, rgba(255,255,255,.07), transparent 40%)}
+.ll-crt--amber{--pc:var(--amber)}
+.ll-crt--amber .ll-crt__glass{background:radial-gradient(120% 120% at 50% 40%, #2a1a08 0%, #140c04 60%, #070402 100%); text-shadow:0 0 6px rgba(255,179,71,.55), 0 0 1px rgba(255,179,71,.9); box-shadow:inset 0 0 0 2px #000, inset 0 0 40px rgba(0,0,0,.85)}
+.ll-crt__hd{display:flex; justify-content:space-between; gap:20px; padding-bottom:6px; margin-bottom:8px; border-bottom:1px dashed currentColor; opacity:.92; letter-spacing:.06em}
+.ll-crt__row{display:grid; grid-template-columns:90px 1fr 110px 100px; gap:12px; align-items:baseline; font-variant-numeric:tabular-nums}
+.ll-crt__row > :nth-child(n+3){text-align:right}
+.ll-crt .up{color:var(--pc)} .ll-crt .dn{color:#ffb347; text-shadow:0 0 6px rgba(255,179,71,.55)}
+.ll-crt--amber .dn{color:#ff7a5c}
+.ll-crt .dim{opacity:.55}
+.ll-crt .inv{justify-self:start; background:var(--pc); color:#061008; text-shadow:none; padding:0 4px}
+.ll-crt .cur{display:inline-block; width:.6em; height:1em; vertical-align:-2px; background:var(--pc); animation:ll-blink 1s steps(1) infinite; box-shadow:0 0 6px var(--pc)}
+.ll-crt__label{position:absolute; left:50%; bottom:-2px; transform:translateX(-50%); font-family:var(--f-type); font-size:12px; letter-spacing:.3em; color:rgba(217,184,102,.6)}
+/* a phosphor ticker strip */
+.ll-ticker{position:relative; overflow:hidden; contain:inline-size; min-width:0; height:36px; border-radius:4px; background:var(--crt-glass); box-shadow:inset 0 0 0 1px #000, inset 0 0 14px rgba(0,0,0,.8), 0 0 0 2px rgba(217,184,102,.3);
+  font-family:var(--f-crt); font-size:24px; line-height:36px; color:var(--phos); text-shadow:0 0 6px rgba(124,255,122,.55); white-space:nowrap}
+.ll-ticker > div{display:inline-block; padding-left:100%; animation:ll-tick 32s linear infinite}
+.ll-ticker span{margin-right:36px} .ll-ticker .dn{color:var(--amber)}
+@keyframes ll-tick{to{transform:translateX(-100%)}}
+
+/* ---------------------------------------------------------------------
+   13. ROUTE RIBBON (the board at a glance: 40 tiles, tokens on it)
+   --------------------------------------------------------------------- */
+.ll-ribbon{position:relative; display:flex; gap:3px; padding:22px 12px 10px; border-radius:6px;
+  background:repeating-linear-gradient(91deg, rgba(0,0,0,.14) 0 2px, transparent 2px 8px), linear-gradient(180deg,#4a3422,#2b1d13);
+  box-shadow:inset 0 1px 0 rgba(255,220,160,.18), inset 0 0 0 1px #120c07, inset 0 0 0 3px rgba(217,184,102,.22), 0 8px 18px rgba(0,0,0,.5)}
+.ll-ribbon__side{position:absolute; top:4px; font-family:var(--f-type); font-size:12px; letter-spacing:.2em; color:rgba(217,184,102,.55); pointer-events:none}
+.ll-tile{position:relative; flex:1 1 0; min-width:0; width:42px; height:62px; padding:0; border:0; border-radius:2px; cursor:pointer; outline:none; color:var(--ink);
+  background-color:var(--onion); background-image:linear-gradient(180deg, var(--ward, var(--paper-edge)) 0 9px, transparent 9px), var(--grain,none);
+  box-shadow:inset 0 0 0 1px rgba(43,42,38,.35), 0 2px 0 rgba(0,0,0,.45); transition:transform .16s var(--ease-out), box-shadow .16s, filter .16s}
+.ll-tile__no{position:absolute; left:0; right:0; top:11px; text-align:center; font-family:var(--f-type); font-size:14px; line-height:1; color:var(--ink-soft); letter-spacing:0}
+.ll-tile__flag{position:absolute; left:6px; right:6px; top:28px; height:14px; border-radius:1px; background:var(--pat,none), var(--ink-c,transparent); box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.ll-tile:not([data-ink]) .ll-tile__flag{background:none; box-shadow:inset 0 0 0 1px rgba(107,74,43,.35); border:0}
+.ll-tile__pips{position:absolute; left:0; right:0; bottom:6px; display:flex; justify-content:center; gap:2px}
+.ll-tile__pips i{width:6px; height:6px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(107,74,43,.6)}
+.ll-tile__pips i.on{background:radial-gradient(circle at 35% 30%, #fbe6a2, #b08d3c 60%, #6e5320); box-shadow:0 0 0 .5px #3d2b0e}
+.ll-tile__icon{position:absolute; left:50%; top:28px; width:24px; height:24px; margin-left:-12px; color:var(--ink-soft)}
+.ll-tile__icon svg{width:100%; height:100%; display:block}
+.ll-tile__tokens{position:absolute; left:50%; top:-15px; display:flex; transform:translateX(-50%); pointer-events:none}
+.ll-tile__tokens i{width:13px; height:13px; margin:0 -2px; border-radius:50% 50% 45% 45%; background:var(--ink-c,#222); box-shadow:0 0 0 1.5px var(--onion), 0 2px 2px rgba(0,0,0,.6)}
+.ll-tile__tokens i.is-you{width:15px; height:15px; box-shadow:0 0 0 2px var(--brass-hi), 0 2px 3px rgba(0,0,0,.7)}
+.ll-tile.is-special{background-image:linear-gradient(180deg, #b9ad8c 0 9px, transparent 9px), var(--grain,none)}
+.ll-tile.is-corner{background-color:#e3d6b2; background-image:linear-gradient(180deg, var(--sepia) 0 9px, transparent 9px), var(--grain,none)}
+.ll-tile:hover,.ll-tile.is-hover{transform:translateY(-6px); box-shadow:inset 0 0 0 1px rgba(43,42,38,.45), 0 0 0 2px var(--brass-hi), 0 8px 10px rgba(0,0,0,.5); z-index:2}
+.ll-tile:focus-visible,.ll-tile.is-focus{box-shadow:inset 0 0 0 1px rgba(43,42,38,.45), 0 0 0 2px #12191c, 0 0 0 4px var(--brass-hi); z-index:2}
+.ll-tile.is-here{box-shadow:inset 0 0 0 1px rgba(43,42,38,.45), 0 0 0 2px var(--red), 0 0 14px rgba(163,39,31,.55)}
+.ll-tile.is-mortgaged{filter:saturate(.35) brightness(.92)}
+.ll-tile.is-mortgaged .ll-tile__flag{opacity:.55}
+.ll-tile.is-mortgaged::after{content:"M"; position:absolute; right:3px; bottom:13px; font-family:var(--f-type); font-size:12px; color:var(--red); border:1px solid var(--red); line-height:1; padding:1px 2px; border-radius:2px; transform:rotate(-12deg)}
+.ll-tile.is-dim{opacity:.45}
+
+/* ---------------------------------------------------------------------
+   14. RIVAL CHIP (portrait, ink, cash band, rating)
+   --------------------------------------------------------------------- */
+.ll-rival{position:relative; display:grid; grid-template-columns:50px 1fr auto; align-items:center; gap:14px; width:340px; height:82px; padding:8px 14px 8px 20px; border:0; cursor:pointer; text-align:left; outline:none;
+  background-color:var(--onion); color:var(--ink); border-radius:var(--r-card);
+  background-image:linear-gradient(90deg, var(--ink-c,var(--sepia)) 0 6px, transparent 6px), radial-gradient(circle at 85% 90%, rgba(107,74,43,.1), transparent 55%), var(--grain,none);
+  box-shadow:0 0 0 1px rgba(107,74,43,.5), 0 8px 16px rgba(0,0,0,.4), 0 2px 3px rgba(0,0,0,.3); transition:transform var(--t-ui) var(--ease-out), box-shadow var(--t-ui), filter var(--t-ui)}
+.ll-rival::before{content:""; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--pat,none); pointer-events:none}
+.ll-rival__por{width:50px; height:62px; background:var(--card); box-shadow:0 0 0 1px rgba(107,74,43,.5), 1px 2px 0 rgba(0,0,0,.15); transform:rotate(-2deg); overflow:hidden}
+.ll-rival__por svg{width:100%; height:100%; display:block}
+.ll-rival__tx{display:flex; flex-direction:column; gap:6px; min-width:0}
+.ll-rival__name{font-family:var(--f-display); font-size:22px; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ll-rival__cash{display:flex; align-items:center; gap:8px; font-family:var(--f-type); font-size:16px; color:var(--ink-soft); white-space:nowrap}
+.ll-rival:hover,.ll-rival.is-hover{transform:translateX(6px); box-shadow:0 0 0 1px rgba(107,74,43,.6), 0 12px 22px rgba(0,0,0,.45)}
+.ll-rival:focus-visible,.ll-rival.is-focus{box-shadow:0 0 0 2px #12191c, 0 0 0 4px var(--blue), 0 8px 16px rgba(0,0,0,.4)}
+.ll-rival[aria-pressed="true"],.ll-rival.is-selected{transform:translateX(10px); box-shadow:0 0 0 2px var(--red), 0 12px 22px rgba(0,0,0,.45)}
+/* their turn: a small brass pointer and a soft glow */
+.ll-rival.is-turn{box-shadow:0 0 0 1px rgba(107,74,43,.6), 0 0 0 3px rgba(232,205,131,.85), 0 0 26px rgba(255,214,120,.35), 0 8px 16px rgba(0,0,0,.4)}
+.ll-rival.is-turn::after{content:""; position:absolute; right:-16px; top:50%; margin-top:-9px; border:9px solid transparent; border-left:12px solid #d2ad58; filter:drop-shadow(0 1px 0 #3d2b0e)}
+.ll-rival__turn{font-family:var(--f-type); font-size:14px; letter-spacing:.1em; color:var(--blue)}
+.ll-rival.is-out{filter:grayscale(.85) brightness(.75); cursor:default}
+.ll-rival.is-out .ll-stamp{position:absolute; right:40px; top:16px}
+
+/* ---------------------------------------------------------------------
+   15. UNREAD BADGE + PADLOCK OVERLAY
+   --------------------------------------------------------------------- */
+.ll-unread{position:absolute; right:-10px; top:-10px; z-index:3; display:grid; place-items:center; min-width:30px; height:30px; padding:0 7px; border-radius:15px; pointer-events:none;
+  font-family:var(--f-type); font-size:16px; line-height:1; color:#fff3e6; text-shadow:0 -1px 0 rgba(0,0,0,.45);
+  background:radial-gradient(circle at 35% 30%, #d4483a, #a3271f 55%, #6e140f); box-shadow:0 0 0 2px #f3e1c0, 0 0 0 3px rgba(43,26,10,.6), 0 3px 4px rgba(0,0,0,.5)}
+.ll-unread--inline{position:relative; right:auto; top:auto; display:inline-grid; vertical-align:middle}
+.ll-unread--dot{min-width:14px; width:14px; height:14px; padding:0; font-size:0}
+.ll-unread.is-pop{animation:ll-pop .42s var(--ease-back)}
+@keyframes ll-pop{0%{transform:scale(.2)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+.ll-locked{position:relative}
+.ll-locked > :not(.ll-lock){filter:saturate(.25) brightness(.7) sepia(.25); pointer-events:none}
+.ll-locked::after{content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:1;
+  background:repeating-linear-gradient(45deg, rgba(26,19,13,.16) 0 1px, transparent 1px 7px), repeating-linear-gradient(-45deg, rgba(26,19,13,.16) 0 1px, transparent 1px 7px)}
+.ll-lock{position:absolute; left:50%; top:50%; z-index:2; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none}
+.ll-lock > svg,.ll-padlock{display:block; width:56px; height:72px; filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}
+.ll-padlock > svg{display:block; width:100%; height:100%}
+span.ll-padlock{display:inline-block; vertical-align:middle}
+.ll-lock__tag{font-family:var(--f-type); font-size:16px; letter-spacing:.12em; color:var(--ink); background:var(--manila); padding:4px 12px 3px; transform:rotate(-3deg); box-shadow:0 2px 4px rgba(0,0,0,.4); white-space:nowrap}
+.ll-lock.is-shake svg{animation:ll-jiggle .4s ease}
+@keyframes ll-jiggle{20%{transform:rotate(-9deg)}45%{transform:rotate(7deg)}70%{transform:rotate(-4deg)}}
+
+/* ---------------------------------------------------------------------
+   16. FX (banknotes, floating numbers, stage shake)
+   --------------------------------------------------------------------- */
+.ll-note{position:absolute; left:0; top:0; width:84px; height:42px; border-radius:2px; pointer-events:none; z-index:62; will-change:transform;
+  background:radial-gradient(circle at 24% 50%, transparent 7px, rgba(47,79,58,.55) 7.5px, transparent 8.5px, transparent 10.5px, rgba(47,79,58,.4) 11px, transparent 12px),
+             repeating-linear-gradient(90deg, rgba(47,79,58,.12) 0 1px, transparent 1px 3px), linear-gradient(135deg,#e3e6cb,#c9d0a8);
+  box-shadow:0 3px 6px rgba(0,0,0,.35), inset 0 0 0 2px #e9ecd6, inset 0 0 0 3px #2f4f3a}
+.ll-note::after{content:attr(data-d); position:absolute; right:7px; top:4px; font-family:var(--f-display); font-size:14px; color:#2f4f3a}
+.ll-float{position:absolute; z-index:63; pointer-events:none; font-family:var(--f-display); font-size:40px; letter-spacing:.02em; white-space:nowrap; transform:translate(-50%,0);
+  text-shadow:0 2px 0 rgba(0,0,0,.5), 0 0 14px rgba(0,0,0,.35); animation:ll-float 1.3s var(--ease-out) both}
+.ll-float.plus{color:#a6f0a0} .ll-float.minus{color:#ff9a84}
+.ll-float.on-paper.plus{color:var(--gain); text-shadow:0 1px 0 rgba(255,255,255,.6)} .ll-float.on-paper.minus{color:var(--owe); text-shadow:0 1px 0 rgba(255,255,255,.6)}
+@keyframes ll-float{0%{transform:translate(-50%,0) scale(.7); opacity:0}15%{opacity:1; transform:translate(-50%,-14px) scale(1.08)}100%{transform:translate(-50%,-84px) scale(1); opacity:0}}
+
+/* ---------------------------------------------------------------------
+   17. REDUCED MOTION (fades instead of moves; sounds and numbers stay)
+   --------------------------------------------------------------------- */
+html.ll-rm *,html.ll-rm *::before,html.ll-rm *::after{animation-duration:1ms!important; animation-iteration-count:1!important; transition-duration:120ms!important; transition-delay:0ms!important}
+html.ll-rm .ll-float{animation:ll-fade-only 1.2s ease both!important}
+html.ll-rm .ll-ticker > div{animation:none!important; padding-left:0}
+@keyframes ll-fade-only{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important; animation-iteration-count:1!important; transition-duration:120ms!important}
+  .ll-float{animation:ll-fade-only 1.2s ease both!important}
+  .ll-ticker > div{animation:none!important; padding-left:0}
+}

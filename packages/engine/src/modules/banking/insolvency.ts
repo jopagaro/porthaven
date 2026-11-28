@@ -110,6 +110,16 @@ export function submitBids(ctx: ModuleContext, seat: SeatId, a: Auction, bids: R
   }
 }
 
+/** Seal an empty bid for `seat` in every open auction that still waits on it (receivership, bankruptcy). */
+export function releaseBidder(ctx: ModuleContext, seat: SeatId): void {
+  const b = bk(ctx.state);
+  for (const id of Object.keys(b.auctions)) {
+    const a = b.auctions[id];
+    if (!a || a.seat === seat || !a.bidders.includes(seat) || a.sealed.includes(seat)) continue;
+    submitBids(ctx, seat, a, {});
+  }
+}
+
 export function cancelAuction(ctx: ModuleContext, id: string): void {
   const b = bk(ctx.state);
   if (!b.auctions[id]) return;
@@ -374,6 +384,9 @@ export function enterReceivership(ctx: ModuleContext, seat: SeatId): void {
     }
   }
   b.receiverships[seat] = { sinceTurn: state.turn.turnNumber, auction: null };
+  // A seat in receivership can no longer bid: seal an empty bid for it in every other open
+  // auction still waiting on it, so none of them waits forever (rivals-balance report, 2026-11-27).
+  releaseBidder(ctx, seat);
   markDefault(state, seat);
   addCondition(ctx, seat, "inReceivership", null);
   // Margin collateral first, so MBP is paid from its own collateral (secured, §12.1 rank 1)

@@ -227,16 +227,17 @@ MORNING POST ─▶ DESK ─(ROLL)─▶ ROLL ─▶ RESOLVE ─(stamp)─▶ CL
 | F1–F8 | Terminal hard keys |
 
 ## 11. Multiplayer: the simultaneous desk phase
-- Only the active seat rolls; **every seat's desk stays open all the time.** While Mrs.
-  Vell rolls you can trade, borrow, draft and lobby.
+- Only the active seat rolls. **The Bourse and the Notary's desk stay open to every seat**
+  (GAME_DESIGN §3.7): while Mrs. Vell rolls you can trade shares and bonds and propose,
+  sign or decline contracts. Everything else is greyed "Only on your turn" in the Docket.
 - If you're in OFFICE or TERMINAL, a framed **city window** (picture-in-picture) appears
   bottom-left showing the live map and the moving token, captioned with whose turn it is.
   In CITY you simply watch the token move.
 - The ticket shows the other seat's name; the lever reads WAIT; the context prompt says
   who is rolling; AI turns have a speed control (1×, 2×, 4×, Skip).
-- Orders placed during another seat's turn are batched and filled in timestamp order at
-  their close of business (GAME_DESIGN §3.3). Anything that needs a counterparty
-  (telephone deals, deferrals) arrives as a card in their in-tray.
+- Orders placed during another seat's turn fill at once, in the order the table receives
+  them (GAME_DESIGN §3.7). Anything that needs a counterparty (telephone deals,
+  deferrals) arrives as a card in their in-tray.
 
 ## 12. Juice (summary of GAME_UX §5 as built)
 Banknotes fly between the source and the cash gauge, which rolls like an odometer;

@@ -72,7 +72,8 @@ export function post(
     for (const [id, d] of delta) {
       if (d >= 0 || isMoneyCreatingSector(id)) continue;
       const after = state.ledger.cash[id]! + d;
-      if (after < 0) fail("INSUFFICIENT_FUNDS", `${id} cannot pay ${-d}¢ (${reason}); has ${state.ledger.cash[id]}¢`, { entity: id, need: -d });
+      // (in plain words and florins; never the balance: the message can reach a seat other than the payer)
+      if (after < 0) fail("INSUFFICIENT_FUNDS", `${id} cannot pay ƒ${(-d / 100).toFixed(2)}`, { entity: id, need: -d, reason });
     }
   }
   for (const [id, d] of delta) {

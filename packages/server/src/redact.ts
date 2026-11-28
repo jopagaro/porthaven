@@ -170,8 +170,18 @@ export function redactState(state: GameState, viewer: Viewer, book?: PrivacyBook
     }
   }
 
-  // --- ledger: other seats' private flows
+  // --- ledger: another seat's cash shows only as its band (the rival chips' "ƒ2–3k") while the game is on; the final
+  // account at game over shows everything.
   const ledger = out.ledger as Obj;
+  if (state.status !== "over") {
+    const cash = ledger.cash as Record<string, Json>;
+    for (const k of Object.keys(cash)) {
+      const c = cash[k];
+      if (SEAT_KEY.test(k) && !mine(k) && typeof c === "number") cash[k] = cashBandFloor(c);
+    }
+    red.push("ledger.cash(others: band floor)");
+  }
+  // --- ledger: other seats' private flows
   const flows = ledger.entityFlows as Record<string, Record<string, Json>>;
   for (const [entity, byReason] of Object.entries(flows)) {
     if (!SEAT_KEY.test(entity) || mine(entity)) continue;
@@ -197,6 +207,31 @@ export function redactState(state: GameState, viewer: Viewer, book?: PrivacyBook
   sweepObjectives(modules, viewer, null, "modules", red);
 
   return { state: out as RedactedState, redactions: red };
+}
+
+/**
+ * The floor of a cash band (the bands every screen shows for another seat: in debt, under ƒ500, ƒ500–1,000, then each
+ * ƒ1,000): -ƒ1 for any debt, ƒ0, ƒ500, or the whole thousand below. A band computed from it is the true one.
+ */
+export function cashBandFloor(cents: number): number {
+  if (cents < 0) return -100;
+  if (cents < 50_000) return 0;
+  if (cents < 100_000) return 50_000;
+  return Math.floor(cents / 100_000) * 100_000;
+}
+
+/** Actions whose very type is private: another seat must not learn from an event frame's cause that they happened. */
+const PRIVATE_ACTION = /^(banking\/(hmBorrow|hmSetRollover|hmPayInKind|hmReport|smuggle)|politics\/bribe)/;
+
+/**
+ * What a seat may see of the action that caused a batch: the actor's own action in full; anybody else's unless the
+ * action is private (a Harbourmaster loan, a bribe) or every one of its events was hidden from this seat (a handshake
+ * between two others), in which case only that something happened (the frame keeps the log in step).
+ */
+export function redactCause<C extends { seat: SeatId | null; type: string }>(cause: C, viewer: Viewer, sent: number, total: number): C {
+  if (cause.seat === null || cause.seat === viewer) return cause;
+  if (PRIVATE_ACTION.test(cause.type) || (total > 0 && sent === 0)) return { ...cause, seat: null, type: "hidden" };
+  return cause;
 }
 
 function redactPendingObj(p: Obj, viewer: Viewer, red: string[]): Obj {

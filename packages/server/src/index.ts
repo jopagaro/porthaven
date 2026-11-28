@@ -8,3 +8,6 @@ export * from "./view";
 export * from "./ai";
 export * from "./lan";
 export * from "./client";
+export * from "./clocks";
+export * from "./static";
+export * from "./botplay";

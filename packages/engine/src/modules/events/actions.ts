@@ -112,3 +112,6 @@ export type EventsEvent =
   | { type: "events/requisitioned"; seat: SeatId; square: number; cents: Cents }
   | { type: "events/cityCondition"; kind: "grievingPublic"; active: boolean }
   | { type: "events/gazetteEdition"; edition: GazetteEdition };
+
+/** Answers to a pending decision (GAME_DESIGN §3.7); every other events action is own-turn. */
+export const ANSWER_ACTIONS: readonly EventsPlayerAction["type"][] = ["events/assessorChoice", "events/tenderBid"];

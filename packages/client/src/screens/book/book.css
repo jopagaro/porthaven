@@ -1,0 +1,293 @@
+/* The Book: docs/ui/book-estate.html's sheet (the BOOK BINDING block and Book I's page CSS), scoped to #llBook so it
+   cannot touch the other screens. Copied from the mock-up; the additions for real data are at the end. */
+/* ---------- the Book: one binding, centred on the desk, chapter tabs along its top edge (§8.6) ---------- */
+#llBook{left:220px; top:212px; width:1480px; height:848px; z-index:60}
+#llBook .ll-chapters{position:absolute; left:44px; top:-50px; z-index:2; height:76px}
+#llBook .ll-chapter__sub{max-width:150px}
+#llBook .ll-close{position:absolute; right:-20px; top:-20px; z-index:6}
+#llBook .ll-book__ribbon{right:32px; z-index:5}
+#llBook .ll-book__corner{z-index:4}
+#llBook #bkSpread{grid-template-columns:minmax(0,1fr) minmax(0,1fr); height:100%; perspective:2600px}
+/* every page carries its own paper, so the turning leaf (a copy of the page) is paper too */
+#llBook .pg{position:relative; z-index:1; display:flex; flex-direction:column; min-height:0; height:100%; font-size:calc(var(--fs-body) * var(--ts)); background-color:var(--paper)}
+#llBook .pg::before{content:""; position:absolute; inset:0; background:var(--grain,none); opacity:.9; pointer-events:none; z-index:-1}
+#llBook .pg--l{padding:46px 56px 40px 58px; background-image:linear-gradient(90deg, #e9dfc4 0%, var(--paper) 12%, var(--paper) 88%, #d9cba8 98.4%, #b9a983 100%)}
+#llBook .pg--r{padding:46px 58px 40px 56px; background-image:linear-gradient(90deg, #b9a983 0%, #d9cba8 1.6%, var(--paper) 12%, var(--paper) 88%, #e9dfc4 100%)}
+#llBook .pg .ll-book__folio{bottom:16px}
+#llBook .pg--l .ll-book__folio{left:58px; right:auto} #llBook .pg--r .ll-book__folio{right:58px; left:auto}
+#llBook .pg .ll-book__head{position:relative; margin-bottom:26px}
+#llBook .pg .ll-book__head h2.sm{font-size:var(--fs-d2); margin-top:8px}
+#llBook .pg .ll-book__head .ll-fileno{position:absolute; right:0; top:0}
+#llBook .pg .ll-book__head .ll-back{position:absolute; right:0; bottom:14px}
+#llBook .pg p{margin:0}
+#llBook .pg .lbl{font-family:var(--f-type); font-size:16px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-soft); margin:0 0 12px}
+#llBook .pg .note{font-family:var(--f-body); font-size:18px; line-height:1.5; color:var(--ink-soft)}
+#llBook .pg .note b{font-weight:400; color:var(--ink)}
+#llBook .pg .pencil{font-family:var(--f-pencil); font-size:26px; line-height:1; color:#5a5a58}
+#llBook .pg .ll-preview{font-size:17px}
+/* a paper link (inspects or turns a page; never commits) */
+#llBook .plink{display:inline; padding:0; border:0; background:none; cursor:pointer; font:inherit; color:var(--blue); text-decoration:underline; text-decoration-color:rgba(42,63,107,.4); text-underline-offset:4px; outline:none}
+#llBook .plink:hover{text-decoration-color:var(--blue)}
+#llBook .plink:focus-visible,#llBook .plink.is-focus{outline:3px solid var(--blue); outline-offset:3px; border-radius:2px}
+/* WebKit (the Mac app) does not clip a text-gradient through transformed inline-blocks: the ƒ, sign and pence get their own clip (kit v2 still needs this) */
+#llBook .ll-num .cur,#llBook .ll-num .dec,#llBook .ll-num .sgn{background:inherit; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent}
+
+/* ---------- the page turn (BB.turn): the leaf hinges on the spine; its faces swap at the half-turn ---------- */
+#llBook .bb-ghost,#llBook .bb-shade{position:absolute; top:0; bottom:0; width:50%; overflow:hidden; pointer-events:none}
+#llBook .bb-ghost{z-index:4}
+#llBook .bb-shade{z-index:5; opacity:0}
+#llBook .bb-shade.is-r{background:linear-gradient(90deg, rgba(50,32,12,.35), transparent 70%)}
+#llBook .bb-shade.is-l{background:linear-gradient(270deg, rgba(50,32,12,.35), transparent 70%)}
+#llBook .bb-leaf{position:absolute; top:0; bottom:0; width:50%; z-index:6; transform-style:preserve-3d; pointer-events:none; will-change:transform}
+#llBook .bb-leaf--fwd{transform-origin:0 50%}
+#llBook .bb-leaf--back{transform-origin:100% 50%}
+#llBook .bb-leaf__face{position:absolute; inset:0; overflow:hidden; box-shadow:0 0 0 1px rgba(107,74,43,.12)}
+#llBook .bb-leaf__face--b{transform:rotateY(180deg); visibility:hidden}
+#llBook .bb-leaf__img{position:absolute !important; left:0 !important; top:0 !important; margin:0 !important; transform:none !important}
+#llBook .bb-leaf__sh{position:absolute; inset:0; z-index:3; opacity:0; pointer-events:none}
+#llBook .bb-leaf--fwd .bb-leaf__face:not(.bb-leaf__face--b) .bb-leaf__sh,#llBook .bb-leaf--back .bb-leaf__face--b .bb-leaf__sh{background:linear-gradient(90deg, rgba(60,40,15,.42), rgba(60,40,15,.08) 40%, rgba(255,250,235,.12))}
+#llBook .bb-leaf--fwd .bb-leaf__face--b .bb-leaf__sh,#llBook .bb-leaf--back .bb-leaf__face:not(.bb-leaf__face--b) .bb-leaf__sh{background:linear-gradient(270deg, rgba(60,40,15,.42), rgba(60,40,15,.08) 40%, rgba(255,250,235,.12))}
+
+/* ---------- a printed schedule (loan tables, results): kit v2 dropped the v1 .ll-table, and its .ll-ledger is a 40–48 px interactive list ---------- */
+#llBook .bb-table{width:100%; border-collapse:collapse; font-family:var(--f-type); font-size:17px; font-variant-numeric:tabular-nums}
+#llBook .bb-table th{font-weight:400; text-align:left; font-size:16px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); padding:6px 8px; border-bottom:2px solid rgba(43,42,38,.7)}
+#llBook .bb-table td{padding:8px; border-bottom:1px dotted rgba(107,74,43,.5)}
+#llBook .bb-table .n{text-align:right}
+#llBook .bb-table td.n{white-space:nowrap}
+#llBook .bb-table tr.is-paid td{color:var(--ink-faint); text-decoration:line-through; text-decoration-color:rgba(163,39,31,.5)}
+#llBook .bb-table tr.is-next td{background:rgba(163,39,31,.06)}
+#llBook .bb-table tfoot td{border-bottom:0; border-top:3px double rgba(43,42,38,.7)}
+
+/* ---------- the other chapters: their summary, bound in here so every tab turns to something real ---------- */
+#llBook .bb-stub .ll-figures{justify-content:flex-start; gap:46px; margin:4px 0 30px}
+#llBook .bb-stub .ll-figure__sub,#llBook .bb-stub .ll-figure__k{white-space:nowrap}
+#llBook .bb-hint{margin-top:auto; padding:20px 26px 22px; background-color:var(--card)}
+#llBook .bb-hint .lbl{color:var(--red); margin-bottom:8px}
+#llBook .bb-hint p{font-family:var(--f-body); font-size:20px; line-height:1.45; color:var(--ink)}
+#llBook .bb-stub .ll-index{margin-top:4px}
+#llBook .bb-full{margin-top:auto; display:flex; align-items:center; gap:18px}
+#llBook .bb-full .note{max-width:330px}
+
+
+/* ---------- summary: figures, best next build ---------- */
+#llBook .sum-fig{margin:6px 0 0; justify-content:flex-start; gap:52px}
+#llBook .pg .ll-sentence{margin-bottom:26px}
+#llBook .sum-fig + .ll-sentence{margin-top:34px}
+#llBook .sum-fig .ll-figure__k{font-size:16px}
+#llBook .sum-fig .ll-figure__sub{font-size:16px; white-space:nowrap}
+#llBook .sum-fig .ll-figure__k{white-space:nowrap}
+#llBook .sum-fig [data-work]{cursor:help}
+#llBook .best{margin-top:auto; padding:20px 26px 22px; background-color:var(--card)}
+#llBook .best::before{border-color:rgba(107,74,43,.32)}
+#llBook .best__k{display:flex; align-items:baseline; justify-content:space-between; font-family:var(--f-type); font-size:16px; letter-spacing:.18em; text-transform:uppercase; color:var(--red); margin-bottom:12px}
+#llBook .best__k span{color:var(--ink-faint); letter-spacing:.06em; text-transform:none}
+#llBook .best__body{display:grid; grid-template-columns:1fr auto; gap:20px; align-items:end}
+#llBook .best__mini{display:flex; align-items:flex-end; gap:4px; margin:0 -6px -6px 0}
+#llBook .best__k{position:relative; z-index:1}
+#llBook .best__mini .arr{font-family:var(--f-body); font-size:22px; color:var(--ink-faint); align-self:center}
+#llBook .best h3{font-family:var(--f-display); font-weight:400; font-size:31px; line-height:1.08; margin:0 0 4px; letter-spacing:.01em}
+#llBook .best .ll-preview{margin-top:14px; font-size:17px}
+#llBook .best__acts{display:flex; gap:16px; margin-top:18px}
+#llBook .best.is-quiet h3{font-size:27px}
+
+/* ---------- holdings: mini plinths by ward ---------- */
+#llBook .shelf + .shelf{margin-top:18px}
+#llBook .shelf__hd{display:flex; align-items:baseline; gap:12px; padding-bottom:6px}
+#llBook .wchip{display:inline-grid; place-items:center; width:34px; height:26px; flex:none; font-family:var(--f-display); font-size:18px; line-height:1; color:var(--paper); background-color:var(--ward);
+  background-image:repeating-linear-gradient(35deg, rgba(255,255,255,.12) 0 1px, transparent 1px 4px); box-shadow:inset 0 0 0 1.5px var(--paper), inset 0 0 0 2.5px var(--ward); transform:translateY(-3px)}
+#llBook .shelf__hd b{font-family:var(--f-display); font-weight:400; font-size:28px; line-height:1}
+#llBook .shelf__hd i{flex:1; border-bottom:2px dotted rgba(107,74,43,.4); transform:translateY(-6px)}
+#llBook .shelf__st{font-family:var(--f-type); font-size:16px; letter-spacing:.06em; color:var(--ink-soft); white-space:nowrap}
+#llBook .shelf__st.ok{color:var(--gain)}
+#llBook .shelf__st.ok::before{content:"✓ "; font-family:var(--f-body)}
+#llBook .shelf__row{position:relative; display:flex; align-items:flex-end; gap:20px; padding:4px 0 0 6px}
+#llBook .shelf__row::after{content:""; position:absolute; left:0; right:0; bottom:60px; height:1px; background:linear-gradient(90deg, transparent, rgba(107,74,43,.28) 10%, rgba(107,74,43,.28) 90%, transparent); pointer-events:none}
+#llBook .mini{position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px 8px 8px; border:0; background:none; cursor:pointer; color:var(--ink); outline:none; border-radius:3px;
+  transition:transform var(--t-fast) var(--ease-out), background var(--t-fast)}
+#llBook .mini img{display:block; image-rendering:pixelated; filter:drop-shadow(0 3px 2px rgba(60,40,15,.25)); transition:filter var(--t-fast)}
+#llBook .mini__nm{font-family:var(--f-body); font-size:18px; line-height:1.15; white-space:nowrap}
+#llBook .mini__lv{font-family:var(--f-type); font-size:15px; letter-spacing:.04em; color:var(--ink-soft); white-space:nowrap}
+#llBook .mini:hover{transform:translateY(-3px); background:rgba(107,74,43,.06)}
+#llBook .mini:hover img{filter:drop-shadow(0 6px 4px rgba(60,40,15,.3)) brightness(1.04)}
+#llBook .mini:focus-visible,#llBook .mini.is-focus{outline:3px solid var(--blue); outline-offset:3px}
+#llBook .mini.is-ghost img{opacity:.38; filter:grayscale(.85) sepia(.35)}
+#llBook .mini.is-ghost .mini__nm{color:var(--ink-faint)}
+#llBook .mini.is-ghost .mini__lv{color:var(--ink-faint)}
+#llBook .mini.is-mort img{filter:grayscale(.6) sepia(.25) drop-shadow(0 3px 2px rgba(60,40,15,.2)); opacity:.8}
+#llBook .mini.is-mort .mini__lv{color:var(--owe)}
+#llBook .mini .bb-imp{position:absolute; left:50%; top:43%; width:0; height:0; z-index:2}
+#llBook .mini .tick{position:absolute; right:6px; top:4px; z-index:2; font-family:var(--f-pencil); font-size:26px; line-height:1; color:#5a5a58; transform:rotate(-6deg)}
+#llBook .sum-ix{margin-top:auto}
+#llBook .sum-ix .lbl{margin-bottom:4px}
+#llBook .sum-ix .ll-index li > *{padding:10px 6px}
+#llBook .sum-ix .lbl{margin-top:26px}
+#llBook .sum-ix{padding-bottom:14px}
+#llBook .sum-ix .ll-index li > * > b{font-size:25px}
+#llBook .sum-ix .ll-index li > * > small{font-size:16px}
+
+/* ---------- deeds ---------- */
+#llBook .deeds{display:flex; flex-direction:column; gap:16px; outline:none}
+#llBook .deed{display:grid; grid-template-columns:58px 1fr auto; align-items:center; gap:18px; width:100%; min-height:98px; padding:12px 22px 12px 12px; border:0; text-align:left; cursor:pointer; font:inherit; outline:none}
+#llBook .deed__band{align-self:stretch; display:grid; place-items:center; font-family:var(--f-display); font-size:24px; color:var(--paper); background-color:var(--ward);
+  background-image:repeating-linear-gradient(35deg, rgba(255,255,255,.12) 0 1px, transparent 1px 4px), repeating-linear-gradient(-35deg, rgba(0,0,0,.12) 0 1px, transparent 1px 5px);
+  box-shadow:inset 0 0 0 2px var(--onion), inset 0 0 0 3px var(--ward)}
+#llBook .deed__tx{display:flex; flex-direction:column; gap:5px; min-width:0}
+#llBook .deed__tx b{font-family:var(--f-display); font-weight:400; font-size:28px; line-height:1}
+#llBook .deed__tx small{font-family:var(--f-type); font-size:16px; letter-spacing:.04em; color:var(--ink-soft)}
+#llBook .deed__rent{display:flex; flex-direction:column; align-items:flex-end; gap:4px}
+#llBook .deed__rent small{font-family:var(--f-type); font-size:15px; color:var(--ink-soft)}
+#llBook .deed[aria-selected="true"]{transform:translateY(-2px)}
+#llBook .deed[aria-selected="true"]::after{content:"✓"; position:absolute; left:-30px; top:50%; translate:0 -50%; font-family:var(--f-pencil); font-size:34px; color:var(--red); transform:rotate(-8deg)}
+#llBook .deed.is-mort .deed__tx small{color:var(--owe)}
+#llBook .deed .bb-imp{position:absolute; right:180px; top:50%; width:0; height:0}
+#llBook .pips{display:inline-flex; gap:4px; vertical-align:1px; margin-left:8px}
+#llBook .pips i{width:9px; height:9px; border-radius:50%; box-shadow:inset 0 0 0 1.5px rgba(107,74,43,.7)}
+#llBook .pips i.on{background:var(--brass); box-shadow:inset 0 0 0 1.5px var(--brass-lo)}
+#llBook .pips i.q{background:repeating-linear-gradient(135deg, rgba(90,90,88,.7) 0 1.5px, transparent 1.5px 3px); box-shadow:inset 0 0 0 1.5px #5a5a58}
+#llBook .wards{margin-top:6px}
+#llBook .wards li{font-size:18px}
+#llBook .dd-band{position:relative; padding:16px 24px 14px; text-align:center; color:var(--paper); background-color:var(--ward);
+  background-image:repeating-linear-gradient(35deg, rgba(255,255,255,.10) 0 1px, transparent 1px 4px), repeating-linear-gradient(-35deg, rgba(0,0,0,.12) 0 1px, transparent 1px 5px);
+  box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--ward), 0 1px 0 rgba(255,255,255,.4)}
+#llBook .dd-band small{display:block; font-family:var(--f-type); font-size:15px; letter-spacing:.2em; text-transform:uppercase; opacity:.94}
+#llBook .dd-band b{display:block; font-family:var(--f-display); font-weight:400; font-size:48px; line-height:1.05; letter-spacing:.03em; text-shadow:0 2px 0 rgba(0,0,0,.25)}
+#llBook .dd-mid{position:relative; display:grid; grid-template-columns:auto 1fr; gap:26px; align-items:center; margin:22px 0 30px}
+#llBook .dd-mid .mini{cursor:default; padding:0}
+#llBook .dd-mid .mini:hover{transform:none; background:none}
+#llBook .dd-facts li{font-size:18px; padding:6px 0}
+#llBook .dd-facts li > :last-child{font-size:17px}
+#llBook .dd-mid .bb-imp{position:absolute; left:110px; top:72%; width:0; height:0; z-index:3}
+#llBook .ladder{display:grid; grid-template-columns:repeat(6, 1fr); margin:0; padding:0; list-style:none; border-top:1px solid rgba(107,74,43,.35); border-bottom:1px solid rgba(107,74,43,.35)}
+#llBook .ladder li{position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 2px 10px}
+#llBook .ladder li + li{box-shadow:-1px 0 0 rgba(107,74,43,.2)}
+#llBook .ladder span{font-family:var(--f-type); font-size:15px; letter-spacing:.04em; color:var(--ink-soft); white-space:nowrap}
+#llBook .ladder b{font-family:var(--f-display); font-weight:400; font-size:26px; line-height:1; font-variant-numeric:lining-nums tabular-nums}
+#llBook .ladder em{position:absolute; bottom:-27px; font-style:normal; font-family:var(--f-pencil); font-size:24px; line-height:1; color:#4a4a48; white-space:nowrap}
+#llBook .ladder li:last-child em{right:0}
+#llBook .ladder li.is-now{background:rgba(163,39,31,.07)}
+#llBook .ladder li.is-now b,#llBook .ladder li.is-now span{color:var(--red)}
+#llBook .ladder li.is-now::before{content:""; position:absolute; left:8px; right:8px; top:-1px; height:3px; background:var(--red)}
+#llBook .ladder li.is-next b{color:var(--ink)}
+#llBook .ladder li.is-next::after{content:"next"; position:absolute; top:-21px; font-family:var(--f-pencil); font-size:21px; color:#5a5a58}
+#llBook .ladder li.is-cap span,#llBook .ladder li.is-cap b{opacity:.42}
+#llBook .ladder.is-mort{opacity:.55}
+#llBook .dd-acts{display:flex; gap:16px; margin-top:38px}
+#llBook .dd-acts .ll-btn{flex:1 1 0; min-width:0; padding:0 10px}
+#llBook .dd-pv{min-height:106px}
+#llBook .dd-pv .ll-preview{margin-top:18px}
+#llBook .ll-preview{font-size:17px}
+#llBook .ll-preview .warn{display:block; margin-top:4px; color:var(--owe)}
+#llBook .ll-preview.is-refused{color:var(--ink-soft); border-left-color:rgba(107,74,43,.5); background:rgba(107,74,43,.05)}
+#llBook .ll-preview.is-refused::before{content:"✕"; color:var(--ink-faint)}
+
+/* ---------- construction ---------- */
+#llBook .empty{display:flex; flex-direction:column; align-items:center; text-align:center; gap:16px; padding:36px 26px 30px; margin-top:6px; border:1px dashed rgba(107,74,43,.35); border-radius:3px}
+#llBook .empty svg{width:110px; height:110px; opacity:.42; color:var(--sepia)}
+#llBook .empty p{font-family:var(--f-fell); font-size:23px; line-height:1.35; color:var(--ink-soft); max-width:440px}
+#llBook .empty small{font-family:var(--f-type); font-size:16px; color:var(--ink-faint); letter-spacing:.04em}
+#llBook .q-row{display:grid; grid-template-columns:auto 1fr; gap:22px; align-items:center; padding:16px 22px 16px 12px}
+#llBook .q-row .ll-btn{margin-top:12px}
+#llBook .q-row + .q-row{margin-top:16px}
+#llBook .q-row .mini{cursor:default; padding:0}
+#llBook .q-row .mini:hover{transform:none; background:none}
+#llBook .q-row b{display:block; font-family:var(--f-display); font-weight:400; font-size:26px; line-height:1.05}
+#llBook .q-row small{display:block; font-family:var(--f-type); font-size:16px; line-height:1.4; color:var(--ink-soft); margin-top:4px}
+#llBook .q-row .pencil{display:block; margin-top:4px; font-size:23px}
+#llBook .q-foot{margin-top:18px}
+#llBook .opts{list-style:none; margin:0; padding:0}
+#llBook .opts li{display:grid; grid-template-columns:1fr auto; gap:6px 20px; align-items:center; min-height:84px; padding:16px 4px; border-bottom:1px solid rgba(107,74,43,.22)}
+#llBook .opts li:first-child{border-top:1px solid rgba(107,74,43,.22)}
+#llBook .opts b{display:block; font-family:var(--f-display); font-weight:400; font-size:26px; line-height:1.05}
+#llBook .opts small{display:block; font-family:var(--f-type); font-size:16px; line-height:1.4; color:var(--ink-soft); margin-top:4px}
+#llBook .opts .gain{color:var(--gain)}
+#llBook .opts .pencil{display:block; font-size:23px; margin-top:4px}
+#llBook .opts li.is-off b{color:var(--ink-soft)}
+#llBook .opts .ll-btn{min-width:132px}
+#llBook .zoning{margin-top:auto}
+
+/* ---------- insurance ---------- */
+#llBook .pol{display:grid; grid-template-columns:140px 1fr; gap:30px; align-items:start}
+#llBook .pol + .pol{margin-top:26px}
+#llBook .pol .ll-hlever{zoom:.7; width:200px}
+#llBook .pol .ll-hlever__name{display:none}
+#llBook .pol .ll-hlever__note{font-size:20px}
+#llBook .pol h4{margin:6px 0 6px; font-family:var(--f-display); font-weight:400; font-size:27px; line-height:1.05}
+#llBook .pol p{font-family:var(--f-body); font-size:18px; line-height:1.45; color:var(--ink-soft)}
+#llBook .pol .prem{display:flex; align-items:baseline; gap:10px; margin-top:10px; font-family:var(--f-type); font-size:17px; color:var(--ink)}
+#llBook .pol .prem b{font-family:var(--f-display); font-weight:400; font-size:28px; line-height:1}
+#llBook .pol.is-off h4{color:var(--ink-soft)}
+#llBook .pol .pencil{display:block; margin-top:8px; font-size:23px}
+#llBook .risk{display:flex; gap:40px; margin-top:auto; padding-top:20px; border-top:1px solid rgba(107,74,43,.25)}
+#llBook .risk__cell{display:flex; flex-direction:column; gap:6px}
+#llBook .risk__cell .k{font-family:var(--f-type); font-size:15px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft)}
+#llBook .risk__cell .v{font-family:var(--f-display); font-size:30px; line-height:1}
+#llBook .meter{display:flex; gap:3px; margin-top:4px}
+#llBook .meter i{width:12px; height:14px; box-shadow:inset 0 0 0 1px rgba(107,74,43,.55)}
+#llBook .meter i.on{background:var(--owe); box-shadow:inset 0 0 0 1px #6e1712}
+#llBook .prem-tot{display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-top:auto; padding-top:18px; border-top:3px double rgba(107,74,43,.6)}
+#llBook .prem-tot .ll-figure__k{display:block; margin-bottom:8px}
+
+/* ---------- additions for the real game: any number of deeds, wards, trams and utilities; Docket lines ---------- */
+#llBook{position:absolute}
+#llBook .pg{overflow:hidden}
+#llBook .bk-charters{margin-top:auto}
+#llBook .bk-charters .ll-leaders{max-height:250px; overflow:auto}
+#llBook .bk-charters .ll-leaders li{font-size:19px; padding:5px 0}
+#llBook .bk-shelves{display:flex; flex-direction:column; gap:18px; min-height:0; flex:0 1 auto; overflow:auto; padding-right:4px}
+#llBook .bk-shelves .shelf + .shelf{margin-top:0}
+#llBook .bk-shelves.is-dense{display:grid; grid-template-columns:1fr 1fr; gap:12px 26px; align-content:start}
+#llBook .bk-shelves.is-dense .shelf__hd b{font-size:21px}
+#llBook .bk-shelves.is-dense .shelf__st{font-size:14px}
+#llBook .bk-shelves.is-dense .shelf__row{gap:4px; padding-left:0}
+#llBook .bk-shelves.is-dense .shelf__row::after{bottom:44px}
+#llBook .bk-shelves.is-dense .mini{padding:2px 2px 4px}
+#llBook .bk-shelves.is-dense .mini__nm{font-size:15px; white-space:normal; max-width:94px; text-align:center; line-height:1.1}
+#llBook .bk-shelves.is-dense .mini__lv{font-size:14px; white-space:normal; max-width:94px; text-align:center; line-height:1.15}
+/* dense shelves: the plinths stand on one line whatever the labels' length (labels hang below it, never across it) */
+#llBook .bk-shelves.is-dense .shelf__row{align-items:flex-start}
+#llBook .bk-shelves.is-dense .shelf__row::after{top:84px; bottom:auto}
+#llBook .bk-shelves.is-dense .mini{display:grid; grid-template-rows:80px auto auto; justify-items:center; row-gap:3px; min-width:0; flex:1 1 0}
+#llBook .bk-shelves.is-dense .mini img{align-self:end}
+#llBook .bk-shelves .mini__nm,#llBook .bk-shelves .mini__lv{max-width:150px; overflow:hidden; text-overflow:ellipsis}
+#llBook .bk-chips{display:flex; flex-wrap:wrap; gap:10px; padding:8px 0 0 6px}
+#llBook .bk-chip{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:8px 14px 9px; border:1px solid rgba(107,74,43,.35); border-radius:3px; background:rgba(255,250,235,.45); font:inherit; color:var(--ink); cursor:pointer; outline:none; transition:transform var(--t-fast) var(--ease-out), background var(--t-fast)}
+#llBook .bk-chip:hover{transform:translateY(-2px); background:rgba(107,74,43,.06)}
+#llBook .bk-chip:focus-visible{outline:3px solid var(--blue); outline-offset:3px}
+#llBook .bk-chip b{font-family:var(--f-display); font-weight:400; font-size:21px; line-height:1}
+#llBook .bk-chip small{font-family:var(--f-type); font-size:14px; color:var(--ink-soft)}
+#llBook .bk-chip.is-mort small{color:var(--owe)}
+#llBook .deeds.is-many{overflow:auto; min-height:0; flex:0 1 auto; gap:10px; margin:0 -14px 0 -40px; padding:4px 14px 8px 40px}
+#llBook .deeds.is-many .deed{min-height:74px; padding:8px 18px 8px 10px}
+#llBook .deeds.is-many .deed__tx b{font-size:24px}
+#llBook .deed .deed__band{min-height:52px}
+#llBook .deed__rent small{white-space:nowrap}
+#llBook .bk-glyph{display:grid; place-items:center; width:150px; height:150px; font-family:var(--f-display); font-size:84px; color:var(--paper); border-radius:4px;
+  background-color:#857860; background-image:repeating-linear-gradient(35deg, rgba(255,255,255,.12) 0 1px, transparent 1px 4px); box-shadow:inset 0 0 0 2px var(--paper), inset 0 0 0 3px #857860}
+#llBook .ladder.is-four{grid-template-columns:repeat(4, 1fr)}
+#llBook .dd-acts.is-wrap{flex-wrap:wrap; gap:12px 16px}
+#llBook .dd-acts.is-wrap .ll-btn{flex:1 1 40%}
+#llBook .dd-acts .ll-btn.is-busy,#llBook .opts .ll-btn.is-busy{opacity:.65; pointer-events:none}
+#llBook .bk-noacts{margin-top:34px}
+#llBook .bk-qrows{display:flex; flex-direction:column; gap:16px; min-height:0; overflow:auto}
+#llBook .bk-qrows .q-row + .q-row{margin-top:0}
+#llBook .opts{min-height:0; flex:0 1 auto; overflow:auto}
+#llBook .opts li{min-height:76px; padding:12px 4px}
+#llBook .opts .ll-btn{min-width:150px}
+#llBook .zoning{margin-top:auto; padding-top:18px}
+#llBook .bk-facts li{font-size:19px; padding:8px 0}
+#llBook .bk-soft{font-family:var(--f-type); font-size:15px; letter-spacing:.02em; color:var(--ink-soft)}
+#llBook .bk-foot{margin-top:auto}
+#llBook .bb-stub .ll-figures{flex-wrap:wrap}
+#llBook .bb-table{margin-top:4px}
+#llBook .opts.is-many{padding-bottom:8px; margin-bottom:12px}
+#llBook .bk-shelves.is-dense .shelf__hd{gap:8px; padding-bottom:2px}
+#llBook .bk-shelves.is-dense .shelf__hd b{white-space:nowrap; font-size:19px}
+#llBook .bk-shelves.is-dense .wchip{width:28px; height:22px; font-size:15px}
+#llBook .bk-shelves.is-dense .bk-chips{gap:6px; padding-top:4px}
+#llBook .bk-shelves.is-dense .bk-chip{padding:5px 10px 6px}
+#llBook .bk-shelves.is-dense .bk-chip b{font-size:18px}
+#llBook .bk-shelves.is-dense .bk-chip small{font-size:14px}
+#llBook .bk-shelves.is-dense ~ .sum-ix .lbl{margin-top:12px}
+#llBook .bk-shelves.is-dense ~ .sum-ix .ll-index li > *{padding:6px 6px}
+#llBook .bk-shelves.is-dense ~ .sum-ix .ll-index li > * > b{font-size:22px}
+#llBook .bk-shelves.is-dense .mini .bb-imp{top:46px}

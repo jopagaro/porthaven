@@ -4,6 +4,7 @@ import { bankingModule } from "../../../src/modules/banking";
 import { bankingPositions, computeCreditScore, hasBrokenFingers, hmCapacity, hmLoanOf, inHiding, loanTerms, owedNow } from "../../../src/modules/banking";
 import { bpOf } from "../../../src/modules/banking/common";
 import { act, bankOnly, fresh, giveShares, ofType, own, playUntil, setCash, toNextQuarter } from "./helpers";
+import { applyAs } from "../../helpers/turn";
 
 function lastRoundS1Desk(x: GameState): boolean {
   return x.clock.round === x.clock.roundsPerQuarter && x.turn.active === "s1" && x.turn.phase === "desk";
@@ -216,7 +217,7 @@ describe("the escalation ladder (GAME_DESIGN §7.2)", () => {
         wins++;
         expect(hmLoanOf(r.state, "s0")).toBeNull();
         expect(r.state.modules.banking.hm.vanishedUntilQuarter).toBe(5);
-        expect(() => bankOnly.apply(r.state, { type: "banking/hmBorrow", seat: "s1", cents: 100 })).toThrow(/vanished/);
+        expect(() => applyAs(bankOnly, r.state, { type: "banking/hmBorrow", seat: "s1", cents: 100 })).toThrow(/vanished/);
       } else {
         losses++;
         expect(loanTerms(hmLoanOf(r.state, "s0")!).rung).toBe(4);

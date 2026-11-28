@@ -2,6 +2,7 @@
  * Adversarial review of the contracts module: each test pins a defect found
  * against GAME_DESIGN §5.3, §8, §12–§14 and ECONOMY_MATH §1.2, §5.3, §9, §11, §12.2.
  */
+import { applyAs, onTurnOf } from "../../helpers/turn";
 import { describe, expect, it } from "vitest";
 import { blackScholes } from "../../../src/finance/finance";
 import type { GameState } from "../../../src/index";
@@ -152,9 +153,9 @@ describe("court exploits", () => {
     t = act(t, { type: "contracts/fileSuit", seat: "s0", defendant: "s1", contract: b.id, clause: "c1", claimCents: 300_000, counsel: "clerk" }).state;
     const k = Object.values(cst(t).cases)[0]!;
     setCash(t, "s1", 0);
-    expectFail(() => E.apply(t, { type: "contracts/offerSettlement", seat: "s1", case: k.id, cents: 250_000 }), "INSUFFICIENT_FUNDS");
+    expectFail(() => applyAs(E, t, { type: "contracts/offerSettlement", seat: "s1", case: k.id, cents: 250_000 }), "INSUFFICIENT_FUNDS");
     // And the docket never lists an unpayable defendant offer.
-    for (const l of contractsDocket(t, "s1")) if (l.action.type === "contracts/offerSettlement") expect(l.available).toBe(false);
+    for (const l of contractsDocket(onTurnOf(t, "s1"), "s1")) if (l.action.type === "contracts/offerSettlement") expect(l.available).toBe(false);
   });
 
   it("an appeal that reverses a judgment refunds everything collected on it, garnishments and cash collections included", () => {

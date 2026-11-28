@@ -389,6 +389,7 @@ describe("hooks: three doubles, interceptRoll, pending decisions", () => {
       defineModule({
         name: "politics",
         initState: () => ({}) as never,
+        answerActions: ["politics/testVote"],
         handle(_state, action, ctx) {
           const a = action as unknown as { type: string; seat: string };
           if (a.type !== "politics/testVote") ctx.fail("UNKNOWN_ACTION", a.type);

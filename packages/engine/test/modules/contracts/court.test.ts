@@ -1,3 +1,4 @@
+import { applyAs } from "../../helpers/turn";
 import { describe, expect, it } from "vitest";
 import { cloneRng, deepClone, nextInt, type GameState, type SeatId } from "../../../src/index";
 import {
@@ -231,7 +232,7 @@ describe("appeals and counter-suits (§14.6)", () => {
     const c1 = s.ledger.cash.s1!;
     s = act(s, { type: "contracts/appeal", seat: "s1", case: k.id, counsel: "silk" }).state;
     expect(c1 - s.ledger.cash.s1!).toBe(20_000 + 120_000);
-    expectFail(() => E.apply(s, { type: "contracts/appeal", seat: "s1", case: k.id, counsel: "silk" }), "CONTRACTS_CANNOT_APPEAL");
+    expectFail(() => applyAs(E, s, { type: "contracts/appeal", seat: "s1", case: k.id, counsel: "silk" }), "CONTRACTS_CANNOT_APPEAL");
     const t = toNextQuarter(s);
     const roll = nextInt(cloneRng(t.rng["court"]!), 0, 9999);
     const q = runQuarter(t);

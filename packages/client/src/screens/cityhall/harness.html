@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Hall harness (dev only)</title>
+<!-- Dev-only harness for Book V (City Hall) and the council chamber. Not part of the build (vite's input is play.html).
+     Serve with `npx vite --port 4204 --strictPort` from packages/client, then open /src/screens/cityhall/harness.html -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="/ui/kit-v2.css">
+<style>
+  html,body{margin:0;height:100%;background:#0b0f11}
+  .ll-screen{position:absolute;inset:0;pointer-events:none}
+  .ll-screen>*{pointer-events:auto}
+  #hxCity{position:absolute;inset:0;background:radial-gradient(80% 70% at 50% 40%, #44513a, #1d241b)}
+  #hxLog{position:absolute;left:16px;bottom:12px;z-index:200;color:#efe6cf;font:14px/1.3 monospace;opacity:.7;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="frame" class="ll-frame">
+<div id="stage" class="ll-stage" data-ll-stage>
+  <div id="hxCity"></div>
+  <div id="book" class="ll-screen" data-screen-mount="book"></div>
+  <div class="ll-scrim"></div>
+  <div class="ll-layer ll-layer--fx" id="tagLayer" aria-hidden="false"></div>
+</div>
+</div>
+<div id="hxLog"></div>
+<script src="/ui/kit-v2.js"></script>
+<script src="/art/portraits.js"></script>
+<script src="/art/cards.js"></script>
+<script src="/audio/audio.js"></script>
+<script type="module" src="./harness.ts"></script>
+</body>
+</html>

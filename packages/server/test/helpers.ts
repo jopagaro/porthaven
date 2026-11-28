@@ -1,3 +1,4 @@
+import { cashBandFloor } from "../src/redact";
 import { createLienServer, type LienServer, type ServerOptions } from "../src/server";
 import { GameClient } from "../src/client";
 import { seededRandom } from "../src/ai";
@@ -46,3 +47,10 @@ export async function until(cond: () => boolean, timeoutMs = 20_000, what = "con
 }
 
 export type ViewState = { clock: { quarter: number }; turn: { turnNumber: number; active: string; phase: string }; status: string; [k: string]: unknown };
+
+/** The ledger's cash as a seat sees it while the game is on: its own exactly, every other seat's as its band floor. */
+export function seenCash(st: { ledger: { cash: Record<string, number> } }, seat: string | null | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, c] of Object.entries(st.ledger.cash)) out[k] = /^s[0-7]$/.test(k) && k !== seat ? cashBandFloor(c) : c;
+  return out;
+}

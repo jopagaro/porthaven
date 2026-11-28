@@ -343,7 +343,7 @@ export function offerSettlement(ctx: ModuleContext, seat: SeatId, caseId: string
   if (!Number.isSafeInteger(cents) || cents < 0) ctx.fail("INVALID_ARGUMENT", "the offer must be non-negative integer cents");
   // A defendant's offer must be payable (court bond + cash), or it could bait the offer-to-settle rule.
   if (side === "defendant" && cents > k.courtBondCents + Math.max(0, cashOf(ctx.state, seat)))
-    ctx.fail("INSUFFICIENT_FUNDS", `${seat} cannot pay ${cents}¢`);
+    ctx.fail("INSUFFICIENT_FUNDS", `${seat} cannot pay ƒ${(cents / 100).toFixed(2)}`);
   for (const o of k.offers) if (o.from === seat && o.status === "open") o.status = "lapsed";
   const id = `${k.id}-o${k.offers.length + 1}`;
   k.offers.push({ id, from: seat, cents, status: "open" });
@@ -359,7 +359,7 @@ function payFromDefendant(ctx: ModuleContext, k: CourtCase, cents: Cents, reason
   }
   const rest = cents - fromBond;
   const cash = Math.max(0, cashOf(ctx.state, k.defendant));
-  if (!allowShort && rest > cash) ctx.fail("INSUFFICIENT_FUNDS", `${k.defendant} cannot pay ${rest}¢`);
+  if (!allowShort && rest > cash) ctx.fail("INSUFFICIENT_FUNDS", `${k.defendant} cannot pay ƒ${(rest / 100).toFixed(2)}`);
   const fromCash = Math.min(rest, cash);
   if (fromCash > 0) ctx.transfer(k.defendant, k.plaintiff, fromCash, reason, { ref: k.id });
   return fromBond + fromCash;

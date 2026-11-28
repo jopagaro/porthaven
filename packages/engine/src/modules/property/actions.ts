@@ -84,3 +84,6 @@ export type PropertyEvent =
   | { type: "property/rentPolicySet"; ward: number; policy: RentPolicy; by: EntityId | null }
   | { type: "property/deedTransferred"; square: number; from: EntityId | null; to: EntityId | null; price: Cents }
   | { type: "property/modifierChanged"; what: string; ward: number | null; value: number };
+
+/** Answers to an offer or an auction the seat was invited to (GAME_DESIGN §3.7); every other property action is own-turn. */
+export const PROPERTY_ANSWER_ACTIONS = ["property/buy", "property/decline", "property/bid", "property/pass", "property/sealedBid"] as const;

@@ -4,7 +4,7 @@
  */
 import { WebSocket } from "ws";
 import type { Action, GameEvent, SeatId } from "@lien/engine";
-import type { ClientMsg, LobbyInfo, RoomSettings, SaveFile, ServerMsg } from "./protocol";
+import type { AiDifficulty, ClientMsg, LobbyInfo, RoomSettings, SaveFile, ServerMsg } from "./protocol";
 import type { SeatView } from "./view";
 
 type Msg<T extends ServerMsg["t"]> = Extract<ServerMsg, { t: T }>;
@@ -151,6 +151,18 @@ export class GameClient {
     if (m.t === "error") throw new Error(JSON.stringify(m));
   }
 
+  /** Host only, before Begin: the number of AI rivals and/or their difficulty. Resolves with the lobby that shows it. */
+  async setTable(t: { aiRivals?: number; aiDifficulty?: AiDifficulty }): Promise<LobbyInfo> {
+    if (!this.hostToken) throw new Error("not the host");
+    const matches = (l: LobbyInfo) =>
+      !!l.table && (t.aiRivals === undefined || l.table.aiRivals === t.aiRivals) && (t.aiDifficulty === undefined || l.table.aiDifficulty === t.aiDifficulty);
+    const p = this.waitFor((m) => (m.t === "lobby" && matches(m.lobby)) || m.t === "error");
+    this.send({ t: "table", hostToken: this.hostToken, ...t });
+    const m = await p;
+    if (m.t === "error") throw new Error(JSON.stringify(m));
+    return (m as Msg<"lobby">).lobby;
+  }
+
   async save(): Promise<SaveFile> {
     if (!this.hostToken) throw new Error("not the host");
     const p = this.waitFor<Msg<"saved">>((m) => m.t === "saved" || m.t === "error");
@@ -267,8 +279,16 @@ export function chooseFromView(v: SeatView, rnd: () => number = Math.random, avo
  * move. After a move is accepted it waits for a view that includes it; a refused
  * move is not retried on the same view. Returns a stop function.
  */
-export function autoplay(client: GameClient, opts: { rnd?: () => number; onAct?: (a: Action, r: ActResult) => void } = {}): () => void {
+export interface AutoplayOptions {
+  rnd?: () => number;
+  onAct?: (a: Action, r: ActResult) => void;
+  /** Choose the move instead of chooseFromView (return null to wait; e.g. to let a room clock run out). */
+  choose?: (v: SeatView, rnd: () => number, avoid: Set<string>) => Action | null;
+}
+
+export function autoplay(client: GameClient, opts: AutoplayOptions = {}): () => void {
   const rnd = opts.rnd ?? Math.random;
+  const choose = opts.choose ?? chooseFromView;
   let busy = false;
   let lastVersion = -1;
   let lastEpoch = -1;
@@ -285,7 +305,7 @@ export function autoplay(client: GameClient, opts: { rnd?: () => number; onAct?:
     if (v.version < minVersion) return; // our last move is not in this view yet
     if (v.version !== lastVersion) avoid.clear();
     lastVersion = v.version;
-    const a = chooseFromView(v, rnd, avoid);
+    const a = choose(v, rnd, avoid);
     if (!a) return;
     busy = true;
     try {

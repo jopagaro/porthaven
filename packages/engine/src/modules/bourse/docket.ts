@@ -7,6 +7,8 @@ import { detExp } from "../../math/det";
 import { roundHalfEven, formatFlorins, type Cents } from "../../math/money";
 import { WARDS } from "../../core/board";
 import type { DocketItem } from "../../core/module";
+import { greyByTurn } from "../../core/turnRules";
+import { BOURSE_OFF_TURN_ACTIONS } from "./actions";
 import { bondsOf, sharesOf } from "../../core/tables";
 import type { Action, GameState, SeatId, Ticker } from "../../core/types";
 import { BOND_FACE, INITIAL_MARGIN, OPENING_BELL_CAP, PERMANENT_SHARE, RUMOUR_COST, RUMOUR_COST_PGZ, SHORT_COLLATERAL } from "./params";
@@ -268,7 +270,7 @@ export function availableBourseActions(state: Readonly<GameState>, seat: SeatId)
 
 /** The Docket with the condition gate applied: everything but margin repayment is greyed out when the seat may not trade. */
 export function gatedBourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDocketItem[] {
-  const items = rawBourseDocket(state, seat);
+  const items = greyByTurn({ name: "bourse", offTurnActions: BOURSE_OFF_TURN_ACTIONS }, state, rawBourseDocket(state, seat));
   const why = tradingRestriction(state, seat);
   if (!why) return items;
   return items.map((i) => (i.action.type === "bourse/repayMargin" || !i.available ? i : { ...i, available: false, reason: why, hint: why }));

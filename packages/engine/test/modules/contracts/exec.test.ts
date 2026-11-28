@@ -1,3 +1,4 @@
+import { onTurnOf } from "../../helpers/turn";
 import { describe, expect, it } from "vitest";
 import { contractsDocket, isBlocked, reputationDelta, restrictionsOn, configureContractsHost, resetContractsHost } from "../../../src/modules/contracts";
 import {
@@ -323,7 +324,7 @@ describe("handshake deals (§13.2)", () => {
     expect(c.visibility).toBe("private");
     expect(c.dues).toHaveLength(1);
     expect(r.state.ledger.cash.s0).toBe(s.ledger.cash.s0);
-    const dk = contractsDocket(r.state, "s1").find((l) => l.action.type === "contracts/perform")!;
+    const dk = contractsDocket(onTurnOf(r.state, "s1"), "s1").find((l) => l.action.type === "contracts/perform")!;
     expect(dk.available).toBe(true);
     const p = act(r.state, dk.action);
     expect(p.state.ledger.cash.s0! - r.state.ledger.cash.s0!).toBe(20_000);

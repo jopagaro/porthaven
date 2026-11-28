@@ -11,7 +11,7 @@ import { SQUARE_BOURSE, TRAM_SQUARES } from "../../core/board";
 import { defineModule, type RngFactory } from "../../core/module";
 import type { GameConfig, GameState, SeatId, Ticker } from "../../core/types";
 import { roundHalfEven } from "../../math/money";
-import { BOURSE_INTERNAL_ACTIONS, type BourseAction } from "./actions";
+import { BOURSE_INTERNAL_ACTIONS, BOURSE_OFF_TURN_ACTIONS, type BourseAction } from "./actions";
 import type { BourseState } from "./state";
 import { COMPANY_PARAMS, COMPANY_STARTING_CASH, LOG } from "./params";
 import { calibratedEarnings } from "./company";
@@ -88,6 +88,7 @@ export const bourseModule = defineModule({
   name: "bourse",
   initState,
   internalActions: BOURSE_INTERNAL_ACTIONS,
+  offTurnActions: BOURSE_OFF_TURN_ACTIONS,
 
   onGameStart(state, ctx) {
     const b = bourseOf(state);

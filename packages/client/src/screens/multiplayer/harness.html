@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lien &amp; Ledger · multiplayer harness</title>
+<!--
+  Dev-only harness for the multiplayer screens (not part of the build): the lobby, then
+  the real game screens on a RoomSource. Same stage and libraries as play.html.
+    harness.html?server=ws://localhost:14205/ws&fakehost=1#host     host (fake Tauri over a running server)
+    harness.html?server=ws://localhost:14205/ws&join=QPLM&name=Ada  join a table (a reload resumes)
+    &auto=1   the page plays its own chair from the Docket (a plain bot) once the game begins
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Special+Elite&family=VT323&family=Pinyon+Script&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="/ui/kit-v2.css">
+<style>
+  html,body{margin:0;height:100%;background:#0b0f11}
+  .ll-screen{position:absolute;inset:0;pointer-events:none}
+  .ll-screen>*{pointer-events:auto}
+</style>
+</head>
+<body>
+<div id="frame" class="ll-frame">
+<div id="stage" class="ll-stage" data-ll-stage>
+  <div id="board" data-screen-mount="board"></div>
+  <div id="hud" data-screen-mount="hud"></div>
+  <div id="moments" class="ll-screen" data-screen-mount="moments"></div>
+  <div id="book" class="ll-screen" data-screen-mount="book"></div>
+  <div id="quarter" class="ll-screen" data-screen-mount="quarter"></div>
+  <div class="ll-scrim"></div>
+  <div class="ll-layer ll-layer--fx" id="tagLayer" aria-hidden="false"></div>
+</div>
+</div>
+<script src="/ui/kit-v2.js"></script>
+<script src="/art/portraits.js"></script>
+<script src="/art/cards.js"></script>
+<script src="/audio/audio.js"></script>
+<script src="/street/street.js"></script>
+<script type="module" src="./harness.ts"></script>
+</body>
+</html>

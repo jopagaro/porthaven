@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EngineError, type GameState, type Position } from "../../../src/index";
 import { mortgageOn, mortgageTerms, positionClaim, propertyNetWorth } from "../../../src/modules/property";
 import { chargeLandTax, runUtilities, serviceMortgages, updateIndices } from "../../../src/modules/property/quarter";
-import { act, cash, cfg, dispatch, ofType, own, pendingOf, propertyEngine, teleport, withCtx, ZERO_CRIME, type Loose } from "./helpers";
+import { act, actAs, cash, cfg, dispatch, ofType, own, pendingOf, propertyEngine, teleport, withCtx, ZERO_CRIME, type Loose } from "./helpers";
 
 const eng = propertyEngine({ events: ZERO_CRIME });
 const mortgage = (sq: number, seat = "s0") => ({ type: "property/mortgage", seat, square: sq });
@@ -78,10 +78,10 @@ describe("mortgages (§6.1, ECONOMY_MATH §5.1)", () => {
     const classic = propertyEngine({ events: ZERO_CRIME });
     let s = classic.newGame(cfg(2, { mortgageRule: "classic" }));
     own(s, "s1", [1]);
-    s = act(classic, s, mortgage(1, "s1")).state;
+    s = actAs(classic, s, mortgage(1, "s1")).state;
     const r = act(classic, s, teleport("s0", 1));
     expect(ofType(r.events, "property/rentWaived")).toHaveLength(1);
-    let m = act(eng, own(eng.newGame(cfg(2)), "s1", [1]), mortgage(1, "s1")).state;
+    let m = actAs(eng, own(eng.newGame(cfg(2)), "s1", [1]), mortgage(1, "s1")).state;
     m = act(eng, m, teleport("s0", 1)).state;
     expect(cash(m, "s0")).toBe(200_000 - 200);
   });

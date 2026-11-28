@@ -188,6 +188,20 @@ export interface EngineModule<N extends ModuleName = ModuleName> {
   readonly internalActions?: readonly string[];
 
   /**
+   * Player actions any seat may take during another seat's turn (GAME_DESIGN
+   * §3.7): Bourse orders and deals. The core refuses them from a seat that is not
+   * the active seat while any decision is pending. Every player action listed in
+   * neither this nor answerActions is own-turn only (src/core/turnRules.ts).
+   */
+  readonly offTurnActions?: readonly string[];
+  /**
+   * Player actions that answer something put to the seat (auction bids, a
+   * pending choice, a rescue offer). The core never turn-gates them; the module
+   * checks that the seat was asked.
+   */
+  readonly answerActions?: readonly string[];
+
+  /**
    * Handle one of this module's own actions (type prefix '<name>/'). Validate
    * first and throw EngineError (ctx.fail) for illegal actions; then mutate.
    */

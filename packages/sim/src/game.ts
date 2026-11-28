@@ -4,8 +4,9 @@
  * observer: it may read hidden state (the true cycle phase) for analysis, but
  * the AI never does.
  */
-import { MODULES, createEngine, makeConfig, type Engine, type GameState, type SeatId } from "@lien/engine";
+import { BOARD, MODULES, WARDS, createEngine, makeConfig, type Engine, type GameState, type SeatId } from "@lien/engine";
 import { createAiDriver, seatDebts, type Brain } from "../../ai/src/index";
+import { botAction, botActor, type BotId } from "./bots";
 import { restrictedEngine } from "./pressure";
 
 export const engine: Engine = createEngine(MODULES);
@@ -13,7 +14,12 @@ export const engine: Engine = createEngine(MODULES);
 export interface SeatSpec {
   /** Label used in reports (policy or rival id). */
   label: string;
-  brain: Brain;
+  /** The AI brain; seats without one are driven by `bot` (a "human" seat). */
+  brain?: Brain;
+  /** A sim-only human-like bot (bots.ts) for a seat without a brain. */
+  bot?: BotId;
+  /** Difficulty label for reports (balance runs with mixed difficulties). */
+  difficulty?: string;
 }
 
 export interface GameSpec {
@@ -61,6 +67,20 @@ export interface SeatOutcome {
   /** Equity value at the end ÷ final net worth (0 when net worth ≤ 0). */
   equityShare: number;
   harbourmasterLoans: number;
+  /** Deeds bought off the board at list price. */
+  deedsBought: number;
+  /** Auctions won, and what they cost in all (cents). */
+  auctionsWon: number;
+  auctionSpend: number;
+  /** List price of the lots won at auction (cents), to compare with auctionSpend. */
+  auctionList: number;
+  /** Deeds held and development levels at the end of the 8th quarter (null if bankrupt by then). */
+  deedsQ8: number | null;
+  levelsQ8: number | null;
+  /** Wards chartered (held outright) at the end of the 8th quarter. */
+  chartersQ8: number | null;
+  /** Difficulty label for mixed-difficulty runs. */
+  difficulty?: string;
 }
 
 export interface GameOutcome {
@@ -109,11 +129,40 @@ export function playGame(spec: GameSpec): GameOutcome {
     ...(spec.instantVictories ? { instantVictories: spec.instantVictories } : {}),
     // Pure traders sit as "human" seats driven by their AI brain, so the engine's own §3.4
     // auction bidder (which bids for "ai" seats) never wins them a deed.
-    seats: spec.seats.map((s, i) => ({ kind: spec.traders?.includes(`s${i}` as SeatId) ? ("human" as const) : ("ai" as const), name: s.brain.personality.name, personality: s.brain.personality.configPersonality })),
+    seats: spec.seats.map((s, i) =>
+      s.brain
+        ? { kind: spec.traders?.includes(`s${i}` as SeatId) ? ("human" as const) : ("ai" as const), name: s.brain.personality.name, personality: s.brain.personality.configPersonality }
+        : { kind: "human" as const, name: `Bot ${s.bot ?? "passive"}`, personality: null },
+    ),
   });
   let state = (spec.engine ?? engine).newGame(cfg);
   const brains: Partial<Record<SeatId, Brain>> = {};
-  spec.seats.forEach((s, i) => (brains[`s${i}` as SeatId] = s.brain));
+  const bots: Partial<Record<SeatId, BotId>> = {};
+  spec.seats.forEach((s, i) => {
+    if (s.brain) brains[`s${i}` as SeatId] = s.brain;
+    else bots[`s${i}` as SeatId] = s.bot ?? "passive";
+  });
+  const hasBots = Object.keys(bots).length > 0;
+  const botFailed: Partial<Record<SeatId, { turn: number; keys: string[] }>> = {};
+  /** One bot action, or null when no bot must act. A refused action is not retried this turn. */
+  const botStep = (st: GameState): { state: GameState; events: import("@lien/engine").GameEvent[]; seat: SeatId; action: import("@lien/engine").Action; refusals: number } | null => {
+    if (!hasBots) return null;
+    const seat = botActor(eng, st, bots);
+    if (!seat) return null;
+    const f = botFailed[seat]?.turn === st.turn.turnNumber ? botFailed[seat]! : (botFailed[seat] = { turn: st.turn.turnNumber, keys: [] });
+    for (let k = 0; k < 12; k++) {
+      const a = botAction(bots[seat]!, eng, st, seat, f.keys);
+      if (!a) return null;
+      try {
+        const r = eng.apply(st, a, { checkInvariants: false });
+        return { state: r.state, events: r.events, seat, action: a, refusals: k };
+      } catch (e) {
+        f.keys.push(JSON.stringify(a));
+        if (!(e && typeof e === "object" && "code" in e)) throw e;
+      }
+    }
+    return null;
+  };
   const eng = spec.traders?.length ? restrictedEngine(spec.engine ?? engine, spec.traders) : spec.engine ?? engine;
   const driver = createAiDriver(eng, brains);
   const snapshots: YearSnap[] = [];
@@ -125,6 +174,11 @@ export function playGame(spec: GameSpec): GameOutcome {
   const levPeak: Record<string, number> = {};
   const bankruptQ: Record<string, number> = {};
   const hm: Record<string, number> = {};
+  const bought: Record<string, number> = {};
+  const aWon: Record<string, number> = {};
+  const aSpend: Record<string, number> = {};
+  const aList: Record<string, number> = {};
+  const q8: Record<string, { deeds: number; levels: number; charters: number }> = {};
   const phases: string[] = [];
   for (const id of ids) {
     rent[id] = 0;
@@ -132,6 +186,10 @@ export function playGame(spec: GameSpec): GameOutcome {
     levN[id] = 0;
     levPeak[id] = 0;
     hm[id] = 0;
+    bought[id] = 0;
+    aWon[id] = 0;
+    aSpend[id] = 0;
+    aList[id] = 0;
   }
   let actions = 0;
   let refusals = 0;
@@ -140,7 +198,7 @@ export function playGame(spec: GameSpec): GameOutcome {
   const maxQuarters = spec.maxQuarters ?? DEFAULT_MAX_QUARTERS;
   try {
     while (state.status === "playing" && actions < max && state.clock.quarter <= maxQuarters) {
-      const r = driver.step(state);
+      const r = driver.step(state) ?? botStep(state);
       if (!r) {
         error = `no actor (phase ${state.turn.phase})`;
         break;
@@ -150,6 +208,12 @@ export function playGame(spec: GameSpec): GameOutcome {
       if (r.action.type === "banking/hmBorrow") hm[r.seat] = (hm[r.seat] ?? 0) + 1;
       for (const e of r.events) {
         if (e.type === "core/turnStarted") turns += 1;
+        else if (e.type === "property/bought") bought[e.seat] = (bought[e.seat] ?? 0) + 1;
+        else if (e.type === "property/auctionWon") {
+          aWon[e.seat] = (aWon[e.seat] ?? 0) + 1;
+          aSpend[e.seat] = (aSpend[e.seat] ?? 0) + e.price;
+          aList[e.seat] = (aList[e.seat] ?? 0) + ((BOARD[e.subject.square] as { price?: number }).price ?? 0);
+        }
         else if (e.type === "property/rentPaid") {
           if (rent[e.owner] !== undefined && e.owner !== e.payer) rent[e.owner]! += e.cents;
         } else if (e.type === "core/seatBankrupt") {
@@ -157,6 +221,13 @@ export function playGame(spec: GameSpec): GameOutcome {
         } else if (e.type === "core/quarterEnded") {
           phases.push(String(r.state.modules.macro?.phase ?? "?"));
           if (e.quarter % 4 === 0) snapshots.push(snap(r.state, e.quarter, e.moneySupply));
+          if (e.quarter === 8)
+            for (const id of ids) {
+              if (r.state.seats.find((s) => s.id === id)?.status !== "active") continue;
+              const lots = r.state.lots.filter((l) => l.owner === id);
+              const charters = WARDS.filter((w) => w.streets.every((sq) => r.state.lots[sq]!.owner === id)).length;
+              q8[id] = { deeds: lots.length, levels: lots.reduce((a, l) => a + l.level, 0), charters };
+            }
           for (const id of ids) {
             if (r.state.seats.find((s) => s.id === id)?.status !== "active") continue;
             const l = leverageOf(r.state, id);
@@ -193,6 +264,14 @@ export function playGame(spec: GameSpec): GameOutcome {
       peakLeverage: levPeak[id]!,
       equityShare: nw > 0 ? Math.min(1, equity / nw) : 0,
       harbourmasterLoans: hm[id]!,
+      deedsBought: bought[id]!,
+      auctionsWon: aWon[id]!,
+      auctionSpend: aSpend[id]!,
+      auctionList: aList[id]!,
+      deedsQ8: q8[id]?.deeds ?? null,
+      levelsQ8: q8[id]?.levels ?? null,
+      chartersQ8: q8[id]?.charters ?? null,
+      ...(spec.seats[i]!.difficulty ? { difficulty: spec.seats[i]!.difficulty } : {}),
     };
   });
   const ms = state.modules.macro?.moneySupply ?? [];

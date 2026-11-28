@@ -39,6 +39,44 @@ export function buildOptionValue(ward: number, horizon: number): number {
   return 0.3 * list * Math.min(1, horizon / 6);
 }
 
+/** Builds per quarter a new charter holder adds beyond what its cash pays for at once (as a share of the ward's streets). */
+const BUILD_PACE = 1;
+
+/**
+ * The extra rent a ward pays `owner` once it holds the whole ward (the charter) and develops it:
+ * Σ over the horizon and the ward's streets of (expected rent per landing − what the owner's own
+ * lots there earn per landing now), in cents per unit landing rate. Multiply by a landing rate
+ * to get money: one rival's rate (`landingRate ÷ (n − 1)`) for what that rival pays,
+ * `landingRate` for what the holder collects from the table.
+ *
+ * Development model: the holder builds evenly towards the ward's zoning cap. It starts with as
+ * many builds as `ownerCash` (after the deal) pays for and adds BUILD_PACE × streets builds a
+ * quarter from income and credit. Rent is counted at the middle of each quarter.
+ */
+export function charterRentGain(state: Readonly<GameState>, v: SeatView, ward: number, owner: SeatId, ownerCash: number): number {
+  const w = WARDS[ward - 1]!;
+  const streets = w.streets;
+  const S = streets.length;
+  const cap = zoningCapOf(state, ward);
+  const start = streets.reduce((a, sq) => a + Math.min(cap, state.lots[sq]!.level), 0);
+  const max = S * cap;
+  // What the owner's own lots in the ward already pay it now.
+  const now = streets.reduce((a, sq) => a + (state.lots[sq]!.owner === owner ? rentOf(state, sq, owner, v.rentMult) : 0), 0);
+  const order = [...streets].sort((a, b) => (BOARD[b] as { baseRent: number }).baseRent - (BOARD[a] as { baseRent: number }).baseRent || a - b);
+  const builds0 = Math.floor(Math.max(0, ownerCash) / w.buildCost);
+  let gain = 0;
+  for (let q = 0; q < v.horizon; q++) {
+    const k = Math.min(max, start + builds0 + Math.floor(BUILD_PACE * S * (q + 0.5)));
+    const base = Math.floor(k / S);
+    const extra = k - base * S;
+    let rent = 0;
+    // Even building: the `extra` dearest streets carry one level more.
+    order.forEach((sq, i) => (rent += rentOf(state, sq, owner, v.rentMult, { level: Math.min(4, base + (i < extra ? 1 : 0)) as 0, chartered: true })));
+    gain += rent - now;
+  }
+  return Math.max(0, gain);
+}
+
 export interface DeedScore {
   nw: number;
   charter: number;

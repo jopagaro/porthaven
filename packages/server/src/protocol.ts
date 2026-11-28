@@ -13,8 +13,31 @@ export const PROTOCOL_VERSION = 1;
 
 // ------------------------------------------------------------------ client → server
 
+/** The AI package's difficulty ids (packages/ai DIFFICULTIES), easiest first. */
+export type AiDifficulty = "easy" | "normal" | "hard" | "master";
+export const AI_DIFFICULTIES: readonly AiDifficulty[] = ["easy", "normal", "hard", "master"];
+/** The names players see for them (title.html, the sim's balance report). */
+export const AI_DIFFICULTY_NAMES: Readonly<Record<AiDifficulty, string>> = { easy: "Clerk", normal: "Broker", hard: "Magnate", master: "Tycoon" };
+/** A table seats 2..8 magnates in all (people in person plus AI rivals). */
+export const TABLE_MIN = 2;
+export const TABLE_MAX = 8;
+
 export interface RoomSettings {
-  /** 2..8 seats in all; seats nobody claims are played by the AI. Default 4. */
+  /**
+   * The host-chosen table (new rooms): `aiRivals` AI magnates (0..7) sit beside however
+   * many people claim a chair, so the table at Begin is the people + exactly this many AI
+   * (2..8 in all). The host changes it in the lobby with the `table` message. When set,
+   * `seatCount` is not stored (the lobby's copy of the settings reports the chairs in
+   * all as `seatCount`, for older clients).
+   */
+  aiRivals?: number;
+  /** How the AI rivals play (default "normal", a Broker). Names ("Clerk".."Tycoon") are accepted too. */
+  aiDifficulty?: AiDifficulty;
+  /**
+   * Older clients and saves: a fixed table of 2..8 chairs; chairs nobody claims are
+   * played by the AI. Default 4 when `aiRivals` is not given. A host's `table` message
+   * turns such a room into a host-chosen one.
+   */
   seatCount?: number;
   /**
    * Optional instant victories the host switches on (GAME_DESIGN §16.2). There is no
@@ -30,6 +53,47 @@ export interface RoomSettings {
   }>;
   /** uint32 or a string (hashed). Default: drawn by the server. */
   seed?: number | string;
+  /**
+   * The room's clocks, in ms (0 switches one off). They live on the server, never in
+   * the engine: when one runs out the server proposes the same action a player would
+   * (a pass, an empty sealed bid), or hands an idle seat to the AI.
+   */
+  clocks?: ClockSettings;
+}
+
+export interface ClockSettings {
+  /** English auction "going, going, gone": silence before every human still in is passed. Resets on each bid. Default 10 000. */
+  auction?: number;
+  /** Sealed bids (property liquidation, banking sales, the Public Works tender): humans who have not bid by then bid nothing. Default 45 000. */
+  sealed?: number;
+  /** Gentle turn timer: a connected human who keeps the game waiting this long is played by the AI until their next action. Default 0 (off). */
+  turn?: number;
+}
+
+/** The defaults for a table of about four friends. */
+export const CLOCK_DEFAULTS: Required<ClockSettings> = { auction: 10_000, sealed: 45_000, turn: 0 };
+
+/** One running clock, as clients see it. `deadline` is the server's epoch ms; use `RoomClocks.now` to correct for skew. */
+export interface ClockInfo {
+  /** Stable id: `auction:<pendingId>`, `sealed:<pendingId>` or `turn:<seat>`. */
+  id: string;
+  kind: "auction" | "sealed" | "turn";
+  /** The pending decision it times (auction and sealed), else null. */
+  pending: string | null;
+  /** The engine's auction id for an English or property sealed auction, else null. */
+  auction: string | null;
+  /** The seats it will act for when it runs out (the humans still to answer, or the idle seat). */
+  seats: SeatId[];
+  /** When it runs out (server epoch ms). */
+  deadline: number;
+  /** Its full length, ms (for drawing a dial). */
+  durationMs: number;
+}
+
+export interface RoomClocks {
+  /** The server's clock when this was sent (epoch ms): `deadline - now` is the time left. */
+  now: number;
+  items: ClockInfo[];
 }
 
 export type ClientMsg =
@@ -37,14 +101,30 @@ export type ClientMsg =
   | { t: "create"; name: string; settings?: RoomSettings }
   /** Enter a room as a spectator (claim a seat afterwards). */
   | { t: "join"; room: string; name: string }
-  /** Claim an open seat (in the lobby, or an unclaimed AI seat mid-game). */
+  /**
+   * Claim an open seat (in the lobby, or an unclaimed AI seat mid-game). In a
+   * host-chosen table's lobby any unclaimed chair id adds you to the people at the
+   * table (the AI rivals stay as many as the host set): the `seat` answer says which
+   * chair you got. Refused as TABLE_FULL when eight chairs are already set.
+   */
   | { t: "claim"; seat: SeatId; name?: string }
   /** Give the seat back to the AI. */
   | { t: "leave" }
   /** Reconnect with a seat token (and optionally the last event seq you saw). */
   | { t: "resume"; room: string; token: string; since?: number }
-  /** Host only: deal the game. Unclaimed seats become AI magnates. */
+  /**
+   * Host only: deal the game. With `aiRivals` set the table is the people seated plus
+   * exactly that many AI rivals (refused as TOO_FEW_CHAIRS below two in all); in an
+   * older fixed-chairs room unclaimed seats become AI magnates.
+   */
   | { t: "start"; hostToken: string }
+  /**
+   * Host only, before Begin: how many AI rivals sit at the table (0..7) and how they
+   * play. Either field may be left out (unchanged). Answered with a `lobby` broadcast to
+   * everyone in the room, or an `error`: NOT_HOST, ALREADY_STARTED, BAD_SETTINGS, or
+   * TABLE_FULL (the people seated plus the rivals would pass eight chairs).
+   */
+  | { t: "table"; hostToken: string; aiRivals?: number; aiDifficulty?: AiDifficulty }
   /**
    * Propose an action. `seq` is the client's own increasing counter (duplicates are
    * acknowledged, not re-applied); `turn` is the turn number the client saw (a roll
@@ -59,6 +139,14 @@ export type ClientMsg =
   | { t: "save"; hostToken: string }
   /** Host only: replace the room's game with a save file. Seats keep their claims by index. */
   | { t: "load"; hostToken: string; save: SaveFile }
+  /**
+   * Connection preferences. `views: "each"` sends this socket a view after every
+   * action, right behind its events (so each `events` frame pairs with the next `view`:
+   * one Batch per action, as LocalSource gives). Default "coalesced": one view per tick.
+   */
+  | { t: "prefs"; views?: "each" | "coalesced" }
+  /** "I'm back": take your seat back from the AI after the turn timer handed it over (any action does this too). */
+  | { t: "back" }
   | { t: "ping"; n?: number };
 
 // ------------------------------------------------------------------ server → client
@@ -72,21 +160,58 @@ export interface SeatInfo {
   connected: boolean;
   /** Who is playing the seat right now ("ai" while its player is away). */
   controller: "player" | "ai";
+  /** True while the turn timer has handed this seat to the AI (its player is connected but idle). */
+  idle?: boolean;
+  /** An AI chair's personality id (packages/ai RIVAL_IDS), when the AI package is loaded. */
+  personality?: string;  /** True once the seat is out of the game (bankrupt): nobody can take the chair. */
+  bankrupt?: boolean;
+}
+
+/** The table as it stands: who sits, and what the host may still change (facts, from the server). */
+export interface TableInfo {
+  /** "rivals": the host chooses the AI count (people join beside them); "fixed": an older room of fixed chairs. */
+  mode: "rivals" | "fixed";
+  /** Chairs claimed by people. */
+  humans: number;
+  /** Chairs the AI plays (or will play at Begin). */
+  aiRivals: number;
+  aiDifficulty: AiDifficulty;
+  /** Chairs in all. */
+  chairs: number;
+  /** How many more people can sit down (before Begin; after it, the AI chairs open to claim). */
+  open: number;
+  min: number;
+  max: number;
+  /** Before Begin: whether Begin would be accepted now, and if not, why (the server's words). */
+  canBegin: boolean;
+  beginRefusal: string | null;
 }
 
 export interface LobbyInfo {
   room: string;
   started: boolean;
   over: boolean;
+  /**
+   * In a host-chosen table's lobby: the people first (s0.. in the order they sat; when one
+   * stands up the later ones move up a chair and are sent a fresh `seat` frame with the
+   * same token), then the AI rivals' chairs.
+   */
   seats: SeatInfo[];
   settings: RoomSettings;
+  /** The table (this server always sends it; a server from before the host-chosen table did not). */
+  table?: TableInfo;
 }
 
 export type ServerMsg =
   | { t: "welcome"; protocol: number; server: string }
   | { t: "created"; room: string; hostToken: string; lobby: LobbyInfo }
   | { t: "joined"; room: string; lobby: LobbyInfo }
-  | { t: "seat"; room: string; seat: SeatId; token: string }
+  /**
+   * Your seat. `lastSeq` is the highest action `seq` the server has seen from it (continue
+   * numbering above it after a reload). Also sent unasked, with the same token, when a
+   * host-chosen lobby moves you to another chair (someone before you stood up).
+   */
+  | { t: "seat"; room: string; seat: SeatId; token: string; lastSeq?: number }
   | { t: "lobby"; lobby: LobbyInfo }
   | { t: "started"; room: string }
   /** A batch of engine events, already redacted for the recipient. `seq` is the last event's index. */
@@ -99,6 +224,8 @@ export type ServerMsg =
   /** The host loaded a save: drop your view and event log; the next view starts the new epoch. */
   | { t: "loaded"; room: string; epoch: number; eventSeq: number }
   | { t: "gameOver"; result: GameResult }
+  /** The room's running clocks changed (also carried in every view as `view.clocks`). */
+  | { t: "clocks"; clocks: RoomClocks }
   | { t: "error"; code: string; message: string }
   | { t: "pong"; n: number | null };
 
@@ -116,7 +243,8 @@ export interface LogEntry {
   /** 0-based index in the room's action log. */
   i: number;
   action: Action;
-  by: "player" | "ai";
+  /** "server": a room clock ran out and the server made the move a player would (a pass, an empty sealed bid). */
+  by: "player" | "ai" | "server";
   /** Turn number and quarter when the action was applied (for humans reading a save). */
   turn: number;
   quarter: number;

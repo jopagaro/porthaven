@@ -8,6 +8,7 @@
  *   dispatches contracts/rentCollected, as the real property module is asked to.
  * - other doubles: no state, no hooks, every action UNKNOWN_ACTION (exercises fallbacks).
  */
+import { applyAs } from "../../helpers/turn";
 import { expect } from "vitest";
 import {
   checkInvariants,
@@ -120,9 +121,13 @@ export function cst(s: GameState): ContractsState {
   return s.modules.contracts;
 }
 
-/** Apply and check invariants plus the contracts-specific ones. */
+/**
+ * Apply and check invariants plus the contracts-specific ones. The action's seat is put on
+ * turn for it (own-turn actions such as the Court, GAME_DESIGN §3.7); the turn rule itself is
+ * tested in turnRules.test.ts.
+ */
 export function act(s: GameState, a: Action | TestRent, engine: Engine = E): { state: GameState; events: GameEvent[] } {
-  const r = engine.apply(s, a as Action);
+  const r = applyAs(engine, s, a as Action);
   expect(checkInvariants(r.state)).toEqual([]);
   expect(contractInvariants(r.state)).toEqual([]);
   return r;

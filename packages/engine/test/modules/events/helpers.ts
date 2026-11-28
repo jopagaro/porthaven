@@ -26,6 +26,8 @@ import type { EventsState } from "../../../src/modules/events/state";
 export const driver = defineModule({
   name: "macro",
   initState: () => ({}) as never,
+  // Test drivers, not player moves: never turn-gated (GAME_DESIGN §3.7).
+  answerActions: ["macro/dispatch", "macro/moveTo"],
   handle(_state, action, ctx) {
     const a = action as unknown as { type: string; inner?: Action; seat?: SeatId; square?: number; stipend?: boolean };
     if (a.type === "macro/dispatch") ctx.dispatch(a.inner!);

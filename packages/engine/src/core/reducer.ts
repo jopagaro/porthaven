@@ -16,6 +16,7 @@ import { journalEvent, openAccount, post } from "./ledger";
 import type { DocketItem, EngineModule } from "./module";
 import { netWorthWith } from "./networth";
 import { MODULES, type ModuleList } from "./registry";
+import { gateAvailable, gateLines, turnRefusal } from "./turnRules";
 import { actionPrefix, emit, getStream, makeRuntime, routeAction, type Runtime } from "./runtime";
 import { initLots, listCompany } from "./tables";
 import { beginCloseOfBusiness, canEndTurn, canRoll, doRoll, drive, openGame, seatState } from "./turn";
@@ -166,7 +167,12 @@ export function createEngine(modules: ModuleList = MODULES): Engine {
       if (seatState(draft, seat as SeatId).status === "bankrupt") fail("SEAT_BANKRUPT", `${seat} is bankrupt`);
     }
     if (actionPrefix(action.type) === "core") applyCore(rt, action);
-    else routeAction(rt, action, false);
+    else {
+      // Whose turn it is (GAME_DESIGN §3.7): own-turn actions, and off-turn ones behind a pending decision.
+      const t = turnRefusal(modules, draft, action);
+      if (t) fail(t.code, t.message, { reason: t.reason });
+      routeAction(rt, action, false);
+    }
     drive(rt);
     if (opts.checkInvariants !== false) assertInvariants(draft);
     return { state: draft, events: rt.events };
@@ -179,7 +185,7 @@ export function createEngine(modules: ModuleList = MODULES): Engine {
       items.push({ action: { type: "core/roll", seat }, label: state.turn.mayRollAgain ? "Roll again (doubles)" : "Roll the dice", group: "Turn" });
     if (canEndTurn(state, seat)) items.push({ action: { type: "core/endTurn", seat }, label: "Close the books (end turn)", group: "Turn" });
     for (const m of modules as readonly EngineModule[]) {
-      if (m.availableActions) items.push(...m.availableActions(state, seat));
+      if (m.availableActions) items.push(...gateAvailable(modules, state, m.availableActions(state, seat)));
     }
     return items;
   }
@@ -189,8 +195,8 @@ export function createEngine(modules: ModuleList = MODULES): Engine {
     if (state.status !== "playing") return [];
     const items = docket(state, seat).filter((i) => i.action.type.startsWith("core/"));
     for (const m of modules as readonly EngineModule[]) {
-      if (m.docketLines) items.push(...m.docketLines(state, seat));
-      else if (m.availableActions) items.push(...m.availableActions(state, seat));
+      if (m.docketLines) items.push(...gateLines(modules, state, m.docketLines(state, seat)));
+      else if (m.availableActions) items.push(...gateLines(modules, state, m.availableActions(state, seat)));
     }
     return items;
   }

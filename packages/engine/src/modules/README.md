@@ -58,7 +58,14 @@ your own folder. Put helpers, tests and data in your folder or under
 3. Actions only other modules may send (such as `"bourse/shock"`) go in
    `internalActions: ["bourse/shock"]`. Players cannot submit those. Only
    `ctx.dispatch` can.
-4. List currently legal concrete actions in `availableActions(state, seat)` as
+4. **Whose turn** (GAME_DESIGN §3.7, `src/core/turnRules.ts`): every player action is
+   own-turn (only the active seat) unless the module lists it in `offTurnActions` (any
+   seat, during another seat's desk: Bourse orders, contract deals) or `answerActions`
+   (a reply to something put to the seat: auction bids, a pending choice, a rescue).
+   The core enforces this in apply() before your handler runs, and greys or drops the
+   Docket lines it refuses ("Only on your turn"); gate your own docket export with
+   `greyByTurn` so it agrees.
+5. List currently legal concrete actions in `availableActions(state, seat)` as
    `DocketItem`s (`{ action, label, group, cost?, hint? }`). This feeds the in-game
    Docket and the AI, and it must only list actions that apply without error.
 

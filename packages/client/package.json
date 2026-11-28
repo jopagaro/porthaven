@@ -1,0 +1,25 @@
+{
+  "name": "@lien/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Lien & Ledger client: one app for the browser and the Mac app. Screens read a GameSource (local Web Worker engine, or later the LAN room).",
+  "scripts": {
+    "dev": "vite --port 4181 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 4181 --strictPort",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lien/ai": "0.1.0",
+    "@lien/engine": "0.1.0",
+    "@lien/server": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.8"
+  }
+}

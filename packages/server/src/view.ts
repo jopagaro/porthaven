@@ -5,6 +5,7 @@
 import type { Action, DocketItem, Engine, GameState, SeatId } from "@lien/engine";
 import { answersFor, whoMustAct } from "./act";
 import type { PostItem } from "./post";
+import type { RoomClocks } from "./protocol";
 import { redactState, type PrivacyBook, type RedactedState } from "./redact";
 
 export interface SeatView {
@@ -29,6 +30,8 @@ export interface SeatView {
   post: { items: PostItem[]; unread: number } | null;
   /** Paths hidden from this view (for debugging and tests). */
   redactions: string[];
+  /** The room's running clocks (auction countdowns, sealed-bid deadlines, the turn timer). Room views only; absent in solo. */
+  clocks?: RoomClocks;
 }
 
 export function buildView(args: {

@@ -8,7 +8,8 @@ import { effectiveAnnual, formatFlorins, type Cents } from "../../math/money";
 import { square } from "../../core/board";
 import type { DocketItem } from "../../core/module";
 import type { GameState, SeatId } from "../../core/types";
-import type { BankingAction } from "./actions";
+import { BANKING_ANSWER_ACTIONS, BANKING_OFF_TURN_ACTIONS, type BankingAction } from "./actions";
+import { greyByTurn } from "../../core/turnRules";
 import { T, bankingPositions, bk, owedNow } from "./common";
 import { HM_BODYGUARDS, HM_POLICE } from "./constants";
 import { hmCapacity, mortgageSpreadBp, effectiveRating, termCapacity, termLoanQuote, unpledgedDeeds } from "./credit";
@@ -19,7 +20,7 @@ import { annuityPaymentExact } from "../../finance/finance";
 import { roundHalfEven } from "../../math/money";
 import { baseRateBp } from "./readers";
 import { assessedValue, shareMarketValue } from "./valuation";
-import { bankingRefusal } from "./validate";
+import { bankingRefusal, propertyModuleLive } from "./validate";
 
 export interface BankingDocketEntry extends DocketItem {
   action: BankingAction;
@@ -40,11 +41,37 @@ function entry(state: Readonly<GameState>, action: BankingAction, label: string,
   return e;
 }
 
+const CREDIT_LINES: readonly string[] = ["banking/takeLoan", "banking/mortgage", "banking/marginBorrow", "banking/hmBorrow"];
+
+/** What banking's reconcile (run before any banking action) will take from `seat` on due-on-sale (mirrors index.ts). */
+function reconcileDue(state: Readonly<GameState>, seat: SeatId): Cents {
+  let due = 0;
+  for (const p of bankingPositions(state, { debtor: seat, loan: ["mortgage", "termLoan"] })) {
+    const t = T(p);
+    if (t.foreclosure !== null) continue;
+    if (t.loan === "mortgage") {
+      if (p.collateral?.kind === "lot" && state.lots[p.collateral.square]!.owner !== seat) due += owedNow(state, p);
+    } else if (!bk(state).receiverships[seat] && t.pledged.some((sq) => state.lots[sq]!.owner !== seat)) {
+      const gone = t.pledged.filter((sq) => state.lots[sq]!.owner !== seat);
+      const kept = t.pledged.filter((sq) => state.lots[sq]!.owner === seat);
+      const goneValue = gone.reduce((a, sq) => a + assessedValue(state, sq), 0);
+      const allValue = goneValue + kept.reduce((a, sq) => a + assessedValue(state, sq), 0);
+      const owed = owedNow(state, p);
+      due += kept.length === 0 || allValue <= 0 ? owed : Math.min(owed, roundHalfEven((owed * goneValue) / allValue));
+    }
+  }
+  return due;
+}
+
 function floorTo(c: Cents, step: Cents): Cents {
   return Math.floor(c / step) * step;
 }
 
 export function bankingDocket(state: Readonly<GameState>, seat: SeatId): BankingDocketEntry[] {
+  return greyByTurn({ name: "banking", offTurnActions: BANKING_OFF_TURN_ACTIONS, answerActions: BANKING_ANSWER_ACTIONS }, state, rawBankingDocket(state, seat));
+}
+
+function rawBankingDocket(state: Readonly<GameState>, seat: SeatId): BankingDocketEntry[] {
   if (state.status !== "playing" || state.seats.find((s) => s.id === seat)?.status !== "active") return [];
   const out: BankingDocketEntry[] = [];
   const cash = state.ledger.cash[seat] ?? 0;
@@ -75,9 +102,11 @@ export function bankingDocket(state: Readonly<GameState>, seat: SeatId): Banking
     }
   }
 
-  // ---- Mortgages and redemption
+  // ---- Mortgages and redemption (banking's own lines only run without the property module, which then owns deed
+  // mortgages: listing them too would put a second, always-greyed "Mortgage X" and a duplicate "Redeem X" beside its)
   const mortRate = baseRateBp(state) + mortgageSpreadBp(state, seat, effectiveRating(state, seat));
-  for (const lot of state.lots) {
+  const ownMortgages = !propertyModuleLive(state);
+  for (const lot of ownMortgages ? state.lots : []) {
     if (lot.owner !== seat) continue;
     const s = square(lot.square);
     if (s.kind !== "street" && s.kind !== "tram" && s.kind !== "utility") continue;
@@ -87,7 +116,7 @@ export function bankingDocket(state: Readonly<GameState>, seat: SeatId): Banking
       );
     }
   }
-  for (const p of bankingPositions(state, { debtor: seat, loan: "mortgage" })) {
+  for (const p of ownMortgages ? bankingPositions(state, { debtor: seat, loan: "mortgage" }) : []) {
     if (p.collateral?.kind !== "lot") continue;
     const owed = owedNow(state, p);
     out.push(entry(state, { type: "banking/redeem", seat, square: p.collateral.square }, `Redeem ${square(p.collateral.square).name}`, "Loans", `Pay ${ƒ(owed)} (principal + accrued)`, owed));
@@ -183,6 +212,17 @@ export function bankingDocket(state: Readonly<GameState>, seat: SeatId): Banking
       entry(state, { type: "banking/offerRescue", seat, target, cents: deficit, squares }, `Offer to rescue ${target}: cover ${ƒ(deficit)} for their ${squares.length} deeds`, "Rescue", "White knight: Reputation +5 if accepted; mortgages travel with the deeds"),
     );
   }
+  // Housekeeping runs before every banking action (index.ts reconcile): a mortgaged or pledged
+  // deed that has changed hands makes its loan (or the departed share) due from this seat first,
+  // and may re-rate it. A line that needs that cash, or new credit sized on the old figures,
+  // could be refused, so it is shown greyed with the reason until the payment has been taken.
+  const due = reconcileDue(state, seat);
+  if (due > 0)
+    for (const e of out)
+      if (e.available && (((e.cost ?? 0) > 0 && (e.cost ?? 0) > cash - due) || CREDIT_LINES.includes(e.action.type))) {
+        e.available = false;
+        e.reason = `${ƒ(due)} falls due first: a mortgaged or pledged deed changed hands`;
+      }
   return out;
 }
 

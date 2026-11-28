@@ -102,3 +102,8 @@ export type BankingEvent =
   | { type: "banking/bankrupt"; seat: SeatId; writtenOff: Cents }
   | { type: "banking/clerksRestart"; seat: SeatId }
   | { type: "banking/notice"; seat: SeatId | null; kind: string; delta: number; reason: string };
+
+/** Margin trades, allowed on other seats' turns (GAME_DESIGN §3.7). Loans, mortgages and the Harbourmaster stay own-turn. */
+export const BANKING_OFF_TURN_ACTIONS = ["banking/marginBorrow", "banking/marginSell"] as const;
+/** Answers: sealed bids in a receiver's or foreclosure sale, and white-knight rescues (§15.2: "at any point from Grace to the final auction"). */
+export const BANKING_ANSWER_ACTIONS = ["banking/sealedBid", "banking/offerRescue", "banking/acceptRescue", "banking/withdrawRescue"] as const;

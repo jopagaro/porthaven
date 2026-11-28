@@ -3,11 +3,16 @@
  */
 import { describe, expect, it } from "vitest";
 import { engine, makeConfig, type GameEvent, type GameState } from "@lien/engine";
-import { emptyPrivacyBook, redactEvent, redactState, updatePrivacyBook } from "../src/redact";
+import { cashBandFloor, emptyPrivacyBook, redactCause, redactEvent, redactState, updatePrivacyBook } from "../src/redact";
 import { emptyMailbox, file, markRead, unread } from "../src/post";
 
 function fresh(): GameState {
   return engine.newGame(makeConfig({ seatCount: 3, seed: 5 }));
+}
+
+/** The Harbourmaster is own-turn (GAME_DESIGN §3.7): put `seat` at its desk for the loan. */
+function onTurnOf(s: GameState, seat: "s1"): GameState {
+  return { ...s, turn: { ...s.turn, active: seat } };
 }
 
 // Loosely typed views of state and module internals for poking at fields.
@@ -26,7 +31,7 @@ describe("redactState", () => {
   });
 
   it("hides a Harbourmaster loan from everyone but the debtor", () => {
-    const s0 = fresh();
+    const s0 = onTurnOf(fresh(), "s1");
     const { state: s, events } = engine.apply(s0, { type: "banking/hmBorrow", seat: "s1", cents: 25000 });
     const book = emptyPrivacyBook();
     updatePrivacyBook(book, s);
@@ -49,7 +54,7 @@ describe("redactState", () => {
   });
 
   it("keeps the loan hidden after it disappears, and shows it once an audit discovers it", () => {
-    const s = fresh();
+    const s = onTurnOf(fresh(), "s1");
     const { state } = engine.apply(s, { type: "banking/hmBorrow", seat: "s1", cents: 25000 });
     const book = emptyPrivacyBook();
     updatePrivacyBook(book, state);
@@ -141,6 +146,50 @@ describe("redactState", () => {
     expect(redactEvent(bribed, "s0", book)).toBeNull();
     expect(redactEvent({ ...bribed, reported: true } as GameEvent, "s0", book)).not.toBeNull();
     expect(redactEvent({ type: "macro/cycleTicked", quarter: 1, phase: "expansion", ageInPhase: 2, advanceProbBp: 0, advanced: false } as unknown as GameEvent, "s0", book)).toBeNull();
+  });
+
+  it("shows another seat's cash only as the floor of its band while the game is on, and everything at game over", () => {
+    const s0 = fresh();
+    const cash = { ...s0.ledger.cash, s0: 123456, s1: 73210, s2: -4500 };
+    const s = { ...s0, ledger: { ...s0.ledger, cash } } as GameState;
+    const seen = (redactState(s, "s0").state as Any).ledger.cash;
+    expect(seen.s0).toBe(123456);
+    expect(seen.s1).toBe(50000);
+    expect(seen.s2).toBe(-100);
+    expect((redactState(s, null).state as Any).ledger.cash.s0).toBe(100000);
+    // the bands every screen draws from it are the true ones
+    for (const c of [-1, 0, 49999, 50000, 99999, 100000, 199999, 200000, 1234567]) {
+      const f = cashBandFloor(c);
+      expect(f).toBeLessThanOrEqual(Math.max(c, -100));
+      const band = (x: number) => (x < 0 ? -1 : x < 50000 ? 0 : x < 100000 ? 0.5 : Math.floor(x / 100000));
+      expect(band(f)).toBe(band(c));
+    }
+    const over = { ...s, status: "over" } as GameState;
+    expect((redactState(over, "s0").state as Any).ledger.cash.s1).toBe(73210);
+    // the original is untouched
+    expect(s.ledger.cash.s1).toBe(73210);
+  });
+
+  it("does not name another seat's private action in an event frame's cause", () => {
+    const c = (type: string, seat: "s0" | "s1" = "s1") => ({ seat, type, by: "player" as const, logIndex: 7 });
+    expect(redactCause(c("banking/hmBorrow"), "s1", 2, 2)).toEqual(c("banking/hmBorrow"));
+    expect(redactCause(c("banking/hmBorrow"), "s0", 0, 2)).toEqual({ seat: null, type: "hidden", by: "player", logIndex: 7 });
+    expect(redactCause(c("politics/bribe"), null, 1, 1).type).toBe("hidden");
+    // a handshake between two others: every event hidden, so the action is too
+    expect(redactCause(c("contracts/propose"), "s0", 0, 3).type).toBe("hidden");
+    // a public action, or one with nothing to hide, keeps its cause
+    expect(redactCause(c("core/roll"), "s0", 4, 4)).toEqual(c("core/roll"));
+    expect(redactCause(c("core/endTurn"), "s0", 0, 0)).toEqual(c("core/endTurn"));
+  });
+
+  it("names nobody's balance when a contract cannot be performed at signing", () => {
+    const s = fresh();
+    const draft = { title: "t", parties: ["s0", "s1"], clauses: [{ id: "pay", trigger: { kind: "immediately" }, action: { kind: "pay", from: "s1", to: "s0", cents: s.ledger.cash.s1! + 100 }, penalty: null, repeat: false, governing: null }], collateral: [], registered: false, expiryQuarter: null, governing: "exact" };
+    const { state } = engine.apply(s, { type: "contracts/propose", seat: "s0", draft } as Any);
+    const line = engine.fullDocket(state, "s1").find((d: Any) => d.action.type === "contracts/sign");
+    expect(line?.available).toBe(false);
+    expect(line?.reason ?? "").not.toMatch(/has ƒ/);
+    expect(line?.reason ?? "").toMatch(/less than/);
   });
 
   it("hides another seat's secret objectives wherever a module keeps them", () => {

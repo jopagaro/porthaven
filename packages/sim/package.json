@@ -12,7 +12,9 @@
     "sim:untimed": "npm run build:untimed && node dist/untimed.mjs",
     "sim:dev": "vite-node src/cli.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:balance": "esbuild src/balance-cli.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/balance.mjs",
+    "sim:balance": "npm run build:balance && node dist/balance.mjs"
   },
   "dependencies": {
     "@lien/ai": "0.1.0",

@@ -1,3 +1,8 @@
 www/
 src-tauri/target/
 src-tauri/gen/
+
+# The room-server sidecar (scripts/sidecar.mjs rebuilds it; ~105 MB each) and its Node download cache
+.cache/
+src-tauri/binaries/lien-server-*
+src-tauri/binaries/.lien-server-*.stamp

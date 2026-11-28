@@ -1,3 +1,4 @@
+import { applyAs } from "../../helpers/turn";
 import {
   checkInvariants,
   createEngine,
@@ -87,6 +88,14 @@ export interface Run {
 
 export function act(engine: Engine, s: GameState, a: Action): Run {
   const r = engine.apply(s, a);
+  const errs = checkInvariants(r.state);
+  if (errs.length) throw new Error(errs.join("; "));
+  return { state: r.state, events: r.events };
+}
+
+/** act() with the action's seat on turn for this one action (own-turn rules, GAME_DESIGN §3.7). */
+export function actAs(engine: Engine, s: GameState, a: Action): Run {
+  const r = applyAs(engine, s, a);
   const errs = checkInvariants(r.state);
   if (errs.length) throw new Error(errs.join("; "));
   return { state: r.state, events: r.events };

@@ -623,16 +623,14 @@ html.rm #gazette.spin{animation:fadeIn .2s ease both!important}
         <div class="board-head"><div class="eb">The Telephone Exchange</div><h2>Play with Friends</h2><div class="orn"><i></i><b>✦</b><i></i></div></div>
         <div class="plaques" id="fplaques"></div>
         <div class="ticket" id="hostTicket" aria-live="polite">
-          <h4>A table is open on this Mac</h4>
-          <div class="muted">Give your friends this room code. They join from the same network.</div>
-          <div class="code" id="hostCode">PH·4F7K</div>
-          <div class="muted" id="hostWait">Waiting for magnates… 1 of 8 seats taken</div>
-          <div class="row"><button class="brass sm" id="hostGo" type="button">Seat them at the Charter Office <span class="k">⏎</span></button></div>
+          <h4>Host a table on this Mac</h4>
+          <div class="muted">Set the terms at the Charter Office first. When you Begin, the table opens on this Mac: its four-letter code and this Mac's address are shown for your friends, who join from a browser on the same Wi-Fi.</div>
+          <div class="row"><button class="brass sm" id="hostGo" type="button">To the Charter Office <span class="k">⏎</span></button></div>
         </div>
         <div class="ticket" id="joinTicket">
           <h4>Ring a friend's table</h4>
-          <label class="muted" for="roomCode">Type the six-letter room code</label>
-          <div class="row"><div class="twfield"><input id="roomCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="······" aria-label="Room code"></div>
+          <label class="muted" for="roomCode">Type the four-letter room code</label>
+          <div class="row"><div class="twfield"><input id="roomCode" maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="····" aria-label="Room code, four letters"></div>
           <button class="brass sm" id="ringBtn" type="button">Ring</button></div>
           <div class="muted" id="joinMsg" aria-live="polite" style="margin-top:8px">&nbsp;</div>
         </div>
@@ -1712,6 +1710,8 @@ function drawWorld(g,view){ // view:{x,y,w,h,scale}  (world-pixel rect)
 const VERSION="v0.1.0";
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const el=(tag,attrs={},html="")=>{const e=document.createElement(tag);for(const k in attrs){if(k==="class")e.className=attrs[k];else e.setAttribute(k,attrs[k]);}if(html)e.innerHTML=html;return e;};
+// Where the title hands the player to the game, and whether this copy can host. The client build replaces this one line (packages/client/build/docs.ts).
+const HANDOFF={canHost:()=>true,go(to){location.href="ingame.html";}};
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 const OS_REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const prefs=Object.assign({master:80,music:35,amb:65,sfx:80,motion:OS_REDUCED?"reduced":"full",text:100,ai:"2",season:"calendar",muted:false},store.get("ll.prefs",{}));
@@ -2139,7 +2139,7 @@ function toTitle(){
 const MENU=[
   {id:"continue",n:"Continue",sub:save?`${esc(save.name)} · Q${save.q} Year ${save.year}`:"No ledger on file",d:save?"Resume the ledger exactly where you left it.":"No ledger on file. Begin a new game and the Clerk will keep one.",dis:!save,go:()=>startContinue()},
   {id:"new",n:"New Game",sub:"Bureau of Deeds · Suite II",d:"Apply for a charter at the Bureau of Deeds and take on the city.",go:()=>toCharter()},
-  {id:"friends",n:"Play with Friends",sub:"Telephone Exchange · Suite III",d:"Host a table on this Mac, or ring a friend's by room code.",go:()=>toFriends()},
+  {id:"friends",n:"Play with Friends",sub:"Telephone Exchange · Suite III",d:HANDOFF.canHost()?"Host a table on this Mac, or ring a friend's by room code.":"Ring a friend's table by its room code.",go:()=>toFriends()},
   {id:"almanac",n:"The Almanac",sub:"Athenaeum Library · Suite IV",d:"Rules, a glossary and the Clerk's notes, kept at the Athenaeum.",go:()=>toPanel("almanac")},
   {id:"settings",n:"Settings",sub:"Harbour Office · Suite V",d:"Sound, motion, text size and the pace of your rivals.",go:()=>toPanel("settings")},
   {id:"leave",n:"Leave Porthaven",sub:"The evening steamer",d:"Close the ledger for tonight. The city will keep.",go:()=>toLeave()}];
@@ -2177,30 +2177,31 @@ function toMenu(from){
 }
 function boardOut(){$("#board").className="board out";$("#desc").className="out";sfx.slide();}
 /* FRIENDS */
+// The chair this browser holds at a table (the game's "ll.room": room code, seat, token), for the Rejoin plaque.
+const ROOM_HELD=(()=>{const r=store.get("ll.room",null);return r&&typeof r.room==="string"&&/^[A-Z]{4}$/.test(r.room)&&r.token?r:null;})();
 const FRIENDS=[
-  {id:"host",n:"Host on this Mac",sub:"Local network · up to 8 seats",d:"Open a table on this Mac, then seat your friends at the Charter Office. Among friends, everyone starts equal.",go:()=>hostTable()},
-  {id:"join",n:"Join with a Code",sub:"Ring a friend's table",d:"Type the six-letter room code your host reads out.",go:()=>joinTable()},
+  ...(ROOM_HELD?[{id:"rejoin",n:`Rejoin Table ${ROOM_HELD.room.slice(0,2)}·${ROOM_HELD.room.slice(2)}`,sub:`${esc(ROOM_HELD.name||"Your chair")}${/^s\d$/.test(ROOM_HELD.seat||"")?` · Chair ${ROMN[+ROOM_HELD.seat.slice(1)]}`:""}`,d:`Back to your chair at table ${ROOM_HELD.room}, if that table is still open.`,go:()=>{friendsOut();sfx.clunk();later(()=>HANDOFF.go("rejoin"),260);}}]:[]),
+  ...(HANDOFF.canHost()?[{id:"host",n:"Host on this Mac",sub:"Local network · up to 8 seats",d:"Open a table on this Mac: set its terms at the Charter Office, then friends on the same Wi-Fi join by its code. Among friends, everyone starts equal.",go:()=>hostTable()}]:[]),
+  {id:"join",n:"Join with a Code",sub:"Ring a friend's table",d:"Type the four-letter room code your host reads out.",go:()=>joinTable()},
   {id:"back",n:"Back to the Directory",sub:"The Customs House",d:"Return to the tenant directory.",go:()=>{friendsOut();toMenu("friends");}}];
 function toFriends(){boardOut();glide(camFor("phone"),1500);later(()=>{show("friends");$("#hostTicket").classList.remove("on");$("#joinTicket").classList.remove("on");
   const fb=$("#fboard");fb.className="board";void fb.offsetWidth;fb.classList.add("in");const d=$("#desc");d.className="";void d.offsetWidth;d.classList.add("in");requestAnimationFrame(()=>placeDesc(fb));
   $("#fplaques")._f=-1;focusPlaque($("#fplaques"),FRIENDS,0);},200);}
 function friendsOut(){$("#fboard").className="board out";$("#desc").className="out";sfx.slide();}
-function hostTable(){$("#joinTicket").classList.remove("on");const t=$("#hostTicket");t.classList.add("on");const code="PH"+Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*32)]).join("");
-  hostTable.code=code.slice(0,2)+"·"+code.slice(2);$("#hostCode").textContent=hostTable.code;sfx.phone();let n=1;clearInterval(hostTable.t);$("#hostWait").textContent="Waiting for magnates… 1 of 8 seats taken · porthaven.local:7341";
-  hostTable.t=setInterval(()=>{if(UI.screen!=="friends"){clearInterval(hostTable.t);return;}const dots="·".repeat(1+(n++%3));$("#hostWait").textContent=`Waiting for magnates${dots} 1 of 8 seats taken · porthaven.local:7341 (mock)`;},900);requestAnimationFrame(()=>{placeDesc($("#fboard"));$("#hostGo").focus({preventScroll:true});});}
+function hostTable(){$("#joinTicket").classList.remove("on");const t=$("#hostTicket");t.classList.add("on");sfx.phone();requestAnimationFrame(()=>{placeDesc($("#fboard"));$("#hostGo").focus({preventScroll:true});});}
 // Hosting leads into the Charter Office with three friends already seated on Form II (chairs II to IV), so the
 // equal-start rules apply from Form I onwards: ƒ2,000 each, no backgrounds, perks or vices (GAME_DESIGN 16.3).
 const HOST_FRIENDS=3;
-function hostToCharter(){if(!hostTable.code)return;clearInterval(hostTable.t);sfx.clunk();
-  CH.host={code:hostTable.code};CH.seats=1+HOST_FRIENDS;CH.friends=CH.friends.map((_,k)=>k<HOST_FRIENDS);
+function hostToCharter(){if(!$("#hostTicket").classList.contains("on"))return;sfx.clunk();
+  CH.host={code:""};CH.seats=1+HOST_FRIENDS;CH.friends=CH.friends.map((_,k)=>k<HOST_FRIENDS);
   friendsOut();toCharter(true);}
 $("#hostGo").addEventListener("click",e=>{e.stopPropagation();hostToCharter();});
 function joinTable(){$("#hostTicket").classList.remove("on");const t=$("#joinTicket");t.classList.add("on");$("#joinMsg").innerHTML="&nbsp;";requestAnimationFrame(()=>{placeDesc($("#fboard"));$("#roomCode").focus();});}
-$("#roomCode").addEventListener("input",e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);e.target.value=v;sfx.tick(1);});
+$("#roomCode").addEventListener("input",e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);e.target.value=v;sfx.tick(1);});
 $("#roomCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ring();}});
 $("#ringBtn").addEventListener("click",e=>{e.stopPropagation();ring();});
-function ring(){const v=$("#roomCode").value;sfx.clunk();if(v.length<6){$("#joinMsg").textContent="The Exchange needs all six letters of the code.";$("#roomCode").parentElement.classList.add("shake");later(()=>$("#roomCode").parentElement.classList.remove("shake"),340);return;}
-  $("#joinMsg").textContent="Ringing the Exchange…";sfx.phone();later(()=>{$("#joinMsg").textContent=`No table answered at ${v}. (Networking is not wired yet: this is a mock.)`;},1100);}
+function ring(){const v=$("#roomCode").value;sfx.clunk();if(v.length<4){$("#joinMsg").textContent="The Exchange needs all four letters of the code.";$("#roomCode").parentElement.classList.add("shake");later(()=>$("#roomCode").parentElement.classList.remove("shake"),340);return;}
+  $("#joinMsg").textContent=`Ringing table ${v}…`;sfx.phone();later(()=>HANDOFF.go({join:v}),420);}
 
 /* PANEL: Almanac & Settings */
 /* The Almanac is docs/content/ALMANAC.md, the canonical rules text, read at run time and set in type here, so the
@@ -2403,7 +2404,7 @@ function paintSeats(){const inks=rivalInks();let h="",kh="";for(let k=1;k<=8;k++
   ch.onkeydown=e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();const k=Math.max(2,Math.min(8,CH.seats+(e.key==="ArrowRight"?1:-1)));if(k===CH.seats)return;CH.seats=k;sfx.click();paintSeats();renderSummary();$("#seat-"+k).focus();};
   $$(".kind",$("#kinds")).forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const k=+b.id.slice(5);CH.friends[k-2]=!CH.friends[k-2];sfx.lever();paintSeats();renderSummary();$("#kind-"+k).focus();}));
   const n=CH.seats-1,f=friendCount(),ai=aiCount(),pl=(x,w)=>`${x} ${w}${x===1?"":"s"}`;
-  $("#seatNote").textContent=f?`You, ${pl(f,"friend")}${ai?` and ${pl(ai,"AI rival")}`:""}. Among friends, all start equal.${CH.host?` Room ${CH.host.code}.`:""}`:`You and ${pl(n,"AI rival")}${n===5?" · the house default":""}`;
+  $("#seatNote").textContent=f?`You, ${pl(f,"friend")}${ai?` and ${pl(ai,"AI rival")}`:""}. Among friends, all start equal.${CH.host?` The table opens on this Mac when you begin.`:""}`:`You and ${pl(n,"AI rival")}${n===5?" · the house default":""}`;
   paintDossiers();}
 function silhouetteSVG(){const n=++porN;return `<svg viewBox="0 0 100 124" aria-hidden="true"><defs><clipPath id="pc${n}"><ellipse cx="50" cy="62" rx="46" ry="58"/></clipPath></defs>
   <ellipse cx="50" cy="62" rx="46" ry="58" fill="#f1e8d0"/><g clip-path="url(#pc${n})"><rect width="100" height="124" fill="url(#hz)" opacity=".35"/>
@@ -2448,7 +2449,7 @@ function renderSummary(){const ink=INKS[CH.ink],bg=BGS[CH.bg],sp=spent(),pl=pool
   const f=friendCount(),ai=aiCount();
   const rules=CH.rules.clean?"Clean City preset":[CH.rules.harbour?"Harbourmaster":"",CH.rules.bribery?"Bribery":""].filter(Boolean).join(", ")||"Neither shark nor envelopes";
   const who=solo?`<dt>Background</dt><dd>${bg.n}</dd><dt>Perks</dt><dd>${perks.length?perks.join(", "):"none"}</dd><dt>Vices</dt><dd>${vices.length?vices.join(", "):"none"}</dd><dt>Points</dt><dd>${sp} spent of ${pl}</dd>`
-    :`<dt>Table</dt><dd>${CH.host?`Hosted on this Mac · room ${esc(CH.host.code)}`:"Among friends · equal terms"}</dd>`;
+    :`<dt>Table</dt><dd>${CH.host?`Hosted on this Mac · code given at Begin`:"Among friends · equal terms"}</dd>`;
   $("#summary").innerHTML=`<div class="eyebrow">Clerk's working copy</div><h3>Charter Application</h3>
   <dl><dt>Applicant</dt><dd>${CH.name?esc(CH.name):'<span style="color:var(--ink-faint)">awaiting signature</span>'}</dd><dt>Ink</dt><dd><i style="background:${ink.c}"></i>${ink.n}</dd>${who}
   <dt>Opening purse</dt><dd id="sumPurse">${fmtF(purse())} · ${solo?"no deeds, no debts":"a clean ledger"}</dd>
@@ -2524,11 +2525,13 @@ function gazetteReady(){const gz=$("#gazette");if(gz.classList.contains("spin"))
   $("#gzLoad").textContent="The presses are ready.";const bb=$("#beginBtn");if(bb.disabled){bb.disabled=false;sfx.bell(.07);}bb.focus({preventScroll:true});}
 $("#beginBtn").addEventListener("click",e=>{e.stopPropagation();begin();});
 function begin(){const bb=$("#beginBtn");if(bb.disabled){gazetteReady();return;}sfx.clunk();
-  if(!UI.cont)store.set("ll.save",{name:CH.name.trim()||"A. Magnate",ink:CH.ink,...charterTerms(),rules:CH.rules,seed:CH.seed,q:1,year:1,savedAt:Date.now()});
-  $("#night").style.opacity="1";$("#gzLoad").textContent="To the Ring…";later(()=>{location.href="ingame.html";},420);}
+  const hosted=!UI.cont&&!isSolo()&&!!CH.host;
+  // A hosted table's terms go to "ll.table", so the solo Continue plaque's "ll.save" is left as it was.
+  if(!UI.cont)store.set(hosted?"ll.table":"ll.save",{name:CH.name.trim()||"A. Magnate",ink:CH.ink,...charterTerms(),rules:CH.rules,seed:CH.seed,q:1,year:1,savedAt:Date.now()});
+  $("#night").style.opacity="1";$("#gzLoad").textContent=hosted?"Opening the table…":"To the Ring…";later(()=>HANDOFF.go(UI.cont?"continue":hosted?"host":"new"),420);}
 // The terms the Charter Office hands the game (also exposed as window.__title.charterTerms).
 function charterTerms(){const solo=isSolo();
-  return {mode:solo?"solo":"friends",startCash:purse(),seats:CH.seats,host:solo||!CH.host?null:{room:CH.host.code.replace("·","")},mortgageRule:CH.rules.mortgage?"classic":"modern",
+  return {mode:solo?"solo":"friends",startCash:purse(),seats:CH.seats,host:solo||!CH.host?null:{room:CH.host.code.replace("·","")||null},mortgageRule:CH.rules.mortgage?"classic":"modern",
     chairs:CH.rivals.slice(0,CH.seats-1).map((r,k)=>CH.friends[k]?{chair:k+2,kind:"friend"}:{chair:k+2,kind:"ai",rival:RIVALS[r].n,difficulty:DIFF[CH.diff[k]]}),
     bg:solo?BGS[CH.bg].id:null,perks:solo?[...CH.perks]:[],vices:solo?[...CH.vices]:[],
     victory:{lastStanding:true,mayor:!!CH.wins.mayor,monopolist:!!CH.wins.monopolist}};}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { openPosition, type GameState } from "../../../src/index";
 import { allocateProRata, bankingPositions, currentRating, inShortfall, owedNow } from "../../../src/modules/banking";
-import { act, bankOnly, fresh, giveShares, ofType, own, playUntil, setCash } from "./helpers";
+import { act, actAs, bankOnly, fresh, giveShares, ofType, own, playUntil, setCash } from "./helpers";
 
 describe("waterfall pro rata (ECONOMY_MATH §12.1)", () => {
   it("never negative, never above a claim, sums exactly (the proRata counterexample)", () => {
@@ -189,8 +189,37 @@ describe("white-knight rescue (GAME_DESIGN §15.2)", () => {
     const owed = owedNow(s, m!);
     s.lots[39]!.owner = "s1"; // another module transfers the deed
     const cash = s.ledger.cash.s0!;
-    s = act(bankOnly, s, { type: "banking/hireBodyguards", seat: "s1" }).state; // any banking hook reconciles
+    s = actAs(bankOnly, s, { type: "banking/hireBodyguards", seat: "s1" }).state; // any banking hook reconciles
     expect(s.positions[m!.id]!.status).toBe("closed");
     expect(s.ledger.cash.s0! - cash).toBe(-owed);
+  });
+});
+
+describe("a bidder that enters receivership never stalls another auction", () => {
+  it("seals an empty bid for it, so the auction waits only on the others", async () => {
+    const { makeRuntime, ctxFor } = await import("../../../src/core/runtime");
+    const { enterReceivership } = await import("../../../src/modules/banking/insolvency");
+    let s = fresh({ seats: 3 });
+    own(s, "s0", [37, 39, 1]);
+    s = act(bankOnly, s, { type: "core/roll", seat: "s0" }).state;
+    while (s.turn.mayRollAgain) s = act(bankOnly, s, { type: "core/roll", seat: "s0" }).state;
+    setCash(s, "s0", -5_000);
+    s = act(bankOnly, s, { type: "core/endTurn", seat: "s0" }).state;
+    s = playUntil(bankOnly, s, (x) => x.turn.active === "s0" && x.turn.phase === "desk").state;
+    s = act(bankOnly, s, { type: "core/roll", seat: "s0" }).state;
+    while (s.turn.mayRollAgain) s = act(bankOnly, s, { type: "core/roll", seat: "s0" }).state;
+    setCash(s, "s0", -5_000);
+    s = act(bankOnly, s, { type: "core/endTurn", seat: "s0" }).state;
+    const auction = s.pending[0]!.id;
+    expect(s.pending[0]!.seats).toEqual(["s1", "s2"]);
+    // s2 falls into receivership while s0's sale still waits on its bid
+    const rt = makeRuntime(s, bankOnly.modules);
+    enterReceivership(ctxFor(rt, "banking"), "s2");
+    const a = s.modules.banking.auctions[auction]!;
+    expect(a.sealed).toContain("s2");
+    expect(s.pending.find((p) => p.id === auction)!.seats).toEqual(["s1"]);
+    setCash(s, "s1", 1_000_000);
+    const r = act(bankOnly, s, { type: "banking/sealedBid", seat: "s1", auction, bids: { "lot:1": 5_000 } });
+    expect(r.state.modules.banking.auctions[auction]).toBeUndefined();
   });
 });

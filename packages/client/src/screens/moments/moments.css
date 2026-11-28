@@ -1,0 +1,332 @@
+/* Moment cards: docs/ui/moments.html's card CSS (the approved look), ported. Keyframes stay global (mo- prefixed);
+   every rule is nested under #moments so nothing leaks into the other screens. */
+#moments{
+/* ---------- the moment card (extends .ll-moment) ---------- */
+.mc{width:640px; padding-bottom:30px; --tilt:-.4deg; transform:rotate(var(--tilt))}
+.mc.is-in{animation:mo-mc-in .46s var(--ease-back) both}
+.mc.is-slam{animation:mo-mc-slam .3s cubic-bezier(.2,.9,.3,1.2) both}
+.mc.is-out{animation:mo-mc-out .42s cubic-bezier(.5,0,.8,.4) forwards; pointer-events:none}
+.mc .ll-moment__band{padding:15px 24px 13px}
+.mc .ll-moment__band small + small{margin-top:6px; letter-spacing:.16em; opacity:.85}
+.mc .ll-moment__body{padding:24px 44px 0}
+.mc .ll-moment__actions{padding:26px 44px 0}
+.mc .ll-moment__foot{padding:16px 44px 0; font-size:16px; gap:6px 24px; flex-wrap:wrap}
+.mc .ll-moment__foot > span{white-space:nowrap}
+.mc .ll-moment__band small{font-size:16px}
+.mc .ll-moment__actions{display:flex; align-items:center; justify-content:center; gap:20px}
+/* the kit's paper actions: one primary key (Tier 2, one press) beside the japanned secondary */
+.mc .ll-moment__actions > .ll-act:not(.ll-act--sec){flex:1 1 0; min-width:0; max-width:400px}
+.mc .ll-moment__actions > .ll-act:not(.ll-act--sec) .ll-act__key{width:100%}
+.mc .ll-moment__actions > .ll-act--sec{flex:none}
+/* hold to stamp (Tier 3): the kit's hold engine on the paper key; red ink fills the key as you hold */
+.mc .ll-act.mo-hold .mo-ink{position:absolute; left:14px; right:14px; bottom:7px; height:5px; border-radius:2px; z-index:4; pointer-events:none;
+  background:linear-gradient(90deg, #a3271f calc(var(--p,0) * 100%), rgba(42,28,10,.28) calc(var(--p,0) * 100%)); box-shadow:0 1px 0 rgba(255,240,200,.45)}
+.mc .ll-act.mo-hold.is-armed .mo-ink{background:linear-gradient(90deg, #a3271f calc(var(--arm,0) * 100%), rgba(42,28,10,.28) calc(var(--arm,0) * 100%))}
+.mc .mo-holdnote{color:var(--red)}
+.mc .ll-preview{margin-top:20px; font-size:18px}
+.mc .ll-preview b{font-weight:400; color:var(--ink)}
+.mc .ll-eyebrow{font-size:16px}
+.mc [hidden]{display:none !important}
+.mc-row{display:flex; align-items:center; justify-content:space-between; gap:24px}
+.mc-lead{margin:0; font-family:var(--f-body); font-size:21px; line-height:1.45; color:var(--ink)}
+.mc-lead b{font-weight:700}
+.mc-soft{color:var(--ink-soft)}
+.mc-due{font-family:var(--f-type); font-size:22px; color:var(--owe)}
+
+/* deed */
+.mc-price{display:flex; align-items:baseline; justify-content:space-between; padding:0 0 14px; border-bottom:3px double rgba(107,74,43,.55)}
+.mc-price .ll-num{font-size:56px}
+.mc .ll-ladder{margin-top:10px; font-size:19px}
+.mc .ll-ladder td{padding:5px 2px}
+.mc .ll-ladder td:first-child{font-family:var(--f-body); font-size:19px}
+.mc .ll-ladder .lv{display:inline-flex; gap:3px; width:52px; vertical-align:1px}
+.mc .ll-ladder .lv i{width:8px; height:8px; border-radius:50%; box-shadow:inset 0 0 0 1.2px rgba(107,74,43,.65)}
+.mc .ll-ladder .lv i.on{background:radial-gradient(circle at 35% 30%, #fbe6a2, #b08d3c 60%, #6e5320); box-shadow:0 0 0 .5px #3d2b0e}
+.mc .ll-ladder tr.is-now td:first-child::before{content:none}
+.mc .ll-ladder tr.is-now td{color:var(--ink); background:rgba(201,149,46,.12)}
+.mc .ll-ladder tr.is-now td:first-child{font-weight:700}
+.mc .ll-ladder td em{font-size:16px; color:var(--ink-soft); margin-left:10px}
+.mc .ll-ladder tr.is-now td em{color:var(--ink-soft)}
+.mc-ward{display:flex; align-items:center; gap:18px; margin-top:16px; padding:10px 16px 10px 10px; background:rgba(107,74,43,.07); border-radius:2px; box-shadow:inset 0 0 0 1px rgba(107,74,43,.2)}
+.mc-ward .pls{display:flex; gap:2px; flex:none}
+.mc-ward .pls > span{display:block; line-height:0}
+.mc-ward p{margin:0; font-size:18px; line-height:1.4}
+.mc-ward svg{width:62px; height:52px}
+.mc-ward p b{font-weight:700}
+.mc-ward p small{display:block; margin-top:2px; font-size:16px; color:var(--ink-soft)}
+
+/* invoice */
+.mc-payee{display:flex; align-items:center; gap:20px}
+.mc-payee .por{width:64px; height:80px; flex:none; background:var(--card); box-shadow:0 0 0 1px rgba(107,74,43,.5), 1px 2px 0 rgba(0,0,0,.15); transform:rotate(-2deg); overflow:hidden}
+.mc-payee .por svg, .mc-payee .por canvas{display:block; width:100%; height:100%}
+.mc-payee .who{flex:1; display:flex; flex-direction:column; gap:6px}
+.mc-payee .who b{font-family:var(--f-display); font-weight:400; font-size:32px; line-height:1}
+.mc-payee .ll-num{font-size:60px}
+.mc-payee .ll-inkbadge{font-size:16px}
+.mc .ll-leaders{margin-top:18px}
+.mc .ll-leaders > li{font-size:19px; padding:6px 0}
+.mc .ll-leaders > li > :last-child{font-size:19px}
+.mc .ll-leaders > li.tot{border-top:1px solid rgba(107,74,43,.5); margin-top:4px; padding-top:10px}
+.mc .ll-leaders > li.tot > :first-child{font-weight:700}
+.mc .ll-leaders > li.tot > :last-child{color:var(--owe); font-size:22px}
+
+/* rescue */
+.mc-gap{position:relative; height:34px; margin:10px 0 0; border-radius:2px; overflow:hidden; display:flex; box-shadow:inset 0 0 0 1px rgba(43,42,38,.35)}
+.mc-gap .have{background:repeating-linear-gradient(180deg, #3a3832 0 1.6px, #57524a 1.6px 2.7px)}
+.mc-gap .short{background:repeating-linear-gradient(135deg, rgba(0,0,0,.16) 0 2px, transparent 2px 7px), #a3271f; box-shadow:inset 2px 0 0 #6e140f}
+.mc-gap span{position:absolute; top:50%; translate:0 -50%; font-family:var(--f-type); font-size:16px; letter-spacing:.06em}
+.mc-gap .l1{left:12px; color:var(--paper)} .mc-gap .l2{right:12px; color:#fff3e6; text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.mc-opts{display:flex; flex-direction:column; gap:10px; margin-top:12px}
+.mc-opt{position:relative; display:grid; grid-template-columns:44px 1fr auto; align-items:center; gap:16px; width:100%; padding:10px 18px 10px 14px; border:0; text-align:left; cursor:pointer; outline:none;
+  background:var(--onion); color:var(--ink); border-radius:var(--r-card); box-shadow:0 0 0 1px rgba(107,74,43,.38), 1px 2px 0 rgba(0,0,0,.06); transition:transform var(--t-ui) var(--ease-out), box-shadow var(--t-ui), background-color var(--t-ui)}
+.mc-opt:hover{transform:translateY(-2px); box-shadow:var(--sh-lift)}
+.mc-opt:focus-visible{box-shadow:var(--ring-paper)}
+.mc-opt[aria-checked="true"]{background:var(--card); box-shadow:0 0 0 2px var(--blue), 3px 6px 12px rgba(0,0,0,.16)}
+.mc-opt .rk{display:grid; place-items:center; width:44px; height:44px; border-radius:50%; font-family:var(--f-display); font-size:20px; color:var(--ink-soft); box-shadow:inset 0 0 0 1.5px rgba(107,74,43,.5)}
+.mc-opt[aria-checked="true"] .rk{color:var(--onion); background:var(--blue); box-shadow:none}
+.mc-opt .tx b{display:block; font-family:var(--f-body); font-weight:700; font-size:19px; line-height:1.25}
+.mc-opt .tx small{display:block; margin-top:3px; font-family:var(--f-body); font-size:17px; line-height:1.3; color:var(--ink-soft)}
+.mc-opt .vl{text-align:right; white-space:nowrap}
+.mc-opt .vl b{display:block; font-family:var(--f-type); font-weight:400; font-size:21px; color:var(--gain)}
+.mc-opt .vl small{display:block; margin-top:3px; font-family:var(--f-type); font-size:16px; letter-spacing:.04em; color:var(--ink-faint)}
+.mc-opt .best{position:absolute; right:14px; top:-11px; font-family:var(--f-type); font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:var(--onion); background:var(--gain); padding:2px 8px 1px; border-radius:2px}
+.mc-more{list-style:none; margin:10px 0 0; padding:0}
+.mc-more li{display:grid; grid-template-columns:1fr auto; gap:2px 18px; padding:9px 2px; border-bottom:1px dotted var(--paper-edge)}
+.mc-more li b{font-family:var(--f-body); font-size:18px}
+.mc-more li i{font-style:normal; font-family:var(--f-type); font-size:18px; color:var(--gain); text-align:right}
+.mc-more li small{grid-column:1 / -1; font-size:16px; line-height:1.35; color:var(--ink-soft)}
+.mc-more li.no b,.mc-more li.no i{color:var(--ink-faint)}
+.mc-more li.bad b{color:var(--owe)}
+.mc-back{border:0; background:none; padding:4px 0; cursor:pointer; font-family:var(--f-type); font-size:16px; letter-spacing:.06em; color:var(--blue); outline:none}
+.mc-back:hover{text-decoration:underline} .mc-back:focus-visible{box-shadow:var(--ring-paper)}
+
+/* auction */
+.mc-bid{display:flex; align-items:flex-end; justify-content:space-between; gap:20px}
+.mc-bid .ll-num{font-size:64px}
+.mc-bid .hb{text-align:right}
+.mc-bid .hb b{display:block; margin-top:6px; font-family:var(--f-display); font-weight:400; font-size:28px; line-height:1}
+.mc-bid .hb .ll-ink{margin-right:8px}
+.mc-call{min-height:30px; margin:12px 0 0; font-family:var(--f-fell); font-style:italic; font-size:22px; color:var(--ink-soft)}
+.mc-paddles{display:flex; justify-content:space-between; align-items:flex-end; margin:4px 0 0; padding:0 6px; height:146px; border-bottom:3px double rgba(107,74,43,.5)}
+.pad{position:relative; width:132px; display:flex; flex-direction:column; align-items:center; transition:transform .32s var(--ease-back), filter .4s ease, opacity .4s ease}
+.pad svg{width:64px; height:96px; display:block; filter:drop-shadow(1px 3px 2px rgba(0,0,0,.25)); transform-origin:50% 100%; transition:transform .32s var(--ease-back)}
+.pad .nm{margin-top:6px; margin-bottom:8px; font-family:var(--f-type); font-size:16px; letter-spacing:.02em; white-space:normal; text-align:center; line-height:1.15; max-width:132px; color:var(--ink-soft)}
+.pad.is-up svg{transform:translateY(-16px) rotate(-7deg)}
+.pad.is-high .nm{color:var(--ink)}
+.pad.is-out{opacity:.42; filter:grayscale(.8)}
+.pad.is-out .nm::after{content:"out"; display:block; font-size:14px; letter-spacing:.12em; text-transform:uppercase}
+.pad.is-you .nm{color:var(--red)}
+.mc-timer{margin-top:20px}
+.mc-timer .bar{position:relative; height:14px; border-radius:7px; background:#2a1f16; box-shadow:inset 0 1px 3px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.5)}
+.mc-timer .fill{position:absolute; left:2px; top:2px; bottom:2px; width:0; border-radius:5px; background:var(--brass-face); box-shadow:inset 0 1px 0 rgba(255,248,215,.7)}
+.mc-timer .fill.is-low{background:linear-gradient(180deg,#d4483a,#a3271f 60%,#6e140f)}
+.mc-timer .bar i.n{position:absolute; top:-4px; bottom:-4px; width:2px; margin-left:-1px; background:#3d2b0e; box-shadow:1px 0 0 rgba(255,240,190,.5)}
+.mc-timer .marks{position:relative; height:20px; margin-top:8px; font-family:var(--f-type); font-size:16px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-faint)}
+.mc-timer .marks span{position:absolute; top:0; translate:-50% 0; white-space:nowrap}
+.mc-timer .marks span:last-child{translate:-100% 0}
+.mc-timer .marks span.is-on{color:var(--red)}
+
+/* Gazette + Memo: the card turns over */
+.flip{perspective:1800px; width:600px}
+.flip__in{display:grid; transform-style:preserve-3d; transition:transform .78s var(--ease-io)}
+.flip__in > *{grid-area:1 / 1; backface-visibility:hidden; -webkit-backface-visibility:hidden}
+.flip__front{transform:rotateY(180deg)}
+.flip.is-turned .flip__in{transform:rotateY(180deg)}
+.flip.is-done .flip__in{transform:none; transition:none}
+.flip.is-done .flip__front{transform:none}
+.flip.is-done .flip__back{display:none}
+/* WebKit (the Mac app) ignores backface-visibility inside preserve-3d and showed the face mirrored through the back:
+   the hidden face is hidden outright, and the two swap at the edge-on moment, half way through the turn */
+.flip:not(.is-turned):not(.is-done) .flip__front{visibility:hidden}
+.flip.is-turned:not(.is-done) .flip__front{visibility:visible; transition:visibility 0s .39s}
+.flip.is-turned:not(.is-done) .flip__back{visibility:hidden; transition:visibility 0s .39s}
+.flip .mc{width:600px}
+.cback{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:40px; cursor:pointer; outline:none; border:0; color:var(--ink); text-align:center; transform:rotate(var(--tilt,-.4deg));
+  box-shadow:0 0 0 1px rgba(107,74,43,.55), 0 34px 60px rgba(0,0,0,.6), 0 6px 12px rgba(0,0,0,.4)}
+.cback:focus-visible{box-shadow:0 0 0 1px rgba(107,74,43,.55), var(--ring-brass), 0 34px 60px rgba(0,0,0,.6)}
+/* the deck's own back (docs/art/cards.js): the card itself lies face down, the hint is a slip under it */
+.cback.has-art{padding:0; gap:12px; background:none; box-shadow:none; justify-content:flex-start}
+.cback.has-art::before,.cback.has-art::after{content:none}
+.cback__card{display:block; width:486px; transition:transform var(--t-ui) var(--ease-out), filter var(--t-ui)}
+.cback.has-art:hover .cback__card,.cback.has-art.is-down .cback__card{transform:translateY(-3px)}
+.cback.has-art.is-down .cback__card{transform:translateY(1px)}
+.cback.has-art:focus-visible .cback__card,.cback.has-art.is-focus .cback__card{filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 3px rgba(232,205,131,.9))}
+.cback.has-art .cback__hint{padding:6px 16px 5px; background:var(--manila); color:var(--ink); box-shadow:0 0 0 1px rgba(107,74,43,.45), 0 6px 12px rgba(0,0,0,.4); transform:rotate(-.8deg)}
+.cback:hover .cback__hint{color:var(--ink)}
+.cback::before{content:""; position:absolute; inset:16px; border:4px double var(--bk); pointer-events:none; opacity:.85}
+.cback::after{content:""; position:absolute; inset:30px; border:1px solid var(--bk); pointer-events:none; opacity:.35}
+.cback__emb{position:relative; width:300px; height:300px; display:grid; place-items:center}
+.cback__emb > svg:first-child{position:absolute; inset:0; width:100%; height:100%; color:var(--bk); transition:transform 1.2s var(--ease-out)}
+.cback:hover .cback__emb > svg:first-child{transform:rotate(8deg)}
+.cback__emb .cback__seal{width:132px; height:132px; position:relative}
+.cback > .cback__c{position:absolute; z-index:1; width:46px; height:46px; color:var(--bk); opacity:.8}
+.cback__c.tl{left:22px; top:22px} .cback__c.tr{right:22px; top:22px; transform:scaleX(-1)} .cback__c.bl{left:22px; bottom:22px; transform:scaleY(-1)} .cback__c.br{right:22px; bottom:22px; transform:scale(-1)}
+.cback > *{position:relative; z-index:1}
+.cback--gaz{--bk:#2f4f3a; background:var(--news) radial-gradient(circle at 20% 15%, rgba(255,255,255,.4), transparent 45%)}
+.cback--memo{--bk:#7e2a1e; background:var(--manila) radial-gradient(circle at 20% 15%, rgba(255,255,255,.35), transparent 45%)}
+.cback__k{font-family:var(--f-type); font-size:16px; letter-spacing:.28em; text-transform:uppercase; color:var(--ink-soft)}
+.cback__t{font-family:var(--f-display); font-size:58px; line-height:1; letter-spacing:.03em; color:var(--ink)}
+.cback__seal{width:150px; height:150px}
+.cback__hint{font-family:var(--f-type); font-size:18px; letter-spacing:.08em; color:var(--ink-soft); transition:color .2s}
+/* the Gazette face */
+.gz-mast{display:flex; flex-direction:column; align-items:center; gap:6px; margin:14px 28px 0; padding-bottom:10px; border-bottom:4px double var(--ink)}
+.gz-mast b{font-family:var(--f-fell); font-weight:400; font-size:40px; line-height:1}
+.gz-mast small{display:flex; justify-content:space-between; align-self:stretch; padding-top:6px; border-top:1px solid var(--ink); font-family:var(--f-type); font-size:16px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft)}
+.gzx-head{margin:12px 36px 0; text-align:center; font-family:var(--f-display); font-weight:400; font-size:50px; line-height:.98; letter-spacing:.02em}
+.gz-dek{margin:10px 44px 0; text-align:center; font-family:var(--f-fell); font-style:italic; font-size:21px; line-height:1.3; color:var(--ink-soft)}
+/* the engraved cut for this card (docs/art/cards.js), set beside the standfirst */
+.gz-story{display:grid; grid-template-columns:190px 1fr; gap:18px; align-items:center; margin:12px 36px 0}
+.gz-story .gz-dek{margin:0; text-align:left; font-size:20px}
+.gzx-fig{margin:0; line-height:0}
+.gzx-fig .pc-vig{display:block; width:190px; height:103px; color:#1e1c19; box-shadow:0 0 0 1px rgba(43,42,38,.55)}
+/* a bare vignette outside a .pc-card: give it the deck's paper and silhouette fills that cards.js scopes to .pc-card */
+.gzx-fig{--pc-paper:#e8e1c9} .mmx-fig{--pc-paper:#f3eee0}
+:is(.gzx-fig,.mmx-fig) .pp{fill:var(--pc-paper)} :is(.gzx-fig,.mmx-fig) .ps{stroke:var(--pc-paper)} :is(.gzx-fig,.mmx-fig) .sil *{fill:currentColor!important}
+:is(.gzx-fig,.mmx-fig) text.vt{font-family:"IM Fell English SC",Georgia,serif; fill:currentColor; stroke:none} :is(.gzx-fig,.mmx-fig) text.vt:not([text-anchor]){text-anchor:middle} :is(.gzx-fig,.mmx-fig) text.pf{fill:var(--pc-paper)}
+.gzx-fig figcaption{margin-top:4px; line-height:1.25; font-family:var(--f-fell); font-style:italic; font-size:14px; color:var(--ink-soft)}
+.mm-top{display:grid; grid-template-columns:1fr 196px; gap:18px; align-items:start; margin:14px 40px 0}
+.mm-top .mm-to{margin:0}
+.mmx-fig{margin:0; line-height:0}
+.mmx-fig .pc-vig{display:block; width:196px; height:106px; color:#2a4733; box-shadow:0 0 0 1px rgba(42,71,51,.5)}
+.fx{margin:12px 36px 0; padding:16px 20px 6px; background:rgba(255,255,255,.35); box-shadow:inset 0 0 0 1px rgba(107,74,43,.3)}
+.fx__k{font-family:var(--f-type); font-size:16px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-soft)}
+.fx__row{display:grid; grid-template-columns:36px 1fr auto; gap:14px; align-items:center; padding:7px 0; border-bottom:1px dotted var(--paper-edge); opacity:0; transform:translateY(6px); transition:opacity .35s ease, transform .35s var(--ease-out)}
+.fx__row:last-child{border-bottom:0}
+.fx__row.is-on{opacity:1; transform:none}
+.fx__row svg{width:32px; height:32px; color:var(--sepia)}
+.fx__row p{margin:0; font-size:19px; line-height:1.35}
+.fx__row p small{display:block; font-size:16px; color:var(--ink-soft); margin-top:2px}
+.fx__row .v{font-family:var(--f-type); font-size:20px; white-space:nowrap; text-align:right}
+.fx .ll-crt{padding:6px; border-radius:10px; margin:2px 0 0}
+.fx .ll-crt__glass{min-height:0; padding:4px 12px; border-radius:7px; font-size:24px; line-height:1.15}
+/* the Memo face */
+.mm{background-color:var(--onion)}
+.mmx-head{display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin:28px 40px 0; padding-bottom:12px; border-bottom:2px solid var(--ink)}
+.mmx-head b{display:block; font-family:var(--f-display); font-weight:400; font-size:30px; line-height:1.05}
+.mmx-head .ll-fileno{white-space:nowrap; padding-top:6px}
+.mm-to{margin:14px 40px 0; font-family:var(--f-type); font-size:17px; line-height:1.7; color:var(--ink)}
+.mm-to span{display:inline-block; width:56px; color:var(--ink-soft)}
+.mmx-body{min-height:118px; margin:14px 40px 0; font-family:var(--f-type); font-size:19px; line-height:1.55; color:var(--ink)}
+.mm-slip{display:flex; align-items:center; justify-content:space-between; gap:16px; margin:16px 40px 0; padding:12px 16px; color:var(--blue); font-family:var(--f-type); font-size:16px; line-height:1.4;
+  background:repeating-linear-gradient(transparent 0 25px, rgba(42,63,107,.08) 25px 26px), rgba(42,63,107,.05); box-shadow:inset 0 0 0 1px rgba(42,63,107,.35)}
+.mm-slip b{font-weight:400; font-family:var(--f-display); font-size:22px; color:var(--ink)}
+.mm-slip b.ll-owe{color:var(--owe)}
+.mm .ll-moment__actions,.gz .ll-moment__actions{padding:24px 40px 0}
+.mm .ll-moment__foot,.gz .ll-moment__foot{padding:14px 40px 0}
+
+/* wax seal */
+.seal-wax{filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+
+html.ll-rm & .flip__in{transition:none}
+html.ll-rm & .flip.is-turned .flip__back{visibility:hidden}
+}
+@keyframes mo-mc-in{from{opacity:0; transform:translateY(-46px) rotate(calc(var(--tilt) - 2.4deg)) scale(1.03)}}
+@keyframes mo-mc-slam{from{opacity:0; transform:rotate(calc(var(--tilt) + 3deg)) scale(1.5)} 70%{opacity:1}}
+@keyframes mo-mc-out{to{opacity:0; transform:translate(90px,60px) rotate(5deg) scale(.96)}}
+
+/* =====================================================================
+   The real game's additions (no mock-up equivalent): the card host, lists of Docket lines, the auction room's
+   extra keys, the sealed reveal, the offer slip, the refusal line.
+   ===================================================================== */
+#moments{
+/* the card host: right of centre, below the date plate (24 px gutter); the board frames the lot to its left (city.js frameLot) */
+.mo-panel{left:850px; top:180px; width:720px; bottom:132px; display:flex; align-items:center; justify-content:center}
+.mo-panel[data-state]{pointer-events:none}
+.mo-panel > *{pointer-events:auto}
+.mo-panel .mc{max-height:100%; display:flex; flex-direction:column}
+.mo-panel .mc > .ll-moment__body{min-height:0; overflow:auto; scrollbar-width:thin}
+.mo-panel .flip{max-height:100%}
+/* the offer slip: a small sheet beside whatever opened it */
+.mo-panel.mo-slip{width:auto; bottom:auto; height:auto; display:block}
+.mo-slip .mc{width:560px}
+.mo-slip .mc .ll-moment__body{padding-top:16px}
+.mo-slip .mo-terms{margin-top:10px}
+.mo-slip .ll-moment__foot > span{white-space:normal}
+.mo-err{min-height:0; margin:12px 0 0; font-family:var(--f-type); font-size:17px; line-height:1.35; color:var(--owe)}
+.mo-err:empty{display:none}
+.mo-k{font-family:var(--f-type); font-size:15px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft)}
+.mo-term{border-bottom:1px dotted var(--ink-soft); cursor:help}
+
+/* a list of Docket lines (the rescue sheet, the fallback card, the Assessor): unranked, in the Docket's order */
+.mo-lines{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+.mo-group{margin:14px 0 0; font-family:var(--f-type); font-size:15px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-soft)}
+.mo-group:first-child{margin-top:4px}
+.mo-line{position:relative; display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 16px; width:100%; padding:10px 16px 10px 16px; border:0; text-align:left; cursor:pointer; outline:none;
+  background:var(--onion); color:var(--ink); border-radius:var(--r-card); box-shadow:0 0 0 1px rgba(107,74,43,.38), 1px 2px 0 rgba(0,0,0,.06); transition:transform var(--t-ui) var(--ease-out), box-shadow var(--t-ui), background-color var(--t-ui)}
+.mo-line:hover{transform:translateY(-2px); box-shadow:var(--sh-lift)}
+.mo-line:focus-visible{box-shadow:var(--ring-paper)}
+.mo-line[aria-checked="true"]{background:var(--card); box-shadow:0 0 0 2px var(--blue), 3px 6px 12px rgba(0,0,0,.16)}
+.mo-line b{display:block; font-family:var(--f-body); font-weight:700; font-size:18px; line-height:1.25}
+.mo-line small{display:block; margin-top:3px; font-family:var(--f-body); font-size:16px; line-height:1.3; color:var(--ink-soft)}
+.mo-line .v{font-family:var(--f-type); font-size:19px; white-space:nowrap; text-align:right}
+.mo-line[aria-disabled="true"]{cursor:default; background:transparent; box-shadow:0 0 0 1px rgba(107,74,43,.22)}
+.mo-line[aria-disabled="true"]:hover{transform:none; box-shadow:0 0 0 1px rgba(107,74,43,.22)}
+.mo-line[aria-disabled="true"] b,.mo-line[aria-disabled="true"] .v{color:var(--ink-faint)}
+.mo-line[aria-disabled="true"] small.why{color:var(--owe)}
+.mo-facts{list-style:none; margin:10px 0 0; padding:0}
+.mo-facts li{display:grid; grid-template-columns:1fr auto; gap:2px 18px; padding:8px 2px; border-bottom:1px dotted var(--paper-edge); font-size:18px}
+.mo-facts li:last-child{border-bottom:0}
+.mo-facts li i{font-style:normal; font-family:var(--f-type); white-space:nowrap}
+.mo-facts li i.in{color:var(--gain)} .mo-facts li i.out{color:var(--owe)}
+
+/* the auction room: extra bid keys and a typed bid, beside the one primary key */
+.mo-bidrow{display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap}
+.mo-bidrow .mo-k{margin-right:4px}
+.mo-chip{border:0; cursor:pointer; padding:7px 14px 6px; font-family:var(--f-type); font-size:18px; color:var(--ink); background:var(--onion); border-radius:3px;
+  box-shadow:0 0 0 1px rgba(107,74,43,.45), 1px 2px 0 rgba(0,0,0,.08); transition:transform var(--t-ui) var(--ease-out)}
+.mo-chip:hover{transform:translateY(-1px)} .mo-chip:focus-visible{box-shadow:var(--ring-paper)}
+.mo-chip[aria-checked="true"]{background:var(--card); box-shadow:0 0 0 2px var(--blue)}
+.mo-chip[aria-disabled="true"]{opacity:.45; cursor:default; transform:none}
+.mo-amt{display:inline-flex; align-items:center; gap:4px; padding:4px 10px; background:#fbf7ea; border-radius:3px; box-shadow:inset 0 0 0 1px rgba(107,74,43,.5), inset 0 2px 3px rgba(0,0,0,.08)}
+.mo-amt span{font-family:var(--f-display); font-size:22px; color:var(--ink-soft)}
+.mo-amt input{width:110px; border:0; background:transparent; font-family:var(--f-type); font-size:22px; color:var(--ink); outline:none; padding:4px 0}
+.mo-amt:focus-within{box-shadow:inset 0 0 0 2px var(--blue)}
+.mc-paddles{height:auto; min-height:146px; margin-top:14px}
+.pad .amt{display:none}
+
+/* the sealed reveal: one envelope per bidder, opened in turn */
+.mo-env{display:flex; justify-content:space-around; gap:12px; margin-top:16px; padding-bottom:12px; border-bottom:3px double rgba(107,74,43,.5)}
+.mo-env > div{display:flex; flex-direction:column; align-items:center; gap:6px; width:120px; transition:transform .3s var(--ease-back), opacity .3s}
+.mo-env svg{width:84px; height:56px; filter:drop-shadow(1px 3px 2px rgba(0,0,0,.25))}
+.mo-env .nm{font-family:var(--f-type); font-size:16px; line-height:1.2; color:var(--ink-soft); white-space:normal; text-align:center}
+.mo-env .bid{font-family:var(--f-display); font-size:26px; color:var(--ink); min-height:30px; opacity:0; transform:translateY(6px); transition:opacity .3s, transform .3s var(--ease-out)}
+.mo-env > div.is-open .bid{opacity:1; transform:none}
+.mo-env > div.is-win{transform:translateY(-6px)}
+.mo-env > div.is-win .bid{color:var(--gain)}
+
+/* deeds offered in a slip or a sealed lot list */
+.mo-deeds{display:flex; flex-direction:column; gap:6px; max-height:196px; overflow:auto; margin-top:8px; padding:2px}
+.mo-deed{display:grid; grid-template-columns:52px 1fr auto; align-items:center; gap:12px; padding:4px 12px 4px 6px; border:0; text-align:left; cursor:pointer; background:var(--onion); color:var(--ink); border-radius:3px; box-shadow:0 0 0 1px rgba(107,74,43,.35)}
+.mo-deed svg{width:52px; height:44px}
+.mo-deed b{font-family:var(--f-body); font-size:17px; font-weight:700}
+.mo-deed small{display:block; font-size:15px; color:var(--ink-soft)}
+.mo-deed .v{font-family:var(--f-type); font-size:16px; color:var(--ink-soft)}
+.mo-deed[aria-checked="true"]{background:var(--card); box-shadow:0 0 0 2px var(--blue)}
+.mo-deed:focus-visible{box-shadow:var(--ring-paper)}
+.mo-seg{display:flex; gap:8px; margin:4px 0 6px}
+.mo-who{display:flex; align-items:center; gap:16px}
+.mo-who .por{width:52px; height:64px; flex:none; background:var(--card); box-shadow:0 0 0 1px rgba(107,74,43,.5); transform:rotate(-2deg); overflow:hidden}
+.mo-who .por canvas,.mo-who .por svg{display:block; width:100%; height:100%}
+.mo-who > span{display:flex; flex-direction:column; gap:4px}
+.mo-who b{font-family:var(--f-display); font-weight:400; font-size:28px; line-height:1}
+.mo-terms{margin:16px 0 0; padding:12px 16px; font-family:var(--f-type); font-size:16px; line-height:1.55; color:var(--ink);
+  background:repeating-linear-gradient(transparent 0 25px, rgba(42,63,107,.08) 25px 26px), rgba(42,63,107,.05); box-shadow:inset 0 0 0 1px rgba(42,63,107,.35)}
+.mo-terms ol{margin:0; padding-left:22px}
+.mo-terms p{margin:6px 0 0; color:var(--ink-soft)}
+.mo-row2{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:14px}
+.mo-items{list-style:none; margin:10px 0 0; padding:0}
+.mo-items li{display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:14px; padding:6px 0; border-bottom:1px dotted var(--paper-edge)}
+.mo-items li b{font-family:var(--f-body); font-size:18px}
+.mo-items li .r{font-family:var(--f-type); font-size:16px; color:var(--ink-soft); white-space:nowrap}
+.mo-items .mo-amt input{width:90px; font-size:19px}
+}
+
+/* the offer slip's "More terms…" and the incoming offer's "Counter…": the full deal sheet (src/screens/deals) */
+.mo-more{display:inline-flex; margin-top:14px}
+
+/* the rescue sheet's list scrolls when the Docket offers many lines: the last line fades so the scroll shows */
+.mo-rescue > .ll-moment__body{-webkit-mask-image:linear-gradient(180deg, #000 calc(100% - 56px), transparent); mask-image:linear-gradient(180deg, #000 calc(100% - 56px), transparent); padding-bottom:40px}
+
+/* a room game: the server's clock on a decision, on the card itself (the room's column steps aside while a document is open) */
+.mo-clock{margin:10px 0 0; font:600 15px/1.3 var(--ll-font-ui, inherit); letter-spacing:.02em; color:var(--ll-ink-soft, #5a5048)}
+.mo-clock.is-low{color:var(--ll-red, #8a1f18)}

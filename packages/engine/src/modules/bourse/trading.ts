@@ -120,7 +120,7 @@ export function buy(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: 
     addFee(state, fill.commission);
     transferShares(state, "ECONOMY", seat, ticker, qty);
     ctx.dispatch({ type: "banking/marginBorrow", seat, ticker, qty, cents: borrow } as never);
-    if ((state.ledger.cash[seat] ?? 0) < 0) ctx.fail("INSUFFICIENT_FUNDS", `${seat} cannot pay ${cost - borrow}¢ for ${qty} ${ticker} after the margin loan`);
+    if ((state.ledger.cash[seat] ?? 0) < 0) ctx.fail("INSUFFICIENT_FUNDS", `${seat} cannot pay ƒ${((cost - borrow) / 100).toFixed(2)} for ${qty} ${ticker} after the margin loan`);
     afterBuy(state, ctx, seat, ticker, qty, cost, fill, floor);
     return;
   }

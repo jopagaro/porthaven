@@ -5,6 +5,7 @@
  */
 import { WARDS, square, type UtilityId, type WardId } from "../../core/board";
 import type { DocketItem } from "../../core/module";
+import { greyByTurn } from "../../core/turnRules";
 import type { Action, GameState, SeatId } from "../../core/types";
 import { formatFlorins, type Cents } from "../../math/money";
 import type { PoliticsPlayerAction } from "./actions";
@@ -131,6 +132,11 @@ function item(state: S, seat: SeatId, action: PoliticsPlayerAction, label: strin
 
 /** Every politics docket line for a seat, available or not. */
 export function politicsDocket(state: S, seat: SeatId): PoliticsDocketItem[] {
+  // Every politics action is own-turn (GAME_DESIGN §3.7).
+  return greyByTurn({ name: "politics" }, state, rawPoliticsDocket(state, seat));
+}
+
+function rawPoliticsDocket(state: S, seat: SeatId): PoliticsDocketItem[] {
   if (state.status !== "playing" || !seatActive(state, seat)) return [];
   const p = polR(state);
   const items: PoliticsDocketItem[] = [];

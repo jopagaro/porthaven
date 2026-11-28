@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyAs } from "../../helpers/turn";
 import { deepClone, rollDice, type GameEvent } from "../../../src/index";
 import { gaolRecord, hasCondition, isInGaol, isInInfirmary, restrictions } from "../../../src/modules/events/queries";
 import { E, cash, ev, game, give, internal, nextTurnOf, setup, type GameState, type SeatId } from "./helpers";
@@ -151,7 +152,7 @@ describe("Debtors' Gaol — inside", () => {
     // Gaoled on its own turn: s0 has already 'rolled'; bail must wait for the next turn.
     expect(() => E.apply(s, { type: "events/payBail", seat: "s0" })).toThrow(/before rolling/);
     s = E.apply(s, { type: "core/endTurn", seat: "s0" }).state;
-    expect(() => E.apply(s, { type: "events/payBail", seat: "s0" })).toThrow(/own turn/);
+    expect(() => E.apply(s, { type: "events/payBail", seat: "s0" })).toThrow(/your turn/);
     s = nextTurnOf(s, "s0");
     expect(isInGaol(s, "s0")).toBe(true);
     const c = cash(s, "s0");
@@ -276,16 +277,16 @@ describe("St. Brigid's Infirmary (§8.3)", () => {
     expect(hasCondition(s, "s1", "injured")).toBe(true);
     expect(cash(s, "s1")).toBe(200000 - 5000);
     const c2 = cash(s, "s2");
-    s = E.apply(s, { type: "events/sendFlowers", seat: "s2", to: "s1" }).state;
+    s = applyAs(E, s, { type: "events/sendFlowers", seat: "s2", to: "s1" }).state;
     expect(cash(s, "s2")).toBe(c2 - 1000);
     expect(ev(s).effects.some((e) => e.kind === "reputation" && e.data.seat === "s2" && e.data.delta === 1)).toBe(true);
-    expect(() => E.apply(s, { type: "events/sendFlowers", seat: "s2", to: "s1" })).toThrow(/already sent/);
-    expect(() => E.apply(s, { type: "events/sendFlowers", seat: "s1", to: "s1" })).toThrow();
+    expect(() => applyAs(E, s, { type: "events/sendFlowers", seat: "s2", to: "s1" })).toThrow(/already sent/);
+    expect(() => applyAs(E, s, { type: "events/sendFlowers", seat: "s1", to: "s1" })).toThrow();
     s = setup(s, (d) => Object.values(d.modules.events.seats).forEach((x) => (x!.assessorPreference = "flat")));
     s = nextTurnOf(s, "s2");
     expect(isInInfirmary(s, "s1")).toBe(false);
 
-    let m = E.apply(game(), { type: "events/buyInsurance", seat: "s1", policy: "mutualAid", target: null }).state;
+    let m = applyAs(E, game(), { type: "events/buyInsurance", seat: "s1", policy: "mutualAid", target: null }).state;
     const before = cash(m, "s1");
     m = internal(m, { type: "events/sendToInfirmary", seat: "s1", cause: "tramDerailment" }).state;
     expect(cash(m, "s1")).toBe(before);

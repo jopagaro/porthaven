@@ -13,7 +13,7 @@ import { defineModule, type ModuleContext, type QuarterStep, type VictoryResult 
 import { addLotBuildSpend, getPosition, sharesOf, setLotUnderConstruction } from "../../core/tables";
 import type { DevLevel, EntityId, GameConfig, GameState, SeatId } from "../../core/types";
 import { MONEY_CREATING_SECTORS } from "../../core/types";
-import type { PropertyAction } from "./actions";
+import { PROPERTY_ANSWER_ACTIONS, type PropertyAction } from "./actions";
 import { englishBid, englishPass, getAuction, openEnglish, openSealed, pruneBankruptBidders, sealedBid } from "./auctions";
 import {
   arrearsOf,
@@ -497,6 +497,7 @@ export const propertyModule = defineModule({
   name: "property",
   initState: (config) => initialPropertyState(config),
   internalActions: PROPERTY_INTERNAL_ACTIONS,
+  answerActions: PROPERTY_ANSWER_ACTIONS,
   handle,
   onGameStart,
   onLand,

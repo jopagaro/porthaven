@@ -43,3 +43,28 @@ npm run sim:untimed -w @lien/sim -- --minutes 12
 - `--json FILE` dumps the results, `--merge FILE` adds an earlier dump (to re-run a
   section or the blocks a crash dropped), `--from-json FILE` rebuilds the report.
   Jobs that throw are recorded as errors instead of killing their worker.
+
+## Rival balance (4 seats, the client's default rules)
+
+```
+npm run sim:balance -w @lien/sim -- --minutes 20
+# = esbuild src/balance-cli.ts → dist/balance.mjs; writes reports/rivals-balance-<date>.md
+```
+
+- `src/balance.ts`: schedules, stats and the report. Section 1 rotates the seven rivals
+  through four seats at each difficulty (`--rivals-blocks`, `--diffs`); section 2 puts one
+  personality in every seat with the four difficulties rotated (`--ladder-blocks`,
+  `--ladder`); section 3 seats a human-like bot against three rivals (`--bot-blocks` for
+  the client's default trio Ashgrove/Vell/Corran, `--bot-all-blocks` for all 35 trios);
+  section 4 replays seeds under sim-only AI behaviour variants (`--variants`,
+  `--variant-blocks`). Mayor and Monopolist are on, as in the default charter.
+- `src/bots.ts`: `passive` (the client test bot: declines, passes, rolls) and `plain`
+  (buys with a reserve, bids to the printed price, builds evenly, never borrows or trades).
+  Bots sit in "human" seats, so the engine's auction bidder never bids for them.
+- `src/variants.ts`: the proposal variants (`noCharterGifts`, `ashgroveFlatBids`,
+  `ashgroveSells`, `ashgroveBoth`); the engine and `@lien/ai` defaults are untouched.
+- `--json FILE` dumps results; `--from-json A,B` rebuilds the report from one or more dumps;
+  `--only REGEX` schedules only the sections whose tag matches.
+- Dev probes (`npx vite-node src/probe/<name>.ts ...`): `trace.ts` (per-quarter books of one
+  game), `acquire.ts` (how each rival gets its deeds and charters), `repro.ts` (replay a
+  job and dump the state where it stops).

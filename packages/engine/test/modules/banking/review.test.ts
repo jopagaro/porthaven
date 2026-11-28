@@ -16,7 +16,7 @@ import {
   termCapacity,
   termLoanQuote,
 } from "../../../src/modules/banking";
-import { BIG_ESTATE, act, bankOnly, fresh, giveShares, ofType, own, playUntil, setCash, setMacro, setPrice, toNextQuarter } from "./helpers";
+import { BIG_ESTATE, act, actAs, bankOnly, fresh, giveShares, ofType, own, playUntil, setCash, setMacro, setPrice, toNextQuarter } from "./helpers";
 
 function lastRoundS1Desk(x: GameState): boolean {
   return x.clock.round === x.clock.roundsPerQuarter && x.turn.active === "s1" && x.turn.phase === "desk";
@@ -255,7 +255,7 @@ describe("bankruptcy keeps the estate's receivables", () => {
   it("a loan owed TO the bankrupt seat passes to the Exchequer instead of being erased", () => {
     let s = fresh({ seats: 3 });
     own(s, "s1", [39]);
-    s = act(bankOnly, s, { type: "banking/mortgage", seat: "s1", square: 39 }).state;
+    s = actAs(bankOnly, s, { type: "banking/mortgage", seat: "s1", square: 39 }).state;
     const [m] = bankingPositions(s, { debtor: "s1", loan: "mortgage" });
     s.positions[m!.id]!.creditor = "s0"; // s0 holds the paper (as a buyer of a note would)
     s = toReceivership(bankOnly, s, "s0", -10_000_000);

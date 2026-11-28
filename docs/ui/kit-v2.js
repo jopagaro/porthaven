@@ -639,7 +639,7 @@ addEventListener("keydown", e => {
   }
   if (!typing && key === "m" && !e.altKey) { e.preventDefault(); AU.start(); AU.toggleMute(); return; }
   if (!typing && key === "space" && Kit._primary && !(e.target.closest && e.target.closest("button, [role='button'], a, [role='switch'], [role='radio'], [role='tab']") && e.target !== Kit._primary)) {
-    e.preventDefault(); if (!e.repeat && !Kit._primary.disabled && Kit._primary.getAttribute("aria-disabled") !== "true") { Kit._primary.classList.add("is-active"); later(() => Kit._primary.classList.remove("is-active"), 140); Kit._primary.click(); } return;
+    e.preventDefault(); if (!e.repeat && !Kit._primary.disabled && Kit._primary.getAttribute("aria-disabled") !== "true") { const pk = Kit._primary; pk.classList.add("is-active"); later(() => pk.classList.remove("is-active"), 140); pk.click(); } return;
   }
   const list = keymap.get(key); if (!list || !list.length) return;
   const entry = list[list.length - 1]; if (typing && !entry.o.inInputs) return;

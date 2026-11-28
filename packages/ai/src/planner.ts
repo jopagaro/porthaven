@@ -43,8 +43,9 @@ import {
   type SeatId,
 } from "./engine";
 import { chance, decisionRng } from "./rng";
-import type { Brain, Candidate, Decision, Personality, SeatMemo, Weights } from "./types";
-import { auctionLimit, buildOptionValue, deedValue, equitySigma, incomePerQuarter, motionSelfImpact, motionValue, stockView, type StockView } from "./valuation";
+import type { Brain, Candidate, Decision, Personality, RivalId, SeatMemo, Weights } from "./types";
+import { RIVALS } from "./personalities";
+import { auctionLimit, buildOptionValue, charterRentGain, deedValue, equitySigma, incomePerQuarter, motionSelfImpact, motionValue, stockView, type StockView } from "./valuation";
 import { buildView, lviOf, ratingRank, rentOf, wardProgress, type Debt, type SeatView } from "./view";
 
 /** Code-unit string order: unlike localeCompare it cannot vary with the host's locale or ICU build. */
@@ -416,16 +417,23 @@ function stockInvestments(ctx: Ctx): { buys: Invest[]; sells: Candidate[] } {
     }
     return views.get(t) ?? null;
   };
-  // Opening bell: listing price, no impact or commission.
+  // Opening bell: listing price, no impact or commission. Sized to the equity cap like any
+  // other buy (the Docket line offers the whole ƒ500 allowance, which is 25% of a ƒ2,000
+  // start: over the cap of a 20% personality).
   for (const d of items(ctx, "bourse/openingBell")) {
     const a = d.action as { ticker: string; qty: number };
     const sv = view(a.ticker);
     if (!sv) continue;
     if (p.stocks === "utility" && !sv.utility) continue;
-    const cost = d.cost ?? a.qty * sv.ref;
-    const ret = Math.max(er(sv), 0.3 * Math.max(0, sv.ref * a.qty / cost - 1)) + 0.005;
+    const unit = (d.cost ?? a.qty * sv.ref) / a.qty;
+    const qty = Math.min(a.qty, Math.floor(Math.max(0, capLeft) / unit));
+    if (qty <= 0) continue;
+    const cost = qty * unit;
+    const ret = Math.max(er(sv), 0.3 * Math.max(0, sv.ref / unit - 1)) + 0.005;
     if (ret <= threshold / 2) continue;
-    buys.push({ action: d.action, cost, value: w.netWorth * cost * ret - w.risk * cost * sigma * 0.5, reason: `opening bell: ${a.qty} ${a.ticker}`, ward: null });
+    const act = qty === a.qty ? d.action : ({ ...d.action, qty } as Action);
+    if (!usable(ctx, act)) continue;
+    buys.push({ action: act, cost, value: w.netWorth * cost * ret - w.risk * cost * sigma * 0.5, reason: `opening bell: ${qty} ${a.ticker}`, ward: null });
   }
   if (capLeft > 2000 && v.freeCash > 2000) {
     const seen = new Set<string>();
@@ -729,12 +737,9 @@ export function draftValue(ctx: Ctx, draft: ContractDraft, proposer: SeatId): nu
       case "transfer_deed":
         if (a.from === seat) {
           if (!p.sellsDeeds) return -Infinity;
-          val -= deedLoss(ctx, a.square, a.to);
+          val -= deedLoss(ctx, a.square, a.to, cashOf(state, a.to) + cashTo(draft, a.to));
         }
-        if (a.to === seat) {
-          const dv = deedValue(state, v, seat, a.square, assessedValue(state, a.square));
-          val += assessedValue(state, a.square) + ctx.w.netWorth * dv.nw + ctx.w.charter * dv.charter;
-        }
+        if (a.to === seat) val += deedGain(ctx, a.square, v.cash + cashTo(draft, seat));
         break;
       case "transfer_shares": {
         const px = refPriceCents(state, a.ticker);
@@ -769,21 +774,80 @@ export function draftValue(ctx: Ctx, draft: ContractDraft, proposer: SeatId): nu
   return val;
 }
 
-/** What handing `sq` to `to` costs this seat: the deed, its charter hopes, and the gift of a charter to a rival. */
-function deedLoss(ctx: Ctx, sq: number, to: SeatId): number {
+const cashOf = (state: Readonly<GameState>, seat: SeatId): number => state.ledger.cash[seat] ?? 0;
+
+/** Net cash the draft's pay clauses move to `who`. */
+function cashTo(draft: ContractDraft, who: SeatId): number {
+  let c = 0;
+  for (const cl of draft.clauses) {
+    const a = cl.action;
+    if (a.kind !== "pay") continue;
+    if (a.to === who) c += a.cents;
+    if (a.from === who) c -= a.cents;
+  }
+  return c;
+}
+
+/** Share of a new charter holder's cash it puts straight into buildings (the rest is its buffer). */
+const BUILD_SPEND = 0.7;
+
+/**
+ * What receiving `sq` is worth to this seat: the deed, its income and charter progress
+ * (deedValue) and, when it completes a ward, the rent the developed ward will collect from the
+ * table (charterRentGain at the whole table's landing rate). `cashAfter` is this seat's cash
+ * once the deal has settled (what it can build with).
+ */
+function deedGain(ctx: Ctx, sq: number, cashAfter: number): number {
+  const { state, view: v, seat, w } = ctx;
+  const assessed = assessedValue(state, sq);
+  const dv = deedValue(state, v, seat, sq, assessed);
+  let val = assessed + w.netWorth * dv.nw + w.charter * dv.charter;
+  const s = BOARD[sq]!;
+  if (dv.completes && s.kind === "street") val += w.netWorth * charterRentGain(state, v, s.ward, seat, cashAfter * BUILD_SPEND) * v.landingRate;
+  return val;
+}
+
+/**
+ * What handing `sq` to `to` costs this seat: the deed, its charter hopes and, when the deed is
+ * the last street `to` needs for a ward, the gift of that charter: the rent this seat will pay
+ * on the ward once `to` develops it (charterRentGain at one rival's landing rate; `toCash` is
+ * `to`'s cash after the deal) plus the leader-blocking term on what `to` gains.
+ */
+function deedLoss(ctx: Ctx, sq: number, to: SeatId, toCash: number = cashOf(ctx.state, to)): number {
   const { state, view: v, seat, w } = ctx;
   const s = BOARD[sq]!;
   let loss = assessedValue(state, sq) * 1.3;
   if (s.kind === "street") {
     const mine = wardProgress(state, seat, s.ward);
     if (mine.mine > 1 && mine.others.size === 0) loss += buildOptionValue(s.ward, v.horizon) * (mine.mine / mine.total) * w.charter;
+    if (mine.mine === mine.total) {
+      // Breaking this seat's own charter: the doubled lot rent it collects now and the developed rent to come.
+      const held = WARDS[s.ward - 1]!.streets.reduce((a, x) => a + rentOf(state, x, seat, v.rentMult, { level: 0, chartered: true }) * 0.5, 0);
+      loss += w.netWorth * v.landingRate * (held * v.horizon + charterRentGain(state, v, s.ward, seat, v.cash * BUILD_SPEND));
+    }
     const theirs = wardProgress(state, to, s.ward);
     if (theirs.mine + 1 === theirs.total) {
+      const gain = charterRentGain(state, v, s.ward, to, toCash * BUILD_SPEND);
+      loss += gain * (v.landingRate / Math.max(1, v.n - 1));
+      // Leader-blocking: what `to` gains, weighted more for a richer rival.
       const richer = (v.netWorthBySeat[to] ?? 0) >= v.netWorth;
       loss += (w.blockLeader / Math.max(0.1, w.netWorth)) * buildOptionValue(s.ward, v.horizon) * (richer ? 1.5 : 0.8);
     }
   }
-  return loss;
+  return loss * (ctx.p.deedPremium ?? 1);
+}
+
+/**
+ * The seller's reckoning of deedLoss, as this seat estimates it: the seller's own net worth and
+ * its public personality's weights (a named rival's; the standard weights otherwise).
+ */
+function sellerLoss(ctx: Ctx, sq: number, seller: SeatId, buyerCash: number): number {
+  const { state, view: v } = ctx;
+  const pid = state.config.seats[state.seats.findIndex((x) => x.id === seller)]?.personality;
+  const rival = pid ? RIVALS[pid as RivalId] : undefined;
+  const p = rival ?? { ...ctx.p, deedPremium: 1, weights: { ...ctx.w, netWorth: 1, charter: 1, blockLeader: 0.3 } };
+  const sv: SeatView = { ...v, seat: seller, netWorth: v.netWorthBySeat[seller] ?? 0, cash: cashOf(state, seller) };
+  return deedLoss({ ...ctx, seat: seller, p, w: p.weights, view: sv }, sq, ctx.seat, buyerCash);
 }
 
 /**
@@ -808,8 +872,8 @@ function deedDeals(ctx: Ctx): Candidate[] {
     if (!state.seats.some((x) => x.id === seller && x.status === "active")) continue;
     if (lot.mortgaged || lot.underConstruction || lot.level > 0 || tried(sq)) continue;
     const assessed = assessedValue(state, sq);
-    const dv = deedValue(state, v, seat, sq, assessed);
-    const worth = assessed + w.netWorth * dv.nw + w.charter * dv.charter;
+    // The customary premium on the assessed value; raised below to what the seller loses.
+    const base = roundUp(assessed * (1.5 + 0.3 * w.charter), 1000);
     // A swap: a street of ours that completes one of the seller's wards.
     let give: number | null = null;
     for (const w2 of WARDS) {
@@ -820,9 +884,10 @@ function deedDeals(ctx: Ctx): Candidate[] {
       const gl = g !== undefined ? state.lots[g]! : null;
       if (g !== undefined && gl && !gl.mortgaged && !gl.underConstruction && gl.level === 0 && p.sellsDeeds) give = g;
     }
-    let price = roundUp(assessed * (1.5 + 0.3 * w.charter), 1000);
+    let price = Math.max(base, roundUp(sellerLoss(ctx, sq, seller, v.cash - base) * 1.05, 1000));
     if (give !== null) price = Math.max(0, roundUp(assessed - assessedValue(state, give), 1000));
-    const loss = give !== null ? deedLoss(ctx, give, seller) : 0;
+    const worth = deedGain(ctx, sq, v.cash - price);
+    const loss = give !== null ? deedLoss(ctx, give, seller, cashOf(state, seller) + price) : 0;
     const score = worth - price - loss - 1500;
     if (score <= MIN_SCORE) continue;
     if (price > v.cash - v.buffer * 0.5) {

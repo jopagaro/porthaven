@@ -24,7 +24,7 @@
 
 | Chapter | Anchor | What it covers |
 |---|---|---|
-| I. How to Play | `how-to-play` | setting up, the shape of a turn, buying, auctions, the quarter |
+| I. How to Play | `how-to-play` | setting up, the shape of a turn, other players' turns, buying, auctions, the land sale, the quarter |
 | II. The Board and Wards | `board` | the forty squares, the eight wards, land values |
 | III. Building | `building` | Ward Charters, the development ladder, zoning |
 | IV. Rent | `rent` | printed rent, what changes it, trams, rent policy |
@@ -32,7 +32,7 @@
 | VI. Loans and the Harbourmaster | `loans` | mortgages, bank loans, missed payments, shortfall, the man on the matchbook |
 | VII. The Bourse | `bourse` | shares, the floor privilege, Market Tips, margin, shorts, floats, takeovers |
 | VIII. Bonds | `bonds` | city, company and your own bonds; price and yield |
-| IX. Contracts and Court | `contracts` | registered and handshake deals, the Notary, the Court of Chancery |
+| IX. Contracts and Court | `contracts` | registered and handshake deals, the deal sheet, the Notary, the Court of Chancery |
 | X. The City Council | `council` | councillors, motions, votes, the Mayor, mood, reputation and scandal |
 | XI. Utilities | `utilities` | franchises, usage, upkeep, outages, rate cases |
 | XII. Events and Conditions | `events` | cards, conditions, the Gaol, strikes, crime, insurance, disasters |
@@ -55,13 +55,18 @@ of it as you like.
 
 - **Seats.** A game has 2 to 8 seats. People take some; AI magnates fill the rest.
   The usual solo game is you against five rivals.
+- **AI rivals.** Each AI rival has a difficulty, set on its dial at the Charter
+  Office: **Clerk**, **Broker**, **Magnate** or **Tycoon**. In a game with friends the
+  host chooses how many AI rivals sit at the table, from none upwards, and the
+  difficulty of each one.
 - **Everyone starts equal:** ƒ2,000 cash, credit rating **BBB**, Reputation **50**,
   Scandal **0**. The city's economy begins in **Expansion**, with the base rate at
   **4%**.
 - **Table rules** are chosen at the Charter Office before the first roll: the
   mortgage rule (Chapter VI), whether the Harbourmaster and bribery are in play
-  ("Clean City" removes both), the comeback rule, and which instant victories are on
-  (Chapter XIII).
+  ("Clean City" removes both), and which instant victories are on (Chapter XIII).
+  The comeback rule (Chapter XIII) has no lever at the Charter Office in this
+  version, so it is off.
 
 <a id="htp-solo"></a>
 ### Solo games: backgrounds, credentials and vices
@@ -105,8 +110,9 @@ use the same backgrounds as their personalities.
    summonses, council agendas and news.
 2. **The Desk.** Free actions, in any order, as many as you like: buy or sell shares,
    take or repay loans, mortgage or redeem deeds, build, draft and sign contracts,
-   lobby councillors, table motions, buy insurance. In multiplayer, everyone works
-   at their desk at the same time while the active player rolls.
+   lobby councillors, table motions, buy insurance. Most of these are yours **only
+   on your own turn**; the Bourse and deals stay open on other players' turns too
+   (below).
 3. **Roll.** Two dice. **Doubles roll again.** Three doubles in a row sends you to the
    Debtors' Gaol for "irregular accounting".
 4. **Resolve.** Do what your square asks: buy it, send it to auction, pay rent, draw a
@@ -116,6 +122,39 @@ use the same backgrounds as their personalities.
 
 There is always **one obvious next step**: the brass button at the bottom of the
 screen. Only brass is pressable. Paper is for reading.
+
+<a id="htp-offturn"></a>
+### On other players' turns
+
+While another magnate plays their turn you watch it (Space skips ahead), and two
+desks stay open to you:
+
+- **The Bourse:** buy and sell shares and bonds, open and cover margin and short
+  positions, borrow against your shares and repay it, the opening bell, and
+  tendering into (or withdrawing from) a standing takeover bid.
+- **Deals:** propose a contract, sign one, reject one, withdraw your own offer, and
+  answer a settlement offer made to you. A counter-offer is a rejection plus a new
+  proposal.
+
+Everything else waits for your own turn, and its line on the screen reads **"Only
+on your turn"**: building and demolishing, mortgages, loans and the Harbourmaster,
+the Council, the Court (suits, counsel, appeals and your own settlement offers),
+carrying out or exercising contracts, insurance, rumours and reports, and every
+company action (floats, bids and defences, bond issues, the payout).
+
+You always answer what is put to you, whoever's turn it is: an auction you are
+invited to, a sealed bid, the Assessor's choice, a rescue offer.
+
+Orders and deals fill at once, in the order they reach the table, even while the
+active player decides on a deed or an auction runs. Two guards keep that honest:
+
+- Cash you have bid is not spendable. The standing high bid in an open auction is
+  held in escrow, and a sealed bid you can no longer pay for at the reveal is void.
+- A deed under the hammer, in an auction or a Receiver's sale, cannot change hands
+  by contract until the sale is over.
+
+While the active player closes their books, during the Morning Post and while the
+quarter is being settled, other players' orders and deals wait for the next desk.
 
 <a id="htp-buying"></a>
 ### Buying a square
@@ -133,8 +172,44 @@ If you decline, the square goes straight to an **English auction**:
 - Every seat may bid, **including the one who declined**. There is no reserve.
 - With friends, a ten-second "going, going, gone" clock restarts on every bid.
 
-Auctions after a bankruptcy or foreclosure are different: **sealed bids, and the
-winner pays the second-highest bid** (Chapter VI).
+Auctions after a bankruptcy or foreclosure, and the government land sale below, are
+different: **sealed bids, and the winner pays the second-highest bid**, or the
+reserve if that is higher (Chapter VI).
+
+<a id="htp-landsale"></a>
+### The government land sale
+
+Deeds held by the city or the bank never sit idle. The **Merchant Bank** holds
+foreclosed deeds that nobody bought at the foreclosure sale; the **city** holds lots
+it took by Compulsory Purchase (Chapter X) and the like. At **every quarter-end**,
+after land values move, each of these deeds goes to a **sealed-bid, second-price
+auction** among the magnates still in the game.
+
+- **Who may bid:** every solvent magnate, including the deed's former owner. Those
+  who cannot cover the reserve are not asked.
+- **Reserve:** the deed's **assessed value** if the bank holds it, **110% of
+  assessed value** if the city holds it. The city's reserve is what the city paid,
+  so nobody profits by being bought out and buying the lot back.
+- **The money** goes to the holder: the bank or the city.
+- **Unsold** deeds stay where they are and are offered again next quarter.
+- **Utilities are excluded.** Their franchises are re-let through the Council's
+  tender (Chapter XI).
+
+<a id="htp-landsale-example"></a>
+#### Worked example: two lots on offer
+
+At the end of Q6 the bank holds **Lock Street** (list ƒ220, an empty Lot, foreclosed
+last quarter) and the city holds **Guildhall Lane** (list ƒ160), taken by Compulsory
+Purchase, which cleared its buildings.
+
+| Deed | Holder | Assessed value | Reserve | Sealed bids | Result |
+|---|---|---|---|---|---|
+| Lock Street | bank | ƒ220 × LVI 0.95 = ƒ209 | ƒ209 (100%) | you ƒ260, Mrs. Vell ƒ230 | **you win and pay ƒ230** |
+| Guildhall Lane | city | ƒ160 × LVI 1.00 = ƒ160 | ƒ176 (110%) | Baron Ashgrove ƒ180 | **he wins and pays ƒ176** |
+
+You pay the second-highest bid, ƒ230, not your own ƒ260. Baron Ashgrove is the only
+bidder for Guildhall Lane, so he pays the reserve. Had nobody bid ƒ176 or more, the
+lot would have stayed with the city and come up again at the next quarter-end.
 
 <a id="htp-quarter"></a>
 ### The Quarter Clock
@@ -149,7 +224,8 @@ council sittings and elections all run on this calendar. A quarter is always abo
 
 At the **end of each quarter**, in this order: interest falls due; land tax is
 charged; utilities pay royalties and upkeep; companies report and pay dividends;
-share prices update; land values, crime and mood move; **the Council sits**; the
+share prices update; land values, crime and mood move, and the **government land
+sale** offers every city- and bank-held deed; **the Council sits**; the
 economy turns and the Exchequer sets the base rate; credit ratings are recalculated;
 strikes and disasters are rolled; and **the Gazette prints** a summary of it all.
 
@@ -513,8 +589,8 @@ six-seat game. Here is what Wharf Row earns per quarter, on average:
 
 | Wharf Row | Spent to here | Rent | Expected per quarter | Return per quarter |
 |---|---|---|---|---|
-| Lot | ƒ60 | ƒ4 | ƒ1.30 | 2.2% |
-| Terrace | ƒ110 | ƒ20 | ƒ6.70 | 6.1% |
+| Lot | ƒ60 | ƒ4 | ƒ1.33 | 2.2% |
+| Terrace | ƒ110 | ƒ20 | ƒ6.67 | 6.1% |
 | Tenement | ƒ160 | ƒ60 | ƒ20 | 12.5% |
 | Block | ƒ210 | ƒ180 | ƒ60 | 28.6% |
 | Tower | ƒ260 | ƒ320 | ƒ107 | 41.0% |
@@ -668,8 +744,9 @@ interest, a clean record and Reputation 50:
 Then the Bust comes. Land values fall 20%, so your assets are ƒ8,000; rents fall and
 your cover drops to 1.2; you miss one payment and Reputation slips to 47. The score
 is 17.5 + 10.0 + 15.0 + 4.7 = **47.2: B**. The bond market and unsecured deals close
-to you. Miss a second payment and lose a court case, and it is 37.2: **CCC**, and
-the bank may call your loans.
+to you. Miss a second payment (Reputation slips again, to 44) and leave a court
+judgment unpaid, and it is 17.5 + 10.0 + 10.0 + 4.4 − 5 = 36.9: **CCC**, and the
+bank may call your loans.
 
 > **Mr. Pemberton:** A rating is a reputation that has been written down. It falls
 > in a day and climbs in a year. Mind the outlook mark; it is the only warning you
@@ -697,7 +774,7 @@ quickly too. There are four honest ways to borrow and one dishonest one.
 
 - Mortgage any deed at the Merchant Bank for **half its list price**, at once.
 - Interest is **base + 2% a year**, reset each quarter. You pay interest only.
-- **Redeem** it any time by repaying the principal plus interest to date.
+- **Redeem** it on any of your turns by repaying the principal plus interest to date.
 - A mortgaged deed **cannot be built on**, and earns no rent (Classic) or half rent
   (Modern).
 
@@ -706,11 +783,11 @@ quickly too. There are four honest ways to borrow and one dishonest one.
 
 - The rate is fixed when you borrow: **base rate + your rating's spread**.
 - You repay in **equal quarterly instalments** over 4 to 12 quarters.
-- You may repay early at any time, with no penalty.
+- You may repay early on any of your turns, with no penalty.
 - **How much:** 40% of the assessed value of your unpledged deeds, times your
   rating factor (1.0 for A and above, 0.8 BBB, 0.6 BB, 0.4 B, 0.2 CCC, 0 D), less
   what you already owe the bank.
-- The bank needs a turn to underwrite: the money arrives at your next desk phase.
+- The money arrives at once, on your own turn.
 
 <a id="loans-missed"></a>
 ### Statements and missed payments
@@ -719,7 +796,12 @@ quickly too. There are four honest ways to borrow and one dishonest one.
 - Miss a payment and you pay a **5% late fee**, the arrears carry 2% extra interest,
   Reputation drops 3, and a black mark sits on your credit record for **8 quarters**.
 - **Two missed payments in a row on a secured loan** and the lender **forecloses**:
-  the collateral goes to a sealed auction, automatically, with no court needed.
+  the collateral goes to a sealed auction, automatically, with no court needed. If
+  nobody buys a foreclosed deed, the bank takes it, and it comes up again at the
+  quarter-end land sale (Chapter I).
+- **An unsecured debt unpaid at three quarter-ends in a row** (a bank loan with
+  nothing pledged, a foreclosure deficiency, a Harbourmaster note) puts you into
+  **receivership**, whatever your cash.
 
 <a id="loans-shortfall"></a>
 ### Shortfall, receivership and rescue
@@ -728,9 +810,13 @@ If your cash is below zero at Close of Business:
 
 1. **Shortfall.** Margin calls and foreclosures run first.
 2. **Grace.** You have your next desk phase to put it right: sell shares or
-   buildings, mortgage deeds, borrow, sell contracts, or accept a rescue. The rescue
-   sheet ranks your three best ways out, with plain consequences.
-3. **Receivership.** Still short? A Receiver takes over. Your contracts freeze, and
+   buildings, mortgage deeds, borrow from the bank or the Harbourmaster, or accept a
+   rescue. The **rescue sheet** lists every way of raising cash open to you, each
+   with its exact terms, in the order the Book lists them. It does not rank them;
+   the choice is yours.
+3. **Receivership.** Still short? A Receiver takes over. The same happens if an
+   unsecured debt has gone unpaid at three quarter-ends in a row. Your contracts
+   freeze, and
    your assets are sold by **sealed bid, second price** (reserve 40% of assessed
    value): shares first, then buildings, then deeds.
 4. **The waterfall.** The proceeds pay, in order: secured lenders from their own
@@ -740,9 +826,11 @@ If your cash is below zero at Close of Business:
    **bankrupt** (Chapter XIII).
 
 **White knights.** At any moment from Grace to the last auction, any player may offer
-a **Rescue Contract**: they take on your debts in exchange for assets or a share of
-your future rent. Accept, and receivership ends at once. The rescuer gains
-Reputation +5.
+a **Rescue Contract**: they put up cash, and may take over some of your loans, in
+exchange for deeds or shares you hand them. A mortgage goes with its deed and a
+margin loan with its shares; the Harbourmaster's loan cannot be taken over. The offer
+must leave your cash at zero or better. Accept, and receivership ends at once. The
+rescuer gains Reputation +5.
 
 <a id="harbourmaster"></a>
 ### The Harbourmaster
@@ -758,16 +846,19 @@ off at the Charter Office.
 
 - **How much:** up to **30% of your visible assets** (cash, deeds at list price,
   shares at market), **never more than ƒ3,000**.
-- **When:** the money arrives **instantly**, even in the middle of a shortfall. It is
-  the only credit that can.
+- **When:** the money arrives **instantly**, even in the middle of a shortfall, and
+  whatever your rating.
 - **No checks:** he never looks at your rating, and his loan **does not appear on
   your credit score**. That holds your rating up while you refinance, and makes an
   audit that finds it very expensive (the debt is added at once, with a fraud mark).
 - **Interest: 25% a quarter**, added to the balance at each quarter-end. That is
   **144% a year**; the loan paper prints it in red.
-- **Due:** in full at the end of the quarter after you borrow. You may **roll over**
-  by paying the interest only, but each rollover adds 5 points to his rate (25%, 30%,
-  35%, up to 40%).
+- **Due:** in full at the end of the quarter after you borrow. At the due date he
+  **rolls you over** by taking the interest only, unless you switch rollover off in
+  the Book; each rollover adds 5 points to his rate (25%, 30%, 35%, up to 40%) and
+  moves the due date on a quarter. With rollover off, the whole balance is
+  collected at the due date. Either way, if you cannot pay what is asked, the
+  payment is missed and the ladder below begins.
 
 <a id="hm-ladder"></a>
 #### If you do not pay
@@ -781,7 +872,14 @@ stops the climb; what has already happened stays happened.
 | 2 | The Visit | Two men in raincoats. A ƒ50 doctor's bill, and **Broken Fingers**: no contracts for 2 turns. |
 | 3 | Repossession | They take your largest shareholding, or your best empty deed, or the furnishings (your best building drops a level). Your debt falls by half its value. |
 | 4 | Arson | A "regrettable electrical fault": your most developed building drops two levels. |
-| 5 | A Long Walk Off the Pier | You are **In Hiding** for 2 turns. He sells your debt to the highest bidder at the table, now court-enforceable at 15% a quarter, and will not deal with you for 8 quarters. |
+| 5 | A Long Walk Off the Pier | You are **In Hiding** for 2 turns. He sells your debt to the highest sealed bidder at the table; it becomes a registered note, court-enforceable, at 15% a quarter. He will not deal with you for 8 quarters. |
+
+**If nobody buys the debt,** he keeps it, but it stops growing. It becomes a
+registered note for **what you owed when you fled, plus 15%**, with no further
+interest, default interest or fees. You may clear it in **one lump sum at any
+time** (on any of your turns). It falls due **4 quarters later**; if it is still
+unpaid then, it counts towards receivership like any other unsecured debt
+(Chapter VI).
 
 **The arson dilemma.** Stay quiet and your fire policy pays 80% of the rebuild.
 Complain to the police and the insurer pays nothing, but the police open a file on
@@ -795,8 +893,11 @@ him.
 | Hire bodyguards | ƒ75 a quarter | Blocks one Visit or Arson a quarter |
 | Pay off the police chief | ƒ200 a quarter, scandal +3 a quarter | The ladder climbs half as fast; audits are half as likely |
 | Report him | free, risky | 40% raid success (better with a Reformer mayor or a paid chief). Success: your debt is erased, he vanishes for 4 quarters, scandal +10. Failure: straight to Arson. |
-| Sell the debt to a rival | negotiated | A white-knight move, or a trap |
-| Pay in kind | — | He takes a deed or shares at 60% of their value |
+| Pay in kind | — | He takes a deed or shares at 60% of their value, if that covers the balance |
+
+His loan cannot be handed to a rival in this version: no contract clause transfers it,
+and a rescuer cannot take it over. A rival may still lend you the money to pay him,
+by contract (Chapter IX).
 
 <a id="hm-sidejobs"></a>
 #### His side jobs
@@ -826,11 +927,19 @@ Total interest: **ƒ50.50**. (The last payment absorbs the odd cents.)
 about **ƒ18.75 a quarter** in interest, for as long as you like, but those deeds earn
 less rent and cannot be built on.
 
-**The Harbourmaster**, borrowed at the start of a quarter:
+**The Harbourmaster**, borrowed at the start of a quarter. At the first quarter-end
+the loan is not yet due, and a quarter's interest (25%) is added: you owe
+**ƒ1,250.00**. At the second quarter-end it falls due, and another ƒ312.50 of
+interest is owed:
 
-| Quarter-ends unpaid | 0 | 1 | 2 | 3 | 4 |
-|---|---|---|---|---|---|
-| You owe | ƒ1,000.00 | ƒ1,250.00 | ƒ1,562.50 | ƒ1,953.12 | ƒ2,441.41 |
+| At the due date | What happens |
+|---|---|
+| You repay in full (rollover off) | You pay **ƒ1,562.50** and you are done |
+| He rolls you over (the default) | You pay **ƒ312.50** of interest; ƒ1,250.00 stays owed, now at **30%**, due a quarter later (another **ƒ375.00** of interest) |
+| You cannot pay what is asked | ƒ1,562.50 is owed; *A Friendly Word* adds 10%, making **ƒ1,718.75**, and the ladder climbs a rung each turn after |
+
+Rolled over four times, the same ƒ1,000 costs ƒ312.50 + ƒ375.00 + ƒ437.50 + ƒ500.00
+= **ƒ1,625.00** in interest, and you still owe the ƒ1,250.
 
 > **Mr. Pemberton:** He is not a lender. He is a door you can walk through once,
 > quickly, with your eyes open. Borrow from him only with a plan to repay him by his
@@ -842,8 +951,9 @@ less rent and cannot be built on.
 ## Chapter VII. The Bourse
 
 Eight companies are listed on the Porthaven Bourse, each with **500 shares**. You may
-trade from your desk at any time. Landing on **the Bourse square** gives you the
-floor privilege for that turn: no commission, no spread, and a private Market Tip.
+trade from your desk at any time, on your turn or anyone else's. Landing on **the
+Bourse square** gives you the floor privilege for that turn: no commission, no
+spread, and a private Market Tip.
 
 <a id="bourse-companies"></a>
 ### The listed companies
@@ -866,8 +976,8 @@ lift PTC, FSI and CHR**, so you can profit from a ward you failed to win.
 <a id="bourse-trading"></a>
 ### Trading from your desk
 
-Open the Bourse door at any time. Every order fills at once against the **jobber**,
-the market-maker who stands for the public.
+Open the Bourse door at any time, on your turn or anyone else's. Every order fills
+at once against the **jobber**, the market-maker who stands for the public.
 
 - **Commission:** 1% of the order.
 - **Spread:** you buy 1% above the middle price and sell 1% below it.
@@ -1120,8 +1230,10 @@ carries out each clause on time, and sends any breach to the Court of Chancery.
 | grant an option | "you may buy 10 PTC from me at ƒ60 before Q8" |
 | refrain from something | "no building in the Canal District", "no bidding on Barge Walk" |
 | vote with someone | "vote with me on the Tannery Hill variance" |
-| offer first refusal | "first refusal on my deeds at 80% of assessed value if I go bust" |
-| sell your side of a deal | "I buy your Harbourmaster debt at 70 cents on the florin" |
+
+**Not in this version:** first-refusal clauses ("first refusal on my deeds if I go
+bust") and selling your side of a contract to someone else (such as buying a
+rival's Harbourmaster debt). The Bureau will not register either.
 
 Clauses can wait on a trigger ("if PTC trades above ƒ80", "when you land on Lock
 Street", "at quarter 8") and carry penalties: fixed damages, forfeited collateral or a
@@ -1132,14 +1244,30 @@ decide them.
 **Gift tax.** Shares passed in a contract at more than 25% away from market price are
 taxed as a gift: half the difference goes to the Exchequer.
 
+<a id="contracts-sheet"></a>
+### The deal sheet
+
+Deals are drawn up on the **deal sheet**: your holdings and your counterparty's side
+by side, the deal in the middle. Move a holding across to put it on the table: from
+your side to give it, from theirs to ask for it. Terms beyond what changes hands on
+signing are added from the sheet's menus: **a later payment, a rent share, a rent
+waiver, a loan, a restriction or a vote**. Choose **Registered** or **Handshake**,
+and the sheet shows the registration fee and any gift tax before you send it. The
+Bureau checks the proposal again when it arrives, and a refusal comes back in its
+own words.
+
+Options and free-text "good faith" clauses are part of the Bureau's rules but are not
+on the deal sheet's menus in this version.
+
 <a id="contracts-notary"></a>
 ### The Notary
 
-The typewriter on your desk is the **Notary**. Type a deal in plain words and it
-drafts the contract on letterhead. Before you sign, it gives **counsel's opinion**:
-loopholes, missing collateral, promises with no end date. The Notary never moves
-money; the Bureau does that, by the rules. With the Notary switched off, a form
-builds the same contract from dropdowns.
+*Coming in a later update.* The typewriter on your desk will be the **Notary**,
+powered by **ChatGPT**. Type a deal in plain words and it will draft the contract on
+letterhead, and before you sign it will give **counsel's opinion**: loopholes,
+missing collateral, promises with no end date. The Notary will never move money; the
+Bureau does that, by the rules. Until it arrives, deals are built from the deal
+sheet's menus (above).
 
 <a id="court-filing"></a>
 ### Going to court
@@ -1174,8 +1302,9 @@ builds the same contract from dropdowns.
 <a id="court-settle"></a>
 ### Settling
 
-Either side may offer a settlement at any time before judgment. **If you turn down an
-offer and then win less than it, you pay the other side's legal fees.**
+Either side may offer a settlement on their own turn, at any time before judgment;
+an offer made to you may be answered on any turn. **If you turn down an offer and
+then win less than it, you pay the other side's legal fees.**
 
 <a id="court-remedies"></a>
 ### Remedies
@@ -1267,12 +1396,12 @@ Disposition fades **10% towards zero every quarter**. Influence must be kept up.
 | Utility Rate Case | a tariff changes (Chapter XI) |
 | Infrastructure Bill | a public work: Tram Extension, Power Station, Harbour Expansion, Airship Mast, Grand Library or Sewer Works, each lifting land values or cutting crime somewhere |
 | Rent Control (ward) | rents ×0.80 and policy capped at Fair, for 8 quarters; LVI −10% once |
-| Compulsory Purchase (lot) | the city buys one lot at 110% of assessed value |
+| Compulsory Purchase (lot) | the city buys one lot at 110% of assessed value and clears its buildings; the lot goes to the next quarter-end land sale (Chapter I) |
 | Investigation (magnate) | the target is Under Investigation; next quarter, an audit or a clearing |
 | Police Budget | crime ±1 everywhere; land tax +0.1% |
 | Capital Gains Bill | 15% tax on share profits |
 | Censure (councillor) | removes a councillor's influence for a quarter |
-| Liquor & Entertainment Licence | a Music Hall on one lot: rent ×1.5, crime +1 |
+| Liquor & Entertainment Licence (ward) | the ward is licensed. *Not in this version:* the Music Hall the licence allows (rent ×1.5, crime +1); passing it changes nothing else yet |
 | Public Holiday | no rent for a round; mood +8 |
 
 <a id="council-vote"></a>
@@ -1361,19 +1490,23 @@ Reformer Mayor).
 <a id="council-example"></a>
 #### Worked example: a Tower for Tannery Hill
 
-You table a **Zoning Variance** for Tannery Hill (ƒ50) and declare in favour. Three
-councillors matter:
+You table a **Zoning Variance** for Tannery Hill (ƒ50) and declare in favour. Your
+scandal is 0. You send the Populist an envelope of **ƒ150** (+3 points). The bribe
+lifts your scandal to **5**, and that counts against you twice: every councillor's
+disposition towards you falls by scandal ÷ 5 = 1 (2 for a Reformer), and every vote
+on your motion loses scandal ÷ 10 = 0.5. Three councillors matter:
 
-| Councillor | Trait leaning | Your influence | Bribe | Total | Vote |
-|---|---|---|---|---|---|
-| Developer, disposition +20 | +4 | +1.0 | — | +5.0 | Aye |
-| Populist, disposition +10 | −1 | +0.5 | ƒ100 (+2) | +1.5 | Aye (just) |
-| Reformer, disposition 0 | −1 | 0 | — | −1.0 | abstains, or worse |
+| Councillor | Trait leaning | Your influence | Bribe | Your scandal | Total | Vote |
+|---|---|---|---|---|---|---|
+| Developer, disposition +20, now +19 | +4 | +0.95 | — | −0.5 | +4.45 | Aye |
+| Populist, disposition +10, now +9 | −1 | +0.45 | ƒ150 (+3) | −0.5 | +1.95 | Aye |
+| Reformer, disposition 0, now −2 | −1 | −0.10 | — | −0.5 | −1.60 | No |
 
-The bribe turned the Populist, at a cost of ƒ100 and scandal +5. Lobbying him with
-ƒ250 instead would have raised his disposition by 15, to +25. That is worth +1.25,
-for a total of +0.25: legal and public, but not enough on its own. And the human
-element means even a +1.5 is never certain.
+The bribe turned the Populist, at a cost of ƒ150 and scandal +5. A ƒ100 envelope
+(+2) would have left him at +0.95: an abstention. Lobbying him with ƒ250 instead, and
+no bribe, would have raised his disposition by 15, to +25. That is worth +1.25, for a
+total of +0.25: legal and public, but not enough on its own. And the human element
+means even a +1.95 is never certain.
 
 > **Mr. Pemberton:** A councillor's memory is short and his appetite is long. Lobby
 > before the sitting, not the morning of it.
@@ -1640,7 +1773,8 @@ on its own.
 <a id="win-instant"></a>
 ### Instant victories (optional)
 
-Chosen at the Charter Office. Each ends the game **the moment** it is achieved.
+Chosen at the Charter Office. Each is checked **when every quarter has been
+settled**: hold it then, and the game ends there.
 
 <a id="win-mayor"></a>
 - **Mayor of Porthaven.** Hold **7 of the 13 councillors** at a disposition of **+30
@@ -1651,34 +1785,37 @@ Chosen at the Charter Office. Each ends the game **the moment** it is achieved.
   and **more than half the shares of 2 listed companies**.
 
 <a id="win-secret"></a>
-- **Secret objectives** (optional). Each player draws a hidden agenda card, such as
-  "Own every tram line" or "Pass three Infrastructure Bills". Complete yours to win.
+- **Secret objectives.** *Not in this version.* Hidden agenda cards ("Own every tram
+  line", "Pass three Infrastructure Bills") are not dealt, and cannot win a game.
 
 <a id="win-bankrupt"></a>
 ### Bankruptcy
 
-If receivership cannot pay your debts, you are **bankrupt**. Your remaining assets
-are auctioned and your seat leaves the contest. In a solo game, your own bankruptcy
-ends the game with a **Final Report**, a printed obituary of your empire, unless a
-comeback rule is on.
+If receivership cannot pay your debts, you are **bankrupt**. What is left is written
+off: deeds the Receiver did not sell return to the board unowned, and your seat
+leaves the contest. The game goes on among the others until one is left; in a solo
+game you may watch your rivals play it out. The end-of-game page gives the winner
+and the final accounts.
 
 <a id="win-comeback"></a>
-### Comeback rules (optional)
+### The comeback rule (optional)
 
 | Option | What happens |
 |---|---|
 | Off | You are out |
-| Clerk's Restart | You begin again with ƒ500, no deeds, Reputation 30 and a B rating; you can still win |
-| Councillor | You take an at-large council seat and vote as you please; you win if the magnate you backed most wins |
-| Barrister | You become counsel for hire; you win if you finish with the most fees earned |
+| Clerk's Restart | Instead of leaving, you begin again, once per game, with ƒ500, no deeds, Reputation 30 and a B rating; you can still win |
+
+The Charter Office in this version has no lever for the comeback rule, so it is
+off. The **Councillor** and **Barrister** comebacks (a council seat, or counsel for
+hire) are *not in this version*.
 
 <a id="win-example"></a>
 #### Worked example: the Monopolist's checklist
 
 Mrs. Vell holds the Docks, Old Market and Canal charters (3), the Telephone Exchange
 (a utility), and 260 shares of HSL. She needs one more company. She owns 230 shares
-of FSI. Buying 21 more gives her 251 of 500, a majority, and the game ends at once.
-Knowing this, you can:
+of FSI. Buying 21 more gives her 251 of 500, a majority. If she still holds all of it
+when the quarter has been settled, the game ends there. Knowing this, you can:
 
 - buy FSI yourself so the shares she needs cost her dearly,
 - table a **Rent Control** motion on one of her wards to squeeze her cash,
@@ -1700,7 +1837,7 @@ Knowing this, you can:
 | **Assessed value** | (list price + building spend) × the ward's LVI. Drives land tax, lending and forced-sale reserves. |
 | **Assessor's Office** | Square 4. Pay ƒ150 or 8% of net worth, chosen before the sums are done. |
 | **Audit** | A check of your books against the record. Undeclared handshake money is fined 25%. |
-| **Auction** | English (open bids from half the list price) for declined squares; sealed second-price for forced sales. |
+| **Auction** | English (open bids from half the list price) for declined squares; sealed second-price for forced sales and the government land sale. |
 | **Bail** | ƒ100 (ƒ200 for contempt or smuggling) to leave the Gaol. |
 | **Base rate** | The Exchequer's interest rate. Every loan is priced from it. |
 | **Block** | Development level 3. Rent ×45. |
@@ -1719,7 +1856,8 @@ Knowing this, you can:
 | **Credit rating** | Your grade from AAA to D. Sets your borrowing cost and who will deal with you. |
 | **Customs House** | Square 0. Pays the stipend. |
 | **Cycle** | The economy's hidden phase: Recovery, Expansion, Boom, Overheating, Contraction, Bust. |
-| **Desk phase** | The part of a turn for free actions: trading, borrowing, building, deals. |
+| **Deal sheet** | Where deals are drawn up: holdings side by side, with menus for payments, rent shares and waivers, loans, restrictions and votes. |
+| **Desk phase** | The part of your turn for free actions: trading, borrowing, building, deals. On other players' turns only the Bourse and deals are open. |
 | **Disposition** | A councillor's opinion of you, from −50 to +50. |
 | **Dividend** | A company's payout to its shareholders at quarter-end. |
 | **Escrow** | Collateral held by the Bureau of Deeds until a contract is done. |
@@ -1732,9 +1870,11 @@ Knowing this, you can:
 | **Gazette** | The city's newspaper, three card squares, and the quarterly summary. |
 | **Gentrified** | A ward with LVI above 1.50: higher rents, less crime, lower mood. |
 | **Gift tax** | Half the difference when shares change hands in a contract more than 25% from market. |
+| **Government land sale** | The quarter-end sealed auction of every city- and bank-held deed. Reserve: assessed value (bank) or 110% of it (city). |
 | **Grace** | The desk phase after a shortfall, to put things right before a Receiver is appointed. |
 | **Handshake deal** | A private, unenforced agreement. Breaking one costs Reputation −10. |
 | **Harbourmaster** | The loan shark. Instant, unchecked, off-the-books credit at 25% a quarter. |
+| **Harbourmaster note** | His debt after you flee. Sold: 15% a quarter to the buyer. Unsold: what you owed + 15%, no further interest, due 4 quarters later. |
 | **Infirmary** | St. Brigid's, off the board. Injured magnates stay a turn. |
 | **Injunction** | A court order blocking an action for some quarters. |
 | **IPO** | Floating your chartered ward as a listed company. |
@@ -1757,7 +1897,7 @@ Knowing this, you can:
 | **Motion** | A proposal put to the Council. |
 | **Municipalisation** | The city buying out a utility company, by a 9-of-13 vote. |
 | **Net worth** | Everything you own at sale value, less everything you owe. |
-| **Notary** | The typewriter that drafts and reviews your contracts. |
+| **Notary** | The typewriter that will draft and review contracts from plain words, using ChatGPT. Coming in a later update. |
 | **Outage** | A utility failure: lower rents, lower mood, a class action against the holder. |
 | **Outlook** | A warning mark beside your rating when a downgrade is near. |
 | **P/E** | Price-to-earnings ratio. Set by interest rates and the cycle. |
@@ -1765,12 +1905,13 @@ Knowing this, you can:
 | **Post** | Your in-tray of letters, offers and notices. Key P. |
 | **Quarter** | The game's accounting period, about 16 rolls. Four make a year. |
 | **Rate case** | A petition to the Council to raise a utility's tariff. |
-| **Receivership** | When a Receiver sells your assets to pay your creditors. |
+| **Receivership** | When a Receiver sells your assets to pay your creditors: you are still short after Grace, or an unsecured debt went unpaid at three quarter-ends running. |
 | **Reference price** | A share's price without the temporary part of recent impact. Used for margin, contracts and net worth. |
 | **Registered contract** | A contract filed at the Bureau: public, escrowed and enforced. |
 | **Rent policy** | Benevolent, Fair, Firm or Gouging, set per chartered ward. |
 | **Reputation** | Your public standing, 0 to 100. |
-| **Rescue Contract** | A white knight's offer to take on a struggling magnate's debts. |
+| **Rescue Contract** | A white knight's offer of cash, and perhaps to take over loans, for a struggling magnate's deeds or shares. |
+| **Rescue sheet** | The list of every way you can raise cash when you are short, each with its terms. It does not rank them. |
 | **Rollover** | Paying the Harbourmaster only the interest, for a higher rate next time. |
 | **Royalty** | The franchise holder's 20% share of a utility's usage revenue. |
 | **Scaffolding** | A building under construction. It earns the new rent from your next turn. |

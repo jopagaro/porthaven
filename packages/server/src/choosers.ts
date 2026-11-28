@@ -81,10 +81,12 @@ function pickAnswer(state: GameState, seat: SeatId, p: PendingDecision, answers:
 
 export interface LoadedAi {
   name: string;
-  /** Personality ids to give AI seats in the engine config (in seat order, cycled). */
+  /** Personality ids to give AI seats in the engine config (a room deals them out without repeats while they last). */
   personalities: readonly string[];
-  /** A chooser for one room (it may keep per-seat memory). */
-  createChooser(engine: Engine): Chooser;
+  /** The names the personalities go by at the table ("Baron Ashgrove"), when the module says. */
+  names?: Readonly<Record<string, string>>;
+  /** A chooser for one room (it may keep per-seat memory). `difficulty` overrides the package default (a room's aiDifficulty). */
+  createChooser(engine: Engine, opts?: { difficulty?: string }): Chooser;
 }
 
 type Fn = (...args: unknown[]) => unknown;
@@ -100,10 +102,19 @@ function adaptLienAi(ns: Record<string, unknown>, source: string, difficulty: st
   const rivalBrain = ns.rivalBrain as Fn | undefined;
   const ids = ns.RIVAL_IDS as readonly string[] | undefined;
   if (typeof createAiDriver !== "function" || typeof rivalBrain !== "function" || !Array.isArray(ids) || ids.length === 0) return null;
+  const rivals = ns.RIVALS as Record<string, { name?: unknown }> | undefined;
+  const names: Record<string, string> = {};
+  for (const id of ids) {
+    const n = rivals?.[id]?.name;
+    if (typeof n === "string" && n) names[id] = n;
+  }
+  const known = new Set(["easy", "normal", "hard", "master"]);
   return {
     name: `${source} (createAiDriver, ${difficulty})`,
     personalities: ids,
-    createChooser(engine) {
+    names,
+    createChooser(engine, opts) {
+      const level = opts?.difficulty && known.has(opts.difficulty) ? opts.difficulty : difficulty;
       const brains: Record<string, unknown> = {};
       const driver = createAiDriver(engine, brains) as { step(s: GameState): { action: Action } | null };
       return (state, seat) => {
@@ -111,7 +122,7 @@ function adaptLienAi(ns: Record<string, unknown>, source: string, difficulty: st
         const configured = state.config.seats[idx]?.personality;
         const id = configured && ids.includes(configured) ? configured : ids[idx % ids.length]!;
         for (const k of Object.keys(brains)) delete brains[k];
-        brains[seat] = rivalBrain(id, difficulty);
+        brains[seat] = rivalBrain(id, level);
         const r = driver.step(state);
         return r && (r.action as { seat?: unknown }).seat === seat ? r.action : null;
       };

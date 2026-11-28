@@ -130,3 +130,22 @@ export type BourseEvent =
   | { type: "bourse/municipalised"; ticker: Ticker; priceCents: Cents }
   | { type: "bourse/control"; seat: SeatId; ticker: Ticker; pctBp: number }
   | { type: "bourse/policy"; ticker: Ticker; what: string; value: number };
+
+/**
+ * Orders any seat may place on another seat's turn (GAME_DESIGN §3.7): shares, bonds,
+ * margin and shorts, the opening bell, and tendering into a standing bid. Rumours,
+ * reports, payout policy and every corporate action (IPO, bids, defences, bond issues)
+ * stay at the seat's own desk.
+ */
+export const BOURSE_OFF_TURN_ACTIONS = [
+  "bourse/buy",
+  "bourse/sell",
+  "bourse/openingBell",
+  "bourse/repayMargin",
+  "bourse/short",
+  "bourse/cover",
+  "bourse/buyBond",
+  "bourse/sellBond",
+  "bourse/tender",
+  "bourse/withdrawTender",
+] as const;

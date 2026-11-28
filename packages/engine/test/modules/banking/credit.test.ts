@@ -13,7 +13,7 @@ import {
   termLoanQuote,
 } from "../../../src/modules/banking";
 import { outlookFor } from "../../../src/modules/banking/credit";
-import { BIG_ESTATE, act, bankOnly, fresh, ofType, own, playUntil, setCash, setMacro, toNextQuarter } from "./helpers";
+import { BIG_ESTATE, act, actAs, bankOnly, fresh, ofType, own, playUntil, setCash, setMacro, toNextQuarter } from "./helpers";
 
 describe("credit score (GAME_DESIGN §6.3, ECONOMY_MATH §6.3 worked example)", () => {
   it("the slide from BBB to CCC", () => {
@@ -101,7 +101,7 @@ describe("ratings over time", () => {
     expect(effectiveRating(s, "s0")).toBe("B");
     expect(termLoanQuote(s, "s0")!.rating).toBe("B");
     // a ≥10% fall in assets alone re-rates at once (the cash we just drained)
-    const fall = act(bankOnly, s, { type: "banking/hireBodyguards", seat: "s1" });
+    const fall = actAs(bankOnly, s, { type: "banking/hireBodyguards", seat: "s1" });
     expect(ofType(fall.events, "banking/ratingChanged").find((e) => e.entity === "s0")?.reason).toBe("assets fell 10%");
     // the miss lands at quarter-end step 1 and re-rates at once (not waiting for step 9)
     s = playUntil(bankOnly, s, (x) => x.clock.round === x.clock.roundsPerQuarter && x.turn.active === "s1" && x.turn.phase === "desk").state;

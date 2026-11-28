@@ -11,7 +11,7 @@ import { defineModule, type ModuleContext } from "../../core/module";
 import { getPosition } from "../../core/tables";
 import type { GameState, SeatId } from "../../core/types";
 import type { ContractsAction } from "./actions";
-import { INTERNAL_ACTIONS } from "./actions";
+import { INTERNAL_ACTIONS, OFF_TURN_ACTIONS } from "./actions";
 import { cs } from "./assets";
 import {
   answerSettlement,
@@ -175,6 +175,7 @@ export const contractsModule = defineModule({
     return initialState();
   },
   internalActions: INTERNAL_ACTIONS,
+  offTurnActions: OFF_TURN_ACTIONS,
 
   handle(state: GameState, action: ContractsAction, ctx: ModuleContext) {
     switch (action.type) {

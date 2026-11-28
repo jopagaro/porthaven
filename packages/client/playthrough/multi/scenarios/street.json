@@ -1,0 +1,4 @@
+{ "name": "street", "port": 4228, "ai": 2, "difficulty": "Broker", "takeoverMs": 20000, "timeoutSec": 2400,
+  "bot": { "maxQ": 12, "pace": "fast", "startWaitMs": 600000, "verbose": true, "pauseAtQ": 99, "bookEvery": 99, "offerEvery": 99, "markerEvery": 1,
+           "moneyEvery": 0, "marketEvery": 0, "hallEvery": 0, "termEvery": 0, "postEvery": 0, "offTurnEvery": 0, "maxShots": 40 },
+  "people": [ { "name": "Ada" }, { "name": "Basil" } ] }

@@ -714,7 +714,8 @@ function performabilityIssues(state: Rd, d: ContractDraft, proposer: SeatId, con
   }
   for (const s of Object.keys(cash)) {
     const have = state.ledger.cash[s] ?? 0;
-    if (cash[s]! > 0 && have < cash[s]!) out.push(`${s} needs ƒ${(cash[s]! / 100).toFixed(2)} at signing but has ƒ${(have / 100).toFixed(2)}`);
+    // (the other party reads this too: it names what is due, never the payer's balance)
+    if (cash[s]! > 0 && have < cash[s]!) out.push(`${s} has less than the ƒ${(cash[s]! / 100).toFixed(2)} due at signing`);
   }
   for (const k of Object.keys(shares)) {
     const [s, t] = k.split("|") as [SeatId, string];

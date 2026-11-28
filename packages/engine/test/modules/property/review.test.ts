@@ -12,7 +12,7 @@ import { serviceMortgages, updateIndices } from "../../../src/modules/property/q
 import { syncInbox } from "../../../src/modules/property/sync";
 import { publish } from "../../../src/modules/events/logic";
 import { sendEffect } from "../../../src/modules/politics/outbound";
-import { act, cash, cfg, dispatch, ofType, own, pendingOf, propertyEngine, teleport, withCtx, ZERO_CRIME } from "./helpers";
+import { act, actAs, cash, cfg, dispatch, ofType, own, pendingOf, propertyEngine, teleport, withCtx, ZERO_CRIME } from "./helpers";
 
 const eng = propertyEngine({ events: ZERO_CRIME });
 const mortgage = (sq: number, seat = "s0") => ({ type: "property/mortgage", seat, square: sq });
@@ -164,14 +164,14 @@ describe("D4: auction bids are binding (held in escrow until the hammer)", () =>
   });
 
   it("sealed: a bid spent away before the reveal can neither win nor set the price", () => {
-    let s = act(eng, own(eng.newGame(cfg(4)), "s2", [39]), mortgage(39, "s2")).state;
+    let s = actAs(eng, own(eng.newGame(cfg(4)), "s2", [39]), mortgage(39, "s2")).state;
     own(s, "s0", [1]);
     setCash(s, "s2", 20_000);
     s = act(eng, s, dispatch({ type: "property/liquidate", square: 1, reason: "receivership", claims: [], proceedsTo: null, ifUnsold: "keep" })).state;
     const id = s.modules.property.auctions[0]!.id;
     s = act(eng, s, { type: "property/sealedBid", seat: "s1", auction: id, cents: 5000 }).state;
     s = act(eng, s, { type: "property/sealedBid", seat: "s2", auction: id, cents: 4900 }).state; // the shill
-    s = act(eng, s, redeem(39, "s2")).state; // s2 now holds ~ƒ15, far below its ƒ49 bid
+    s = actAs(eng, s, redeem(39, "s2")).state; // s2 now holds ~ƒ15, far below its ƒ49 bid (as the active seat could)
     expect(cash(s, "s2")).toBeLessThan(4900);
     const r = act(eng, s, { type: "property/sealedBid", seat: "s3", auction: id, cents: 0 });
     // s2's unfunded bid is void: s1 is the only valid bid and pays the reserve (40% × ƒ60 = ƒ24)

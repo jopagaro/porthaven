@@ -3,7 +3,9 @@
   "productName": "Lien and Ledger",
   "version": "0.1.0",
   "identifier": "dev.porthaven.lienandledger",
-  "build": { "frontendDist": "../www" },
+  "build": {
+    "frontendDist": "../www"
+  },
   "app": {
     "windows": [
       {
@@ -15,12 +17,30 @@
         "center": true
       }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": [
+      "app"
+    ],
     "category": "public.app-category.strategy-games",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.png"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ],
+    "externalBin": [
+      "binaries/lien-server"
+    ],
+    "resources": {
+      "../www/": "www/",
+      "binaries/node-LICENSE.txt": "licenses/node-LICENSE.txt"
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { onTurnOf } from "../../helpers/turn";
 import { describe, expect, it } from "vitest";
 import { EngineError, type GameState } from "../../../src/index";
 import { explainPropertyActions, streetRent } from "../../../src/modules/property";
@@ -26,7 +27,7 @@ describe("development ladder (§2.3)", () => {
     expect(code(s, build(1))).toBe("PROPERTY_MORTGAGED");
     s.lots[3]!.mortgaged = false;
     expect(code(s, build(1))).toBe("OK");
-    expect(code(s, build(1, "s1"))).toBe("PROPERTY_NOT_OWNER");
+    expect(code(onTurnOf(s, "s1"), build(1, "s1"))).toBe("PROPERTY_NOT_OWNER");
     expect(code(s, build(5))).toBe("PROPERTY_NOT_A_STREET");
   });
 
@@ -135,7 +136,7 @@ describe("development ladder (§2.3)", () => {
 
   it("rent policy: only the charter holder, honouring Rent Control", () => {
     let s = own(eng.newGame(cfg(2)), "s0", [1, 3], 1);
-    expect(code(s, { type: "property/setRentPolicy", seat: "s1", ward: 1, policy: "gouging" })).toBe("PROPERTY_NO_CHARTER");
+    expect(code(onTurnOf(s, "s1"), { type: "property/setRentPolicy", seat: "s1", ward: 1, policy: "gouging" })).toBe("PROPERTY_NO_CHARTER");
     s = act(eng, s, { type: "property/setRentPolicy", seat: "s0", ward: 1, policy: "gouging" }).state;
     expect(s.modules.property.rentPolicy["1"]).toBe("fair"); // takes effect next quarter
     s.clock.quarter += 1;

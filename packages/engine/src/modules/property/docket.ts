@@ -7,6 +7,8 @@
 import { formatFlorins, type Cents } from "../../math/money";
 import { BOARD, ward as boardWard, type WardId } from "../../core/board";
 import type { DocketItem } from "../../core/module";
+import { greyByTurn } from "../../core/turnRules";
+import { PROPERTY_ANSWER_ACTIONS } from "./actions";
 import type { Action, GameState, SeatId } from "../../core/types";
 import { arrearsOf, assessedValue, charterHolder, mortgageOn, mortgageRateBp, ownable, positionClaim, pstate, streetSquare, wardState } from "./calc";
 import { RENT_POLICIES, RENT_POLICY_MILLIS } from "./constants";
@@ -36,6 +38,10 @@ function line(action: Action, label: string, group: string, cost: Cents | null, 
 
 /** Every property action relevant to the seat right now, available or not. */
 export function explainPropertyActions(state: GameState, seat: SeatId): PropertyDocketLine[] {
+  return greyByTurn({ name: "property", answerActions: PROPERTY_ANSWER_ACTIONS }, state, rawPropertyLines(state, seat));
+}
+
+function rawPropertyLines(state: GameState, seat: SeatId): PropertyDocketLine[] {
   const out: PropertyDocketLine[] = [];
   if (state.status !== "playing") return out;
   const cash = payable(state, seat);

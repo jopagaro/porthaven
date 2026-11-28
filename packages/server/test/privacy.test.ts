@@ -26,28 +26,29 @@ describe("per-seat views over the wire", () => {
   afterAll(async () => ts.close());
 
   it("the borrower sees the Harbourmaster's loan; the rival and spectators do not", async () => {
-    const r = await b.act({ type: "banking/hmBorrow", seat: "s1", cents: 25000 });
+    // The Harbourmaster is own-turn (GAME_DESIGN §3.7): the active seat (s0) borrows, s1 is the rival.
+    const r = await a.act({ type: "banking/hmBorrow", seat: "s0", cents: 25000 });
     expect(r.ok).toBe(true);
     const version = r.logIndex! + 1;
-    await until(() => [a, b, watcher].every((c) => c.view!.version >= version), 5000, "views after the loan");
+    await until(() => [b, a, watcher].every((c) => c.view!.version >= version), 5000, "views after the loan");
     const hmPositions = (v: { state: Record<string, unknown> }) =>
       Object.values(v.state.positions as Record<string, { kind: string }>).filter((p) => p.kind === "harbourmaster");
-    expect(hmPositions(b.view!)).toHaveLength(1);
-    expect(hmPositions(a.view!)).toHaveLength(0);
+    expect(hmPositions(a.view!)).toHaveLength(1);
+    expect(hmPositions(b.view!)).toHaveLength(0);
     expect(hmPositions(watcher.view!)).toHaveLength(0);
-    expect(b.events.some((e) => e.type === "banking/hmLoan")).toBe(true);
-    expect(a.events.some((e) => e.type === "banking/hmLoan" || e.type === "banking/loanOpened")).toBe(false);
+    expect(a.events.some((e) => e.type === "banking/hmLoan")).toBe(true);
+    expect(b.events.some((e) => e.type === "banking/hmLoan" || e.type === "banking/loanOpened")).toBe(false);
     expect(watcher.events.some((e) => e.type === "banking/hmLoan")).toBe(false);
     // The borrower's post has the letter; nobody else's view carries anyone's post.
-    const post = b.view!.post!;
+    const post = a.view!.post!;
     expect(post.items.some((i) => i.kind === "harbourmaster")).toBe(true);
-    expect(a.view!.post!.items.some((i) => i.kind === "harbourmaster")).toBe(false);
+    expect(b.view!.post!.items.some((i) => i.kind === "harbourmaster")).toBe(false);
     expect(watcher.view!.post).toBeNull();
     // Marking it read.
     const unreadBefore = post.unread;
     expect(unreadBefore).toBeGreaterThan(0);
-    b.send({ t: "read", upTo: post.items.at(-1)!.n });
-    const v = await b.waitView((x) => x.post!.unread === 0);
+    a.send({ t: "read", upTo: post.items.at(-1)!.n });
+    const v = await a.waitView((x) => x.post!.unread === 0);
     expect(v.post!.unread).toBe(0);
   });
 

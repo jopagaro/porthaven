@@ -8,6 +8,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createLienServer } from "./server";
+import { lanAddresses } from "./lan";
+import { findClientDist } from "./static";
 import type { SaveFile } from "./protocol";
 
 interface Args {
@@ -20,6 +22,8 @@ interface Args {
   idleMs: number | undefined;
   noAi: boolean;
   quiet: boolean;
+  /** The built client to serve; "auto" looks next to the server; null serves none. */
+  client: string | "auto" | null;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -34,6 +38,8 @@ function parseArgs(argv: string[]): Args {
     idleMs: env.LIEN_IDLE_MS ? Number(env.LIEN_IDLE_MS) : undefined,
     noAi: false,
     quiet: false,
+    // LIEN_WWW_DIR is what the Mac app's host passes (its bundled www/, the same build).
+    client: env.LIEN_CLIENT_DIR || env.LIEN_WWW_DIR || "auto",
   };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
@@ -68,6 +74,12 @@ function parseArgs(argv: string[]): Args {
       case "--no-ai-package":
         a.noAi = true;
         break;
+      case "--client":
+        a.client = v();
+        break;
+      case "--no-client":
+        a.client = null;
+        break;
       case "--quiet":
         a.quiet = true;
         break;
@@ -82,6 +94,8 @@ function parseArgs(argv: string[]): Args {
   --ai-delay <ms>   pause between AI moves (default 300)         env LIEN_AI_DELAY_MS
   --takeover <ms>   AI takes a disconnected seat after (120000)  env LIEN_TAKEOVER_MS
   --idle <ms>       AI moves for a player idle this long (off)   env LIEN_IDLE_MS
+  --client <dir>    serve this client build (default: packages/client/dist if found)  env LIEN_CLIENT_DIR / LIEN_WWW_DIR
+  --no-client       serve only the status page at /
   --no-ai-package   always use the random-legal fallback AI
   --quiet           only print the ready line and errors`);
         process.exit(0);
@@ -98,10 +112,12 @@ function parseArgs(argv: string[]): Args {
 export async function runCli(argv: string[] = process.argv.slice(2)): Promise<void> {
   const args = parseArgs(argv);
   const log = args.quiet ? () => {} : (m: string) => console.log(m);
+  const clientDir = args.client === "auto" ? findClientDist() : args.client;
   const server = await createLienServer({
     port: args.port,
     host: args.host,
     saveDir: args.saveDir,
+    clientDir,
     ...(args.noAi ? { ai: null } : {}),
     ...(args.aiDelayMs !== undefined ? { aiDelayMs: args.aiDelayMs } : {}),
     ...(args.takeoverMs !== undefined ? { takeoverMs: args.takeoverMs } : {}),
@@ -114,10 +130,17 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
   log("  Lien & Ledger room server");
   log(`  AI: ${server.ai?.name ?? "random-legal fallback"}`);
   log("");
+  if (urls.game.length) {
+    log("  Friends on this Wi-Fi open the game in a browser:");
+    for (const u of urls.game) log(`    ${u}`);
+    log(`  (a room's own link: ${urls.join[0] ?? urls.game[0] + "join/"}<CODE>)`);
+  } else {
+    log("  No client build to serve (build it: npm run build -w @lien/client, or pass --client <dir>).");
+  }
   log("  Players on this network connect to:");
   for (const u of urls.ws) log(`    ${u}`);
   log("  Status page:");
-  for (const u of urls.http) log(`    ${u}`);
+  for (const u of urls.http) log(`    ${u}${urls.game.length ? "status" : ""}`);
   log("");
 
   let loaded: { room: string; hostToken: string } | null = null;
@@ -130,7 +153,7 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
     log("");
   }
   // The one line a parent process parses (always printed, even with --quiet).
-  console.log(`LIEN_SERVER_READY ${JSON.stringify({ port, urls, ...(loaded ? { loaded } : {}) })}`);
+  console.log(`LIEN_SERVER_READY ${JSON.stringify({ port, urls, lan: lanAddresses(), clientDir: server.clientDir, ...(loaded ? { loaded } : {}) })}`);
 
   let closing = false;
   const shutdown = async (sig: string) => {

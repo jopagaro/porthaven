@@ -13,7 +13,7 @@ import { seatIdOf } from "../../core/config";
 import { defineModule, type ModuleContext } from "../../core/module";
 import type { EntityId, GameState, SeatId } from "../../core/types";
 import { createRng } from "../../math/rng";
-import { INTERNAL_ACTIONS, PLAYER_ACTIONS, type EventsAction, type EventsPlayerAction } from "./actions";
+import { ANSWER_ACTIONS, INTERNAL_ACTIONS, PLAYER_ACTIONS, type EventsAction, type EventsPlayerAction } from "./actions";
 import { closePosition, removePosition } from "../../core/tables";
 import { CRIME_START, FLOWERS_COST, FLOWERS_REPUTATION, CONCEDE_QUARTERS, CONCEDE_REPUTATION, STRIKEBREAKERS_COST, STRIKEBREAKERS_MOOD, STRIKEBREAKERS_SCANDAL, STRIKEBREAKERS_SUCCESS_BP, TENDER_PAYMENT, TENDER_QUARTERS } from "./constants";
 import { appealChanceBp, availableEventsActions, eventsDocket, gateFor, lawyerFee } from "./docket";
@@ -355,6 +355,7 @@ function handleInternal(st: GameState, a: Exclude<EventsAction, EventsPlayerActi
 export const eventsModule = defineModule({
   name: "events",
   internalActions: INTERNAL_ACTIONS,
+  answerActions: ANSWER_ACTIONS,
   initState: (config, rng) => initState(config, rng),
 
   handle(state, action, ctx) {

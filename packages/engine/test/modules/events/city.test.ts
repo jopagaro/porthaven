@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyAs } from "../../helpers/turn";
 import type { GameEvent } from "../../../src/index";
 import { burdenMillis, disasterChanceBp, firePremium, rentGuaranteePremium, strikeChanceBp, tipTruthBp } from "../../../src/modules/events";
 import { eligibleDisasters, rollBreakIns, rollStrikes, updateCrime } from "../../../src/modules/events/logic";
@@ -86,7 +87,7 @@ describe("insurance (§11.5)", () => {
     s = E.apply(s, { type: "events/buyInsurance", seat: "s0", policy: "fire", target: 39 }).state;
     expect(cash(s, "s0")).toBe(200000 - 880);
     expect(() => E.apply(s, { type: "events/buyInsurance", seat: "s0", policy: "fire", target: 39 })).toThrow(/Already insured/);
-    expect(() => E.apply(s, { type: "events/buyInsurance", seat: "s1", policy: "fire", target: 39 })).toThrow(/do not hold/);
+    expect(() => applyAs(E, s, { type: "events/buyInsurance", seat: "s1", policy: "fire", target: 39 })).toThrow(/do not hold/);
     expect(() => E.apply(s, { type: "events/buyInsurance", seat: "s0", policy: "fire", target: 37 })).toThrow();
     s = E.apply(s, { type: "events/buyInsurance", seat: "s0", policy: "directorsOfficers", target: null }).state;
     expect(fineMultiplierBp(s, "s0")).toBe(5000);
@@ -242,9 +243,9 @@ describe("tenant strikes (§11.2)", () => {
 
   it("concede: Fair for 4 quarters, strike ends, Reputation +2", () => {
     let s = internal(chartered(), { type: "events/startStrike", ward: 1, rounds: 2, cause: "test" }).state;
-    expect(() => E.apply(s, { type: "events/concedeStrike", seat: "s2", ward: 1 })).toThrow(/charter/);
+    expect(() => applyAs(E, s, { type: "events/concedeStrike", seat: "s2", ward: 1 })).toThrow(/charter/);
     s = internal(s, { type: "events/setInputs", inputs: { rentPolicy: { "1": "gouging" } } }).state;
-    s = E.apply(s, { type: "events/concedeStrike", seat: "s1", ward: 1 }).state;
+    s = applyAs(E, s, { type: "events/concedeStrike", seat: "s1", ward: 1 }).state;
     expect(isWardOnStrike(s, 1)).toBe(false);
     expect(rentPolicyLock(s, 1)).toBe("fair");
     expect(effectiveRentPolicy(s, 1)).toBe("fair");
@@ -263,11 +264,11 @@ describe("tenant strikes (§11.2)", () => {
       });
       s = internal(s, { type: "events/startStrike", ward: 1, rounds: 2, cause: "test" }).state;
       const c = cash(s, "s1");
-      s = E.apply(s, { type: "events/hireStrikebreakers", seat: "s1", ward: 1 }).state;
+      s = applyAs(E, s, { type: "events/hireStrikebreakers", seat: "s1", ward: 1 }).state;
       expect(cash(s, "s1")).toBe(c - 15000);
       expect(ev(s).effects.some((e) => e.kind === "scandal" && e.data.delta === 5)).toBe(true);
       if (!isWardOnStrike(s, 1)) ended++;
-      else expect(() => E.apply(s, { type: "events/hireStrikebreakers", seat: "s1", ward: 1 })).toThrow(/already tried/);
+      else expect(() => applyAs(E, s, { type: "events/hireStrikebreakers", seat: "s1", ward: 1 })).toThrow(/already tried/);
     }
     expect(ended).toBeGreaterThan(10);
     expect(ended).toBeLessThan(30);

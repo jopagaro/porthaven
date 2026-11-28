@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The game window: core APIs (events, so the lobby can hear lien-host-exited). The host_* commands are the app's own and need no permission entry. No shell permission: the room server is started from Rust, so the page cannot spawn processes.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

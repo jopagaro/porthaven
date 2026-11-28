@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "sidecar": "node scripts/sidecar.mjs",
     "prepare-www": "node scripts/prepare-www.mjs",
-    "dev": "npm run prepare-www && tauri dev",
-    "build": "npm run prepare-www && tauri build --bundles app"
+    "dev": "npm run sidecar -- --host-only && npm run prepare-www && tauri dev",
+    "build": "npm run sidecar && npm run prepare-www && tauri build --bundles app"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.1.0"

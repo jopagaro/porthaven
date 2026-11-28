@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkInvariants, engine, type GameState } from "@lien/engine";
 import { autoplay, type GameClient } from "../src/client";
 import { stateHash } from "../src/room";
+import { seenCash } from "./helpers";
 import { rng, startServer, until, type TestServer, type ViewState } from "./helpers";
 
 describe("three clients play two quarters", () => {
@@ -73,7 +74,8 @@ describe("three clients play two quarters", () => {
       const vs = v.state as unknown as ViewState;
       expect(vs.turn.turnNumber).toBe(st.turn.turnNumber);
       expect(vs.clock.quarter).toBe(st.clock.quarter);
-      expect((vs as unknown as GameState).ledger.cash).toEqual(st.ledger.cash);
+      // its own cash exactly; every other seat's as the floor of its band
+      expect((vs as unknown as GameState).ledger.cash).toEqual(seenCash(st, cl.seat));
       // Never the seed or the RNG streams.
       expect((vs as unknown as GameState).config.seed).toBe(0);
       expect((vs as unknown as GameState).rng).toEqual({});

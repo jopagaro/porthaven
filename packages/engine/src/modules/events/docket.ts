@@ -5,6 +5,8 @@
  */
 import { WARDS, square } from "../../core/board";
 import type { DocketItem } from "../../core/module";
+import { greyByTurn } from "../../core/turnRules";
+import { ANSWER_ACTIONS } from "./actions";
 import type { GameState, SeatId } from "../../core/types";
 import { formatFlorins, roundHalfEven, type Cents } from "../../math/money";
 import type { EventsPlayerAction, LawyerTierId } from "./actions";
@@ -218,6 +220,12 @@ const POLICY_LABEL: Record<PolicyKind, string> = {
 
 /** Every events action that exists for this seat now, available or not. */
 export function eventsDocket(st: R, seat: SeatId): EventsDocketLine[] {
+  return greyByTurn(EVENTS_TURN, st, rawEventsDocket(st, seat));
+}
+
+const EVENTS_TURN = { name: "events", answerActions: ANSWER_ACTIONS };
+
+function rawEventsDocket(st: R, seat: SeatId): EventsDocketLine[] {
   const out: EventsDocketLine[] = [];
   const add = (action: EventsPlayerAction, label: string, group: string, effect: string, cost: Cents | null) => {
     const reason = gateFor(st, action);

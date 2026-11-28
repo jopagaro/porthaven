@@ -1,3 +1,4 @@
+import { applyAs } from "../../helpers/turn";
 import { describe, expect, it } from "vitest";
 import { detPowInt } from "../../../src/math/det";
 import { roundHalfEven } from "../../../src/math/money";
@@ -214,7 +215,7 @@ describe("options (ECONOMY_MATH §9)", () => {
     let s = fresh();
     const r = signAll(s, opt({ exercise: "american", expiryQuarter: 2 }), "s0");
     let t = setPrice(r.state, "PTC", 9_000);
-    expectFail(() => E.apply(t, { type: "contracts/exercise", seat: "s1", contract: r.id, clause: "O" }), "ILLEGAL_ACTION");
+    expectFail(() => applyAs(E, t, { type: "contracts/exercise", seat: "s1", contract: r.id, clause: "O" }), "ILLEGAL_ACTION");
     const x = act(t, { type: "contracts/exercise", seat: "s0", contract: r.id, clause: "O" });
     expect(ofType(x.events, "contracts/optionSettled")[0]!.payoffCents).toBe(30_000);
   });

@@ -4,6 +4,7 @@
  * modules that are still being written), plus a "contracts" test double with
  * helper actions (teleport a token, give cash, dispatch an internal action).
  */
+import { applyAs } from "../../helpers/turn";
 import { expect } from "vitest";
 import {
   checkInvariants,
@@ -36,6 +37,8 @@ function stub(name: ModuleName, init: () => Loose = () => ({})): EngineModule<Mo
 const tools = defineModule({
   name: "contracts",
   initState: () => ({}) as never,
+  // Test tools, not player moves: never turn-gated (GAME_DESIGN §3.7).
+  answerActions: ["contracts/teleport", "contracts/give", "contracts/take", "contracts/dispatch"],
   handle(_s, action, ctx) {
     const a = action as unknown as Loose;
     switch (a["type"]) {
@@ -95,6 +98,13 @@ export type Eng = ReturnType<typeof propertyEngine>;
 
 export function act(eng: Eng, s: GameState, a: unknown): { state: GameState; events: GameEvent[] } {
   const r = eng.apply(s, a as Action);
+  expect(checkInvariants(r.state)).toEqual([]);
+  return r;
+}
+
+/** act() with the action's seat on turn for this one action (own-turn rules, GAME_DESIGN §3.7). */
+export function actAs(eng: Eng, s: GameState, a: unknown): { state: GameState; events: GameEvent[] } {
+  const r = applyAs(eng, s, a as Action);
   expect(checkInvariants(r.state)).toEqual([]);
   return r;
 }

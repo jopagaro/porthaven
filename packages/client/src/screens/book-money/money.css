@@ -1,0 +1,215 @@
+/* Book Chapter II, Money: docs/ui/book-money.html's page CSS (only what the kit and the Book binding do not provide),
+   scoped to the Book (#llBook) and to the chapter's action sheet (.bkm-sheet). The mock-up's forecast, suggestion,
+   what-if, score-parts and grade-table rules are gone with the things they drew. */
+
+/* ---------- shared furniture on the pages ---------- */
+#llBook .bkm-head{display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin-bottom:24px}
+#llBook .bkm-head h2{outline:none}
+#llBook .bkm-head--detail{min-height:104px}
+#llBook .bkm-head--detail h2{font-size:var(--fs-d2) !important; margin-top:8px; white-space:nowrap}
+#llBook .bkm-head--detail h2.is-long{font-size:38px !important}
+#llBook .bkm-head--detail .bkm-chip{position:absolute; right:0; top:-4px; display:flex; flex-direction:row; align-items:baseline; gap:10px}
+#llBook .bkm-chip .k{font-family:var(--f-type); font-size:16px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft)}
+#llBook .bkm-chip .ll-num{font-size:26px}
+#llBook .bkm-head .ll-back{position:absolute; right:0; bottom:10px}
+#llBook .bkm-sec{display:flex; align-items:baseline; gap:12px; margin:20px 0 10px; font-family:var(--f-type); font-weight:400; font-size:16px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-soft)}
+#llBook .bkm-sec::after{content:""; flex:1; border-bottom:1px solid rgba(107,74,43,.3); transform:translateY(-4px)}
+#llBook .bkm-p{font-family:var(--f-body); font-size:19px; line-height:1.5; margin:0 0 14px; color:var(--ink)}
+#llBook .bkm-note{font-family:var(--f-type); font-size:16px; line-height:1.45; letter-spacing:.01em; color:var(--ink-soft); margin:0}
+#llBook .bkm-center{text-align:center}
+#llBook .bkm-red{color:var(--red)}
+#llBook .bb-table th{font-size:16px; letter-spacing:.1em}
+#llBook .bb-table td{font-size:18px; padding:7px 8px}
+#llBook .ll-figure__sub{font-size:16px}
+#llBook .ll-book__folio{font-size:16px}
+#llBook .bkm-alm-row{margin-top:auto; padding-top:14px; padding-bottom:30px}
+/* an Almanac reference: the term, with its chapter (paper, not brass: it explains, it does not act) */
+#llBook .bkm-alm,.bkm-sheet .bkm-alm{all:unset; cursor:help; color:var(--blue); border-bottom:1px dotted rgba(42,63,107,.6); font-family:var(--f-type); font-size:16px}
+#llBook .bkm-alm:focus-visible{outline:3px solid var(--blue); outline-offset:3px; border-radius:2px}
+#llBook .bkm-alm__ch{margin-left:6px; font-size:14px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft)}
+#llBook .bkm-empty{display:flex; flex-direction:column; align-items:center; gap:8px; margin:40px auto 20px; color:var(--ink-soft); text-align:center}
+#llBook .bkm-empty svg{width:96px; height:96px; opacity:.45}
+#llBook .bkm-empty p{font-family:var(--f-body); font-size:20px; color:var(--ink)}
+#llBook .bkm-empty small{font-family:var(--f-type); font-size:16px}
+#llBook .bkm-arrow{position:relative; flex:none; width:32px; height:32px; margin-left:8px; border-radius:var(--r-btn); background:var(--brass-face);
+  box-shadow:inset 0 1px 0 rgba(255,248,215,.85), inset 0 -2px 0 rgba(70,48,12,.5), inset 0 0 0 1px rgba(80,56,16,.6), 0 2px 0 #2a1c08, 0 3px 5px rgba(0,0,0,.3);
+  transition:transform var(--t-fast) var(--ease-out), background var(--t-fast); align-self:center}
+#llBook .bkm-arrow::after{content:""; position:absolute; left:11px; top:10px; width:8px; height:8px; border:solid var(--engrave); border-width:2.5px 2.5px 0 0; transform:rotate(45deg)}
+#llBook button:hover > .bkm-arrow{transform:translateX(3px); background:var(--brass-face-hi)}
+#llBook .ll-num > span:not(.ll-odo){background:inherit; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent}
+
+/* ---------- p. 11–12 · the summary ---------- */
+#llBook .bkm-cashfig{position:relative; display:flex; flex-direction:column; gap:10px; margin:4px 0 30px}
+#llBook .bkm-cashfig::before{content:""; position:absolute; right:-18px; top:-40px; width:250px; height:250px; border-radius:50%; pointer-events:none; opacity:.55;
+  background:repeating-radial-gradient(circle at 50% 50%, transparent 0 7px, rgba(47,79,58,.10) 7px 8px), repeating-conic-gradient(from 0deg, rgba(107,74,43,.07) 0 2deg, transparent 2deg 9deg);
+  -webkit-mask:radial-gradient(circle, #000 30%, transparent 70%); mask:radial-gradient(circle, #000 30%, transparent 70%)}
+#llBook .bkm-big{position:relative; font-size:var(--fs-num-xl) !important; outline:none; border-radius:3px}
+#llBook .bkm-big:focus-visible{outline:3px solid var(--blue); outline-offset:3px}
+#llBook .bkm-cashsub{position:relative; font-family:var(--f-type); font-size:17px; color:var(--ink-soft); letter-spacing:.02em}
+#llBook .bkm-figs2{justify-content:flex-start; gap:64px; margin:0 0 30px}
+#llBook .bkm-figs2 .ll-figure__k{font-size:16px}
+#llBook .bkm-sentence{font-size:27px !important; line-height:1.42 !important; max-width:560px}
+#llBook .bkm-due td small{display:block; font-family:var(--f-type); font-size:15px; color:var(--ink-soft); margin-top:2px}
+#llBook .bkm-due td:first-child{white-space:nowrap; font-family:var(--f-type)}
+#llBook .bkm-due tr.is-now td:first-child{color:var(--red)}
+#llBook .bkm-due.is-long td{padding:4px 8px; font-size:17px}
+#llBook .bkm-none{margin:6px 0 10px}
+#llBook .bkm-index li > button{padding:10px 4px 10px 6px}
+#llBook .bkm-index li > button > b{font-size:25px}
+#llBook .bkm-index li > button > small{font-size:16px; min-width:0}
+#llBook .bkm-index li > button:focus-visible{outline:3px solid var(--blue); outline-offset:3px}
+/* the matchbook tucked in the back pocket */
+#llBook .bkm-pocket{position:relative; display:flex; align-items:center; gap:24px; height:96px; margin-top:auto; margin-bottom:34px; padding:0 14px 0 8px; border:0; background:none; cursor:pointer; outline:none; text-align:left; border-radius:4px}
+#llBook .bkm-pocket .mb-mini{width:124px; height:80px; flex:none; margin-left:6px; transform:rotate(-7deg) translateY(4px); filter:saturate(.45) brightness(.82) drop-shadow(0 4px 5px rgba(0,0,0,.3)); transition:transform .22s var(--ease-out), filter .22s ease}
+#llBook .bkm-pocket .mb-mini svg{display:block; width:100%; height:100%}
+#llBook .bkm-pocket:hover .mb-mini,#llBook .bkm-pocket:focus-visible .mb-mini{transform:rotate(-4deg) translateY(-6px); filter:saturate(1) brightness(1) drop-shadow(0 6px 7px rgba(0,0,0,.35))}
+#llBook .bkm-pocket:focus-visible{outline:3px solid var(--blue); outline-offset:3px}
+#llBook .bkm-pocket .tx{display:flex; flex-direction:column; gap:4px; flex:1; min-width:0}
+#llBook .bkm-pocket .tx b{font-family:var(--f-display); font-weight:400; font-size:24px; color:var(--ink)}
+#llBook .bkm-pocket .tx span{font-family:var(--f-type); font-size:16px; color:var(--ink-soft); line-height:1.35}
+#llBook .bkm-pocket::before{content:""; position:absolute; left:-10px; right:-10px; top:-8px; border-top:1px dashed rgba(107,74,43,.35)}
+
+/* ---------- p. 13–14 · loans ---------- */
+#llBook .bkm-docs{display:flex; flex-direction:column; gap:16px; min-height:0; overflow:auto; padding:4px 6px 6px 2px; margin:0 -6px 0 -2px}
+#llBook .bkm-doc{position:relative; padding:18px 24px 16px; flex:none}
+#llBook .bkm-doc .ll-eyebrow{font-size:16px; color:var(--ink-soft)}
+#llBook .bkm-doc h3{margin:4px 0 10px; font-family:var(--f-display); font-weight:400; font-size:28px; line-height:1.05}
+#llBook .bkm-terms{display:grid; grid-template-columns:auto 1fr; gap:5px 18px; margin:0 0 12px; font-size:17px}
+#llBook .bkm-terms dt{font-family:var(--f-type); font-size:15px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); padding-top:3px}
+#llBook .bkm-terms dd{margin:0; font-family:var(--f-body); line-height:1.35}
+#llBook .bkm-figrow{display:flex; gap:40px}
+#llBook .bkm-fig{display:flex; flex-direction:column; gap:6px}
+#llBook .bkm-fig .ll-figure__k{font-size:15px}
+#llBook .bkm-doc .ll-num--sm{font-size:30px}
+#llBook .bkm-docact{position:absolute; right:22px; bottom:18px}
+#llBook .bkm-doc--sel{cursor:pointer}
+#llBook .bkm-doc--sel.is-sel{box-shadow:0 0 0 2px var(--red), 3px 6px 12px rgba(0,0,0,.18); background-color:var(--card)}
+#llBook .bkm-docsel{position:absolute; inset:0; border:0; background:none; cursor:pointer; border-radius:inherit; outline:none}
+#llBook .bkm-docsel:focus-visible{box-shadow:0 0 0 3px var(--paper), 0 0 0 6px var(--blue)}
+#llBook .bkm-docs.is-many .bkm-terms{display:none}
+#llBook .bkm-docs.is-many .bkm-doc{padding:12px 20px 12px}
+#llBook .bkm-docs.is-many .bkm-doc h3{font-size:24px; margin-bottom:6px}
+#llBook .bkm-foot{margin-top:auto; padding-top:10px; padding-bottom:30px}
+#llBook .bkm-foot .bkm-sec{margin-top:0}
+#llBook .bkm-borrow{display:flex; align-items:center; gap:18px}
+#llBook .bkm-borrow .bkm-note{flex:1}
+#llBook .bkm-next{display:flex; flex-direction:column; gap:6px; margin:0 0 18px}
+#llBook .bkm-tbl td:first-child{white-space:nowrap}
+#llBook .bkm-tbl.is-long td{padding:4px 8px; font-size:17px}
+#llBook .bkm-tbl tfoot td{font-family:var(--f-type)}
+#llBook .bkm-tblnote{margin-top:12px}
+#llBook .bkm-rows{list-style:none; margin:0; padding:0}
+#llBook .bkm-rows li{display:flex; align-items:center; gap:14px; padding:8px 0; border-bottom:1px dotted rgba(107,74,43,.45); font-family:var(--f-body); font-size:18px}
+#llBook .bkm-rows li > span:first-child{flex:1; min-width:0}
+#llBook .bkm-rows li small{display:block; font-family:var(--f-type); font-size:15px; color:var(--ink-soft); margin-top:3px; line-height:1.35}
+#llBook .bkm-rows li .n{font-family:var(--f-type); font-variant-numeric:tabular-nums; white-space:nowrap}
+#llBook .bkm-rows li.is-off > span:first-child{color:var(--ink-soft)}
+#llBook .bkm-rows li .ll-btn{flex:none}
+#llBook .bkm-offers.is-many li{padding:5px 0}
+#llBook .bkm-offers.is-many li small{font-size:14px}
+
+/* ---------- p. 15–16 · the credit file ---------- */
+#llBook .bkm-seal{display:flex; align-items:center; gap:22px; margin:2px 0 10px}
+#llBook .bkm-seal .ll-rating{width:84px; height:84px; font-size:34px}
+#llBook .bkm-seal b{display:block; font-family:var(--f-display); font-weight:400; font-size:36px; line-height:1}
+#llBook .bkm-seal div > span{display:block; font-family:var(--f-type); font-size:16px; color:var(--ink-soft); margin-top:6px}
+#llBook .bkm-facts > li{font-size:18px; padding:6px 0}
+#llBook .bkm-facts > li > :last-child{font-family:var(--f-type); white-space:nowrap}
+#llBook .bkm-facts > li.tot{border-top:3px double rgba(43,42,38,.6); margin-top:4px}
+#llBook .bkm-bal > li:first-child{padding-top:0}
+
+/* ---------- p. 17–18 · mortgages ---------- */
+#llBook .bkm-deeds{list-style:none; margin:0 0 14px; padding:0 0 0 30px; display:flex; flex-direction:column; gap:12px; overflow:auto; min-height:0}
+#llBook .bkm-deeds.is-many{gap:8px}
+#llBook .bkm-deed{position:relative; display:grid; grid-template-columns:14px 1fr auto; align-items:center; gap:18px; width:100%; padding:12px 16px 12px 0; border:0; text-align:left; cursor:pointer; outline:none;
+  background:var(--onion); color:var(--ink); border-radius:var(--r-card); box-shadow:var(--sh-card); transition:transform var(--t-ui) var(--ease-out), box-shadow var(--t-ui)}
+#llBook .bkm-deeds.is-many .bkm-deed{padding:7px 14px 7px 0}
+#llBook .bkm-deed::before{content:""; position:absolute; inset:5px; border:1px solid rgba(107,74,43,.25); border-radius:1px; pointer-events:none}
+#llBook .bkm-deed:hover{transform:translateY(-2px); box-shadow:var(--sh-lift)}
+#llBook .bkm-deed[aria-pressed="true"]{background-color:var(--card); box-shadow:0 0 0 2px var(--red), 3px 6px 12px rgba(0,0,0,.18)}
+#llBook .bkm-deed:focus-visible{box-shadow:var(--sh-card), 0 0 0 3px var(--paper), 0 0 0 6px var(--blue)}
+#llBook .bkm-deed .band{align-self:stretch; border-radius:3px 0 0 3px; background:var(--ward)}
+#llBook .bkm-deed .nm{display:flex; flex-direction:column; gap:4px; min-width:0}
+#llBook .bkm-deed .nm b{font-family:var(--f-display); font-weight:400; font-size:25px; line-height:1.05; white-space:nowrap}
+#llBook .bkm-deeds.is-many .bkm-deed .nm b{font-size:22px}
+#llBook .bkm-deed .nm span{font-family:var(--f-type); font-size:16px; color:var(--ink-soft)}
+#llBook .bkm-deed .amt{display:flex; flex-direction:column; align-items:flex-end; gap:3px; font-family:var(--f-type); font-size:15px; color:var(--ink-soft)}
+#llBook .bkm-deed .amt b{font-family:var(--f-display); font-weight:400; font-size:26px; color:var(--ink)}
+#llBook .bkm-deed.is-mort .amt b{color:var(--red)}
+#llBook .bkm-deed .tick{position:absolute; left:-30px; top:50%; translate:0 -50%; font-family:var(--f-pencil); font-size:34px; color:var(--red); opacity:0; transition:opacity .15s}
+#llBook .bkm-deed[aria-pressed="true"] .tick{opacity:1}
+#llBook .bkm-deed .mtag{display:inline-block; margin-left:10px; padding:1px 8px 0; border:1.5px solid rgba(163,39,31,.7); border-radius:2px; font-family:var(--f-type); font-size:14px; letter-spacing:.14em; color:var(--red); vertical-align:4px}
+#llBook .bkm-band{margin:-46px -58px 22px -56px; padding:22px 58px 16px 56px; background:var(--ward,#857860); color:#f6efd9; display:flex; flex-direction:column; gap:4px}
+#llBook .bkm-band small{font-family:var(--f-type); font-size:16px; letter-spacing:.1em; text-transform:uppercase; opacity:.9}
+#llBook .bkm-band b{font-family:var(--f-display); font-weight:400; font-size:44px; line-height:1}
+#llBook .bkm-deedmid{position:relative}
+#llBook .bkm-deedmid .bkm-imp{position:absolute; right:90px; top:calc(100% + 40px); width:0; height:0}
+#llBook .bkm-acts{display:flex; gap:16px; margin:20px 0 14px}
+
+/* ---------- p. 19–20 · the Harbourmaster: the matchbook ---------- */
+#llBook .hm-stage{position:relative; display:flex; justify-content:center; align-items:flex-end; margin:12px 0 16px; perspective:1600px; height:236px; transition:height .4s var(--ease-out)}
+#llBook .hm-stage.is-open{height:420px}
+#llBook .hm-stage.has-owe:not(.is-open){height:210px; margin-top:0}
+#llBook .hm-stage.has-owe.is-open{height:330px}
+#llBook .hm-stage.has-owe .hm-book{transform:scale(.82); transform-origin:50% 100%}
+html.ll-rm #llBook .hm-stage{transition:none}
+#llBook .hm-book{position:relative; flex:none; width:330px; height:420px; border:0; padding:0; background:none; cursor:pointer; outline:none; align-self:flex-end}
+#llBook .hm-stage:not(.is-open) .hm-book{height:236px}
+#llBook .hm-book:focus-visible{outline:3px solid var(--blue); outline-offset:3px; border-radius:6px}
+#llBook .hm-in{position:absolute; left:0; width:330px; height:210px; bottom:0; filter:drop-shadow(0 10px 12px rgba(0,0,0,.35))}
+#llBook .hm-in svg,#llBook .hm-cover svg{display:block; width:100%; height:100%}
+#llBook .hm-cover{position:absolute; left:0; width:330px; height:164px}
+#llBook .hm-cover--f{bottom:46px; transform-origin:50% 0; transform:rotate(-1.2deg); transition:transform .32s cubic-bezier(.5,0,.9,.5) .3s, filter .32s ease .3s; filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
+#llBook .hm-cover--b{bottom:210px; transform-origin:50% 100%; transform:scaleY(0); transition:transform .3s cubic-bezier(.1,.5,.5,1) 0s; filter:drop-shadow(0 -2px 6px rgba(0,0,0,.25))}
+#llBook .hm-book.is-open .hm-cover--f{transform:scaleY(0); filter:brightness(.7); transition-delay:0s}
+#llBook .hm-book.is-open .hm-cover--b{transform:rotate(1.2deg); transition-delay:.32s}
+#llBook .hm-book:not(.is-open):hover .hm-cover--f{transform:rotate(-1.2deg) translateY(-4px)}
+html.ll-rm #llBook .hm-cover{transition:none !important}
+#llBook .hm-note{position:absolute; left:36px; top:44px; width:260px; font-family:var(--f-pencil); font-size:34px; line-height:1.05; color:#3a3a38; transform:rotate(-5deg); pointer-events:none}
+#llBook .hm-note .tally{display:block; margin-top:8px; color:var(--red); font-size:28px}
+#llBook .hm-cap{font-family:var(--f-fell); font-style:italic; font-size:21px; line-height:1.45; color:var(--ink-soft); margin:0 0 14px; text-align:center}
+#llBook .bkm-status{list-style:none; margin:8px 0 0; padding:0; display:flex; flex-direction:column; gap:6px}
+#llBook .bkm-status li{position:relative; padding-left:26px; font-family:var(--f-body); font-size:18px; line-height:1.4}
+#llBook .bkm-status li::before{content:"❧"; position:absolute; left:0; top:-1px; color:var(--sepia)}
+#llBook .hm-scrap{position:relative; padding:12px 24px 10px; margin:0 0 12px; transform:rotate(.4deg);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 1px rgba(160,135,90,.45), 0 6px 12px rgba(0,0,0,.16), 0 1px 2px rgba(0,0,0,.12)}
+#llBook .hm-owe{display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin:4px 0 4px}
+#llBook .hm-owe > div{display:flex; flex-direction:column; gap:4px}
+#llBook .hm-owe .ll-num{font-size:46px}
+#llBook .hm-rate{font-family:var(--f-type); font-size:18px; line-height:1.4; color:var(--red)}
+#llBook .hm-rate b{font-weight:400; font-family:var(--f-display); font-size:28px}
+#llBook .hm-scrap .bkm-facts > li{font-size:17px; padding:4px 0}
+
+/* ======================================================================
+   THE ACTION SHEET: a paper sheet clipped over the Book (a child of the Book panel on the desk)
+   ====================================================================== */
+.bkm-sheet{left:440px; top:236px; width:1040px; min-height:520px; padding:0; transform:rotate(-.25deg); display:flex; flex-direction:column; color:var(--ink)}
+.bkm-sheet .ll-clip{top:-26px}
+.bkm-sheet .sh-head{display:flex; justify-content:space-between; align-items:flex-end; gap:24px; padding:42px 56px 18px; border-bottom:3px double rgba(107,74,43,.55)}
+.bkm-sheet .sh-head .ll-eyebrow{margin-bottom:8px; font-size:16px}
+.bkm-sheet .sh-head h2{font-family:var(--f-display); font-weight:400; font-size:46px; line-height:1; margin:0}
+.bkm-sheet .sh-head .ll-fileno{font-size:16px; text-align:right; line-height:1.6; white-space:nowrap}
+.bkm-sheet .sh-body{flex:1; display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:40px; padding:26px 56px 0}
+.bkm-sheet .sh-left{display:flex; flex-direction:column; gap:18px; min-width:0}
+.bkm-sheet .sh-right{display:flex; flex-direction:column; align-items:center; gap:18px}
+.bkm-sheet .bkm-facts{margin:0}
+.bkm-sheet .bkm-facts > li{font-size:19px; padding:6px 0}
+.bkm-sheet .bkm-facts > li > :last-child{font-family:var(--f-type); white-space:nowrap}
+.bkm-sheet .bkm-formrow{display:grid; grid-template-columns:120px 1fr; align-items:center; gap:16px}
+.bkm-sheet .bkm-formrow:has(> .ll-regkeys:only-child){grid-template-columns:1fr}
+.bkm-sheet .bkm-field__label{font-family:var(--f-type); font-size:16px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft)}
+.bkm-sheet .bkm-seg{justify-self:start; flex-wrap:wrap; padding:4px 4px 6px}
+.bkm-sheet .bkm-seg .ll-regkey{height:44px; min-width:64px; padding:0 14px; font-size:17px}
+.bkm-sheet .bkm-seg.is-many .ll-regkey{height:40px; font-size:16px; padding:0 10px}
+.bkm-sheet .ll-preview{font-size:18px; line-height:1.45; margin-top:auto}
+.bkm-sheet .bkm-target{width:300px; height:190px}
+.bkm-sheet .sh-foot{display:flex; align-items:center; justify-content:space-between; gap:24px; padding:18px 56px 26px; border-top:1px solid rgba(107,74,43,.35); margin-top:22px}
+.bkm-sheet .sh-foot .hint{font-family:var(--f-type); font-size:16px; color:var(--ink-soft); letter-spacing:.04em}
+.bkm-sheet .sh-foot .ll-keycap{font-size:16px}
+.bkm-sheet .sh-foot .right{display:flex; gap:24px; align-items:center}
+.bkm-sheet .ll-owe{color:var(--red)}
+
+/* a long list of payments scrolls inside its box, so the chapter index and the back pocket stay on the page */
+#llBook .bkm-due-box{max-height:340px; overflow-y:auto; overscroll-behavior:contain; flex:none}
+#llBook .bkm-due-box:focus-visible{outline:3px solid var(--blue); outline-offset:2px}
+#llBook .bkm-due-box thead th{position:sticky; top:0; background:var(--paper, #efe6cf)}

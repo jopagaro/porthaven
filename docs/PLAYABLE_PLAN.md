@@ -151,8 +151,9 @@ next one starts.
     through the UI.
 
 ## 5. Decisions (settled 2026-11-27)
-The designer agreed with every recommendation below. The Notary will use their Claude
-API key, or possibly Apple's on-device model on Macs (see M4). For item 5:
+The designer agreed with every recommendation below. The Notary will use their OpenAI
+API key (M4), entered in the app's settings and kept in the host Mac's Keychain;
+Apple's on-device model was ruled out. For item 5:
 - An unsold Harbourmaster debt becomes a note capped at what was owed + 15%, payable
   as a lump sum (GAME_DESIGN §7.2).
 - An unsecured debt unpaid at three quarter-ends in a row forces receivership (§15.1).

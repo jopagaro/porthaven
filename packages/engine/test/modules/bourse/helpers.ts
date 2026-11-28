@@ -1,3 +1,4 @@
+import { applyAs } from "../../helpers/turn";
 import {
   MODULES,
   checkInvariants,
@@ -37,6 +38,11 @@ export function start(seed = 7, seatCount = 4, engine: Engine = bEngine): GameSt
 
 export function apply(s: GameState, a: Action, engine: Engine = bEngine): GameState {
   return engine.apply(s, a).state;
+}
+
+/** apply() with the action's seat on turn for this one action (own-turn rules, GAME_DESIGN §3.7). */
+export function applyOnTurn(s: GameState, a: Action, engine: Engine = bEngine): GameState {
+  return applyAs(engine, s, a).state;
 }
 
 /** Clone and mutate a state for a test set-up (callers keep invariants M/S/B intact). */

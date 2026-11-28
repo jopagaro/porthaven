@@ -107,3 +107,11 @@ export type ContractsEvent =
   | { type: "contracts/contempt"; seat: SeatId; case: string }
   | { type: "contracts/courtSquare"; seat: SeatId; roll: number; outcome: "audit" | "summons" | "juryDuty" | "clerksFavour"; detail: string }
   | { type: "contracts/audited"; seat: SeatId; flowsCents: Cents; fineCents: Cents };
+
+/**
+ * Deals any seat may make on another seat's turn (GAME_DESIGN §3.7): propose, sign,
+ * decline or withdraw an offer (a counter-offer is a decline plus a new proposal), and
+ * answer a settlement offer. Performing, exercising, the papers and the rest of the
+ * Court stay own-turn.
+ */
+export const OFF_TURN_ACTIONS = ["contracts/propose", "contracts/sign", "contracts/reject", "contracts/withdraw", "contracts/answerSettlement"] as const;

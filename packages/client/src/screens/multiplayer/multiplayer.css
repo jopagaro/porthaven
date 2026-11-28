@@ -1,0 +1,173 @@
+/* The multiplayer screens: the Telephone Exchange lobby and the in-game room plate,
+   clocks, connection banner and seat-back letter. Kit v2 tokens and families
+   (tx-btn brass keys, tx-code register strip, tx-codeshow, tx-lamp, tx-field).
+   Materials: brass = pressable, paper = information, phosphor = live data. */
+
+.mp-lobby [hidden],.mp-hud [hidden]{display:none!important}
+
+/* ================================================================== the lobby */
+.mp-lobby{position:absolute; inset:0; z-index:150; color:var(--ink); font-family:var(--f-body)}
+.mp-lobby.is-begun{pointer-events:none; animation:mp-fade .45s ease .1s both}
+@keyframes mp-fade{to{opacity:0}}
+.mp-lobby__bg{position:absolute; inset:0;
+  background:
+    radial-gradient(70% 60% at 30% 20%, rgba(255,214,140,.10), transparent 60%),
+    radial-gradient(110% 90% at 50% 110%, rgba(0,0,0,.55), transparent 60%),
+    radial-gradient(circle at 50% 50%, rgba(217,184,102,.10) 0 2.5px, transparent 3px) 0 0/48px 48px,
+    linear-gradient(180deg,#1b2733 0%,#121b24 55%,#0c1218 100%)}
+.mp-lobby__bg::after{content:""; position:absolute; left:0; right:0; bottom:0; height:96px;
+  background:linear-gradient(180deg,#3a2a1e,#2e2118 40%,#1a120b); box-shadow:0 -2px 0 rgba(217,184,102,.25), 0 -12px 30px rgba(0,0,0,.5)}
+
+/* the ticket (paper): where the code, the links and the forms are */
+.mp-ticket{position:absolute; left:110px; top:84px; width:1000px; height:900px; box-sizing:border-box; padding:34px 48px 26px; display:flex; flex-direction:column;
+  background-color:var(--onion); background-image:repeating-linear-gradient(transparent 0 29px, rgba(42,63,107,.07) 29px 30px), radial-gradient(circle at 85% 12%, rgba(107,74,43,.08), transparent 45%);
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 18px 40px rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.25); transform:rotate(-.25deg)}
+/* alone on the desk (the join form, opening, an error): the ticket sits in the middle, not beside an empty space */
+.mp-lobby:has(> .mp-table[hidden]) > .mp-ticket{left:460px}
+.mp-ticket__hd{display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px double rgba(107,74,43,.55); padding-bottom:12px; margin-bottom:26px}
+.mp-eb{font-family:var(--f-type); font-size:16px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-soft)}
+.mp-eb--gilt{color:var(--gilt)}
+.mp-h{margin:2px 0 0; font-family:var(--f-display); font-weight:400; font-size:48px; line-height:1.02; letter-spacing:.02em}
+.mp-fileno{font-family:var(--f-type); font-size:20px; letter-spacing:.14em; color:var(--red)}
+.mp-ticket__body{flex:1; min-height:0}
+.mp-h3{margin:0 0 14px; font-family:var(--f-fell); font-weight:400; font-size:34px; line-height:1.1}
+.mp-say{margin:0 0 10px; font-family:var(--f-body); font-size:21px; line-height:1.4}
+.mp-row{display:flex; align-items:center; gap:16px; margin-top:14px}
+.mp-opening{display:flex; align-items:flex-start; gap:18px; padding-top:30px}
+.mp-opening .tx-lamp{margin-top:6px}
+.mp-opening--err .mp-say{max-width:720px}
+
+/* join form */
+.mp-join{display:flex; flex-direction:column; gap:28px; max-width:760px}
+.mp-code .tx-code__cell{width:78px; height:92px}
+.mp-code .tx-code__cell b{font-size:52px; line-height:70px}
+.mp-code .tx-code__strip{padding:10px 30px; gap:12px}
+.mp-code .tx-code__input{font-size:16px}
+.mp-code.is-ringing .tx-code__cell{animation:tx-scan 1.2s ease-in-out infinite; animation-delay:calc(var(--i) * 90ms)}
+
+/* the room pane */
+.mp-room{display:flex; flex-direction:column; gap:6px}
+.mp-link{display:flex; align-items:center; gap:22px; margin:6px 0 10px; flex-wrap:wrap}
+.mp-link__url{display:inline-block; padding:12px 22px 10px; border-radius:4px; font-family:var(--f-type); font-size:40px; letter-spacing:.04em; color:var(--blue); line-height:1.15;
+  background-color:var(--card); box-shadow:inset 0 0 0 1px rgba(107,74,43,.45), inset 0 2px 4px rgba(60,40,10,.22), 0 0 0 5px rgba(122,92,34,.35); user-select:text; -webkit-user-select:text; word-break:break-all; max-width:900px}
+.mp-also{margin:0 0 18px; font-family:var(--f-type); font-size:18px; color:var(--ink-soft); line-height:1.5}
+.mp-also span{color:var(--blue); white-space:nowrap}
+.mp-codeshow{margin-top:4px}
+.mp-codeshow .tx-codeshow__face{font-size:84px; padding:14px 46px 16px; letter-spacing:.3em}
+
+/* the terms: facts of the room */
+.mp-terms{margin:18px 0 0; padding:16px 0 0; border-top:1px dashed rgba(107,74,43,.5); display:grid; grid-template-columns:1fr 1fr; gap:8px 36px}
+.mp-terms > div{display:flex; gap:14px; align-items:baseline; min-width:0}
+.mp-terms dt{flex:none; width:118px; font-family:var(--f-type); font-size:15px; letter-spacing:.12em; text-transform:uppercase; color:var(--sepia)}
+.mp-terms dd{margin:0; font-family:var(--f-body); font-size:18px; line-height:1.35}
+.mp-ticket__ft{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:18px}
+.mp-ft-note{font-family:var(--f-type); font-size:18px; color:var(--red)}
+
+/* the table (walnut board, paper seating slips, brass keys) */
+.mp-table{position:absolute; left:1170px; top:84px; width:640px; height:900px; box-sizing:border-box; padding:16px; border-radius:10px;
+  background:linear-gradient(180deg,#3b2a1d,#2b1e14); box-shadow:inset 0 0 0 2px #120c07, inset 0 0 0 5px rgba(217,184,102,.35), 0 18px 40px rgba(0,0,0,.6)}
+.mp-table__inner{height:100%; box-sizing:border-box; padding:24px 26px; border-radius:6px; display:flex; flex-direction:column; gap:14px;
+  background:radial-gradient(120% 80% at 50% 0%, #2a1f17, #17110c 70%); box-shadow:inset 0 2px 12px rgba(0,0,0,.8)}
+.mp-table__hd{display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid rgba(217,184,102,.25); padding-bottom:12px}
+.mp-table__hd .mp-eb{font-size:22px; letter-spacing:.2em}
+.mp-table__count{font-family:var(--f-type); font-size:18px; color:#e6d3a3; letter-spacing:.06em}
+.mp-chairs{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; flex:1; min-height:0; overflow:auto}
+.mp-chair{display:grid; grid-template-columns:54px 26px 1fr auto; align-items:center; gap:14px; min-height:74px; padding:8px 16px 8px 10px; box-sizing:border-box;
+  background-color:var(--card); border-radius:3px; box-shadow:0 2px 0 rgba(0,0,0,.35), inset 0 0 0 1px rgba(107,74,43,.35)}
+.mp-chair__num{font-family:var(--f-display); font-size:30px; text-align:center; color:var(--sepia)}
+.mp-chair__who{display:flex; flex-direction:column; min-width:0}
+.mp-chair__who b{font-family:var(--f-fell); font-weight:400; font-size:27px; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mp-chair__who small{font-family:var(--f-type); font-size:16px; letter-spacing:.02em; color:var(--ink-soft)}
+.mp-chair--you{box-shadow:0 2px 0 rgba(0,0,0,.35), inset 0 0 0 2px var(--blue)}
+.mp-chair--you b{color:var(--blue)}
+.mp-chair--open,.mp-chair--ai{background-color:#e7dcc0}
+.mp-chair--open b{color:var(--ink-soft); font-style:italic}
+.mp-chair--bankrupt{opacity:.6}
+.mp-chair--bankrupt b{text-decoration:line-through}
+.mp-table__msg{color:#f0e2bd; min-height:22px}
+.mp-table__msg.tx-msg--error{color:#ffb4a6}
+.mp-table__ft{display:flex; flex-direction:column; align-items:stretch; gap:14px}
+.mp-effect{margin:0; font-family:var(--f-type); font-size:18px; line-height:1.4; color:#e6d3a3}
+.mp-table__ft .tx-btn--lg{width:100%}
+
+/* ================================================================== in game */
+/* the mount is not a stacking context: each part takes its own layer of the stage */
+/* the room plate: paper face in a brass frame, top centre between the HUD plates */
+.mp-switch{position:absolute; z-index:var(--z-hud,10); left:50%; top:54px; transform:translateX(-50%); display:flex; align-items:center; gap:16px; height:62px; padding:0 22px; border:0; border-radius:8px; cursor:pointer;
+  background:linear-gradient(180deg,#f6efda,#e9dfc3) padding-box, var(--brass-rim) border-box; border:4px solid transparent; color:var(--ink);
+  box-shadow:0 3px 0 #2a1c08, 0 8px 14px rgba(0,0,0,.35); font:inherit; transition:transform .14s var(--e-out,ease)}
+.mp-switch:hover,.mp-switch:focus-visible{transform:translateX(-50%) translateY(-2px)}
+.mp-switch:focus-visible{outline:3px solid var(--blue); outline-offset:3px}
+.mp-switch__code{font-family:var(--f-type); font-size:20px; letter-spacing:.14em; color:var(--sepia); white-space:nowrap}
+.mp-switch__code b{font-weight:400; color:var(--blue); font-size:26px; letter-spacing:.2em}
+.mp-switch__lamps{display:flex; gap:8px}
+.mp-switch__lamps .tx-lamp{width:24px; height:24px}
+.mp-switch__lamps .tx-lamp::after{inset:4px}
+
+/* the room's column, left of centre under the HUD plates (the moment cards sit centre right):
+   the seat-back letter first, then the clocks (bronze-bezel dials on paper slips) */
+.mp-hud > .mp-col{position:absolute; z-index:var(--z-toast,85); left:462px; top:178px; width:418px; display:flex; flex-direction:column; gap:10px; pointer-events:none}
+.mp-hud > .mp-col > .mp-letter{pointer-events:auto}
+.mp-hud > .mp-col.is-hushed{visibility:hidden}
+.mp-clocks{display:flex; flex-direction:column; gap:10px; pointer-events:none}
+.mp-clock{display:flex; align-items:center; gap:16px; width:100%; box-sizing:border-box; padding:10px 20px 10px 12px; border-radius:4px; background:var(--onion);
+  box-shadow:0 2px 0 rgba(0,0,0,.25), 0 10px 20px rgba(0,0,0,.35), inset 0 0 0 1px rgba(107,74,43,.35)}
+.mp-clock.is-mine{box-shadow:0 2px 0 rgba(0,0,0,.25), 0 10px 20px rgba(0,0,0,.35), inset 0 0 0 2px var(--red)}
+.mp-clock .ll-going{--sz:84px}
+.mp-clock .ll-going__s{font-size:24px}
+.mp-clock .ll-going__u{font-size:14px}
+.mp-clock__tx{display:flex; flex-direction:column; gap:4px; min-width:0}
+.mp-clock__tx b{font-family:var(--f-fell); font-weight:400; font-size:25px; line-height:1.1}
+.mp-clock__tx span{font-family:var(--f-type); font-size:16px; color:var(--ink-soft); line-height:1.3}
+
+/* the connection banner */
+.mp-banner{position:absolute; left:50%; top:0; transform:translate(-50%,-110%); display:flex; align-items:center; gap:16px; padding:16px 28px 14px; border-radius:0 0 6px 6px; background:var(--onion);
+  box-shadow:0 10px 24px rgba(0,0,0,.45), inset 0 -3px 0 var(--red); transition:transform .3s var(--e-out,ease); z-index:calc(var(--z-toast,85) + 1); max-width:900px}
+.mp-banner.is-on{transform:translate(-50%,0)}
+.mp-banner b{display:block; font-family:var(--f-fell); font-weight:400; font-size:28px; line-height:1.1}
+.mp-banner span{font-family:var(--f-type); font-size:17px; color:var(--ink-soft)}
+
+/* the seat-back letter (the AI is holding your chair) and the open-chair card (watching) */
+.mp-letter{position:relative; box-sizing:border-box; padding:20px 24px 18px; background:var(--card); transform:rotate(-.4deg);
+  box-shadow:0 2px 0 rgba(0,0,0,.25), 0 16px 34px rgba(0,0,0,.5), inset 0 0 0 1px rgba(107,74,43,.4), inset 0 -3px 0 var(--red); display:flex; flex-direction:column; gap:10px}
+.mp-letter h3{margin:0; font-family:var(--f-display); font-weight:400; font-size:28px; line-height:1.05}
+.mp-letter p{margin:0; font-family:var(--f-body); font-size:18px; line-height:1.4}
+.mp-letter .mp-row{margin-top:4px; flex-wrap:wrap}
+
+/* the room sheet (a desk panel) */
+.mp-sheet{left:460px; top:120px; width:1000px; max-height:840px; box-sizing:border-box; padding:34px 44px 28px; background-color:var(--onion); color:var(--ink);
+  background-image:repeating-linear-gradient(transparent 0 29px, rgba(42,63,107,.06) 29px 30px); box-shadow:0 22px 50px rgba(0,0,0,.6); display:flex; flex-direction:column; gap:16px; overflow:auto}
+.mp-sheet[data-state="closed"]{display:none}
+.mp-sheet__hd{display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px double rgba(107,74,43,.55); padding-bottom:12px}
+.mp-sheet .mp-link__url{font-size:30px}
+.mp-sheet .mp-chairs{gap:8px; flex:none; overflow:visible}
+.mp-sheet .mp-chair{min-height:62px}
+.mp-sheet__host{display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding-top:14px; border-top:1px dashed rgba(107,74,43,.5)}
+.mp-sheet__host .tx-label{width:100%}
+.mp-sheet .mp-ticket__ft{margin-top:4px}
+
+/* the AI rivals line on the seating board: the host's stepper and difficulty keys (brass on walnut),
+   or the same facts read-only for joiners */
+.mp-rivals{display:flex; flex-direction:column; gap:10px; padding:2px 0 14px; border-bottom:1px solid rgba(217,184,102,.25)}
+.mp-rivals__row{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+.mp-rivals__lab{flex:none; width:132px; font-family:var(--f-type); font-size:16px; letter-spacing:.14em; text-transform:uppercase; color:var(--gilt)}
+.mp-rivals__val{font-family:var(--f-fell); font-size:27px; line-height:1.1; color:#f0e2bd}
+.mp-rivals__note{margin-left:auto; font-family:var(--f-type); font-size:16px; color:#cdb98a}
+.mp-step{display:flex; align-items:center; gap:10px}
+.mp-step__key{width:52px; padding:0; font-size:30px; line-height:1}
+.mp-step__n{min-width:58px; padding:4px 0 2px; text-align:center; border-radius:4px; font-family:var(--f-crt); font-size:40px; line-height:1; color:#ffcf6a;
+  background:#0d0a06; box-shadow:inset 0 2px 6px rgba(0,0,0,.9), 0 0 0 2px rgba(217,184,102,.35); text-shadow:0 0 8px rgba(255,190,80,.55)}
+.mp-diff{display:flex; gap:8px; flex:1; min-width:0}
+.mp-diff__key{flex:1; min-width:0; padding:0 8px; font-size:19px}
+.mp-diff__key.is-on{transform:translateY(1px)}
+.mp-rivals.is-ro{padding-bottom:12px}
+.mp-chair--rival{background-color:#e7dcc0}
+.mp-chair--free{background:transparent; box-shadow:inset 0 0 0 2px rgba(217,184,102,.45); border:0; outline:2px dashed rgba(217,184,102,.35); outline-offset:-8px}
+.mp-chair--free b{color:#f0e2bd; font-style:italic}
+.mp-chair--free small{color:#cdb98a}
+.mp-chair--free .mp-chair__num{color:var(--gilt)}
+.mp-chairs.is-many{gap:7px}
+.mp-chairs.is-many .mp-chair{min-height:56px; padding-top:4px; padding-bottom:4px}
+.mp-chairs.is-many .mp-chair__who b{font-size:24px}
+.mp-chairs.is-many .mp-chair__num{font-size:26px}
+.mp-effect.is-refused{color:#ffb4a6}

@@ -5,7 +5,7 @@ import { allocate, aiReservation } from "../../../src/modules/bourse/corporate";
 import { inquiryChance, tripBook } from "../../../src/modules/bourse/ops";
 import { drawTip } from "../../../src/modules/bourse/quarter";
 import { TIP_DECK } from "../../../src/modules/bourse/params";
-import { bEngine, apply, bourse, cash, co, endTurn, expectClean, giveCash, nextQuarter, setQuarter, shares, start, tweak } from "./helpers";
+import { bEngine, apply, applyOnTurn, bourse, cash, co, endTurn, expectClean, giveCash, nextQuarter, setQuarter, shares, start, tweak } from "./helpers";
 import { ctxFor, makeRuntime } from "../../../src/core/runtime";
 
 const ownWard = (s: GameState, seat: string, ward: number) =>
@@ -159,7 +159,7 @@ describe("payout policy", () => {
       d.shares.holdings.ECONOMY!.MBP! -= 300;
       d.shares.holdings.s0 = { MBP: 300 };
     });
-    expect(() => apply(s, { type: "bourse/setPayout", seat: "s1", ticker: "MBP", payoutBp: 0 } as Action)).toThrow(/50%/);
+    expect(() => applyOnTurn(s, { type: "bourse/setPayout", seat: "s1", ticker: "MBP", payoutBp: 0 } as Action)).toThrow(/50%/);
     s = apply(s, { type: "bourse/setPayout", seat: "s0", ticker: "MBP", payoutBp: 0 } as Action);
     expect(co(s, "MBP").payoutBp).toBe(0);
     s = nextQuarter(s);
@@ -224,9 +224,9 @@ describe("rumours, reports and the Bourse Commission (§8.12)", () => {
   });
 
   it("reporting costs ƒ50 and flags the target", () => {
-    const s = apply(start(), { type: "bourse/report", seat: "s1", target: "s0", ticker: "PTC" } as Action);
+    const s = applyOnTurn(start(), { type: "bourse/report", seat: "s1", target: "s0", ticker: "PTC" } as Action);
     expect(bourse(s).trips.s0!.PTC!.reportedUntilTurn).toBe(s.turn.turnNumber + 8);
-    expect(() => apply(s, { type: "bourse/report", seat: "s1", target: "s1", ticker: "PTC" } as Action)).toThrow();
+    expect(() => applyOnTurn(s, { type: "bourse/report", seat: "s1", target: "s1", ticker: "PTC" } as Action)).toThrow();
   });
 });
 
