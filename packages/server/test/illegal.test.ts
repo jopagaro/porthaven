@@ -68,6 +68,22 @@ describe("illegal actions", () => {
     expect(stateHash(room().state!)).toBe(h0);
   });
 
+  it("checks an order without applying it: the engine's own refusal, for your own seat only", async () => {
+    const v0 = room().version;
+    const h0 = stateHash(room().state!);
+    const poor = await a.check({ type: "bourse/buy", seat: "s0", ticker: "PTC", qty: 1_000_000 } as Action);
+    expect(poor).toMatchObject({ t: "checked", ok: false });
+    if (!poor.ok) expect(poor.code).toContain("INSUFFICIENT");
+    const fine = await a.check({ type: "bourse/buy", seat: "s0", ticker: "PTC", qty: 1 } as Action);
+    expect(fine).toMatchObject({ t: "checked", ok: true });
+    // another seat's action, a spectator, and anything but a share order are not checked
+    expect(await b.check({ type: "bourse/buy", seat: "s0", ticker: "PTC", qty: 1 } as Action)).toMatchObject({ ok: false, code: "NOT_YOUR_SEAT" });
+    expect(await spectator.check({ type: "bourse/buy", seat: "s0", ticker: "PTC", qty: 1 } as Action)).toMatchObject({ ok: false, code: "NOT_SEATED" });
+    expect(await a.check({ type: "contracts/propose", seat: "s0", draft: {} } as unknown as Action)).toMatchObject({ ok: false, code: "NOT_CHECKABLE" });
+    expect(room().version).toBe(v0);
+    expect(stateHash(room().state!)).toBe(h0);
+  });
+
   it("refuses malformed frames", async () => {
     let p = a.waitType("error");
     a.sendRaw("{not json");

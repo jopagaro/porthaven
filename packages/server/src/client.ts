@@ -190,6 +190,15 @@ export class GameClient {
     });
   }
 
+  /** Dry-run an action (`check`): the engine's verdict on it now, nothing applied. */
+  check(action: Action): Promise<Msg<"checked">> {
+    const id = ++this.checkId;
+    const p = this.waitFor<Msg<"checked">>((m) => m.t === "checked" && m.id === id);
+    this.send({ t: "check", id, action });
+    return p;
+  }
+  private checkId = 0;
+
   // ------------------------------------------------------------------ inbound
 
   private onMessage(m: ServerMsg): void {

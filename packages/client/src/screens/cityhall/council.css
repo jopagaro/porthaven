@@ -2,6 +2,9 @@
    the other screens. Copied by tools/scope.mjs; the additions for the real sitting are at the end. */
 .cz{position:absolute; inset:0; width:1920px; height:1080px; overflow:hidden; background:#0d0907; pointer-events:auto}
 .cz[hidden]{display:none}
+/* the sitting has risen and the chamber is filing away: nothing in it takes a press (its documents set pointer-events
+   back on for themselves, and the panel keeps its board-tier z-index over the HUD until it is hidden) */
+.cz.is-leaving,.cz.is-leaving *{pointer-events:none!important}
 .cz-in{position:absolute; inset:0}
 .cz .ll-layer{position:absolute; inset:0}
 .cz .ll-layer--hud,.cz .ll-layer--docs{pointer-events:none}

@@ -34,7 +34,7 @@
  * refusal comes back with the engine's code and plain words.
  */
 import type { Action, SeatId } from "@lien/engine";
-import type { AiDifficulty, ClientMsg, ClockInfo, LobbyInfo, RoomClocks, RoomSettings, SaveFile, ServerMsg, SeatView } from "@lien/server/browser";
+import { CHECKABLE_ACTIONS, type AiDifficulty, type ClientMsg, type ClockInfo, type LobbyInfo, type RoomClocks, type RoomSettings, type SaveFile, type ServerMsg, type SeatView } from "@lien/server/browser";
 import { plainReason, type Batch, type BatchCause, type GameSource, type LocalSaveFile, type ProposeResult, type SourceStatus } from "./types";
 
 // ------------------------------------------------------------------ plumbing types
@@ -244,6 +244,11 @@ export class RoomSource implements GameSource {
   private hostChain: Promise<unknown> = Promise.resolve();
   private hostWaiter: { want: ServerMsg["t"]; match?: (m: ServerMsg) => boolean; resolve: (m: ServerMsg) => void; reject: (e: Error) => void } | null = null;
   private msgWaiters = new Set<(m: ServerMsg) => boolean>();
+  /** Dry runs waiting for their `checked`, by id. */
+  private checks = new Map<number, (r: ProposeResult | null) => void>();
+  private checkId = 0;
+  /** The server does not know `check` (an older build): ask no more. */
+  private noCheck = false;
   private openWaiters: Array<{ resolve: () => void; reject: (e: Error) => void }> = [];
 
   constructor(opts: RoomSourceOptions) {
@@ -340,6 +345,29 @@ export class RoomSource implements GameSource {
     });
   }
 
+  /**
+   * A dry run (`check`): the server asks the engine about this seat's own action against the room's state and applies
+   * nothing. Null when it cannot say: offline, not seated, an older server, a type it does not check, or no answer.
+   */
+  check(action: Action): Promise<ProposeResult | null> {
+    if (this.closed || !this._seat || !this.online || this.noCheck || !CHECKABLE_ACTIONS.includes(action.type)) return Promise.resolve(null);
+    const id = ++this.checkId;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => done(null), Math.min(this.timeoutMs, 5000));
+      const done = (r: ProposeResult | null) => {
+        clearTimeout(timer);
+        this.checks.delete(id);
+        resolve(r);
+      };
+      this.checks.set(id, done);
+      try {
+        this.send({ t: "check", id, action });
+      } catch {
+        done(null);
+      }
+    });
+  }
+
   async markRead(upTo: number): Promise<void> {
     if (!this.online || !this._seat) return;
     const next = new Promise<void>((r) => this.viewWaiters.push(r));
@@ -386,6 +414,7 @@ export class RoomSource implements GameSource {
     this.reconnectTimer = null;
     for (const f of this.inflight.values()) f.resolve({ ok: false, code: "CLOSED", message: "the game was closed" });
     this.inflight.clear();
+    for (const done of [...this.checks.values()]) done(null);
     if (this.hostWaiter) this.hostWaiter.reject(new Error("the game was closed"));
     this.hostWaiter = null;
     const ws = this.ws;
@@ -716,6 +745,16 @@ export class RoomSource implements GameSource {
   // ------------------------------------------------------------------ inbound
 
   private receive(m: ServerMsg): void {
+    if (m.t === "checked") {
+      this.checks.get(m.id)?.(m.ok ? { ok: true } : m.code === "NOT_CHECKABLE" ? null : { ok: false, code: m.code, message: plainReason(m.message) });
+      return;
+    }
+    if (m.t === "error" && m.code === "UNKNOWN_MESSAGE" && /\bcheck\b/.test(m.message)) {
+      // a server from before the dry run: the order keys stay as the Docket has them, and the engine judges on sending
+      this.noCheck = true;
+      for (const done of [...this.checks.values()]) done(null);
+      return;
+    }
     let answered = false;
     for (const w of [...this.msgWaiters])
       if (w(m)) {

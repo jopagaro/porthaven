@@ -17,6 +17,7 @@
  */
 import type { DocketItem, SeatId } from "@lien/engine";
 import type { ScreenContext } from "../../game/screens";
+import type { ProposeResult } from "../../source/types";
 import {
   bondHint,
   couponText,
@@ -179,6 +180,43 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
   }
 
   // ------------------------------------------------------------------ II. the order slip
+  /** The engine's dry run of the slip's order (ctx.check): its refusal greys "Sign the slip" before anything is sent. */
+  const chk = { key: "", res: null as ProposeResult | null, asking: "" };
+  function engineVerdict(action: DocketItem["action"]): string {
+    const key = JSON.stringify(action) + "@" + (ctx.view()?.version ?? 0);
+    if (chk.key === key) return chk.res && !chk.res.ok ? chk.res.message : "";
+    if (chk.asking !== key) {
+      chk.asking = key;
+      void ctx.check(action).then((r) => {
+        if (chk.asking !== key) return;
+        chk.asking = "";
+        chk.key = key;
+        chk.res = r;
+        // only a refusal changes the slip (until it comes, the slip is as the Docket has it)
+        if (r && !r.ok && host.isOpen() && host.page() === "order") rerenderKeepingCaret();
+      });
+    }
+    return "";
+  }
+  function rerenderKeepingCaret(): void {
+    const a = document.activeElement as HTMLInputElement | null;
+    const id = a && roots.some((x) => x.contains(a)) ? a.id : "";
+    let caret: number | null = null;
+    try {
+      caret = id === "mkQty" ? a!.selectionStart : null;
+    } catch {
+      caret = null;
+    }
+    host.rerender();
+    if (caret === null) return;
+    const n = document.getElementById("mkQty") as HTMLInputElement | null;
+    try {
+      n?.setSelectionRange(caret, caret);
+    } catch {
+      /* number inputs */
+    }
+  }
+
   function slipState(f: MarketFacts) {
     const docket = ctx.docket(/^bourse\//);
     const q = f.quotes.find((x) => x.ticker === O.t) ?? f.quotes[0];
@@ -192,7 +230,8 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     const fill: SlipQuote | null = t && tpl ? slipQuote(f.st, f.seat, t, O.side, O.qty) : null;
     const chips = t ? linesFor(docket, t, O.side > 0 ? "buy" : "sell").map(qtyOf).filter((n, i, a) => n > 0 && a.indexOf(n) === i) : [];
     const bell = t ? linesFor(docket, t, "bell") : [];
-    return { docket, q, t, tpl, max, fill, chips, bell };
+    const refused = tpl && fill && !O.filled && !busy ? engineVerdict({ ...(tpl.action as object), qty: O.qty } as DocketItem["action"]) : "";
+    return { docket, q, t, tpl, max, fill, chips, bell, refused };
   }
 
   function orderL(f: MarketFacts): string {
@@ -276,18 +315,22 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
         `<li><span>Commission${fl.floor ? "<small>floor privilege</small>" : ""}</span><span class="ll-dots"></span><span>${buy ? "" : "−"}${esc(F2(fl.commission))}</span></li>` +
         `<li class="tot"><span>${buy ? "Total" : "Net"}</span><span class="ll-dots"></span><span>${esc(F2(pay))}</span></li>` +
         `</ul>` +
-        `<div class="mk-ba" id="mkBA"><span>Cash <b>${esc(F2(f.cash))}</b> → <b class="${buy ? "bm-neg" : "bm-pos"}">${esc(F2(f.cash + fl.cash))}</b></span><span>${esc(s.t)} held <b>${heldNow}</b> → <b>${heldNow + O.side * O.qty}</b></span></div>`;
+        (s.refused
+          ? `<div class="mk-ba" id="mkBA"><span>Cash <b>${esc(F2(f.cash))}</b></span><span>${esc(s.t)} held <b>${heldNow}</b></span></div>`
+          : `<div class="mk-ba" id="mkBA"><span>Cash <b>${esc(F2(f.cash))}</b> → <b class="${buy ? "bm-neg" : "bm-pos"}">${esc(F2(f.cash + fl.cash))}</b></span><span>${esc(s.t)} held <b>${heldNow}</b> → <b>${heldNow + O.side * O.qty}</b></span></div>`);
     }
     const tplNote = s.tpl && s.tpl.available === false ? `<b>${esc(s.tpl.label)}</b>: ${esc(sentence(s.tpl.reason ?? ""))}` : "";
-    const msg = O.msg ? esc(O.msg) : tplNote;
+    const msg = O.msg ? esc(O.msg) : s.refused ? `<b>Sign the slip</b>: ${esc(sentence(s.refused))}` : tplNote;
     const k = s.tpl ? lines.push(s.tpl) - 1 : -1;
-    const sign = s.tpl
+    const sign = s.refused
+      ? `<button class="ll-btn" type="button" id="mkSign" aria-disabled="true" data-tag="Sign the slip" data-tag-why="${esc(sentence(s.refused))}">Sign the slip</button>`
+      : s.tpl
       ? `<button class="ll-btn${O.filled ? "" : " is-ready"}" type="button" id="mkSign" data-mk-sign="${k}" data-sound="none">${O.filled ? "Filled" : "Sign the slip"}</button>`
       : `<button class="ll-btn" type="button" id="mkSign" aria-disabled="true" data-tag-why="${esc(buy ? "No buy order is offered now." : "Nothing to sell.")}">Sign the slip</button>`;
     return (
       head(O.filled ? "The contract note" : "The fill · exact", O.filled ? (O.filled.side > 0 ? "Bought" : "Sold") : buy ? "Buying" : "Selling", esc(O.filled ? O.filled.t : s.t)) +
       body +
-      `<div class="ll-preview${O.refused ? " is-refused" : ""}" id="mkPreview" aria-live="polite">${msg}</div>` +
+      `<div class="ll-preview${O.refused || (s.refused && !O.msg) ? " is-refused" : ""}" id="mkPreview" aria-live="polite">${msg}</div>` +
       `<div class="bm-act">${sign}<span class="bm-sub" id="mkSignSub">${O.filled ? "Change the slip for another order." : "Cannot be undone."}</span></div>` +
       turnR("bonds", "Bonds board") +
       folio(FOLIO.order[1])

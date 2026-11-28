@@ -21,7 +21,7 @@
 import type { DocketItem, GameEvent, SeatId } from "@lien/engine";
 import { BOARD } from "@lien/engine";
 import type { ScreenContext } from "../../game/screens";
-import type { SeatView } from "../../source/types";
+import type { ProposeResult, SeatView } from "../../source/types";
 import {
   bondHint,
   couponText,
@@ -805,6 +805,25 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
       .join("");
   }
 
+  /** The engine's dry run of the staged order (ctx.check): its refusal greys SEND before anything is sent. */
+  const chk = { key: "", res: null as ProposeResult | null, asking: "" };
+  function engineVerdict(action: DocketItem["action"]): string {
+    const key = JSON.stringify(action) + "@" + (ctx.view()?.version ?? 0);
+    if (chk.key === key) return chk.res && !chk.res.ok ? chk.res.message : "";
+    if (chk.asking !== key) {
+      chk.asking = key;
+      void ctx.check(action).then((r) => {
+        if (chk.asking !== key) return;
+        chk.asking = "";
+        chk.key = key;
+        chk.res = r;
+        // only a refusal changes what the ticket shows (until it comes, the ticket is as the Docket has it)
+        if (r && !r.ok && S.on && !el.querySelector("#mkTkSend.is-holding, #mkTkSend.is-armed")) renderTicket();
+      });
+    }
+    return "";
+  }
+
   function ticketState() {
     const docket = ctx.docket(/^bourse\/(buy|sell)$/);
     const q = quote(S.t);
@@ -813,31 +832,36 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
     const okQty = Number.isInteger(S.qty) && S.qty >= 1 && (!max || S.qty <= max);
     const fill = q && tpl && okQty && f ? slipQuote(f.st, f.seat, q.ticker, S.side, S.qty) : null;
     let why = "";
+    let refused = "";
     if (!tpl) why = S.side > 0 ? "NO BUY ORDER IS OFFERED NOW" : q?.held ? "YOUR SHARES ARE NOT FREE TO SELL" : `YOU HOLD NO ${S.t}`;
     else if (!okQty) why = max ? `QUANTITY 1 TO ${max}` : "SET A QUANTITY";
-    return { q, tpl, max, fill, why };
+    else if (!S.busy) {
+      refused = engineVerdict({ ...(tpl.action as object), qty: S.qty } as DocketItem["action"]);
+      if (refused) why = refused.toUpperCase();
+    }
+    return { q, tpl, max, fill, why, refused };
   }
   const isBig = (st: ReturnType<typeof ticketState>) => !!st.fill && !!f && (st.fill.side < 0 ? st.fill.qty >= (st.q?.held ?? 0) : -st.fill.cash > f.cash * 0.5);
 
   function renderTicket(): void {
     if (!f) return;
     const st = ticketState();
-    const { q, fill, why, max } = st;
+    const { q, fill, why, max, refused } = st;
     const focusId = document.activeElement && E.tk.contains(document.activeElement) ? document.activeElement.id : null;
     const caret = focusId === "mkTkQty" ? (qs<HTMLInputElement>("#mkTkQty").selectionStart ?? null) : null;
     const big = !why && isBig(st);
     const greyNote = st.tpl && st.tpl.available === false ? `${st.tpl.label.toUpperCase()}: ${(st.tpl.reason ?? "").toUpperCase()}` : "";
     const sendTag = why
-      ? `data-tag="Send" data-tag-why="${esc(sentence(why.toLowerCase()))}"`
+      ? `data-tag="Send" data-tag-why="${esc(refused ? sentence(refused) : sentence(why.toLowerCase()))}"`
       : `data-tag="${S.side > 0 ? "Buy" : "Sell"} ${S.qty} ${esc(S.t)}" data-tag-d="${big ? (S.side < 0 ? "Your whole holding: hold SEND to stamp it." : "More than half your cash: hold SEND to stamp it.") : "One press sends it to the jobber."}"`;
     E.tk.innerHTML = `
       <div class="tk__r"><div class="seg" role="radiogroup" aria-label="Side"><button type="button" role="radio" id="mkTkBuy" aria-checked="${S.side > 0}">BUY</button><button type="button" role="radio" id="mkTkSell" aria-checked="${S.side < 0}">SELL</button></div>
         <span><span class="a">${esc(S.t)}</span> <span class="d">${esc((q?.name ?? "").toUpperCase().slice(0, 22))}</span></span></div>
-      <div class="tk__r"><label for="mkTkQty" class="d">QTY</label><span class="qty"><button type="button" id="mkTkMinus" aria-label="One fewer">−</button><input id="mkTkQty" inputmode="numeric" autocomplete="off" value="${S.qty || ""}" aria-invalid="${!!why}" aria-describedby="mkTkPv"><button type="button" id="mkTkPlus" aria-label="One more">+</button></span>
-        <span class="${why ? "dn" : "d"}">${why || (S.side > 0 ? `JOBBER HOLDS ${max}` : `${max} FREE TO SELL`)}</span></div>
+      <div class="tk__r"><label for="mkTkQty" class="d">QTY</label><span class="qty"><button type="button" id="mkTkMinus" aria-label="One fewer">−</button><input id="mkTkQty" inputmode="numeric" autocomplete="off" value="${S.qty || ""}" aria-invalid="${!!why && !refused}" aria-describedby="mkTkPv"><button type="button" id="mkTkPlus" aria-label="One more">+</button></span>
+        <span class="${why && !refused ? "dn" : "d"}">${(!refused && why) || (S.side > 0 ? `JOBBER HOLDS ${max}` : `${max} FREE TO SELL`)}</span></div>
       <div class="tk__fig"><div><span class="lbl">FILL / SH</span><span class="mid${fill ? "" : " d"}">${fill ? P2(fill.avg) : "—"}</span></div>
         <div><span class="lbl">${S.side > 0 ? "YOU PAY" : "YOU RECEIVE"}</span><span class="mid ${fill ? (S.side > 0 ? "dn" : "up") : "d"}" id="mkTkCash" ${fill ? `data-tag="${S.side > 0 ? "You pay" : "You receive"}" data-tag-v="${esc(F2(Math.abs(fill.cash)))}" data-tag-d="Consideration ${esc(F2(fill.notional))}, commission ${esc(F2(fill.commission))}."` : ""}>${fill ? esc(F2(Math.abs(fill.cash))) : "—"}</span></div></div>
-      <p class="tk__pv" id="mkTkPv">${S.done ? esc(S.done) : fill ? `CASH → <b>${esc(F2(f.cash + fill.cash))}</b> · ${esc(S.t)} ${P2(q?.mid ?? 0)} → <b>${P2(fill.newMid)}</b>${fill.floor ? " · FLOOR" : ` · COMM ${P2(fill.commission)}`}` : greyNote ? `<span class="dn">${esc(greyNote)}</span>` : ""}</p>
+      <p class="tk__pv" id="mkTkPv">${S.done ? esc(S.done) : refused ? `<span class="dn">${esc(refused.toUpperCase())}</span>` : fill ? `CASH → <b>${esc(F2(f.cash + fill.cash))}</b> · ${esc(S.t)} ${P2(q?.mid ?? 0)} → <b>${P2(fill.newMid)}</b>${fill.floor ? " · FLOOR" : ` · COMM ${P2(fill.commission)}`}` : greyNote ? `<span class="dn">${esc(greyNote)}</span>` : ""}</p>
       <button type="button" id="mkTkSend" class="${S.armed && !why ? (big ? "is-hold" : "is-ready") : ""}" aria-disabled="${!!why}" ${sendTag}><span style="font-size:26px; opacity:1">${big ? "HOLD TO " : ""}SEND ${S.side > 0 ? "BUY" : "SELL"} ${S.qty || ""} ${esc(S.t)}</span><span>&lt;${big ? "HOLD" : "GO"}&gt;</span></button>`;
     qs("#mkKGo").classList.toggle("is-ready", S.armed && !why);
     wireTicket(big);
@@ -1552,7 +1576,7 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
       lines: () => lines.map((l) => ({ label: l.label, available: l.available !== false, reason: l.reason ?? null, cost: l.cost ?? null })),
       ticket: () => {
         const st = ticketState();
-        return { t: S.t, side: S.side, qty: S.qty, why: st.why, fill: st.fill, template: st.tpl ? { label: st.tpl.label, available: st.tpl.available !== false } : null };
+        return { t: S.t, side: S.side, qty: S.qty, why: st.why, refused: st.refused, fill: st.fill, template: st.tpl ? { label: st.tpl.label, available: st.tpl.available !== false } : null };
       },
       wire: () => wire.slice(0, 10),
       linesFor: (t: string) => linesFor(ctx.docket(/^bourse\//), t, "buy").map((d) => d.label),

@@ -148,6 +148,9 @@
   /** The control to press now, or null. Returns {el, why, after?} */
   function choose() {
     const v = av();
+    // the action key is filing a press (End Turn during a slow quarter end): wait for its answer
+    const busyKey = document.querySelector('#act[aria-busy="true"]');
+    if (busyKey) return { wait: "key-busy" };
     // 1. the quarter screen: the Gazette, bankruptcy, the end
     const q = quarterRoot();
     const endNext = first("#qzEndNext", q);

@@ -16,7 +16,7 @@ import { whoMustAct } from "./act";
 import { auctionIdOf, bidIn, clockKindOf, normaliseClocks, resolveClocks, timeoutAnswer } from "./clocks";
 import { fallbackChooser, seededRandom, type Chooser, type LoadedAi } from "./choosers";
 import { emptyMailbox, file, markRead, unread, type Mailbox } from "./post";
-import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, TABLE_MAX, TABLE_MIN } from "./protocol";
+import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, CHECKABLE_ACTIONS, TABLE_MAX, TABLE_MIN } from "./protocol";
 import type { ActionCause, AiDifficulty, ClientMsg, ClockInfo, ClockSettings, LobbyInfo, LogEntry, RoomClocks, RoomSettings, SaveFile, SeatInfo, ServerMsg, TableInfo } from "./protocol";
 import { emptyPrivacyBook, redactCause, redactEvent, updatePrivacyBook, type PrivacyBook } from "./redact";
 import { replaySave, stateHash } from "./save";
@@ -558,6 +558,34 @@ export class Room {
       if (out.ok) peer.send({ t: "ack", seq, logIndex: out.index });
       else reject(out.code, out.message);
     });
+  }
+
+  /**
+   * A dry run (`check`): would the engine take this action from the peer's own seat now? Nothing is applied, logged,
+   * queued or broadcast, and the seat's idle clock is left alone. Only CHECKABLE_ACTIONS: the answer is the same
+   * code and words a proposal of that order would get back, so it tells the seat nothing a proposal would not.
+   */
+  check(peer: Peer, msg: Extract<ClientMsg, { t: "check" }>): void {
+    const id = typeof msg.id === "number" ? msg.id : -1;
+    const no = (code: string, message: string) => peer.send({ t: "checked", id, ok: false, code, message, version: this.version });
+    if (!this.state) return no("NOT_STARTED", "the game has not started");
+    if (this.over) return no("GAME_OVER", "the game is over");
+    const s = this.seatOf(peer);
+    if (!s) return no("NOT_SEATED", "spectators cannot act; claim a seat first");
+    const action = msg.action as Action | undefined;
+    if (!action || typeof action !== "object" || typeof (action as { type?: unknown }).type !== "string")
+      return no("BAD_ACTION", "action must be an object with a string type");
+    if (!CHECKABLE_ACTIONS.includes(action.type)) return no("NOT_CHECKABLE", `${action.type} cannot be checked in advance`);
+    const actSeat = (action as { seat?: unknown }).seat;
+    if (actSeat === undefined) return no("NO_SEAT", "player actions must name your seat");
+    if (actSeat !== s.seat) return no("NOT_YOUR_SEAT", `you hold ${s.seat}, not ${String(actSeat)}`);
+    try {
+      this.opts.engine.apply(this.state, action);
+    } catch (e) {
+      if (isEngineError(e)) return no(String(e.code), e.message);
+      return no("ENGINE_ERROR", e instanceof Error ? e.message : String(e));
+    }
+    peer.send({ t: "checked", id, ok: true, version: this.version });
   }
 
   markRead(peer: Peer, upTo: number): void {

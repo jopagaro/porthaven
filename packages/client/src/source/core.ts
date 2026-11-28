@@ -172,6 +172,25 @@ export class LocalCore {
     return { ok: true };
   }
 
+  /** A dry run of propose(): the engine's verdict on `action` now. Nothing is applied, logged or emitted. */
+  check(action: Action): ProposeResult {
+    const st = this.state;
+    if (!st) return { ok: false, code: "NOT_STARTED", message: "the game has not started" };
+    if (st.status !== "playing") return { ok: false, code: "GAME_OVER", message: "the game is over" };
+    if (!action || typeof action !== "object" || typeof (action as { type?: unknown }).type !== "string")
+      return { ok: false, code: "BAD_ACTION", message: "action must be an object with a string type" };
+    const seat = (action as { seat?: unknown }).seat;
+    if (seat === undefined) return { ok: false, code: "NO_SEAT", message: "player actions must name your seat" };
+    if (!this.humans.includes(seat as SeatId)) return { ok: false, code: "NOT_YOUR_SEAT", message: `${String(seat)} is not yours to play` };
+    try {
+      this.engine.apply(st, action);
+    } catch (e) {
+      if (isEngineError(e)) return { ok: false, code: String(e.code), message: plainReason(e.message) };
+      return { ok: false, code: "ENGINE_ERROR", message: e instanceof Error ? e.message : String(e) };
+    }
+    return { ok: true };
+  }
+
   /** Mark the viewer's post read up to item `upTo`. Emits a view-only batch (no events). */
   markRead(upTo: number): Batch {
     if (!this.state) throw new Error("no game");

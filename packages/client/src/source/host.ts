@@ -20,6 +20,8 @@ export type ToWorker =
   | { t: "start"; id: number; spec: NewGameSpec }
   | { t: "load"; id: number; save: LocalSaveFile }
   | { t: "propose"; id: number; action: Action }
+  /** A dry run of propose (nothing applied). */
+  | { t: "check"; id: number; action: Action }
   | { t: "save"; id: number }
   | { t: "markRead"; id: number; upTo: number }
   /** The page has shown every batch up to `seq`. */
@@ -133,6 +135,9 @@ export function createHost(post: (msg: FromWorker) => void, opts: HostOptions = 
         if (ok) pump();
         return;
       }
+      case "check":
+        reply(msg.id, () => core.check(msg.action));
+        return;
       case "save":
         reply(msg.id, () => core.save());
         return;

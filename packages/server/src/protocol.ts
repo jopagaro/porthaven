@@ -131,6 +131,12 @@ export type ClientMsg =
    * or end-turn from a stale turn is refused).
    */
   | { t: "action"; action: Action; seq?: number; turn?: number }
+  /**
+   * Ask whether the engine would take an action now, without applying it (a dry run against the room's own state).
+   * Only for an action of your own seat, and only for the Bourse orders the order ticket and slip send
+   * (CHECKABLE_ACTIONS), so it reveals nothing a refusal of the same order would not. Answered with `checked`.
+   */
+  | { t: "check"; id: number; action: Action }
   /** Mark your post read up to and including item `upTo`. */
   | { t: "read"; upTo: number }
   /** Ask for the event log after `since` (redacted for you) and a fresh view. */
@@ -220,6 +226,9 @@ export type ServerMsg =
   | { t: "view"; view: SeatView }
   | { t: "ack"; seq: number | null; logIndex: number; duplicate?: boolean }
   | { t: "reject"; seq: number | null; code: string; message: string; version: number }
+  /** The answer to `check`: the engine would take it (`ok`), or its refusal (code and words), at room `version`. */
+  | { t: "checked"; id: number; ok: true; version: number }
+  | { t: "checked"; id: number; ok: false; code: string; message: string; version: number }
   | { t: "saved"; save: SaveFile }
   /** The host loaded a save: drop your view and event log; the next view starts the new epoch. */
   | { t: "loaded"; room: string; epoch: number; eventSeq: number }
@@ -266,5 +275,8 @@ export interface SaveFile {
   turn: number;
   quarter: number;
 }
+
+/** The action types a seat may `check` (dry-run): the share orders whose refusals concern only its own cash and holdings. */
+export const CHECKABLE_ACTIONS: readonly string[] = ["bourse/buy", "bourse/sell"];
 
 export type { DocketItem, SeatView };

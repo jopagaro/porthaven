@@ -91,6 +91,13 @@ export interface GameSource {
   subscribe(fn: (batch: Batch) => void): () => void;
   /** Propose an action. Resolves once the engine has applied it (its batch arrives first) or refused it. */
   propose(action: Action): Promise<ProposeResult>;
+  /**
+   * A dry run: would the engine take `action` from this seat now? The engine judges it against the game's own state
+   * (the worker's, or the room server's) and nothing is applied. Resolves with the same answer propose() would give,
+   * or null when the source cannot say (offline, an older room server, a type the room does not check: the server
+   * checks only its CHECKABLE_ACTIONS, the share orders, so a dry run reveals nothing a refusal would not).
+   */
+  check(action: Action): Promise<ProposeResult | null>;
   /** Mark this seat's post read up to item `upTo` (a new view follows). */
   markRead(upTo: number): Promise<void>;
   /** The game as a save file (config + action log + state hash). */

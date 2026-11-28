@@ -158,6 +158,18 @@ describe("RoomSource on a real room server", () => {
     const notMine = await basil.propose({ type: "core/roll", seat: "s0" } as Action);
     expect(notMine).toMatchObject({ ok: false, code: "NOT_YOUR_SEAT" });
 
+    // A dry run (check) asks the server's engine about this seat's own share order and applies nothing: the engine's
+    // refusal in plain words, or ok; other seats' orders, other action types and spectators get no verdict.
+    const v0 = server.rooms.get(code)!.version;
+    const huge = await basil.check({ type: "bourse/buy", seat: "s1", ticker: "PTC", qty: 5000 } as unknown as Action);
+    expect(huge?.ok).toBe(false);
+    if (huge && !huge.ok) expect(huge.message).not.toMatch(/^\[/);
+    expect(await basil.check({ type: "bourse/buy", seat: "s1", ticker: "PTC", qty: 1 } as unknown as Action)).toEqual({ ok: true });
+    expect(await basil.check({ type: "bourse/buy", seat: "s0", ticker: "PTC", qty: 1 } as unknown as Action)).toMatchObject({ ok: false, code: "NOT_YOUR_SEAT" });
+    expect(await basil.check({ type: "core/roll", seat: "s1" } as Action)).toBeNull();
+    expect(await eve.check({ type: "bourse/buy", seat: "s1", ticker: "PTC", qty: 1 } as unknown as Action)).toBeNull();
+    expect(server.rooms.get(code)!.version).toBe(v0);
+
     // propose() resolves after its batch has been delivered.
     const room = server.rooms.get(code)!;
     await until(() => !!ada.view && ada.view.waitingOn.includes("s0"), 10_000, "Ada's turn");

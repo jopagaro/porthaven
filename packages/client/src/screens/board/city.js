@@ -1447,6 +1447,17 @@ function setPrompt(html,phase,o={}){if(sayEl.dataset.h!==html){sayEl.dataset.h=h
   if(actEl.dataset.phase!==phase){try{const T=window.LL&&window.LL.tag;if(T&&T.current&&T.current()===actEl)T.hide();}catch(e){}}
   if(phase){actEl.style.display="";if(actEl.dataset.phase!==phase||o.force||phase==="waiting")PA.primary(actEl,phase,o);}else actEl.style.display="none";}
 function quiet(on){hudEl.classList.toggle("quiet",on);}
+/* End Turn pressed and the table has not answered yet (a quarter's close can take seconds on the server): the key stays
+   seated with the kit's busy dots and "Filing…" under its label, and takes no second press (aria-busy: the kit's press
+   cycle and Space ignore it) until the board shows the answer. index.ts turns it on at the press and off when it next
+   decides the key from the view (or on a refusal). */
+let keyHeld=false;
+function pending(on,html){
+  if(on){if(keyHeld||actEl.dataset.phase!=="end")return;keyHeld=true;if(html!=null)setPrompt(html,"end");
+    PA.primary(actEl,"end",{busy:true,ready:false,instant:true,sub:"Filing…",aria:"End Turn: filing, waiting for the table"});actEl.classList.add("is-dots");return;}
+  if(!keyHeld)return;keyHeld=false;
+  // the key may have moved on meanwhile (a rival's turn, a card): only a key still showing the pending state is put back
+  if(actEl.dataset.phase==="end"&&actEl.getAttribute("aria-busy")==="true"){actEl.classList.remove("is-dots");PA.primary(actEl,"end",{instant:true});}}
 let rattleV=null;const rattleStop=()=>{if(rattleV&&rattleV.stop)try{rattleV.stop();}catch(e){}rattleV=null;};
 /* the Roll key's own cup rattle and throw are replaced by the game's: these listeners run before the kit's and keep the roll for the page */
 actEl.addEventListener("ll-press",e=>{if(actEl.dataset.phase!=="roll")return;e.stopImmediatePropagation();
@@ -1612,9 +1623,11 @@ addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=
     e.preventDefault();if(e.repeat)return;spaceDown();return;}
   if(k==="+"||k==="="){pressKey($("#zIn"));return;}if(k==="-"||k==="_"){pressKey($("#zOut"));return;}if(k==="0"||k==="Home"){pressKey($("#zFit"));return;}if(k==="f"||k==="F"){pressKey($("#zFind"));return;}});
 /* a HUD control can keep the focus (the Book door, when the Book closes and hands focus back to its opener): Space is still
-   the big key's while the key is live, so Space after closing the Book rolls instead of opening the Book again */
+   the big key's while the key is live, so Space after closing the Book rolls instead of opening the Book again. The same
+   for an event marker: leaving the street hands the focus back to its marker, and Space there must roll, not dive into
+   the street again (Enter and a click still open it) */
 addEventListener("keydown",e=>{if(e.key!==" "||e.metaKey||e.ctrlKey||e.altKey)return;const a=document.activeElement;
-  if(!a||a===document.body||a===actEl||!hudEl.contains(a))return;
+  if(!a||a===document.body||a===actEl||!(hudEl.contains(a)||evLayer.contains(a)))return;
   if(!keyLive())return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;spaceDown();},true);
 addEventListener("keyup",e=>{if(e.key!==" "||!spaceHeld)return;e.preventDefault();spaceHeld=false;PA.release(actEl,true);});
 /* ---------- 19. city events: brass markers over the wards, and the street view (INGAME_UI §4.1) ---------- */
@@ -1695,14 +1708,14 @@ function streetState(w){const ws=wardStreets(w);
 function enterStreet(id){const ev=EVS.find(e=>e.id===id);if(!ev||ST.busy||UIO.street)return;
   if(!PS){slip("The street view could not be loaded.");return;}
   if(H.busy()){slip("Finish this move first; then the street.");return;}
-  hideTag();setHover(-1);ST.busy=true;ST.busyAt=performance.now();ST.ev=ev;ST.w=evWard(ev);ST.wheel=0;UIO.street=true;H.seen(ev);
+  hideTag();setHover(-1);ST.busy=true;ST.busyAt=performance.now();ST.wantOut=false;ST.ev=ev;ST.w=evWard(ev);ST.wheel=0;UIO.street=true;H.seen(ev);
   sfx.dive();cityAudio(.3);H.streetOpened(streetEl);
   FOLLOW=null;const[x,y]=evAnchor(ev);camTo(x,y+60,Math.min(Z_MAX,FIT.z*5.2),reduced?0:1150);
   stageEl.classList.add("diving");hudEl.inert=true;evLayer.inert=true;
   later(()=>{mountStreet(ev);streetEl.setAttribute("aria-hidden","false");streetEl.classList.add("on");},reduced?0:640);
   later(()=>{ST.full=true;},reduced?0:1300);
   // (the card is built in a try: whatever goes wrong drawing it, the way back to the city must stay open)
-  later(()=>{try{streetEl.classList.add("ready");showStreetCard(ev);}catch(e){console.error("[board] the street card",e);}finally{ST.busy=false;ST.busyAt=0;ST.on=true;}},reduced?0:1050);}
+  later(()=>{try{streetEl.classList.add("ready");showStreetCard(ev);}catch(e){console.error("[board] the street card",e);}finally{ST.busy=false;ST.busyAt=0;ST.on=true;if(ST.wantOut){ST.wantOut=false;later(()=>exitStreet(),0);}}},reduced?0:1050);}
 function mountStreet(ev){const w=evWard(ev),st=streetState(w);ST.lots=wardStreets(w);
   PS.mount(stCv,{state:st,sound:!LLK.audio.muted,volume:.5,onLotHover:i=>stHover(i),onLotClick:i=>stHover(i,true)});PS.setState({});
   const rects=PS.lotRects(),k=ST.lots.indexOf(ev.sq);ST.focalX=rects[k]?rects[k].plaqueX:.5;stCv.style.setProperty("--ox",(ST.focalX*100).toFixed(1)+"%");
@@ -1760,8 +1773,12 @@ function placeStreetTags(){if(!stCard)return;const cw=stCard.offsetWidth,ch=stCa
   $$(".stag").forEach(t=>{const x=+t.dataset.x,y=+t.dataset.y,w=t.offsetWidth,h=t.offsetHeight;let ty=y;
     if(x+w/2>cx0-12&&x-w/2<cx1+12&&y-h<cy1+12)ty=cy1+16+h;t.style.top=ty+"px";});}
 function exitStreet(then){const L=(window.__stLog=window.__stLog||[]);L.push("exit "+(performance.now()|0)+" street="+UIO.street+" busy="+ST.busy+" at="+(ST.busyAt|0));if(L.length>40)L.shift();if(!UIO.street)return;
-  // a dive still under way refuses Back for a moment; one that never finished (a timer lost) must not keep the street shut
-  if(ST.busy&&(!ST.busyAt||performance.now()-ST.busyAt<2500))return;
+  // already on the way out
+  if(ST.busy&&!ST.busyAt)return;
+  // Back or Esc while the dive is still under way: remembered, and the street closes as soon as the dive lands (a dive
+  // that never finished, a timer lost, must not keep the street shut either)
+  if(ST.busy&&performance.now()-ST.busyAt<2500){ST.wantOut=true;return;}
+  ST.wantOut=false;
   ST.busy=true;ST.busyAt=0;ST.on=false;ST.full=false;hideTag();sfx.dive();cityAudio(1);
   if(stCard){stCard.classList.add("out");}streetEl.classList.remove("ready");streetEl.classList.add("leaving");streetEl.classList.remove("on");
   camHome(reduced?0:1150);later(()=>{stageEl.classList.remove("diving");hudEl.inert=false;evLayer.inert=false;},reduced?0:520);
@@ -1769,6 +1786,10 @@ function exitStreet(then){const L=(window.__stLog=window.__stLog||[]);L.push("ex
     const ev=ST.ev;UIO.street=false;ST.busy=false;ST.ev=null;ST.hov=-1;H.streetClosed(streetEl);buildMarkers();later(zoomUI,reduced?0:520);
     if(typeof then==="function")then();else{const m=ev&&EVS.find(e=>e.id===ev.id);const el=m&&m.el;ST.quiet=true;(el||actEl).focus({preventScroll:true});ST.quiet=false;}},reduced?0:720);}
 streetEl.addEventListener("wheel",e=>{e.preventDefault();if(!ST.on)return;if(e.deltaY>0){ST.wheel+=e.deltaY;if(ST.wheel>90)exitStreet();}else ST.wheel=0;},{passive:false});
+/* the plaque is a kit v2 .ll-sec: the kit wires the ones in the page at DOMContentLoaded. A solo game builds the board
+   before that, but a room game builds it after the lobby, so there the plaque was never wired: its press never
+   committed and Back did nothing. It is wired here, whenever the board is built */
+LB.init(streetEl);
 $("#stBack").addEventListener("ll-commit",()=>exitStreet());
 
 /* ---------- 20. sync: the board takes the engine's view (the model index.ts builds from it). No rule is decided here ---------- */
@@ -1841,7 +1862,7 @@ function boot(M){
 return{
   boot,sync,
   get booted(){return booted;},
-  setPrompt,quiet,
+  setPrompt,quiet,pending,get pendingKey(){return keyHeld;},
   throwDice,clearDice,
   walk,finishWalk,get walking(){return!!WALK;},
   moneyIn,moneyOut,chipPt,lotStagePt,stagePt,cashPt:()=>stagePt($("#cash")),slip,floatNum,
@@ -1856,7 +1877,7 @@ return{
   setActive(k){state.active=k;renderRivals();placeRibbonTokens();},
   get streetOpen(){return UIO.street;},exitStreet,enterStreet,
   /* for the play-through's diagnostics: the street view's own state */
-  streetState(){return{street:UIO.street,busy:ST.busy,busyAt:ST.busyAt||0,on:ST.on,ev:ST.ev&&ST.ev.id,now:performance.now()|0,log:(window.__stLog||[]).slice(-8)};},
+  streetState(){return{street:UIO.street,busy:ST.busy,busyAt:ST.busyAt||0,wantOut:!!ST.wantOut,on:ST.on,ev:ST.ev&&ST.ev.id,now:performance.now()|0,log:(window.__stLog||[]).slice(-8)};},
   impress,
   debug:{state,cam,FIT,G,LOTX,get EVS(){return EVS;},boardO,w2s,sqWorld},
 };

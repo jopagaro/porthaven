@@ -84,6 +84,7 @@ interface GameSource {
   ready(): Promise<SeatView>;
   subscribe(fn: (batch: Batch) => void): () => void;
   propose(action): Promise<{ ok: true } | { ok: false; code; message }>;
+  check(action): Promise<{ ok: true } | { ok: false; code; message } | null>;   // a dry run: nothing applied
   markRead(upTo: number): Promise<void>;
   save(): Promise<LocalSaveFile>;
   load(save: LocalSaveFile): Promise<void>;
@@ -101,6 +102,9 @@ interface Batch { seq; events: GameEvent[]; view: SeatView; cause: { seat, by: "
   `waitingFor`, `answers` (the actions answering decisions pending on you), the post.
   The client builds it with the server's own code through `@lien/server/browser`
   (no Node imports), so local and LAN views are identical.
+- `check()` asks the engine without applying: LocalSource's worker runs `engine.apply` on its state and throws the
+  result away; RoomSource sends `check` and the server does the same for this seat's own share orders only
+  (`CHECKABLE_ACTIONS`: `bourse/buy`, `bourse/sell`), so a dry run reveals nothing a refusal would not.
 - `propose()` resolves after the action's batch has been delivered, or with the
   engine's refusal: `code` is the engine's code (`WRONG_PHASE`, `NOT_YOUR_TURN`, ...),
   `message` its plain words (the `[CODE]` prefix stripped: `plainReason()`).
@@ -160,6 +164,7 @@ edit anywhere else. Mount points: `play.html` has `[data-screen-mount="<id>"]` f
 | `docket(filter?)` | Docket lines (greyed included), by type prefix (`"property/"`), RegExp or predicate |
 | `answers(filter?)` | the actions that answer the decisions pending on the player |
 | `propose(action)` | the only way to change anything; a refusal is also published as bus `refused` |
+| `check(action)` | a dry run: the engine's answer to `action` now, nothing applied (null: the source cannot say). The Terminal's ticket and Book III's order slip grey their send key with its refusal before anything is sent |
 | `bus` | topics: `view`, `batch`, `refused`, `screen:open`, `screen:close`, `pace`, `saved`, `notice` |
 | `animators` | `on(eventType \| RegExp \| predicate, fn)`; the queue waits for each matching animator, event by event |
 | `queue` | `pace`, `setPace`, `skipToMyTurn()`, `busy`, `idle()` |

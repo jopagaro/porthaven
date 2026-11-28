@@ -365,6 +365,8 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
         return needRoom()?.setTable(peer, String(msg.hostToken ?? ""), { aiRivals: msg.aiRivals, aiDifficulty: msg.aiDifficulty });
       case "action":
         return needRoom()?.submit(peer, msg);
+      case "check":
+        return needRoom()?.check(peer, msg);
       case "read":
         return needRoom()?.markRead(peer, Number(msg.upTo));
       case "sync":

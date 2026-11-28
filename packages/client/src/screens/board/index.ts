@@ -145,27 +145,40 @@ registerScreen({
      *  still offers that line, and a second press would send it again (the engine refuses it: "not your turn"). */
     let keyWaitFor = -1;
     // debug (the play-through reads it when the key does nothing): what the key is waiting for
-    (window as unknown as { __boardKey?: unknown }).__boardKey = () => ({ proposing, keyWaitFor, applied: ctx.view()?.version ?? null, street: !!city?.streetOpen });
+    (window as unknown as { __boardKey?: unknown }).__boardKey = () => ({ proposing, keyWaitFor, pending: !!city?.pendingKey, applied: ctx.view()?.version ?? null, street: !!city?.streetOpen });
+    /** The key's press is filed and its answer not yet on screen: a second press is ignored (End Turn shows it). */
+    const keyFiled = () => proposing || (ctx.view()?.version ?? 0) < keyWaitFor;
     async function primary(ph: "roll" | "end") {
-      if (proposing || (ctx.view()?.version ?? 0) < keyWaitFor) return;
+      if (keyFiled()) return;
       const type = ph === "roll" ? "core/roll" : "core/endTurn";
       const line = ctx.docket(type).find((d) => d.available !== false);
       if (!line) return keyFromView();
       proposing = true;
-      if (ph === "end") say = "";
+      if (ph === "end") {
+        say = "";
+        // from the press until the answer is on the board: the key stays down with the busy dots (a quarter's close can
+        // keep the table busy for seconds) and takes no second press
+        city?.pending(true, "<em>Ending your turn…</em>");
+      }
+      let ok = false;
       try {
         const r = await ctx.propose(line.action);
+        ok = r.ok;
         if (!r.ok) city?.slip(esc(r.message));
-        else keyWaitFor = ctx.source.view?.version ?? keyWaitFor;
+        else keyWaitFor = Math.max(keyWaitFor, ctx.source.view?.version ?? keyWaitFor);
+      } catch (e) {
+        console.error("[board] the action key's proposal failed", e);
       } finally {
         proposing = false;
       }
+      if (!ok) city?.pending(false);
       if (!ctx.queue.busy) keyFromView();
     }
 
     // ------------------------------------------------------------------ the action key, from the Docket
     function waitingKey(seat: unknown, mode: string) {
       if (!city || !view) return;
+      city.pending(false);
       const st = stateOf(view);
       const k = seatIndex(st, seat as string);
       const s = st.seats[k];
@@ -182,6 +195,9 @@ registerScreen({
 
     function keyFromView() {
       if (!city || !view) return;
+      // End Turn filed: until the view it produced is on screen, the Docket here still offers it; the key stays pending
+      if (city.pendingKey && keyFiled() && !view.answers.length) return;
+      city.pending(false);
       const st = stateOf(view);
       if (st.status === "over") {
         city.quiet(false);
@@ -425,7 +441,10 @@ registerScreen({
         // a reset (a join, a reload, the host loading a save) starts the versions again: the key's wait for the
         // version its last press produced belongs to the old game (left as it was, the key would stay dead until the
         // new game's versions caught up with the old one's)
-        if (batch?.reset) keyWaitFor = -1;
+        if (batch?.reset) {
+          keyWaitFor = -1;
+          city?.pending(false);
+        }
         const m = model(v);
         if (!city) {
           city = createCity(hooks as never);

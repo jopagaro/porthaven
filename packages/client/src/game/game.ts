@@ -68,6 +68,7 @@ export class Game {
       docket: (f) => this.docket(f),
       answers: (f) => this.answers(f),
       propose: (a) => this.propose(a),
+      check: (a) => this.check(a),
       bus: this.bus,
       animators: this.animators,
       queue: this.queue,
@@ -125,6 +126,19 @@ export class Game {
     const r = { ...r0, message: namedReason(r0.message, this.source.seat, seats ?? []) };
     this.bus.emit("refused", { action, code: r.code, message: r.message });
     return r;
+  }
+
+  /** A dry run of propose(): the engine's verdict, nothing applied; a refusal in the player's words (no bus "refused"). */
+  async check(action: Action): Promise<ProposeResult | null> {
+    let r0: ProposeResult | null;
+    try {
+      r0 = await this.source.check(action);
+    } catch {
+      return null;
+    }
+    if (!r0 || r0.ok) return r0;
+    const seats = (this.queue.view ?? this.source.view)?.state.seats as ReadonlyArray<{ id: string; name: string }> | undefined;
+    return { ...r0, message: namedReason(r0.message, this.source.seat, seats ?? []) };
   }
 
   setSetting<K extends keyof PlaySettings>(key: K, value: PlaySettings[K]): void {

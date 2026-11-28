@@ -413,6 +413,8 @@ export class ChamberScene {
 
   private open() {
     this.el.hidden = false;
+    this.el.inert = false;
+    this.el.classList.remove("is-leaving");
     const d = this.desk();
     d?.open(this.el, {
       kind: "doc",
@@ -436,6 +438,13 @@ export class ChamberScene {
     this.art?.stop();
     const d = this.desk();
     if (d?.isOpen(this.el)) d.close(this.el, { reason: "code", sound: false });
+    // The sitting has risen: nothing of the chamber may take a press while it files away. The desk's closing state turns
+    // the panel's own pointer events off, but its documents (the clerk's minute, #cz-wire, sits right over the action
+    // key) set theirs back on, and the panel keeps its board-tier z-index until it is hidden. So it is inert at once,
+    // its documents are put away, and the whole scene is hidden as soon as the desk has filed it.
+    this.el.inert = true;
+    this.el.classList.add("is-leaving");
+    for (const sel of ["#cz-lobby", "#cz-paper", "#cz-wire"]) this.q(sel).classList.remove("is-on");
     setTimeout(() => {
       if (this.phase === "idle") this.el.hidden = true;
     }, 400);

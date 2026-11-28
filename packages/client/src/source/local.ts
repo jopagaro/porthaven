@@ -95,6 +95,15 @@ export class LocalSource implements GameSource {
     return (await this.call({ t: "propose", id: 0, action })) as ProposeResult;
   }
 
+  async check(action: Action): Promise<ProposeResult | null> {
+    if (this._status === "closed") return null;
+    try {
+      return (await this.call({ t: "check", id: 0, action })) as ProposeResult;
+    } catch {
+      return null;
+    }
+  }
+
   async markRead(upTo: number): Promise<void> {
     await this.call({ t: "markRead", id: 0, upTo });
   }

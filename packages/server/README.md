@@ -84,7 +84,7 @@ npx tsc --noEmit
 |---|---|
 | `test/play.test.ts` | Three clients and one AI seat play two full quarters over real sockets. All clients converge on the server's state and see no seed or RNG. The log replays to the same state hash. |
 | `test/reconnect.test.ts` | A quick reconnect keeps the seat with its player and resends missed events from `since+1`. After a longer absence the AI takes over, and the player reclaims the seat with the same token. Bad tokens and unknown rooms are refused. The room pauses when nobody is home. |
-| `test/illegal.test.ts` | Refused actions: out of turn, impersonating another seat, wrong phase, unknown, internal-only, unaffordable, missing seat, stale turn, from a spectator, malformed frames and host-only requests. None of them changes the state hash. A resent action is applied only once. |
+| `test/illegal.test.ts` | Refused actions: out of turn, impersonating another seat, wrong phase, unknown, internal-only, unaffordable, missing seat, stale turn, from a spectator, malformed frames and host-only requests. None of them changes the state hash. A resent action is applied only once. A `check` (dry run) answers with the engine's refusal or ok, only for your own seat's share orders, and changes nothing. |
 | `test/desk.test.ts` | A roll and two other seats' share purchases fired together are all applied, in the order they arrived. |
 | `test/privacy.test.ts` | Over the sockets, only the borrower sees a Harbourmaster loan: no position, no event, no letter for anyone else. Reading post. Each seat gets only its own Docket. |
 | `test/redact.test.ts` | Unit tests for every redaction rule, including a loan that has been repaid and one that an audit has discovered. |
@@ -111,6 +111,7 @@ Client → server:
 | `start` | `hostToken` | deal the game: the people seated plus `aiRivals` AI (`TOO_FEW_CHAIRS` below two in all); in a fixed-chairs room unclaimed seats become AI magnates |
 | `table` | `hostToken, aiRivals?, aiDifficulty?` | host only, before Begin: set the number of AI rivals and/or their difficulty; answered by a `lobby` broadcast, or `NOT_HOST`, `ALREADY_STARTED`, `BAD_SETTINGS`, `TABLE_FULL` |
 | `action` | `action, seq?, turn?` | propose an engine `Action` (it must name your seat) |
+| `check` | `id, action` | a dry run: would the engine take this action of your own seat now? Nothing is applied. Only the share orders (`bourse/buy`, `bourse/sell`: `CHECKABLE_ACTIONS`), whose refusal concerns only your own cash and holdings; answered with `checked` |
 | `read` | `upTo` | mark your post read |
 | `sync` | `since?` | resend events and a fresh view |
 | `save` / `load` | `hostToken` (+ `save`) | host only |
@@ -135,6 +136,7 @@ Server → client:
   - `epoch`: increases when the host loads a save;
   - `eventSeq`.
 - `ack {seq, logIndex}` or `reject {seq, code, message, version}`. Reject codes are the engine's own (`NOT_YOUR_TURN`, `WRONG_PHASE`, `INSUFFICIENT_FUNDS`, `PROPERTY_…`), plus `NOT_YOUR_SEAT`, `NOT_SEATED`, `NO_SEAT`, `STALE_TURN`, `NOT_STARTED`, `GAME_OVER` and `BAD_ACTION`.
+- `checked {id, ok, code?, message?, version}`: the answer to `check`, the same code and words a proposal of that action would get (plus `NOT_CHECKABLE` for other action types).
 - `error {code, message}`, for problems with a message rather than an action.
 
 ### HTTP

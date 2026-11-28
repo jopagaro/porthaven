@@ -75,6 +75,18 @@ describe("LocalSource: solo, a human seat and three rivals", () => {
     if (!r3.ok) expect(r3.code).toBe(engineCode(host.core.state!, { type: "property/nonsense", seat: me } as unknown as Action).code);
     expect(batches.length).toBe(1); // refusals change nothing
 
+    // A dry run (check) gives the engine's verdict and applies nothing: an order the seat cannot pay for is refused
+    // with the same code and words a proposal of it gets; one it can pay for is fine; another seat's is not checked.
+    const huge = { type: "bourse/buy", seat: me, ticker: "PTC", qty: 5000 } as unknown as Action;
+    const h0 = stateHash(host.core.state!);
+    const c1 = await source.check(huge);
+    expect(c1).toEqual({ ok: false, ...engineCode(host.core.state!, huge) });
+    expect(await source.check({ type: "bourse/buy", seat: me, ticker: "PTC", qty: 1 } as unknown as Action)).toEqual({ ok: true });
+    expect(await source.check({ type: "bourse/buy", seat: "s1", ticker: "PTC", qty: 1 } as unknown as Action)).toMatchObject({ ok: false, code: "NOT_YOUR_SEAT" });
+    expect(stateHash(host.core.state!)).toBe(h0);
+    expect(host.core.log.length).toBe(0);
+    expect(batches.length).toBe(1);
+
     // Play: the bot acts whenever the game waits on s0; the rivals play in between.
     let humanActions = 0;
     for (let guard = 0; guard < 4000; guard++) {

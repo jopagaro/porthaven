@@ -41,6 +41,12 @@ export interface ScreenContext {
   answers(filter?: string | RegExp): Action[];
   /** Send an action. A refusal is also published on the bus as "refused" (the hang tag shows its message). */
   propose(action: Action): Promise<ProposeResult>;
+  /**
+   * A dry run: what the engine would answer to `action` now, nothing applied (the source's check(): the worker's
+   * engine, or the room server's for this seat's own share orders). A refusal is in the player's words; null when the
+   * source cannot say. Keys that send a typed quantity grey themselves with the engine's reason before sending.
+   */
+  check(action: Action): Promise<ProposeResult | null>;
   readonly bus: Bus;
   readonly animators: Animators;
   readonly queue: AnimationQueue;

@@ -226,9 +226,13 @@ registerScreen({
         opener: o.slip?.opener ?? null,
         ...(parent ? { parent } : {}),
         focus: (panel.querySelector("[data-ll-autofocus]") as HTMLElement | null) ?? undefined,
-        onClose: (reason: string) => {
-          // the document it came over was put away: a letter comes back by itself, a decision is shown again by next()
-          if (reason === "parent" && !s.closed && s.again && !s.mandatory) infoQ.unshift(s.again);
+        onClose: (reason: string, entry: DeskEntry) => {
+          // the document it came over was put away: the card stays where it is, over whatever is left beneath (it is
+          // not closed and opened again). An offer slip goes with the document it was written from.
+          if (reason === "parent" && !s.closed && s.kind !== "slip" && view && stateOf(view).status === "playing") {
+            rehome(entry, entry.parent);
+            return false;
+          }
           if (reason !== "code" && !s.closed) {
             // Esc / right-click on a card that may go: it goes, and the next one comes
             finish(s);
@@ -247,6 +251,59 @@ registerScreen({
       if (o.frame != null && o.frame >= 0) ctx.open("board", { frame: o.frame });
       return s;
     }
+
+    // ------------------------------------------------------------------ the card over the documents
+    /** The desk's own record of an open panel (kit v2 LLPanels). */
+    type DeskEntry = { el: HTMLElement; tier: string; state: string; parent: DeskEntry | null; [k: string]: unknown };
+    type DeskX = { stack: DeskEntry[]; entry(el: HTMLElement): DeskEntry | null; live(): DeskEntry[]; layout(): void; focusInto(e: DeskEntry): void; on(fn: (ev: { type: string; entry?: DeskEntry }) => void): unknown };
+    const deskX = () => (ctx.desk as unknown as DeskX | null) ?? null;
+    const within = (x: DeskEntry | null, anc: DeskEntry | null) => {
+      for (let p = x; p && anc; p = p.parent) if (p === anc) return true;
+      return false;
+    };
+    /** The card's document `gone` is being put away: it moves over the topmost document still open (not the pause
+     *  board), or back onto the desk when none is. */
+    function rehome(entry: DeskEntry, gone: DeskEntry | null) {
+      const d = deskX();
+      if (!d) return;
+      const live = d.live();
+      entry.parent = [...live].reverse().find((x) => x !== entry && x !== gone && x.tier !== "moment" && x.tier !== "board" && !within(x, gone) && !within(x, entry) && !boardBelow(x)) ?? null;
+      restack(d, entry);
+    }
+    const boardBelow = (x: DeskEntry) => {
+      for (let p: DeskEntry | null = x; p; p = p.parent) if (p.tier === "board") return true;
+      return false;
+    };
+    /** Keep the card after its parent in the desk's stack (the desk sets z-order from the parent, in stack order). */
+    function restack(d: DeskX, entry: DeskEntry) {
+      const p = entry.parent;
+      if (p && d.stack.indexOf(p) > d.stack.indexOf(entry)) {
+        d.stack.splice(d.stack.indexOf(entry), 1);
+        d.stack.push(entry);
+      }
+      d.layout();
+    }
+    /** A decision the game waits on (or an auction the player bids in): it is never left under a document. */
+    const isDecision = (s: Shown) => s.mandatory || !!s.pendingId || s.kind === "english";
+    // A document opened while a decision card is up (the Terminal or the Book from its door, a letter): the card comes up
+    // over it, where the player is looking, instead of staying hidden under it until the document is put away. Notes
+    // (a reply, an offer, an invoice) stay where they are: the player set them aside by opening the document.
+    deskX()?.on((ev) => {
+      if (ev.type !== "open" || !ev.entry) return;
+      const s = shown;
+      const d = deskX();
+      const doc = ev.entry;
+      if (!d || !s || s.closed || !isDecision(s) || doc.el === s.panel) return;
+      if (doc.tier !== "doc" && doc.tier !== "tool") return;
+      if (boardBelow(doc)) return; // the pause board and what opens from it cover everything
+      const mine = d.entry(s.panel);
+      if (!mine || mine.state === "closing" || within(doc, mine) || within(mine, doc)) return;
+      mine.parent = doc;
+      restack(d, mine);
+      requestAnimationFrame(() => {
+        if (shown === s && !s.closed && mine.state !== "closing") d.focusInto(mine);
+      });
+    });
 
     /** Position the slip beside whatever opened it (stage px). */
     function placeSlip(panel: HTMLElement, opener: HTMLElement | null) {

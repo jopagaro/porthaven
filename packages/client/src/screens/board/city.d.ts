@@ -74,6 +74,9 @@ export interface City {
   readonly booted: boolean;
   setPrompt(html: string, phase: string | null, o?: Record<string, unknown>): void;
   quiet(on: boolean): void;
+  /** End Turn pressed, the answer not yet shown: the key stays seated with busy dots and takes no second press. */
+  pending(on: boolean, html?: string): void;
+  readonly pendingKey: boolean;
   throwDice(a: number, b: number): Promise<void>;
   clearDice(): void;
   walk(k: number, from: number, steps: number, o?: AnimOpts): Promise<void>;
@@ -100,6 +103,8 @@ export interface City {
   readonly streetOpen: boolean;
   exitStreet(): void;
   enterStreet(id: string): void;
+  /** For the play-through's diagnostics. */
+  streetState(): Record<string, unknown>;
   debug: Record<string, unknown>;
 }
 
