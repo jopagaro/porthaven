@@ -1141,7 +1141,7 @@ const wcv=$("#worldCv"),dg=wcv.getContext("2d");const buf=document.createElement
 let INSPECT=false;
 function fit(){if(INSPECT)return;const W=innerWidth,H=innerHeight,s=Math.min(W/1920,H/1080);stageK=s;stageEl.style.transform=`translate(${Math.round((W-1920*s)/2)}px,${Math.round((H-1080*s)/2)}px) scale(${s})`;
   DS=Math.min(4096/1920,s*(window.devicePixelRatio||1));const w=Math.round(1920*DS),h=Math.round(1080*DS);if(wcv.width!==w||wcv.height!==h){wcv.width=w;wcv.height=h;}}
-addEventListener("resize",fit);fit();
+addEventListener("resize",()=>{fit();kick();});fit();
 const cam={cx:WW/2,cy:WH/2,z:1};let camTw=null,FOLLOW=null;const FIT={cx:0,cy:0,z:1};let EMPH=1;
 const BOARD_RECT={x:396,y:34,w:1410,h:836};
 function computeFit(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -1152,7 +1152,7 @@ function computeFit(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
 const Z_MAX=4.2;
 function clampCam(c=cam){const vw=1920/c.z,vh=1080/c.z;const mx0=-PAD+vw/2,mx1=WW+PAD-vw/2,my0=-PAD+vh/2,my1=WH+PAD-vh/2;
   c.cx=mx0>mx1?WW/2:clamp(c.cx,mx0,mx1);c.cy=my0>my1?WH/2:clamp(c.cy,my0,my1);return c;}
-function camTo(cx,cy,z,ms=900){z=clamp(z,FIT.z,Z_MAX);const b=clampCam({cx,cy,z});if(reduced||!ms){Object.assign(cam,b);camTw=null;return;}camTw={a:{...cam},b,t0:performance.now(),ms};}
+function camTo(cx,cy,z,ms=900){z=clamp(z,FIT.z,Z_MAX);const b=clampCam({cx,cy,z});if(reduced||!ms){Object.assign(cam,b);camTw=null;kick();return;}camTw={a:{...cam},b,t0:performance.now(),ms};kick();}
 function camHome(ms=1000){FOLLOW=null;camTo(FIT.cx,FIT.cy,FIT.z,ms);}
 function updateCam(now,dt){
   if(camTw){const k=clamp((now-camTw.t0)/camTw.ms,0,1),e=easeIO(k);const a=camTw.a,b=camTw.b;cam.z=a.z*Math.pow(b.z/a.z,e);cam.cx=lerp(a.cx,b.cx,e);cam.cy=lerp(a.cy,b.cy,e);if(k>=1)camTw=null;}
@@ -1211,9 +1211,12 @@ function render(now){
   toks.sort((a,b)=>(a.cx+a.cy)-(b.cx+b.cy)).forEach(d=>{const[a,b2]=P(d.cx,d.cy);bg.save();bg.translate(a,b2);bg.scale(tf,tf);bg.translate(-a,-b2);d.draw(bg);bg.restore();});
   // present: the buffer, smoothly resampled to the display (sharp at integer zooms, never shimmering in between)
   dg.setTransform(1,0,0,1,0,0);dg.imageSmoothingEnabled=true;dg.imageSmoothingQuality="high";
-  const Q=z*DS;dg.drawImage(buf,0,0,bw,bh,(ox-v.x)*Q,(oy-v.y)*Q,bw/k*Q,bh/k*Q);
+  /* the whole buffer, not its used corner: the buffer only grows, and drawing a part of a bigger one took WebKit's slow path
+     (a copy of the canvas each frame, ~2.5x the GPU process's time). What lies past bw x bh lands off the canvas */
+  const Q=z*DS;dg.drawImage(buf,(ox-v.x)*Q,(oy-v.y)*Q,buf.width/k*Q,buf.height/k*Q);
   drawBoardLayer(now,v,Q);
-  $("#mist").style.opacity=(.25+.75*e).toFixed(3);}
+  const mo=(.25+.75*e).toFixed(3);if(mo!==mistO){mistO=mo;mistEl.style.opacity=mo;}}
+const mistEl=$("#mist");let mistO="";
 
 /* the board layer: brass number discs on the Ring, owner flags and level pips on the plinths, the hover glow */
 function frontOf(i){const p=PLOT[i];return p.o==="y"?{A:[p.x0,p.y0+3],B:[p.x0+3,p.y0+3],out:[0,1]}:{A:[p.x0+3,p.y0+3],B:[p.x0+3,p.y0],out:[1,0]};}
@@ -1262,7 +1265,26 @@ function pipsV(g,X,Y,s,lv){const r=2.5*s,sp=7*s,w=sp*4+2*s,h=r*2+4*s;g.save();
   for(let k=0;k<4;k++){const cx=X-sp*1.5+k*sp;g.beginPath();g.arc(cx,Y,r,0,7);if(k<lv){g.fillStyle="#f0d27e";g.fill();}else{g.lineWidth=1*s;g.strokeStyle="rgba(240,220,170,.5)";g.stroke();}}g.restore();}
 
 /* ---------- 6. the frame loop ---------- */
-function loop(now){try{loopBody(now);}catch(e){if(DEBUG)window.__err=String(e&&e.stack||e);console.error(e);}requestAnimationFrame(loop);}
+/* Every frame while something the player follows moves (the camera, a token's walk, a drag, a flag going up, the hover);
+   otherwise the living city (water, smoke, boats, people, flags in the wind) ticks at an ambient rate: its motion is
+   scaled by the elapsed time, so it looks the same at a fraction of the cost. A hidden page draws nothing; a walk or a
+   camera move still finishes on a slow timer. kick() wakes the loop at once. */
+const AMBIENT_MS=50, AMBIENT_NEAR_MS=33, CALM_MS=84, REST_MS=250, HIDDEN_MS=250;
+let rafId=0, tmId=0, hotUntil=0, camPrev="";
+function kick(ms=0){if(ms>0)hotUntil=Math.max(hotUntil,performance.now()+ms);wake();}
+function wake(){if(rafId||!booted)return;if(tmId){clearTimeout(tmId);tmId=0;}if(document.hidden){tmId=setTimeout(hiddenTick,0);return;}rafId=requestAnimationFrame(loop);}
+function flagsRising(now){for(const k in flagRise)if(now-flagRise[k]<700)return true;return false;}
+function hot(now){if(camTw||WALK||(drag&&drag.moved)||now<hotUntil||flagsRising(now))return true;
+  const c=cam.cx.toFixed(2)+","+cam.cy.toFixed(2)+","+cam.z.toFixed(4);const moved=c!==camPrev;camPrev=c;return moved;}
+function schedule(now){if(rafId||tmId)return;
+  if(document.hidden){tmId=setTimeout(hiddenTick,HIDDEN_MS);return;}
+  if(!ST.full&&hot(now)){rafId=requestAnimationFrame(loop);return;}
+  const gap=ST.full?REST_MS:reduced?CALM_MS:(focusSq>=0||cam.z>FIT.z*1.6)?AMBIENT_NEAR_MS:AMBIENT_MS;
+  tmId=setTimeout(()=>{tmId=0;if(document.hidden){hiddenTick();return;}rafId=requestAnimationFrame(loop);},Math.max(0,gap-(performance.now()-now)-12));}
+function hiddenTick(){tmId=0;const now=performance.now(),dt=Math.min(100,now-lastFrame);lastFrame=now;
+  try{updateWalk(now);updateCam(now,dt);}catch(e){console.error(e);}schedule(now);}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastFrame=performance.now();if(tmId){clearTimeout(tmId);tmId=0;}wake();}});
+function loop(now){rafId=0;try{loopBody(now);}catch(e){if(DEBUG)window.__err=String(e&&e.stack||e);console.error(e);}schedule(now);}
 function loopBody(now){const dt=Math.min(100,now-lastFrame);lastFrame=now;const f=dt/66.7;
   updateWalk(now);updateCam(now,dt);
   if(ST.full)return;                       // the street covers the city: let the city rest
@@ -1280,13 +1302,13 @@ function pickSq(sx,sy){const[wx,wy]=s2w(sx,sy);
 worldEl.addEventListener("pointerdown",e=>{if(e.button!==0)return;const[sx,sy]=stagePtOf(e);drag={x:sx,y:sy,cx:cam.cx,cy:cam.cy,moved:false,id:e.pointerId};});
 addEventListener("pointermove",e=>{const[sx,sy]=stagePtOf(e);
   if(drag){const dx=sx-drag.x,dy=sy-drag.y;if(!drag.moved&&dx*dx+dy*dy>25){drag.moved=true;worldEl.classList.add("drag");try{worldEl.setPointerCapture(drag.id);}catch(_){};camTw=null;FOLLOW=null;setHover(-1);}
-    if(drag.moved){cam.cx=drag.cx-dx/cam.z;cam.cy=drag.cy-dy/cam.z;clampCam();zoomUI();}return;}
+    if(drag.moved){cam.cx=drag.cx-dx/cam.z;cam.cy=drag.cy-dy/cam.z;clampCam();zoomUI();kick(120);}return;}
   if(e.target===worldEl||e.target===wcv){const i=pickSq(sx,sy);setHover(i,"city");worldEl.classList.toggle("overlot",i>=0);}});
 addEventListener("pointerup",e=>{if(!drag)return;const d=drag;drag=null;worldEl.classList.remove("drag");
   if(!d.moved&&(e.target===worldEl||e.target===wcv)){const[sx,sy]=stagePtOf(e);const i=pickSq(sx,sy);if(i>=0){LLK.play("click",.7);flyTo(i);}}});
 worldEl.addEventListener("pointerleave",()=>{if(!drag)setHover(-1);});
 worldEl.addEventListener("wheel",e=>{e.preventDefault();const[sx,sy]=stagePtOf(e);zoomAt(sx,sy,Math.exp(-clamp(e.deltaY,-120,120)*.0022));},{passive:false});
-function zoomAt(sx,sy,f){camTw=null;FOLLOW=null;const[wx,wy]=s2w(sx,sy);const z=clamp(cam.z*f,FIT.z,Z_MAX);cam.z=z;cam.cx=wx-(sx-960)/z;cam.cy=wy-(sy-540)/z;clampCam();zoomUI();}
+function zoomAt(sx,sy,f){camTw=null;FOLLOW=null;const[wx,wy]=s2w(sx,sy);const z=clamp(cam.z*f,FIT.z,Z_MAX);cam.z=z;cam.cx=wx-(sx-960)/z;cam.cy=wy-(sy-540)/z;clampCam();zoomUI();kick(120);}
 function zoomStep(f){const z=clamp(cam.z*f,FIT.z,Z_MAX);const c=view();camTo(c.x+c.w/2,c.y+c.h/2,z,380);later(zoomUI,400);}
 /* the kit's zoom group: its scale window and the disabled-with-a-reason ends; "whole board" stays live while the city is panned */
 function zoomUI(){const g=$("#zoomgrp"),z=cam.z/FIT.z,tw=camTw?camTw.b.z/FIT.z:z;g.dataset.max=(Z_MAX/FIT.z).toFixed(2);LB.zoom(g,tw);
@@ -1311,7 +1333,7 @@ function sqTagSrc(i){const q=SQ[i],B=H.board[i];let v="",d="";const LV=["Lot","T
   else d=B.kind==="corner"?({0:"Start: the stipend is paid on passing",10:"The Debtors’ Gaol",20:"The Bourse floor",30:"The Court of Chancery"}[i]||""):B.kind==="card"?(B.deck==="gazette"?"Draw a Gazette card":"Draw a Ministry Memo"):B.kind==="tax"?"A tax square":"";
   const here=state.tokens.map((t,k)=>!t.gone&&t.sq===i&&!(state.walk&&state.walk.k===k)?whoName(k):null).filter(Boolean);
   return{t:`${i} · ${sqName(i)}`,v,d:d+(here.length?` · Here: ${here.join(", ")}`:"")};}
-function setHover(i,src){if(i===hoverSq&&src!=="ribbon")return;hoverSq=i;$$(".tile.hl").forEach(t=>t.classList.remove("hl"));
+function setHover(i,src){if(i===hoverSq&&src!=="ribbon")return;hoverSq=i;kick(120);$$(".tile.hl").forEach(t=>t.classList.remove("hl"));
   if(i<0){if(LLK.tag.current()===tagAnchor)hideTag();return;}const t=$("#rt"+i);if(t&&src!=="ribbon")t.classList.add("hl");
   if(src==="city"){const p=PLOT[i];const[x,y]=w2s(...P(p.x0+1.5,p.y0+1.5,PH));const top=w2s(boardO[i].rx+boardO[i].rw/2,boardO[i].ry)[1];const ty=Math.max(150,Math.min(y-40,top+40));tagAt(sqTagSrc(i),x,ty+20,40,40);}}
 
@@ -1334,7 +1356,8 @@ function baroSVG(){const cx=59,cy=56,r=44,bp=G.baseBp||0,MAXBP=2000;
   return s+`<small>Base rate ${(bp/100).toFixed(2)}%</small>`;}
 function renderBaro(){const b=$("#baro");if(!b)return;const k=String(G.baseBp);if(b.dataset.k===k)return;b.dataset.k=k;b.innerHTML=baroSVG();b.setAttribute("aria-label",`Exchequer base rate ${(G.baseBp/100).toFixed(2)}%`);}
 /* the round within this quarter, as the engine's clock keeps it */
-function renderDate(){$("#dateLine").textContent=`Q${G.q} · Year ${G.year}`;$("#turnLine").textContent=G.turn>G.turns?"At the close":`Round ${G.turn} of ${G.turns}`;$("#datePlate").dataset.tag=`Q${G.q} · Year ${G.year}`;renderBaro();}
+let dateSig="";
+function renderDate(){const ds=G.q+"|"+G.year+"|"+G.turn+"|"+G.turns;if(ds===dateSig){renderBaro();return;}dateSig=ds;$("#dateLine").textContent=`Q${G.q} · Year ${G.year}`;$("#turnLine").textContent=G.turn>G.turns?"At the close":`Round ${G.turn} of ${G.turns}`;$("#datePlate").dataset.tag=`Q${G.q} · Year ${G.year}`;renderBaro();}
 /* engraved portraits (art/portraits.js): each sitter is cut once into a canvas and the canvas is reused.
    Several people at a LAN table share the player's portrait (each chip gets its own copy of the cut). */
 const POR=new Map();
@@ -1352,7 +1375,9 @@ function renderRivals(){const host=$("#rivals");if(!host)return;const R=rivalsOf
     R.forEach(k=>{const el=$("#chip"+k),c=G.portraits[k]?portraitCanvas(G.portraits[k],52,"oval"):null;if(c)$("#por"+k).appendChild(c);
       liveTag(el,()=>dossier(k));
       LLK.press(el,{sound:"click",onCommit:()=>{hideTag();H.onChip(k,el);}});});}
-  R.forEach(k=>{const el=$("#chip"+k);if(!el)return;el.querySelector(".band").textContent=G.gone[k]?"bankrupt":`cash ${cashBand(G.cash[k]||0)}`;el.querySelector(".gr").textContent=G.grade[k]||"";
+  /* (a text written again unchanged still repaints the chip: only what changed is written) */
+  const put=(e,t)=>{if(e&&e.textContent!==t)e.textContent=t;};
+  R.forEach(k=>{const el=$("#chip"+k);if(!el)return;put(el.querySelector(".band"),G.gone[k]?"bankrupt":`cash ${cashBand(G.cash[k]||0)}`);put(el.querySelector(".gr"),G.grade[k]||"");
     el.classList.toggle("turn",state.active===k&&!G.gone[k]);el.classList.toggle("gone",!!G.gone[k]);});}
 /* a rival's dossier on the hang tag: facts only (grade, cash band, what they hold) */
 function dossier(k){const h=holdings(k).map(sqName);
@@ -1445,7 +1470,9 @@ const sayEl=$("#say"),actEl=$("#act"),hudEl=$("#hud"),grp=$("#rollgroup");
 function setPrompt(html,phase,o={}){if(sayEl.dataset.h!==html){sayEl.dataset.h=html;sayEl.innerHTML=html;sayEl.classList.remove("swap");void sayEl.offsetWidth;sayEl.classList.add("swap");}
   /* a hang tag left up for the key (a refused press shows why) would go on telling the old phase: it goes when the phase does */
   if(actEl.dataset.phase!==phase){try{const T=window.LL&&window.LL.tag;if(T&&T.current&&T.current()===actEl)T.hide();}catch(e){}}
-  if(phase){actEl.style.display="";if(actEl.dataset.phase!==phase||o.force||phase==="waiting")PA.primary(actEl,phase,o);}else actEl.style.display="none";}
+  /* "waiting" is said again on every rival's batch: the key is rebuilt only when what it says changes (each rebuild repaints it) */
+  if(phase){actEl.style.display="";const sig=phase+"\u0001"+JSON.stringify(o);
+    if(actEl.dataset.phase!==phase||o.force||(phase==="waiting"&&actEl._pSig!==sig)){PA.primary(actEl,phase,o);actEl._pSig=sig;}}else actEl.style.display="none";}
 function quiet(on){hudEl.classList.toggle("quiet",on);}
 /* End Turn pressed and the table has not answered yet (a quarter's close can take seconds on the server): the key stays
    seated with the kit's busy dots and "Filing…" under its label, and takes no second press (aria-busy: the kit's press
@@ -1454,10 +1481,10 @@ function quiet(on){hudEl.classList.toggle("quiet",on);}
 let keyHeld=false;
 function pending(on,html){
   if(on){if(keyHeld||actEl.dataset.phase!=="end")return;keyHeld=true;if(html!=null)setPrompt(html,"end");
-    PA.primary(actEl,"end",{busy:true,ready:false,instant:true,sub:"Filing…",aria:"End Turn: filing, waiting for the table"});actEl.classList.add("is-dots");return;}
+    PA.primary(actEl,"end",{busy:true,ready:false,instant:true,sub:"Filing…",aria:"End Turn: filing, waiting for the table"});actEl._pSig=null;actEl.classList.add("is-dots");return;}
   if(!keyHeld)return;keyHeld=false;
   // the key may have moved on meanwhile (a rival's turn, a card): only a key still showing the pending state is put back
-  if(actEl.dataset.phase==="end"&&actEl.getAttribute("aria-busy")==="true"){actEl.classList.remove("is-dots");PA.primary(actEl,"end",{instant:true});}}
+  if(actEl.dataset.phase==="end"&&actEl.getAttribute("aria-busy")==="true"){actEl.classList.remove("is-dots");PA.primary(actEl,"end",{instant:true});actEl._pSig=null;}}
 let rattleV=null;const rattleStop=()=>{if(rattleV&&rattleV.stop)try{rattleV.stop();}catch(e){}rattleV=null;};
 /* the Roll key's own cup rattle and throw are replaced by the game's: these listeners run before the kit's and keep the roll for the page */
 actEl.addEventListener("ll-press",e=>{if(actEl.dataset.phase!=="roll")return;e.stopImmediatePropagation();
@@ -1576,7 +1603,7 @@ function walk(k,from,n,opt={}){return new Promise(res=>{const t=state.tokens[k];
   if(WALK)finishWalk();
   if(reduced||opt.instant||n<=0){t.sq=(from+Math.max(0,n))%40;t.s=restOf(t.sq);placeRibbonTokens();res();return;}
   const sp=Math.max(.2,opt.speed||1),step=(opt.fast?200:300)*sp*(n>12?.6:1);
-  t.sq=from;WALK={k,from,n,t0:performance.now()+120*sp,step,i:0,res,f:from};state.walk={k,cur:restOf(from),hop:0};
+  t.sq=from;WALK={k,from,n,t0:performance.now()+120*sp,step,i:0,res,f:from};state.walk={k,cur:restOf(from),hop:0};kick();
   if(opt.follow){FOLLOW=()=>tokenWorld(k);const[x,y]=tokenWorld(k);camTo(x,y,FIT.z*1.42,700);later(()=>{if(WALK)camTw=null;},720);}});}
 function finishWalk(){const W=WALK;if(!W)return;const t=state.tokens[W.k];t.sq=(W.from+W.n)%40;t.s=restOf(t.sq);state.walk=null;WALK=null;placeRibbonTokens();W.res();}
 function updateWalk(now){const W=WALK;if(!W)return;if(now<W.t0)return;const el=(now-W.t0)/W.step;const i=Math.floor(el),f=el-i;
@@ -1794,7 +1821,7 @@ $("#stBack").addEventListener("ll-commit",()=>exitStreet());
 
 /* ---------- 20. sync: the board takes the engine's view (the model index.ts builds from it). No rule is decided here ---------- */
 const CITY_INK="#857860";
-let seatSig="",tapeSig="",lastSeason="";
+let seatSig="",tapeSig="",lastSeason="",sealN=-1;
 const sameLot=(a,b)=>a&&b&&a.own===b.own&&a.lv===b.lv&&!!a.mort===!!b.mort&&!!a.build===!!b.build;
 function sync(M,opt={}){
   const sig=M.seats.map(s=>s.id+s.ink+s.name+s.portrait).join("|")+"/"+M.me;
@@ -1831,15 +1858,16 @@ function sync(M,opt={}){
   renderDate();
   if(!opt.keepCash)setOdo($("#cash"),fl(G.cash[ME]||0));
   const me=M.seats[ME];
-  $("#rating b").textContent=me.grade||"";$("#rating").dataset.len=String((me.grade||"").length);$("#rating").setAttribute("aria-label",`Credit grade ${me.grade||""}`);
+  if($("#rating b").textContent!==(me.grade||"")){$("#rating b").textContent=me.grade||"";$("#rating").dataset.len=String((me.grade||"").length);$("#rating").setAttribute("aria-label",`Credit grade ${me.grade||""}`);}
   if(sig!==plateSig)youPlate(M);
   renderRivals();
   if($$(".rtok").length!==NSEAT){ribbonTokens();}
   placeRibbonTokens();
   const ek=EVS.map(e=>e.id+(e.seen?"s":"")).join("|");if(ek!==evKey&&!UIO.street)buildMarkers();
-  LB.seal($("#doorPost"),M.unread||0);
+  if(sealN!==(M.unread||0)){sealN=M.unread||0;LB.seal($("#doorPost"),sealN);}
   const ts=JSON.stringify(M.quotes);if(ts!==tapeSig&&M.quotes.length){tapeSig=ts;LB.tape($("#doorBourse"),M.quotes);}
-  if(UIO.street)refreshStreet();}
+  if(UIO.street)refreshStreet();
+  kick();}
 let plateSig="";
 function youPlate(M){plateSig=M.seats.map(s=>s.id+s.ink+s.name+s.portrait).join("|")+"/"+M.me;const me=M.seats[ME];
   const plate=$("#youPlate");plate.style.setProperty("--p0",me.ink);
@@ -1855,7 +1883,7 @@ function boot(M){
   buildRibbon();ribbonTokens();sync(M);
   applyMute(LLK.audio.muted);buildMarkers();cityAudio();
   setPrompt("","roll",{instant:true});actEl.style.display="none";zoomUI();
-  requestAnimationFrame(loop);
+  kick();
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(let i=0;i<40;i++)tileX[i]=$("#rt"+i).offsetLeft+$("#rt"+i).offsetWidth/2;placeRibbonTokens();});
   const v=$("#loadveil");if(v){v.classList.add("out");later(()=>v.parentNode&&v.parentNode.removeChild(v),700);}}
 
@@ -1868,7 +1896,7 @@ return{
   moneyIn,moneyOut,chipPt,lotStagePt,stagePt,cashPt:()=>stagePt($("#cash")),slip,floatNum,
   /* the engine's event says a deed changed: show it now, before the view (the view then agrees) */
   setLot(i,n,o={}){const old=LOTX[i];LOTX[i]={own:n.own,lv:n.lv,mort:!!n.mort,build:!!n.build};if(isStreet(i)){state.lot[i]={lv:n.lv,own:n.own,build:n.build?1:0,mort:n.mort?1:0};refreshSquare(i);}
-    const nu=(!old||old.own!==n.own)&&n.own>=0;if(nu&&o.flag!==false)flagRise[i]=performance.now();updateTile(i,nu||!!o.build);},
+    const nu=(!old||old.own!==n.own)&&n.own>=0;if(nu&&o.flag!==false)flagRise[i]=performance.now();updateTile(i,nu||!!o.build);kick();},
   adjustCash(k,d){if(!d)return;if(k===ME)setCash(ME,(G.cash[ME]||0)+d,d<0?"minus":"plus");else{G.cash[k]=(G.cash[k]||0)+d;renderRivals();}},
   room(fn){try{LLK.sfx.room(fn);}catch(e){}},
   sfx,snd,
