@@ -395,7 +395,8 @@ Bust → Recovery …**
   of 75 or more:
   - Every registered contract and loan is checked against the action log. Handshake
     deals that involved money are compared with your cash flows.
-  - Undeclared flows are fined at 25%, plus scandal +5.
+  - Undeclared flows are fined at 25%, plus scandal +5. Clean books cost nothing.
+    Only the Scandal-75 audit (§12.2) adds a floor of 10% of net worth.
 
 ---
 

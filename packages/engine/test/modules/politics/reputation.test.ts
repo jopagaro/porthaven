@@ -80,7 +80,24 @@ describe("scandal (§12.2)", () => {
     expect(state.modules.politics.seats.s1!.hiddenFlows).toBe(0);
     expect(state.modules.politics.seats.s1!.marginSuspendedUntil).toBe(3);
     expect(events.some((e) => e.type === "politics/audited")).toBe(true);
-    expect(auditFine(game(), "s3")).toBe(20_000);
+    expect(auditFine(game(), "s3", undefined, true)).toBe(20_000); // the Scandal-75 floor: 10% of ƒ2,000
+    expect(auditFine(game(), "s3")).toBe(0); // any other audit of clean books
+  });
+  it("75: the Assessor's audit fines clean books 10% of net worth", () => {
+    const s = game();
+    const c0 = s.ledger.cash.s2!;
+    const { state } = dispatch(s, { type: "politics/adjustScandal", seat: "s2", delta: 80, reason: "t" });
+    expect(state.ledger.cash.s2).toBe(c0 - 20_000);
+  });
+  it("other audits (Court square, Memo card, investigation) fine hidden flows only: clean books cost nothing", () => {
+    const s = game();
+    const c0 = s.ledger.cash.s2!;
+    const clean = dispatch(s, { type: "politics/audit", seat: "s2", reason: "court of chancery" });
+    expect(clean.state.ledger.cash.s2).toBe(c0);
+    expect(clean.events.some((e) => e.type === "politics/audited" && e.fineCents === 0)).toBe(true);
+    const hid = dispatch(s, { type: "politics/reportHiddenFlows", seat: "s2", cents: 40_000 }).state;
+    const dirty = dispatch(hid, { type: "politics/audit", seat: "s2", reason: "memo card" });
+    expect(dirty.state.ledger.cash.s2).toBe(c0 - 10_000); // 25% of ƒ400
   });
   it("100: indictment — boards, charters (4 quarters), Gaol 2 turns; scandal resets to 60", () => {
     const { state, events } = dispatch(game(), { type: "politics/adjustScandal", seat: "s3", delta: 100, reason: "t" });

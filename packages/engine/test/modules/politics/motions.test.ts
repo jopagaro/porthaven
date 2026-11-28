@@ -152,7 +152,7 @@ describe("motion effects (§9.6)", () => {
     expect(s.modules.politics.agenda.map((m) => m.spec)).toEqual([{ kind: "investigation", target: "s1", stage: 2 }]);
     const audited = pass(s, { kind: "investigation", target: "s1", stage: 2 }).state;
     expect(audited.modules.politics.seats.s1!.scandal).toBe(10);
-    expect(audited.ledger.cash.s1).toBe(s.ledger.cash.s1! - 20_000); // 10% of ƒ2,000 net worth
+    expect(audited.ledger.cash.s1).toBe(s.ledger.cash.s1!); // clean books: an investigation's audit fines hidden flows only (§4.2)
   });
   it("Censure: influence removed for a quarter; twice ⇒ by-election", () => {
     let s = pass(game(), { kind: "censure", councillor: "c5" }, "s0").state;

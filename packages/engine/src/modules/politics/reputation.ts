@@ -70,7 +70,7 @@ function scandalThreshold(state: GameState, ctx: ModuleContext, seat: SeatId, t:
       return;
     }
     case 75: {
-      audit(state, ctx, seat, "scandal 75: the Assessor's audit");
+      audit(state, ctx, seat, "scandal 75: the Assessor's audit", true);
       sp.marginSuspendedUntil = Math.max(sp.marginSuspendedUntil, untilAfter(state, MARGIN_SUSPEND_QUARTERS));
       return;
     }
@@ -109,26 +109,30 @@ export function auditBase(state: Readonly<GameState>, seat: SeatId): Cents {
 }
 
 /**
- * Audit fine = max(25% of hidden flows, 10% of net worth). `netWorth` is the
- * full liquidation-basis net worth (ctx.netWorth) when the caller has it;
- * otherwise auditBase's approximation is used.
+ * Audit fine (GAME_DESIGN §4.2): 25% of hidden flows. Only the Scandal-75 audit
+ * (§11.3) adds a floor of 10% of net worth (`netWorthFloor`); every other audit
+ * (the Court square, a Memo card, a Gazette card, a council investigation) fines
+ * hidden flows only, so clean books cost nothing. `netWorth` is the full
+ * liquidation-basis net worth (ctx.netWorth) when the caller has it; otherwise
+ * auditBase's approximation is used.
  */
-export function auditFine(state: Readonly<GameState>, seat: SeatId, netWorth?: Cents): Cents {
+export function auditFine(state: Readonly<GameState>, seat: SeatId, netWorth?: Cents, netWorthFloor = false): Cents {
   const sp = state.modules.politics.seats[seat];
   const c = (state.modules as unknown as Record<string, Record<string, unknown> | undefined>)["contracts"]?.["undeclaredFlows"] as Record<string, unknown> | undefined;
   const fromContracts = c && typeof c[seat] === "number" && Number.isSafeInteger(c[seat]) ? (c[seat] as number) : 0;
   const hidden = Math.max(sp?.hiddenFlows ?? 0, fromContracts);
   const a = roundHalfEven((hidden * AUDIT_HIDDEN_BP) / 10000);
+  if (!netWorthFloor) return a;
   const base = netWorth ?? auditBase(state, seat);
   const b = roundHalfEven((Math.max(0, base) * AUDIT_NET_WORTH_BP) / 10000);
   return Math.max(a, b);
 }
 
-export function audit(state: GameState, ctx: ModuleContext, seat: SeatId, reason: string): void {
+export function audit(state: GameState, ctx: ModuleContext, seat: SeatId, reason: string, netWorthFloor = false): void {
   const sp = seatPol(state, seat);
-  const full = ctx.hasModule?.("property") && ctx.hasModule("bourse") ? ctx.netWorth(seat) : undefined;
+  const full = netWorthFloor && ctx.hasModule?.("property") && ctx.hasModule("bourse") ? ctx.netWorth(seat) : undefined;
   // Directors & Officers insurance (events) halves fines from audits and investigations (GAME_DESIGN §11.5).
-  const fine = roundHalfEven((auditFine(state, seat, full) * eventsFineMultiplierBp(state, seat)) / 10000);
+  const fine = roundHalfEven((auditFine(state, seat, full, netWorthFloor) * eventsFineMultiplierBp(state, seat)) / 10000);
   if (fine > 0) ctx.transfer(seat, "EXCHEQUER", fine, "politics:auditFine", { allowNegative: true, ref: seat });
   sp.hiddenFlows = 0;
   sp.auditedUntil = Math.max(sp.auditedUntil, untilAfter(state, AUDIT_QUARTERS));
