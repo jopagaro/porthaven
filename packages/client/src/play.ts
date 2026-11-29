@@ -17,6 +17,7 @@ import { configFromCharter, randomSeed, type CharterHandoff } from "./game/chart
 import { Game } from "./game/game";
 import { mountDebugDesk } from "./game/debug";
 import { setAnimations } from "./game/motion";
+import { bakeTextures } from "./game/textures";
 import { loadSettings } from "./game/settings";
 import { readCharter, readContinue } from "./game/saves";
 import { LocalSource, type WorkerLike } from "./source/local";
@@ -62,6 +63,7 @@ async function bootRoom(stage: HTMLElement, debug: boolean): Promise<boolean> {
     return true;
   }
   const game = startRoomGame({ stage, source });
+  setTimeout(() => void bakeTextures(), 300);
   if (debug || !game.screens.has("board")) mountDebugDesk(game, stage);
   (window as unknown as { __game: Game }).__game = game;
   document.documentElement.dataset.game = "ready";
@@ -79,6 +81,8 @@ async function boot(): Promise<void> {
   const source = new LocalSource(worker ? { worker, paced: true } : { paced: true });
   const game = new Game({ stage, source });
   game.start();
+  // the Book's leather as a bitmap, after the first frames (game/textures.ts)
+  setTimeout(() => void bakeTextures(), 300);
   if (debug || !game.screens.has("board")) mountDebugDesk(game, stage);
   (window as unknown as { __game: Game }).__game = game;
 

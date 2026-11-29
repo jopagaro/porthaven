@@ -1782,7 +1782,8 @@ registerScreen({
           shortCause = { square: Number(ev.square), owner: String(ev.owner), cents: Number(ev.cents), kind: String(ev.kind ?? "rent") };
           return;
         }
-        await a.wait(500);
+        // a holding animator's waits are its own (bus.ts), so animations off is asked here: the invoice comes at once
+        if (!a.still) await a.wait(500);
         const s = invoiceCard(ev, a.batch.view);
         await new Promise<void>((r) => s.done.push(r));
       },
@@ -1793,7 +1794,7 @@ registerScreen({
       (e) => (e.type === "events/cardDrawn" || e.type === "events/tipReceived") && (e as unknown as Ev).seat === me(),
       async (e, a) => {
         if (a.instant) return;
-        await a.wait(300);
+        if (!a.still) await a.wait(300);
         const s = drawCard(e as unknown as Ev, a, a.batch.events.indexOf(e));
         await new Promise<void>((r) => s.done.push(r));
       },

@@ -34,12 +34,6 @@ type Ev = { type: string; [k: string]: unknown };
 /** city.js moneyIn turns the player's odometer 560 ms after the notes start flying; a little more, to be sure. */
 const IN_MS = 600;
 
-/** Animations off: how long the dice and the landed token stay in view before a card covers the table, ms. */
-const STILL_BEAT_MS = 800;
-/** The batch ends with a card over the table: a decision waits on the player, or a note (rent, a drawn card, a tip). */
-const coversTable = (a: AnimateContext) =>
-  !!a.batch.view.answers?.length || a.batch.events.some((x) => /^(property\/rentPaid|events\/(cardDrawn|tipReceived))$/.test(x.type));
-
 /** Arguments other screens may pass to ctx.open("board", arg). */
 export type BoardArg = { frame: number } | { home: true } | { street: string };
 
@@ -305,12 +299,8 @@ registerScreen({
         // animations off: the token is put down on its square at once and its landing marked; the camera stays put
         // unless the square is out of sight
         city.putDown(k, ev.to);
-        if (isMe(ev.seat)) {
-          city.reveal(ev.to);
-          // a card is about to cover the table (a decision, the rent invoice, a drawn card): the throw and the landing
-          // stay in view a moment first. Nothing moves; it is a pause, not an animation
-          if (coversTable(a)) await new Promise((r) => setTimeout(r, STILL_BEAT_MS));
-        }
+        // no pause before a card: the throw and the landing stay on the table under it, and the prompt reads the throw
+        if (isMe(ev.seat)) city.reveal(ev.to);
         await a.wait(isMe(ev.seat) ? 220 : 120);
         return;
       }
