@@ -19,7 +19,7 @@ import { emptyMailbox, file, markRead, unread, type Mailbox } from "./post";
 import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, CHECKABLE_ACTIONS, TABLE_MAX, TABLE_MIN } from "./protocol";
 import type { ActionCause, AiDifficulty, ClientMsg, ClockInfo, ClockSettings, LobbyInfo, LogEntry, RoomClocks, RoomSettings, SaveFile, SeatInfo, ServerMsg, TableInfo } from "./protocol";
 import { emptyPrivacyBook, redactCause, redactEvent, updatePrivacyBook, type PrivacyBook } from "./redact";
-import { replaySave, stateHash } from "./save";
+import { replaySave, stampRules, stateHash } from "./save";
 import { buildView } from "./view";
 
 export { replaySave, stateHash } from "./save";
@@ -476,7 +476,7 @@ export class Room {
     if (refusal) return peer?.send(err("TOO_FEW_CHAIRS", refusal));
     const st = this.settings;
     let k = 0;
-    const config = makeConfig({
+    const config = stampRules(makeConfig({
       seatCount: this.seats.length,
       seats: this.seats.map((s) => {
         if (s.claimed) return { name: s.name, kind: "human" as const, personality: null };
@@ -487,7 +487,7 @@ export class Room {
       ...(st.instantVictories ? { instantVictories: st.instantVictories } : {}),
       ...(st.rules ? { rules: st.rules } : {}),
       seed: st.seed ?? randomSeed(),
-    });
+    }));
     let result;
     try {
       result = this.opts.engine.start(config);
@@ -772,7 +772,7 @@ export class Room {
    * claimed but nobody holds now are open to claim and played by the AI meanwhile.
    */
   load(save: SaveFile): void {
-    const { state, events } = replaySave(this.opts.engine, save);
+    const { state, events, config } = replaySave(this.opts.engine, save);
     this.settings = normaliseSettings({ ...save.settings, seatCount: save.config.seats.length });
     const old = this.seats;
     this.seats = makeSeats(save.config.seats.length);
@@ -787,7 +787,7 @@ export class Room {
     for (const o of old) if (!this.seats.some((s) => s.seat === o.seat)) for (const p of o.peers) p.seat = null;
     // Seats whose holders are away go to the AI at once (they can resume with their token).
     for (const s of this.seats) if (s.claimed && s.peers.size === 0) s.controller = "ai";
-    this.installGame(save.config, state, save.actions.map((e) => ({ ...e })), events);
+    this.installGame(config, state, save.actions.map((e) => ({ ...e })), events);
     this.epoch++;
     for (const s of this.seats) s.idle = false;
     this.broadcast({ t: "loaded", room: this.code, epoch: this.epoch, eventSeq: this.eventSeq });

@@ -135,6 +135,8 @@ describe("RoomSource.setTable against a room server", () => {
     // Bo stands up: Cy moves up to Bo's chair, and the source follows.
     bo.leave();
     await until(() => cy.seat === "s1", 5000, "Cy moved up");
+    // the lobby frame follows the seat frame (a separate frame; compressed, it can land a moment later)
+    await until(() => cy.lobby?.seats[1]?.name === "Cy", 5000, "the lobby showing Cy in chair 2");
     expect(cy.lobby!.seats[1]!.name).toBe("Cy");
     await host.start();
     await until(() => cy.view?.seat === "s1", 5000, "Cy's first view");

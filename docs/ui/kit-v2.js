@@ -35,7 +35,20 @@ A.ctx = null;
 A.context = () => {
   if (A.ctx) { if (A.ctx.state === "suspended") A.ctx.resume(); return A.ctx; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error("no Web Audio");
-  A.ctx = new AC(); return A.ctx;
+  A.ctx = new AC();
+  /* muted, the one context rests (suspended: nothing is computed); every family's resume() waits for the mute to lift */
+  const resume = A.ctx.resume.bind(A.ctx);
+  A._resume = resume;
+  A.ctx.resume = () => (A.muted ? Promise.resolve() : resume());
+  if (A.muted) A._rest();
+  return A.ctx;
+};
+A._restT = 0;
+A._rest = () => {
+  const c = A.ctx; if (!c) return;
+  clearTimeout(A._restT); A._restT = 0;
+  if (A.muted) A._restT = setTimeout(() => { A._restT = 0; if (A.muted && c.state === "running") c.suspend().catch(() => {}); }, 400);
+  else if (c.state === "suspended") A._resume().catch(() => {});
 };
 /* every family registers its own setMuted here (see C9); LL.audio.setMuted(m) mutes them all at once */
 A._members = []; A._busy = false;
@@ -50,6 +63,7 @@ A.setMuted = m => {
   try { localStorage.setItem("ll-muted", m ? "1" : "0"); } catch (e) {}
   A._members.forEach(x => { try { x.orig.call(x.obj, m); } catch (e) {} });
   document.querySelectorAll('.ll-mute,[data-ll="mute"]').forEach(b => { b.setAttribute("aria-pressed", String(m)); });
+  A._rest();
   A._busy = false;
 };
 A.toggle = () => A.setMuted(!A.muted);

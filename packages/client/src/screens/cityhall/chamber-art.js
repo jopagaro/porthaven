@@ -264,21 +264,31 @@ function draw(now) {
   if (!Kit().reduced) motes.forEach(m => { const t = now / 1000; const y = (m.y + t * m.v * 60) % 190 + 110, x = m.x + Math.sin(t * .6 + m.ph) * 6 - (y - 110) * .12;
     g.globalAlpha = .35 + .3 * Math.sin(t * 1.3 + m.ph); P(g, x, y, 1, 1, "#fff0c8"); g.globalAlpha = 1; });
 }
-let lastDraw = 0;
-let raf = 0, running = false;
+let lastDraw = 0, lastTick = 0;
+let raf = 0, tm = 0, running = false;
+// The picture changes at 15 fps (2 fps in calm motion), so the page is only asked for a frame when a drawing is due:
+// a timer waits out the gap, then one animation frame draws (a hidden page gets no frames, so the loop rests by itself).
+const gap = () => (Kit().reduced ? 500 : 66);
 function loop(now) {
+  raf = 0;
   if (!running) return;
+  // a hand goes up at the pace it did with a frame every 1/60 s (+.25 a frame), whatever the frame rate
+  const step = .25 * Math.min(250, lastTick ? now - lastTick : 16.7) / (1000 / 60); lastTick = now;
   seats.forEach(s => { if (now > s.nextBlink) { s.blinkUntil = now + 130; s.nextBlink = now + 2400 + Math.random() * 5200; }
-    if (s.raiseTo != null && s.raise !== s.raiseTo) { s.raise = Math.min(s.raiseTo, s.raise + .25); } });
-  if (now - lastDraw > (Kit().reduced ? 500 : 66)) { lastDraw = now; draw(now); }
-  raf = requestAnimationFrame(loop);
+    if (s.raiseTo != null && s.raise !== s.raiseTo) { s.raise = Math.min(s.raiseTo, s.raise + step); } });
+  if (now - lastDraw >= gap() - 4) { lastDraw = now; draw(now); }
+  schedule();
+}
+function schedule() {
+  if (!running || raf || tm) return;
+  tm = setTimeout(() => { tm = 0; if (running) raf = requestAnimationFrame(loop); }, Math.max(0, gap() - 4 - (performance.now() - lastDraw)));
 }
 buildL0(); buildL1(); buildL2();
 return {
   seats, byId: seatById,
   setClock(m) { clockMin = m; },
   draw: () => draw(performance.now()),
-  start() { if (running) return; running = true; raf = requestAnimationFrame(loop); },
-  stop() { running = false; cancelAnimationFrame(raf); }
+  start() { if (running) return; running = true; lastTick = 0; raf = requestAnimationFrame(loop); },
+  stop() { running = false; cancelAnimationFrame(raf); clearTimeout(tm); raf = tm = 0; }
 };
 }

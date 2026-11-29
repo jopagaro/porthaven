@@ -120,6 +120,13 @@ export interface GameConfig {
   rules: RuleToggles;
   /** uint32 seed. */
   seed: number;
+  /**
+   * Which edition of the rules this game was started under (absent = the
+   * current edition). A save from an older edition replays with its own rules,
+   * so it still matches its hash. Edition 1: every audit fined at least 10% of
+   * net worth; edition 2 (2026-11-28): only the Scandal-75 audit does.
+   */
+  rulesVersion?: number;
 }
 
 // ------------------------------------------------------------------ Seats, turn, clock

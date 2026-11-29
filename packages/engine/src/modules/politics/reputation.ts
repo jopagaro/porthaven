@@ -116,6 +116,9 @@ export function auditBase(state: Readonly<GameState>, seat: SeatId): Cents {
  * liquidation-basis net worth (ctx.netWorth) when the caller has it; otherwise
  * auditBase's approximation is used.
  */
+/** The current rules edition (see GameConfig.rulesVersion). */
+export const CURRENT_RULES_VERSION = 2;
+
 export function auditFine(state: Readonly<GameState>, seat: SeatId, netWorth?: Cents, netWorthFloor = false): Cents {
   const sp = state.modules.politics.seats[seat];
   const c = (state.modules as unknown as Record<string, Record<string, unknown> | undefined>)["contracts"]?.["undeclaredFlows"] as Record<string, unknown> | undefined;
@@ -130,6 +133,8 @@ export function auditFine(state: Readonly<GameState>, seat: SeatId, netWorth?: C
 
 export function audit(state: GameState, ctx: ModuleContext, seat: SeatId, reason: string, netWorthFloor = false): void {
   const sp = seatPol(state, seat);
+  // Rules edition 1 (saves from before 2026-11-28) floored every audit at 10% of net worth.
+  if ((state.config.rulesVersion ?? CURRENT_RULES_VERSION) < 2) netWorthFloor = true;
   const full = netWorthFloor && ctx.hasModule?.("property") && ctx.hasModule("bourse") ? ctx.netWorth(seat) : undefined;
   // Directors & Officers insurance (events) halves fines from audits and investigations (GAME_DESIGN §11.5).
   const fine = roundHalfEven((auditFine(state, seat, full, netWorthFloor) * eventsFineMultiplierBp(state, seat)) / 10000);

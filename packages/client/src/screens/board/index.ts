@@ -25,11 +25,14 @@ import type { Batch, SeatView } from "../../source/types";
 import { createCity, type City, type CityEvent } from "./city.js";
 import "./board.css";
 import { BOARD_HTML, HUD_HTML } from "./markup";
+import { journalDelta } from "./cash";
 import { buildModel, BOARD_FACTS, eventFacts, linesFor, seatIndex, stateOf, type Damage } from "./model";
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const fl = (c: number) => florins(c);
 type Ev = { type: string; [k: string]: unknown };
+/** city.js moneyIn turns the player's odometer 560 ms after the notes start flying; a little more, to be sure. */
+const IN_MS = 600;
 
 /** Arguments other screens may pass to ctx.open("board", arg). */
 export type BoardArg = { frame: number } | { home: true } | { street: string };
@@ -283,16 +286,30 @@ registerScreen({
       await a.wait(isMe(ev.seat) ? 220 : 120);
     });
 
+    /**
+     * Money arriving in the player's own hand: city.moneyIn flies the notes and turns the odometer IN_MS later. The
+     * batch's view must not land before that turn, or the turn adds the amount again on top of the view's figure (a rival's
+     * rent at the fast pace waits only 350 ms; Space ends the wait at once), and the cash shown stays too high until the
+     * next view. Resolves once the odometer has turned.
+     */
+    function moneyInMine(k: number, cents: number, from: [number, number], a: AnimateContext): Promise<void> {
+      const quick = a.instant;
+      city?.moneyIn(k, cents, from, quick);
+      return quick ? Promise.resolve() : new Promise((r) => setTimeout(r, IN_MS));
+    }
+
     A.on("core/stipendPaid", async (e, a) => {
       if (!city) return;
       const ev = e as unknown as Ev & { cents: number; landed: boolean };
       const k = idx(ev.seat);
       if (isMe(ev.seat)) {
-        city.moneyIn(k, ev.cents, city.lotStagePt(0), a.instant);
+        const landing = moneyInMine(k, ev.cents, city.lotStagePt(0), a);
         city.slip(`${ev.landed ? "On" : "Passed"} the Customs House: stipend <b>${fl(ev.cents)}</b>.`);
         await a.wait(900);
+        await landing;
       } else {
-        city.moneyIn(k, ev.cents, city.lotStagePt(0), true);
+        // a rival's chip shows the band of their cash (the view's figure is its floor, never exact): it moves when the
+        // batch's view lands, never by adding this exact amount to a floor
         rivalSay(a, `<b>${esc(nameOf(ev.seat))}</b> collects the stipend, ${fl(ev.cents)}.`);
         await a.wait(300);
       }
@@ -322,21 +339,20 @@ registerScreen({
       const ev = e as unknown as Ev & { payer: string; owner: string; square: number; cents: number };
       const p = idx(ev.payer), o = idx(ev.owner);
       const what = ev.kind === "tram" ? "the tram fare" : ev.kind === "utility" ? "the utility bill" : "rent";
+      // only the player's own cash moves with the event: a rival's chip shows a band, whose figure in the view is the
+      // band's floor, so floor + this exact amount would show a band they are not in (or "in debt" when they are not)
       if (isMe(ev.payer)) {
         city.moneyOut(p, ev.cents, o >= 0 ? city.chipPt(o) : city.lotStagePt(ev.square), a.instant);
-        if (o >= 0) city.adjustCash(o, ev.cents);
         city.sfx.rent?.();
         say = `You pay <b>${esc(nameOf(ev.owner))}</b> ${fl(ev.cents)}, ${what} on ${esc(sqName(ev.square))}.`;
         city.setPrompt(say, "moving");
         await a.wait(1000);
       } else if (isMe(ev.owner)) {
-        city.moneyIn(o, ev.cents, city.lotStagePt(ev.square), a.instant);
-        if (p >= 0) city.adjustCash(p, -ev.cents);
+        const landing = moneyInMine(o, ev.cents, city.lotStagePt(ev.square), a);
         rivalSay(a, `<b>${esc(nameOf(ev.payer))}</b> pays you ${fl(ev.cents)}, ${what} on ${esc(sqName(ev.square))}.`);
         await a.wait(1000);
+        await landing;
       } else {
-        if (p >= 0) city.adjustCash(p, -ev.cents);
-        if (o >= 0) city.adjustCash(o, ev.cents);
         rivalSay(a, `<b>${esc(nameOf(ev.payer))}</b> pays ${esc(nameOf(ev.owner))} ${fl(ev.cents)}, ${what}.`);
         await a.wait(600);
       }
@@ -407,20 +423,12 @@ registerScreen({
       await a.wait(1200);
     });
 
-    // every other movement of money: the odometer and the chips follow the ledger's postings as they happen
-    const SHOWN = /^(core:stipend|property:(rent|tramFee|utilityFee))$/;
+    // every other movement of the player's own money: the odometer follows the ledger's postings as they happen. The
+    // rivals' chips wait for the view (a band from its floor; see journalDelta)
     A.on("core/journal", (e) => {
       if (!city || !view) return;
-      const entry = (e as unknown as { entry: { reason: string; postings: Array<{ from: string; to: string; cents: number }> } }).entry;
-      if (SHOWN.test(entry.reason)) return;
-      const st = stateOf(view);
-      const delta = new Map<number, number>();
-      for (const p of entry.postings) {
-        const f = seatIndex(st, p.from), t = seatIndex(st, p.to);
-        if (f >= 0) delta.set(f, (delta.get(f) ?? 0) - p.cents);
-        if (t >= 0) delta.set(t, (delta.get(t) ?? 0) + p.cents);
-      }
-      for (const [k, d] of delta) city.adjustCash(k, d);
+      const d = journalDelta(e, view.seat);
+      if (d) city.adjustCash(me(), d);
     });
 
     // a rival's batch starts: the chip steps forward and the key waits, saying on whom

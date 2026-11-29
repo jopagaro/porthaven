@@ -89,6 +89,13 @@ describe("scandal (§12.2)", () => {
     const { state } = dispatch(s, { type: "politics/adjustScandal", seat: "s2", delta: 80, reason: "t" });
     expect(state.ledger.cash.s2).toBe(c0 - 20_000);
   });
+  it("a save from rules edition 1 keeps the old floor on every audit, so it replays to its hash", () => {
+    const s = game();
+    (s.config as { rulesVersion?: number }).rulesVersion = 1;
+    const c0 = s.ledger.cash.s2!;
+    const { state } = dispatch(s, { type: "politics/audit", seat: "s2", reason: "court of chancery" });
+    expect(state.ledger.cash.s2).toBe(c0 - 20_000);
+  });
   it("other audits (Court square, Memo card, investigation) fine hidden flows only: clean books cost nothing", () => {
     const s = game();
     const c0 = s.ledger.cash.s2!;

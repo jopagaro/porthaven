@@ -93,11 +93,12 @@ npx tsc --noEmit
 | `test/lan.test.ts` | The target table: four bot clients (`botplay.ts`) take every seat and play to quarter 6+. One drops mid-game (the AI takes over), then resumes with its token and misses nothing; a "sleepy" bot never answers auctions, so the auction clock passes it. Converged views, no seed, exact replay, a save with the server's moves. |
 | `test/clocks.test.ts` | Clock defaults and settings; the auction clock (starts, restarts on a bid, passes the silent human, visible in `clocks` and views), off when 0; the sealed deadline (an empty bid for the human who has not bid); the turn timer (off by default; idle takeover, `back`, and an action giving the seat back). |
 | `test/table.test.ts` | The host-chosen table: four people and no AI; two people and three distinct AI rivals at Tycoon (the room's difficulty reaches the AI, survives a save and load); the host changing the count and difficulty in the lobby (broadcast, host only, people moving up a chair when one stands); a ninth chair, too many rivals and Begin below two chairs refused with reasons; an older fixed-chairs room converted by the host. |
+| `test/wire.test.ts` | Three seats in `views: "each"`: exactly one `events` frame and one `view` per action per seat, and permessage-deflate negotiated, so the views cross the socket at a fraction of their JSON. |
 | `test/http.test.ts` | Serving the client: files and types, byte ranges, HEAD, no traversal or dot-files, `/status`, `/join/<CODE>`, `/api/rooms[/<CODE>]`, the WebSocket on the same port, and the status page at `/` without a build. |
 
 ## Protocol
 
-Every frame is one JSON text frame with a `t` field. `src/protocol.ts` has the full types, and `src/client.ts` is a reference client written in about 300 lines.
+Every frame is one JSON text frame with a `t` field. The server offers permessage-deflate (`WS_DEFLATE` in `server.ts`: frames of 8 KB and more, level 1, no context kept): a mid-game view, the redacted state and the Docket, is about 80 KB of JSON and about 15 KB on the wire. `src/protocol.ts` has the full types, and `src/client.ts` is a reference client written in about 300 lines.
 
 Client → server:
 
@@ -223,6 +224,7 @@ Each recipient gets `redactState(state, seat)` and `redactEvent(event, seat)`. A
 ```
 
 - **Loading** replays `config` and `actions` through the engine, then checks `stateHash`, an FNV-1a hash of the state JSON. A save made by an incompatible engine version is refused.
+- **Rules editions.** New games carry `config.rulesVersion` (the engine's `CURRENT_RULES_VERSION`; `stampRules` in `save.ts`). A save that names no edition and does not match under the current rules is replayed under edition 1 (the audit rule before 2026-11-28); if that matches, the game goes on under edition 1 and its later saves say so (`test/rules-edition.test.ts`, with the family's save as its fixture).
 - **Seats** stay with the players who hold them. Seats the save had claimed but nobody holds now are open to claim, and the AI plays them until someone does.
 - **Autosaves** are written at every quarter end and at game over, as `<CODE>-q<Q>-t<T>-auto.json` in `--save-dir`.
 - **Shutdown saves.** On SIGINT or SIGTERM the server writes a `-shutdown.json` save for every running room.

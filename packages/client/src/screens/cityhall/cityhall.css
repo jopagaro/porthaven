@@ -139,7 +139,7 @@
 .hc .tri .n{background:var(--owe)}
 .hc .cf-acts{display:flex; gap:16px; margin-top:auto; padding-top:12px}
 .hc .cf-acts .ll-btn{flex:1}
-.hc .cf-acts .ll-btn.is-armed{animation:hc-armed 1s ease-in-out infinite alternate}
+.hc .cf-acts .ll-btn.is-armed{animation:hc-armed 1s ease-in-out 9 alternate forwards}   /* box-shadow repaints: nine swings, then held armed */
 @keyframes hc-armed{to{box-shadow:var(--sh-btn), 0 0 0 4px rgba(163,39,31,.35)}}
 .hc #pvCf{min-height:56px}
 .hc .ul{display:flex; flex-direction:column; outline:none}

@@ -42,7 +42,9 @@
 #world{position:absolute; inset:0; overflow:hidden; cursor:grab; touch-action:none}
 #world.drag{cursor:grabbing}
 #world.overlot{cursor:pointer}
-#worldCv{position:absolute; left:0; top:0; width:1920px; height:1080px; display:block}
+/* the world canvas is the city's pixel buffer (k device pixels per world pixel); city.js sets its size and the transform
+   that scales it onto the stage, so the compositor does the resampling */
+#worldCv{position:absolute; left:0; top:0; width:1920px; height:1080px; display:block; transform-origin:0 0}
 /* a painter's atmosphere: lifted mist at the edges, never over the board */
 #mist{position:absolute; inset:0; pointer-events:none; transition:opacity .6s ease;
   background:
@@ -309,6 +311,8 @@ button#hud .plate{border:0; cursor:pointer; text-align:left; outline:none; trans
 @keyframes aPulse{50%{transform:scale(1.12)}}
 .a-glow{animation:aGlow 3.2s ease-in-out infinite}
 @keyframes aGlow{0%,60%,100%{opacity:.25}70%{opacity:1}80%{opacity:.6}}
+/* the window without the focus (or hidden): the markers' glyphs rest with the city */
+#stage.ll-asleep .evm :is(.bob,.ring,.a-bob,.a-flick,.a-puff,.a-blink,.a-swing,.a-hook,.a-jos1,.a-jos2,.a-jos3,.a-pulse,.a-glow){animation-play-state:paused}
 
 /* ---------- the street view: the ward side-on, with the event playing out ---------- */
 #street{position:absolute; inset:0; z-index:30; visibility:hidden; opacity:0; background:transparent; transition:opacity .6s ease, visibility 0s .6s}

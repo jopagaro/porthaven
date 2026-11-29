@@ -25,6 +25,7 @@ import {
   redactEvent,
   replaySave,
   seededRandom,
+  stampRules,
   stateHash,
   unread,
   updatePrivacyBook,
@@ -111,7 +112,9 @@ export class LocalCore {
   // ------------------------------------------------------------------ start / load
 
   /** Deal a new game. Emits one reset batch with the opening events. */
-  start(spec: NewGameSpec): Batch {
+  start(spec0: NewGameSpec): Batch {
+    // the rules edition the game is played under goes into its config, so its saves replay with these rules later
+    const spec = { ...spec0, config: stampRules(spec0.config) };
     const r = this.engine.start(spec.config);
     this.install(spec, r.state, [], r.events);
     return this.send(r.events, { seat: null, by: "server", type: "start", logIndex: -1 }, true);
@@ -119,9 +122,10 @@ export class LocalCore {
 
   /** Replace the game with a save: replays the log, checks the hash (throws if bad). Emits one reset batch. */
   load(save: LocalSaveFile): Batch {
-    const { state, events } = replaySave(this.engine, save);
+    // an older save may come back under its own rules edition (config.rulesVersion 1): it plays on, and saves, with it
+    const { state, events, config } = replaySave(this.engine, save);
     const ai = save.ai ?? defaultAi(save);
-    this.install({ config: save.config, ai, settings: save.settings ?? {}, room: save.room || "SOLO" }, state, save.actions.map((e) => ({ ...e })), events);
+    this.install({ config, ai, settings: save.settings ?? {}, room: save.room || "SOLO" }, state, save.actions.map((e) => ({ ...e })), events);
     this.epoch += 1;
     // A loaded game shows where it stands; its history is not replayed on screen.
     return this.send([], { seat: null, by: "server", type: "load", logIndex: -1 }, true);

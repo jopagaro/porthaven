@@ -12,6 +12,9 @@
   html,body{margin:0;height:100%;background:#0b0f11}
   .ll-screen{position:absolute;inset:0;pointer-events:none}
   .ll-screen>*{pointer-events:auto}
+  /* Under a full-stage screen (the Terminal, the council chamber, the Gazette) nobody watches the HUD: its endless
+     decorations (the Bourse door's tape, the action key's ready glow) hold still until the screen goes. */
+  body:has(#mkTerm:not([hidden]), #czRoom:not([hidden]), #qzRoom:not([hidden])) #hud :is(.ll-door__run, .ll-act__glow){animation-play-state:paused}
 </style>
 </head>
 <body>

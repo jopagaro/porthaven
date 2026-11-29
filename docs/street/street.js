@@ -1716,7 +1716,11 @@ function render(now){
   if(AU.live()){ LIVE.forEach(l=>{ const ev=EV[l.e.type]; if(ev&&ev.sound){ try{ ev.sound(l.e,l.et,l.pt||0); }catch(err){} } l.pt=l.et; }); if(SC.weather==="rain"||SC.weather==="storm") AU.loop("rain",SC.weather==="storm"?.5:.3,"highpass",1200,.4); AU.sweep(); }
   else LIVE.forEach(l=>{ l.pt=l.et; });
 }
-function loop(now){ RAF=requestAnimationFrame(loop); if(document.hidden) return; if(now-LAST<32) return; try{ render(now); }catch(err){ if(window.console) console.error("PorthavenStreet:",err); } }
+// The street draws at ~30 fps, so a frame is only asked for when a drawing is due (a timer waits out the gap); a hidden
+// page gets no frames, so the loop rests by itself and picks up again when it is shown.
+let STM=0;
+function loop(now){ RAF=0; if(!OUT) return; if(!document.hidden&&now-LAST>=28){ try{ render(now); }catch(err){ if(window.console) console.error("PorthavenStreet:",err); } }
+  STM=setTimeout(()=>{ STM=0; if(OUT) RAF=requestAnimationFrame(loop); },Math.max(0,28-(performance.now()-LAST))); }
 function redraw(){ if(!OUT) return; const n=performance.now(); if(reduced) LAST=n-50; try{ render(n); }catch(err){ if(window.console) console.error("PorthavenStreet:",err); } }
 
 /* =====================================================================
@@ -1750,7 +1754,7 @@ function setState(s){
   if(STATE.ward!==prevWard){ seedLife(STATE.ward); PARTS=[]; EPARTS=[]; BGPARTS=[]; }
   syncEvents(performance.now()); describeCanvas(); redraw(); return API;
 }
-function destroy(){ cancelAnimationFrame(RAF); RAF=0; LISTENERS.forEach(([el,t,fn])=>el.removeEventListener(t,fn)); LISTENERS=[]; AU.stopAll(); if(AU.ctx){ try{ AU.ctx.close(); }catch(err){} AU.ctx=null; }
+function destroy(){ cancelAnimationFrame(RAF); RAF=0; clearTimeout(STM); STM=0; LISTENERS.forEach(([el,t,fn])=>el.removeEventListener(t,fn)); LISTENERS=[]; AU.stopAll(); if(AU.ctx){ try{ AU.ctx.close(); }catch(err){} AU.ctx=null; }
   CANVAS=null; OUT=null; SCN=null; SG=null; STATE=null; LIVE=[]; PARTS=[]; EPARTS=[]; WPARTS=[]; return API; }
 function replay(type){ const now=performance.now(); LIVE.forEach(l=>{ if(!type||l.e.type===type){ l.t0=now; l.pt=0; } }); PARTS=[]; EPARTS=[]; redraw(); return API; }
 function lotAt(cx,cy){ if(!CANVAS||!LG.length) return -1; const r=CANVAS.getBoundingClientRect(); const x=(cx-r.left)/r.width*W, y=(cy-r.top)/r.height*H;

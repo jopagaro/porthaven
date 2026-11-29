@@ -100,6 +100,17 @@ export interface LienServer {
 
 let peerIds = 0;
 
+/** The WebSocket compression the server offers (see the WebSocketServer below). */
+export const WS_DEFLATE = {
+  threshold: 8192,
+  // no context kept between messages: little is lost (a view is far longer than deflate's 32 KB window), each socket
+  // keeps no compressor state, and only with it does ws honour the threshold
+  serverNoContextTakeover: true,
+  clientNoContextTakeover: true,
+  zlibDeflateOptions: { level: 1 },
+  concurrencyLimit: 10,
+} as const;
+
 export async function createLienServer(opts: ServerOptions = {}): Promise<LienServer> {
   const log = opts.log ?? ((m: string) => console.log(m));
   const engine = opts.engine ?? defaultEngine;
@@ -277,7 +288,11 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
 
   // ------------------------------------------------------------------ WebSocket
 
-  const wss = new WebSocketServer({ server: http, maxPayload: 4 * 1024 * 1024 });
+  // permessage-deflate: a seat's view is the whole redacted state and Docket (about 80-100 KB of JSON in a mid-game
+  // room, one per action per seat); compressed it is about a fifth of that on the Wi-Fi. Every browser and `ws` client
+  // negotiates it. Frames under 8 KB (acks, seats, the lobby, clocks, most events) go as they are, so they are not held
+  // behind a compression in progress. Compression runs on libuv's threads.
+  const wss = new WebSocketServer({ server: http, maxPayload: 4 * 1024 * 1024, perMessageDeflate: WS_DEFLATE });
   const alive = new WeakMap<WebSocket, boolean>();
 
   wss.on("connection", (ws) => {

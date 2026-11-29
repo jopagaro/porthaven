@@ -793,22 +793,15 @@ const state={q:1,year:1,season:"spring",time:"day",weather:"fair",power:false,wa
   lot:{},tokens:[],active:0,walk:null,dice:[1,1],follow:true,msg:"",view:"iso",preview:null};
 lots.forEach(o=>{state.lot[o.sq]={lv:0,own:-1,build:0,mort:0};});
 const SEASONS=["spring","summer","autumn","winter"];
-/* moving things */
-const trams=[{s:10,v:.05},{s:52,v:.05},{s:96,v:.05}];
-const COATS=["#3a3530","#5a4028","#2a3f6b","#6b4a2b","#7a3c4a","#4a4a52","#8a7a5a","#2f4f3a"],HATS=["#2b2a26","#4b3a34","#2b2a26","#8a7a5a","#e6dcc0","#7a2c22"];
-const peds=[];{const R=rng(3);for(let i=0;i<150;i++){const r=R();const kind=r<.42?"ring":r<.58?"plaza":r<.7?"quay":r<.86?"avenue":"canal";
-  peds.push({kind,s:R()*PER,a:R()*Math.PI*2,r:2+R()*3.4,v:(R()<.5?-1:1)*(.012+R()*.02),off:R()<.5?-1.12:1.12,coat:pick(R,COATS),hat:pick(R,HATS),
-    qx:23+R()*30,t:R()*30,lane:R()<.5?0:1,ph:R()*10,dress:R()<.3});}}
-const cars=[];{const R=rng(21);for(let i=0;i<9;i++)cars.push({kind:i<2?"cart":"car",route:i<6?"ring":i<8?"aveNS":"aveEW",s:R()*PER,t:R()*30,v:(i<2?.022:.04+R()*.02)*(i%3===2?-1:1),c:pick(R,["#2b2a26","#7a2c22","#2a3f6b","#2f4f3a","#e6dcc0","#6b4a2b","#4a4a52"])});}
-const boats=[{x:10,y:53.3,v:.02,kind:"steamer",c:"#7a2c22"},{x:44,y:54.7,v:-.016,kind:"steamer",c:"#2a3f6b"},{x:5,y:59.6,v:.03,kind:"sail"},{x:30,y:61,v:-.025,kind:"sail"},{x:52,y:59,v:.012,kind:"steamer",c:"#2f4f3a"},
+/* moving things: the 1930s board keeps only quiet harbour life that stays on the water (steamers, sail, a tug, moored
+   boats that bob) and a few gulls; chimney smoke rises from the stacks. No motor cars, carts, trams or walkers: they ran
+   through buildings and cost a redraw every frame. (Pickets still stand at a struck ward's lots: that is the game's state.) */
+const boats=[{x:10,y:53.3,v:.02,kind:"steamer",c:"#7a2c22"},{x:44,y:54.7,v:-.016,kind:"steamer",c:"#2a3f6b"},{x:5,y:59.6,v:.03,kind:"sail"},{x:30,y:61,v:-.025,kind:"sail"},
   {x:24,y:52.15,v:0,kind:"moored",c:"#4a4a52"},{x:31,y:52.15,v:0,kind:"moored",c:"#7a2c22"},{x:39,y:52.15,v:0,kind:"moored",c:"#2a3f6b"},{x:47,y:52.15,v:0,kind:"fish",c:"#2f4f3a"},{x:13,y:52.2,v:0,kind:"fish",c:"#7a3c4a"},
-  {x:12,y:6.5,v:.015,kind:"row"},{x:21.1,y:30,v:.012,kind:"rowy"},{x:21.1,y:18,v:-.01,kind:"rowy"},{x:18,y:55.6,v:.035,kind:"tug",c:"#1d1c18"}];
-const gulls=[];{const R=rng(8);for(let i=0;i<14;i++)gulls.push({cx:14+R()*38,cy:53+R()*5,r:1.5+R()*2.5,a:R()*6,v:.02+R()*.02,h:30+R()*30});}
+  {x:18,y:55.6,v:.035,kind:"tug",c:"#1d1c18"}];
+const gulls=[];{const R=rng(8);for(let i=0;i<4;i++)gulls.push({cx:14+R()*38,cy:53+R()*5,r:1.5+R()*2.5,a:R()*6,v:.02+R()*.02,h:30+R()*30});}
 let particles=[],floaters=[];
 function stepMovers(f=1){
-  trams.forEach(t=>{t.s=(t.s+t.v*f)%PER;});
-  peds.forEach(p=>{if(p.kind==="ring")p.s=(p.s+p.v*f+PER)%PER;else if(p.kind==="plaza")p.a+=p.v*1.4*f;else if(p.kind==="quay"){p.qx+=p.v*2*f;if(p.qx>55)p.qx=23;if(p.qx<23)p.qx=55;}else{p.t=(p.t+p.v*2*f+30)%30;}});
-  cars.forEach(c=>{if(c.route==="ring")c.s=(c.s+c.v*f+PER)%PER;else c.t=(c.t+c.v*f+30)%30;});
   boats.forEach(b=>{if(!b.v)return;if(b.kind==="row"){b.x+=b.v*f;if(b.x>20)b.v=-Math.abs(b.v);if(b.x<9)b.v=Math.abs(b.v);}else if(b.kind==="rowy"){b.y+=b.v*f;if(b.y>44)b.v=-Math.abs(b.v);if(b.y<16)b.v=Math.abs(b.v);}else{b.x+=b.v*f;if(b.x>66)b.x=-6;if(b.x<-6)b.x=66;}});
   gulls.forEach(gl=>gl.a+=gl.v*f);}
 
@@ -881,13 +874,6 @@ function spriteFor(o){
 function placeOf(o,s){const small=o.kind==="tree"||o.kind==="lamp"||o.kind==="crate"||(o.kind==="prop"&&!o.pk.startsWith("wagon"));const[x,y]=small?P(o.tx-.5,o.ty-.5,o.hgt):o.kind==="prop"?P(o.tx,o.ty,o.hgt):P(o.x0,o.y0,o.hgt);return[x-s.ax,y-s.ay];}
 
 /* dynamic drawables built each frame */
-function tramSpr(axis,lit){const key="tram"+axis;let s=spriteCache.get(key);if(s)return s;
-  s=new Spr(axis==="x"?3:1,axis==="x"?1:3,30,false);const c="#7f2e24";
-  if(axis==="x"){const b=box(s,.2,.3,2.8,.75,2,12,c,{top:"#5a2018"});fline(b.L,7,C.cream);fline(b.L,6,C.cream);for(let k=0;k<7;k++)fwin(b.L,.25+k*.33,8,3,3,C.glass,true);fline(b.R,7,C.cream);fwin(b.R,.12,8,3,3,"#f2d27a",false);
-    const[a,bb]=s.p(1.9,.5,12);for(let i=0;i<14;i++)px(s.g,a-Math.round(i*1.2),bb-i,1,1,"#2b2a26");}
-  else{const b=box(s,.3,.2,.75,2.8,2,12,c,{top:"#5a2018"});fline(b.R,7,C.cream);fline(b.R,6,C.cream);for(let k=0;k<7;k++)fwin(b.R,.25+k*.33,8,3,3,C.glass,true);fline(b.L,7,C.cream);fwin(b.L,.1,8,3,3,"#f2d27a",false);
-    const[a,bb]=s.p(.5,1.9,12);for(let i=0;i<14;i++)px(s.g,a+Math.round(i*1.2),bb-i,1,1,"#2b2a26");}
-  s.finish();spriteCache.set(key,s);return s;}
 function boatSpr(kind,c,dir){const key="boat"+kind+c+dir;let s=spriteCache.get(key);if(s)return s;
   if(kind==="sail"){s=new Spr(2,1,30,dir<0);const hull=[[.2,.3],[1.5,.3],[1.85,.5],[1.5,.7],[.2,.7]];
     poly(s.g,hull.map(([x,y])=>s.p(x,y,0)),"#6b4a2b");poly(s.g,hull.map(([x,y])=>s.p(x,y,3)),"#a8825a");
@@ -910,31 +896,16 @@ function tokenDraw(g,x,y,col,hop,active){ // a magnate in a top hat
   px(g,x-2,Y-6,5,6,shade(col,.8));px(g,x-2,Y-6,2,6,col);px(g,x-2,Y-1,5,1,"#2b2a26");
   px(g,x-1,Y-9,3,3,"#e6c9a0");px(g,x-1,Y-8,1,1,"#2b2a26");
   px(g,x-3,Y-10,7,1,"#1d1c18");px(g,x-2,Y-15,5,5,"#1d1c18");px(g,x-2,Y-12,5,1,col);px(g,x-2,Y-15,1,5,"#3a3530");
-  if(active){const b=Math.round(Math.sin(performance.now()/180)*1.5);px(g,x-2,Y-22+b,5,1,C.brass);px(g,x-1,Y-21+b,3,1,C.brass);px(g,x,Y-20+b,1,1,C.brass);}}
-function carSpr(kind,axis,c){const key="car"+kind+axis+c;let s=spriteCache.get(key);if(s)return s;
-  s=new Spr(1,1,16,axis==="y");
-  if(kind==="car"){box(s,.12,.32,.88,.68,1,5,c,{});box(s,.38,.36,.78,.64,5,9,c,{top:shade(c,1.1)});fwin(faceL(s,.38,.78,.64),.05,6,5,2,C.glass,false);fwin(faceR(s,.36,.64,.78),.03,6,3,2,C.glass,false);
-    const g=s.g;[[.25,.68],[.75,.68]].forEach(([x,y])=>{const[a,b]=s.p(x,y,1);px(g,a-1,b-1,3,2,"#1d1c18");});const[hx,hy]=s.p(.88,.5,3);px(g,hx,hy,1,1,"#f2e6b0");}
-  else{box(s,.08,.3,.5,.7,2,6,"#7a5a3a",{top:"#8a6a4a"});box(s,.55,.4,.92,.6,3,8,"#5a4030",{top:"#6b4a2b"});const g=s.g;const[a,b]=s.p(.3,.7,1);px(g,a-2,b-2,4,4,"#3a2a1e");
-    const[hx,hy]=s.p(.9,.5,10);px(g,hx-1,hy-1,3,3,"#5a4030");}
-  s.finish();spriteCache.set(key,s);return s;}
-function dynamics(){const D=[],now=performance.now();
-  trams.forEach(t=>{const[x,y]=laneAt(t.s,-.5),axis=axisAt(t.s),sp=tramSpr(axis);
-    const fp=axis==="x"?{x0:x-1.4,x1:x+1.4,y0:y-.25,y1:y+.25}:{x0:x-.25,x1:x+.25,y0:y-1.4,y1:y+1.4};
-    D.push({...fp,cx:x,cy:y,draw:(g)=>{const[a,b]=P(fp.x0-.2,fp.y0-(axis==="x"?.3:.2));g.drawImage(sp.img,a-sp.ax,b-sp.ay);},lights:()=>{const[a,b]=P(x,y,8);return[[a,b,"#f2d27a"]];}});});
-  cars.forEach(c=>{let x,y,axis;if(c.route==="ring"){[x,y]=laneAt(c.s,c.v>0?.5:-.5);axis=axisAt(c.s);}else if(c.route==="aveNS"){x=c.v>0?33.5:34.5;y=16+c.t;axis="y";}else{y=c.v>0?31.5:32.5;x=15+c.t*1.1;axis="x";}
-    const sp=carSpr(c.kind,axis,c.c);D.push({x0:x-.4,x1:x+.4,y0:y-.25,y1:y+.25,cx:x,cy:y,draw:(g)=>{const[a,b]=P(x-.5,y-.5);g.drawImage(sp.img,a-sp.ax,b-sp.ay);},lights:()=>{const[a,b]=P(x,y,3);return[[a,b,"#f2e6b0"]];}});});
-  peds.forEach((p,k)=>{let x,y;if(p.kind==="ring")[x,y]=laneAt(p.s,p.off);else if(p.kind==="plaza"){x=33.5+Math.cos(p.a)*p.r*1.25;y=31.5+Math.sin(p.a)*p.r*1.25;}
-    else if(p.kind==="quay"){x=p.qx;y=50.3+(k%3)*.45;}else if(p.kind==="avenue"){if(k%2){x=p.lane?32.6:35.4;y=16+p.t;}else{y=p.lane?30.6:33.4;x=15+p.t*1.1;}}else{x=p.lane?20.5:23.5;y=16+p.t*.9;}
-    D.push({x0:x-.1,x1:x+.1,y0:y-.1,y1:y+.1,cx:x,cy:y,draw:(g)=>{const[a,b]=P(x,y);personDraw(g,a,b-7,p.coat,p.hat,(Math.floor(now/220+p.ph))%2,p.dress);}});});
+  if(active){const b=reduced?0:Math.round(Math.sin(AT/180)*1.5);px(g,x-2,Y-22+b,5,1,C.brass);px(g,x-1,Y-21+b,3,1,C.brass);px(g,x,Y-20+b,1,1,C.brass);}}
+function dynamics(){const D=[],now=AT;
   state.ward.forEach((st,w)=>{if(st!=="strike")return;lots.filter(o=>SQ[o.sq].ward===w).forEach(o=>{const s0=sOf(o.sq);const p=PLOT[o.sq];for(let k=0;k<5;k++){const ss=s0-1.2+k*.6+Math.sin(now/900+k)*.25;const[si]=segIdx(ss),off=-(p.o==="y"?SEG[si].ny:SEG[si].nx)*1.05;const[x,y]=laneAt(ss,off);
-    D.push({x0:x-.1,x1:x+.1,y0:y-.1,y1:y+.1,cx:x,cy:y,draw:(g)=>{const[a,b]=P(x,y);personDraw(g,a,b-7,"#4b3a34","#2b2a26",(Math.floor(now/300+k))%2);px(g,a+2,b-16,1,9,"#4b3a2a");px(g,a-1,b-19,7,5,"#efe6cf");px(g,a,b-17,5,1,"#a3271f");}});}});});
-  boats.forEach(bt=>{const sp=boatSpr(bt.kind,bt.c,bt.v<0?-1:1);const x=bt.x,y=bt.y;const L=bt.kind==="sail"?2:bt.kind.startsWith("row")?1:(bt.kind==="fish"||bt.kind==="tug")?2:3.4;
+    D.push({x0:x-.1,x1:x+.1,y0:y-.1,y1:y+.1,cx:x,cy:y,tall:true,draw:(g)=>{const[a,b]=P(x,y);personDraw(g,a,b-7,"#4b3a34","#2b2a26",(Math.floor(now/300+k))%2);px(g,a+2,b-16,1,9,"#4b3a2a");px(g,a-1,b-19,7,5,"#efe6cf");px(g,a,b-17,5,1,"#a3271f");}});}});});
+  boats.forEach((bt,bid)=>{const sp=boatSpr(bt.kind,bt.c,bt.v<0?-1:1);const x=bt.x,y=bt.y;const L=bt.kind==="sail"?2:bt.kind.startsWith("row")?1:(bt.kind==="fish"||bt.kind==="tug")?2:3.4;
     const fp=bt.kind==="rowy"?{x0:x,x1:x+1,y0:y,y1:y+1}:{x0:x,x1:x+L,y0:y,y1:y+1};
-    D.push({...fp,cx:(fp.x0+fp.x1)/2,cy:(fp.y0+fp.y1)/2,draw:(g)=>{const bob=Math.round(Math.sin(now/700+x)*.6);const[a,b]=P(x,y,-6);g.drawImage(sp.img,a-sp.ax,b-sp.ay+bob);},boatSp:sp,boatXY:[x,y]});});
+    D.push({...fp,cx:(fp.x0+fp.x1)/2,cy:(fp.y0+fp.y1)/2,draw:(g)=>{const bob=Math.round(Math.sin(now/700+x)*.6);const[a,b]=P(x,y,-6);g.drawImage(sp.img,a-sp.ax,b-sp.ay+bob);},boatSp:sp,boatXY:[x,y],bid});});
   state.tokens.forEach((t,k)=>{if(t.gone)return;let s=t.s,hop=0;if(state.walk&&state.walk.k===k){s=state.walk.cur;hop=state.walk.hop;}
     const[x,y]=laneAt(s,laneOff(k));const act=k===state.active;
-    D.push({x0:x-.12,x1:x+.12,y0:y-.12,y1:y+.12,cx:x,cy:y,token:k,draw:(g)=>{const[a,b]=P(x,y);if(act)youAreHere(g,a,b,OWN[k].c,now);tokenDraw(g,a,b-2,OWN[k].c,Math.round(hop),act&&!state.walk);}});});
+    D.push({x0:x-.12,x1:x+.12,y0:y-.12,y1:y+.12,cx:x,cy:y,token:k,hop,act,draw:(g)=>{const[a,b]=P(x,y);if(act)youAreHere(g,a,b,OWN[k].c,AT);tokenDraw(g,a,b-2,OWN[k].c,Math.round(hop),act&&!state.walk);}});});
   return D;}
 function youAreHere(g,a,b,col,now){const pulse=reduced?0:Math.round((Math.sin(now/260)+1)*1.5),rx=9+pulse,ry=Math.round(rx/2);
   for(let i=0;i<48;i++){const t=i/48*Math.PI*2;const x=Math.round(a+Math.cos(t)*rx),y=Math.round(b+Math.sin(t)*ry);g.fillStyle=i%2?C.brass:col;g.fillRect(x,y,1,1);}}
@@ -1108,7 +1079,7 @@ function buildRing(){const c=mk(WW,WH),g=c.getContext("2d");const isR=(x,y)=>{co
     if(!isR(x,y+1)){line(x,y+1,x+1,y+1,"#e6d4b0");line(x,y+1,x+1,y+1,"#4e3c2e",1,2);}});
   return c;}
 let groundV,groundM,ringL,layerV,layerM;const boardO=[];let emitters=[];
-function buildGround(){buildTerrain();
+function buildGround(){buildTerrain();LAYV++;
   groundV=mk(LW,LH);const g=groundV.getContext("2d");g.fillStyle="#2f5560";g.fillRect(0,0,LW,LH);
   g.setTransform(1,0,0,1,PAD,PAD);drawBackdrop(g,{x:-PAD,y:-PAD,w:LW,h:LH});g.drawImage(terrainCanvas,0,0);g.setTransform(1,0,0,1,0,0);
   groundM=mk(LW,LH);const gm=groundM.getContext("2d",{willReadFrequently:true});gm.drawImage(groundV,0,0);const im=gm.getImageData(0,0,LW,LH);muteData(im.data);gm.putImageData(im,0,0);
@@ -1121,7 +1092,8 @@ function paintLayer(layer,mute,rect){const g=layer.getContext("2d");g.save();g.s
     if(rect&&(o.rx>rect[0]+rect[2]||o.rx+o.rw<rect[0]||o.ry>rect[1]+rect[3]||o.ry+o.rh<rect[1]))continue;
     g.drawImage(mute&&o.sq===undefined?muted(s.img,o.inner):s.img,o.rx,o.ry);}
   g.restore();}
-function buildEmitters(){emitters=[];order.forEach(o=>{if(!o.sp||(o.onlyPower&&!state.power))return;o.sp.smoke.forEach(([sx,sy,k])=>emitters.push([o.rx+sx,o.ry+sy,k]));});}
+/* chimney smoke, kept sparse: every works stack (k 1), one house chimney in five (k 0) */
+function buildEmitters(){emitters=[];order.forEach(o=>{if(!o.sp||(o.onlyPower&&!state.power))return;o.sp.smoke.forEach(([sx,sy,k])=>{const x=o.rx+sx,y=o.ry+sy;if(k===0&&hash(x|0,y|0,7,3)>.2)return;emitters.push([x,y,k]);});});}
 const CELL=64;let grid=new Map();
 function buildGrid(){grid=new Map();order.forEach(o=>{if(!o.sp||(o.onlyPower&&!state.power))return;
   for(let gy=Math.floor(o.ry/CELL);gy<=Math.floor((o.ry+o.rh)/CELL);gy++)for(let gx=Math.floor(o.rx/CELL);gx<=Math.floor((o.rx+o.rw)/CELL);gx++){const k=gx*4096+gy;let a=grid.get(k);if(!a){a=[];grid.set(k,a);}a.push(o);}});}
@@ -1129,18 +1101,19 @@ function staticsIn(r){const set=new Set();for(let gy=Math.floor(r[1]/CELL);gy<=M
   const out=[];for(const o of set){if(o.rx>r[0]+r[2]||o.rx+o.rw<r[0]||o.ry>r[1]+r[3]||o.ry+o.rh<r[1])continue;out.push(o);}return out.sort((a,b)=>a.ord-b.ord);}
 function buildStatic(){
   order.forEach(o=>{o.inner=isInner(o);if(o.onlyPower&&!state.power)return;place(o);if(o.sq!==undefined)boardO[o.sq]=o;});
-  layerV=mk(LW,LH);layerM=mk(LW,LH);paintLayer(layerV,false);paintLayer(layerM,true);buildGrid();buildEmitters();}
+  layerV=mk(LW,LH);layerM=mk(LW,LH);paintLayer(layerV,false);paintLayer(layerM,true);buildGrid();buildEmitters();LAYV++;}
 /* a deed changed hands or was built: repaint only that corner of both cached layers */
 function refreshSquare(i){const o=boardO[i];if(!o)return;o.topY=null;const r0=[o.rx,o.ry,o.rw,o.rh];place(o);
   const x0=Math.min(r0[0],o.rx),y0=Math.min(r0[1],o.ry),x1=Math.max(r0[0]+r0[2],o.rx+o.rw),y1=Math.max(r0[1]+r0[3],o.ry+o.rh);
-  const rect=[x0-2,y0-2,x1-x0+4,y1-y0+4];paintLayer(layerV,false,rect);paintLayer(layerM,true,rect);buildGrid();buildEmitters();}
+  const rect=[x0-2,y0-2,x1-x0+4,y1-y0+4];paintLayer(layerV,false,rect);paintLayer(layerM,true,rect);buildGrid();buildEmitters();LAYV++;}
 
 /* ---------- 4. the stage and the camera ---------- */
 const stageEl=$("#stage");let stageK=1,DS=1;
-const wcv=$("#worldCv"),dg=wcv.getContext("2d");const buf=document.createElement("canvas"),bg=buf.getContext("2d");
+const wcv=$("#worldCv"),dg=wcv.getContext("2d");const buf=wcv,bg=dg;   // the pixel buffer is the world canvas itself (section 5)
 let INSPECT=false;
 function fit(){if(INSPECT)return;const W=innerWidth,H=innerHeight,s=Math.min(W/1920,H/1080);stageK=s;stageEl.style.transform=`translate(${Math.round((W-1920*s)/2)}px,${Math.round((H-1080*s)/2)}px) scale(${s})`;
-  DS=Math.min(4096/1920,s*(window.devicePixelRatio||1));const w=Math.round(1920*DS),h=Math.round(1080*DS);if(wcv.width!==w||wcv.height!==h){wcv.width=w;wcv.height=h;}}
+  /* device pixels per stage pixel: the stage's on-screen size at a pixel ratio of at most 2 (the buffer is sized from it) */
+  DS=Math.min(4096/1920,s*Math.min(2,window.devicePixelRatio||1));}
 addEventListener("resize",()=>{fit();kick();});fit();
 const cam={cx:WW/2,cy:WH/2,z:1};let camTw=null,FOLLOW=null;const FIT={cx:0,cy:0,z:1};let EMPH=1;
 const BOARD_RECT={x:396,y:34,w:1410,h:836};
@@ -1164,58 +1137,129 @@ const s2w=(sx,sy)=>{const v=view();return[v.x+sx/cam.z,v.y+sy/cam.z];};
 function sqWorld(i,z=24){const p=PLOT[i];return P(p.x0+1.5,p.y0+1.5,z);}
 function tokenWorld(k){const t=state.tokens[k];const s=state.walk&&state.walk.k===k?state.walk.cur:t.s;const[x,y]=laneAt(s,laneOff(k));return P(x,y,10);}
 
-/* ---------- 5. rendering: the pixel city into an integer-scaled buffer, then the board layer in crisp vector ---------- */
-const allPeds=peds.slice(), fewPeds=allPeds.filter((p,k)=>k%3===0);let pedMode="";
+/* ---------- 5. rendering: the pixel city into an integer-scaled buffer, then the board layer in crisp vector ----------
+   The buffer IS the world canvas: it is drawn at k device pixels per world pixel (k an integer, never more pixels than the
+   display shows) and the compositor scales it onto the stage (CSS transform), so no frame pays for a full-screen resample.
+   The whole picture is drawn only when something static changes (the camera, a deed, the hover, a season: see
+   staticSig). Everything else is repainted in place, only in the small rectangles where it was and is: the tokens (a walk,
+   whose turn it is), a flag going up, and on an ambient tick the living city (a boat, smoke, a gull, a flag in the wind,
+   the glints on the water, the "you are here" ring). Each rectangle is repainted whole from the cached layers up, so the
+   result is the picture a full redraw would give. The ambient city does not move while the window is not focused. */
 let hoverSq=-1, focusSq=-1, flagRise={}, lastFrame=performance.now();
-function setPeds(mode){if(mode===pedMode)return;pedMode=mode;peds.length=0;(mode==="few"?fewPeds:allPeds).forEach(p=>peds.push(p));}
+let LAYV=0, glT=0;                                   // the cached layers' version; the water glints' clock
+/* the ambient clock: the time the living city (waves of the flags, bobbing boats, the gulls' wings, the "you are here" ring)
+   is drawn at. It runs only while the ambient city does, so a redraw for something else never moves them */
+let AT=performance.now();
 function inFront(o,d){const r=before(o,d);if(r===true)return false;if(r===false)return true;return!(o.cx+o.cy<d.cx+d.cy);}
 function drawStatic(o,e){const img=o.sp.img;if(o.sq!==undefined||e<=0){bg.drawImage(img,o.rx,o.ry);return;}const m=muted(img,o.inner);if(e>=1){bg.drawImage(m,o.rx,o.ry);return;}
   bg.drawImage(img,o.rx,o.ry);bg.globalAlpha=e;bg.drawImage(m,o.rx,o.ry);bg.globalAlpha=1;}
-function dynRect(d){const H=d.boatSp?44:(d.x1-d.x0>1||d.y1-d.y0>1)?26:16;const[a]=P(d.x0,d.y1),[b]=P(d.x1,d.y0),[,t]=P(d.x0,d.y0,H),[,f]=P(d.x1,d.y1);return[a-3,t-3,b-a+6,f-t+6];}
-function emitP(v,f){if(reduced)return;
-  if(particles.length<520){const rate=EMPH>.5?.55:1;
+function dynRect(d){const H=d.boatSp?44:d.tall?26:(d.x1-d.x0>1||d.y1-d.y0>1)?26:16;const[a]=P(d.x0,d.y1),[b]=P(d.x1,d.y0),[,t]=P(d.x0,d.y0,H),[,f]=P(d.x1,d.y1);return[a-3,t-3,b-a+6,f-t+6];}
+function emitP(v,f){if(reduced||!f)return;
+  if(particles.length<140){const rate=EMPH>.5?.55:1;
     for(const[x,y,k]of emitters){if(x<v.x-30||x>v.x+v.w+30||y<v.y-60||y>v.y+v.h+20)continue;if((k===1&&Math.random()<.22*f*rate)||(k===0&&Math.random()<.02*f*rate))particles.push({t:"smoke",x:x-1,y:y-2,vx:.12+Math.random()*.1,vy:-.28-Math.random()*.15,life:110,c:k?"#8a8480":"#cbc6ba",sz:k?3:2});}
     LASTDYN.forEach(d=>{const sp=d.boatSp;if(!sp||!sp.smoke.length)return;const[bx,by]=d.boatXY;const[a,b]=P(bx,by,-6);sp.smoke.forEach(([sx,sy])=>{if(Math.random()<.25*f)particles.push({t:"smoke",x:a-sp.ax+sx-1,y:b-sp.ay+sy-2,vx:-.06+Math.random()*.14,vy:-.32-Math.random()*.15,life:120,c:"#6f6a66",sz:3});});});
-    emitEventSmoke(f);
-    if(Math.random()<.3*f)particles.push({t:"leaf",x:v.x+Math.random()*v.w,y:v.y+Math.random()*v.h*.6,vx:.5,vy:.35,life:200,c:pick(Math.random,["#c0642c","#d9a43c","#a8482a"])});}
+    emitEventSmoke(f);}
   particles=particles.filter(p=>{p.x+=p.vx*f;p.y+=p.vy*f;const before=p.life;p.life-=f;if(p.t==="smoke"){p.vx*=Math.pow(1.01,f);if(Math.floor(before/20)!==Math.floor(p.life/20)&&p.sz<5)p.sz++;}
     return p.life>0&&p.y<v.y+v.h+40&&p.x>v.x-80&&p.x<v.x+v.w+80&&p.y>v.y-120;});}
-function render(now){
-  const z=cam.z,v=view(),eff=z*DS;let k=Math.max(1,Math.ceil(eff-.08));while(k>1&&((v.w+2)*k>4096||(v.h+2)*k>2600))k--;
-  const ox=Math.floor(v.x*k)/k,oy=Math.floor(v.y*k)/k,bw=Math.ceil((v.w+2)*k),bh=Math.ceil((v.h+2)*k);
-  if(buf.width<bw||buf.height<bh){buf.width=Math.max(buf.width,bw);buf.height=Math.max(buf.height,bh);}
-  bg.setTransform(1,0,0,1,0,0);bg.imageSmoothingEnabled=false;bg.globalAlpha=1;bg.fillStyle="#2f5560";bg.fillRect(0,0,bw,bh);
-  const e=EMPH,sx=ox+PAD,sy=oy+PAD,sw=bw/k,sh=bh/k;
-  if(e<1)bg.drawImage(layerV,sx,sy,sw,sh,0,0,bw,bh);
-  if(e>0){bg.globalAlpha=e<1?e:1;bg.drawImage(layerM,sx,sy,sw,sh,0,0,bw,bh);bg.globalAlpha=1;}
-  bg.setTransform(k,0,0,k,-ox*k,-oy*k);
+/* the water tiles, once: the glints are a hash of the tile and the glint clock */
+const WATER=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(TT(x,y)==="water"){const[gx,gy]=P(x,y,-6);WATER.push([x,y,gx,gy]);}
+function glintsFor(T,v){const out=[];for(const[x,y,gx,gy]of WATER){const h2=hash(x,y,T,1);if(h2>.35)continue;if(gx<v.x-20||gx>v.x+v.w+20||gy<v.y-20||gy>v.y+v.h+20)continue;
+  out.push([gx+Math.floor(hash(x,y,T,2)*20)-10,gy+Math.floor(hash(x,y,T,3)*8)+4,h2<.12?"#9ec4c8":"#5e8e9a"]);}return out;}
+/* the frame: where the buffer sits in the world and what lives on it */
+const FR={k:0,ox:0,oy:0,bw:0,bh:0,v:null,tf:1,sig:"",prev:[],glT:-1,glints:[],live:[],toks:[],flagBoxes:[],glowBoxes:[],css:""};
+/* everything a full redraw depends on, apart from the ambient things a tick repaints */
+function staticSig(now){let s=cam.cx.toFixed(2)+","+cam.cy.toFixed(2)+","+cam.z.toFixed(4)+"|"+DS+"|"+LAYV+"|"+hoverSq+"|"+focusSq+"|"+(reduced?1:0)+"|"+state.ward.join()+"|"+PCOL.join()+"|"+state.tokens.length+"|";
+  for(let i=0;i<40;i++)s+=ownable(i)?ownerOf(i)+"."+levelOf(i)+(mortOf(i)?"m":"")+";":";";
+  return s;}
+/* where the tokens stand and whose turn it is: these are repainted in place, not by a full redraw */
+function tokSig(){let s=state.active+"|";for(const t of state.tokens)s+=t.s.toFixed(3)+(t.gone?"g":"")+",";if(state.walk)s+="w"+state.walk.cur.toFixed(3)+":"+state.walk.hop.toFixed(2);return s;}
+function prepare(){const D=dynamics(),live=[],toks=[],v=FR.v;LASTDYN=D;
+  for(const d of D){if(d.token!==undefined){toks.push(d);continue;}const r=dynRect(d);if(!(r[0]+r[2]>v.x&&r[0]<v.x+v.w&&r[1]+r[3]>v.y&&r[1]<v.y+v.h))continue;d.r=r;live.push(d);}
+  live.sort((a,b)=>(a.cx+a.cy)-(b.cx+b.cy));toks.sort((a,b)=>(a.cx+a.cy)-(b.cx+b.cy));FR.live=live;FR.toks=toks;}
+function tokRect(d){const[a,b]=P(d.cx,d.cy),t=FR.tf;return[a-13*t,b-34*t,26*t,42*t];}
+/* the camera is under way (a flight, a drag, following a token); a canvas left bigger than the view once it rests is refitted */
+const camMoving=()=>!!(camTw||(drag&&drag.moved)||FOLLOW);
+const oversized=()=>!camMoving()&&(wcv.width>FR.bw+8||wcv.height>FR.bh+8);
+/* paint the picture, or only the buffer rectangle R (buffer pixels) of it */
+function paintStack(now,R){const g=bg,k=FR.k,ox=FR.ox,oy=FR.oy,z=cam.z,e=EMPH,v=FR.v;
+  const W=R?[ox+R[0]/k,oy+R[1]/k,R[2]/k,R[3]/k]:[v.x-2,v.y-2,v.w+4,v.h+4];
+  const hit=r=>r[0]<W[0]+W[2]&&r[0]+r[2]>W[0]&&r[1]<W[1]+W[3]&&r[1]+r[3]>W[1];
+  g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;g.globalAlpha=1;
+  if(R){g.save();g.beginPath();g.rect(R[0],R[1],R[2],R[3]);g.clip();}
+  g.fillStyle="#2f5560";if(R)g.fillRect(R[0],R[1],R[2],R[3]);else g.fillRect(0,0,FR.bw,FR.bh);
+  /* the cached layers: the whole buffer, or only R's part of them (R is snapped to whole world pixels, so the part is
+     sampled exactly as the whole would be) */
+  const B=R||[0,0,FR.bw,FR.bh],sx=ox+PAD+B[0]/k,sy=oy+PAD+B[1]/k,sw=B[2]/k,sh=B[3]/k;
+  if(e<1)g.drawImage(layerV,sx,sy,sw,sh,B[0],B[1],B[2],B[3]);
+  if(e>0){g.globalAlpha=e<1?e:1;g.drawImage(layerM,sx,sy,sw,sh,B[0],B[1],B[2],B[3]);g.globalAlpha=1;}
+  g.setTransform(k,0,0,k,-ox*k,-oy*k);
   // water glints
-  const T=Math.floor(now/400);
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(TT(x,y)!=="water")continue;const h2=hash(x,y,T,1);if(h2>.35)continue;const[gx,gy]=P(x,y,-6);if(gx<v.x-20||gx>v.x+v.w+20||gy<v.y-20||gy>v.y+v.h+20)continue;
-    bg.fillStyle=h2<.12?"#9ec4c8":"#5e8e9a";bg.fillRect(gx+Math.floor(hash(x,y,T,2)*20)-10,gy+Math.floor(hash(x,y,T,3)*8)+4,3,1);}
+  for(const[gx,gy,c]of FR.glints){if(R&&(gx+3<W[0]||gx>W[0]+W[2]||gy+1<W[1]||gy>W[1]+W[3]))continue;g.fillStyle=c;g.fillRect(gx,gy,3,1);}
   // the living city, drawn over the cache with occlusion repaired against the statics in front
-  setPeds(e>.5?"few":"all");
-  const D=dynamics(),toks=[];LASTDYN=D;
-  const vis=r=>r[0]+r[2]>v.x&&r[0]<v.x+v.w&&r[1]+r[3]>v.y&&r[1]<v.y+v.h;
-  const live=[];for(const d of D){if(d.token!==undefined){toks.push(d);continue;}const r=dynRect(d);if(!vis(r))continue;d.r=r;live.push(d);}
-  live.sort((a,b)=>(a.cx+a.cy)-(b.cx+b.cy));
-  for(const d of live){d.draw(bg);const list=staticsIn(d.r);let clip=false;
-    for(const o of list){if(!inFront(o,d))continue;if(!clip){bg.save();bg.beginPath();bg.rect(d.r[0],d.r[1],d.r[2],d.r[3]);bg.clip();clip=true;}drawStatic(o,e);}
-    if(clip)bg.restore();}
-  particles.forEach(p=>{if(p.t==="smoke"){bg.globalAlpha=Math.min(.7,p.life/60);bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),p.sz,p.sz);}else if(p.t==="leaf"){bg.globalAlpha=1;bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),1,1);}else if(p.t==="ember"){bg.globalAlpha=Math.min(1,p.life/14);bg.fillStyle=p.c;bg.fillRect(Math.round(p.x),Math.round(p.y),1,1);}});bg.globalAlpha=1;
-  gulls.forEach(gl=>{const x=gl.cx+Math.cos(gl.a)*gl.r,y=gl.cy+Math.sin(gl.a)*gl.r*.6;const[a,b]=P(x,y,gl.h);const f=Math.floor(now/180+gl.r)%2;bg.fillStyle="#f3eedf";bg.fillRect(a-2,b+(f?0:-1),2,1);bg.fillRect(a+1,b+(f?0:-1),2,1);bg.fillRect(a,b,1,1);});
-  // tokens are game pieces: always on top of the city
-  bg.setTransform(1,0,0,1,0,0);bg.imageSmoothingEnabled=true;drawPieces(bg,(wx,wy)=>[(wx-ox)*k,(wy-oy)*k],k/z,now);
-  bg.setTransform(k,0,0,k,-ox*k,-oy*k);bg.imageSmoothingEnabled=false;
-  const tf=Math.max(1,Math.round(clamp(1.7*FIT.z/z,1,1.7)*k)/k);
-  toks.sort((a,b)=>(a.cx+a.cy)-(b.cx+b.cy)).forEach(d=>{const[a,b2]=P(d.cx,d.cy);bg.save();bg.translate(a,b2);bg.scale(tf,tf);bg.translate(-a,-b2);d.draw(bg);bg.restore();});
-  // present: the buffer, smoothly resampled to the display (sharp at integer zooms, never shimmering in between)
-  dg.setTransform(1,0,0,1,0,0);dg.imageSmoothingEnabled=true;dg.imageSmoothingQuality="high";
-  /* the whole buffer, not its used corner: the buffer only grows, and drawing a part of a bigger one took WebKit's slow path
-     (a copy of the canvas each frame, ~2.5x the GPU process's time). What lies past bw x bh lands off the canvas */
-  const Q=z*DS;dg.drawImage(buf,(ox-v.x)*Q,(oy-v.y)*Q,buf.width/k*Q,buf.height/k*Q);
-  drawBoardLayer(now,v,Q);
-  const mo=(.25+.75*e).toFixed(3);if(mo!==mistO){mistO=mo;mistEl.style.opacity=mo;}}
+  for(const d of FR.live){if(R&&!hit(d.r))continue;d.draw(g);const list=staticsIn(d.r);let clip=false;
+    for(const o of list){if(!inFront(o,d))continue;if(!clip){g.save();g.beginPath();g.rect(d.r[0],d.r[1],d.r[2],d.r[3]);g.clip();clip=true;}drawStatic(o,e);}
+    if(clip)g.restore();}
+  for(const p of particles){if(R&&(p.x+6<W[0]||p.x>W[0]+W[2]||p.y+6<W[1]||p.y>W[1]+W[3]))continue;
+    if(p.t==="smoke"){g.globalAlpha=Math.min(.7,p.life/60);g.fillStyle=p.c;g.fillRect(Math.round(p.x),Math.round(p.y),p.sz,p.sz);}else if(p.t==="ember"){g.globalAlpha=Math.min(1,p.life/14);g.fillStyle=p.c;g.fillRect(Math.round(p.x),Math.round(p.y),1,1);}}g.globalAlpha=1;
+  for(const gl of gulls){const x=gl.cx+Math.cos(gl.a)*gl.r,y=gl.cy+Math.sin(gl.a)*gl.r*.6;const[a,b]=P(x,y,gl.h);if(R&&!hit([a-3,b-2,7,4]))continue;const f=Math.floor(AT/180+gl.r)%2;g.fillStyle="#f3eedf";g.fillRect(a-2,b+(f?0:-1),2,1);g.fillRect(a+1,b+(f?0:-1),2,1);g.fillRect(a,b,1,1);}
+  // the board's pieces (discs, flags, pips) and the tokens: always on top of the city
+  const BR=R||[0,0,FR.bw,FR.bh];
+  g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;drawPieces(g,(wx,wy)=>[(wx-ox)*k,(wy-oy)*k],k/z,now,R?BR:null,R?null:FR.flagBoxes);
+  g.setTransform(k,0,0,k,-ox*k,-oy*k);g.imageSmoothingEnabled=false;
+  const tf=FR.tf;
+  for(const d of FR.toks){if(R&&!hit(tokRect(d)))continue;const[a,b2]=P(d.cx,d.cy);g.save();g.translate(a,b2);g.scale(tf,tf);g.translate(-a,-b2);d.draw(g);g.restore();}
+  g.setTransform(1,0,0,1,0,0);
+  drawBoardLayer(g,(wx,wy)=>[(wx-ox)*k,(wy-oy)*k],k/z,now,R?BR:null,R?null:FR.glowBoxes);
+  if(R)g.restore();}
+/* the things a tick repaints, each with an identity, a key that changes only when its drawn pixels do, and its buffer
+   rectangle: an item is repainted (where it was and where it is) only when its key changed */
+let PID=0;
+function animItems(now){const out=[],k=FR.k,ox=FR.ox,oy=FR.oy;const wb=r=>[(r[0]-ox)*k-2,(r[1]-oy)*k-2,r[2]*k+4,r[3]*k+4];
+  for(const d of FR.live){if(d.boatSp){const[a,b]=P(d.boatXY[0],d.boatXY[1],-6),bob=Math.round(Math.sin(AT/700+d.boatXY[0])*.6);out.push(["b"+d.bid,Math.round(a*k)+","+Math.round((b+bob)*k),wb(d.r)]);}
+    else out.push(["d"+out.length,AT,wb(d.r)]);}
+  for(const p of particles){if(!p.id)p.id=++PID;const a=p.t==="smoke"?Math.min(.7,p.life/60):Math.min(1,p.life/14);out.push([p.id,Math.round(p.x)+","+Math.round(p.y)+","+p.sz+","+Math.round(a*20),wb([p.x-1,p.y-1,(p.sz||1)+2,(p.sz||1)+2])]);}
+  gulls.forEach((gl,n)=>{const[a,b]=P(gl.cx+Math.cos(gl.a)*gl.r,gl.cy+Math.sin(gl.a)*gl.r*.6,gl.h);out.push(["g"+n,Math.round(a)+","+Math.round(b)+","+Math.floor(AT/180+gl.r)%2,wb([a-3,b-2,7,4])]);});
+  for(const f of FR.flagBoxes){const r0=flagRise[f.i],rise=r0?clamp((now-r0)/650,0,1):1;out.push(["f"+f.i,(reduced?0:Math.round(Math.sin(AT/520+f.X*.013)*1.3*f.s*2))+","+rise.toFixed(3),f.r]);}
+  for(const d of FR.toks){const[a,b]=P(d.cx,d.cy),ring=d.act&&!reduced;
+    out.push(["t"+d.token,Math.round(a*k)+","+Math.round(b*k)+","+Math.round(d.hop)+","+(d.act?1:0)+(state.walk?"w":"")+(ring?","+Math.round((Math.sin(AT/260)+1)*1.5)+","+(state.walk?0:Math.round(Math.sin(AT/180)*1.5)):""),wb(tokRect(d))]);}
+  if(focusSq>=0)for(const r of FR.glowBoxes)out.push(["h"+r[0],Math.round((.75+.25*Math.sin(AT/320))*40),r]);
+  return out;}
+/* the changed rectangles, snapped to 32-pixel cells and merged into a few larger ones */
+const CB=48;let dcell=new Uint8Array(0);
+function dirtyRects(rects){const cw=Math.ceil(FR.bw/CB),ch=Math.ceil(FR.bh/CB),n=cw*ch;if(dcell.length<n)dcell=new Uint8Array(n);else dcell.fill(0,0,n);
+  for(const r of rects){if(r[0]+r[2]<0||r[1]+r[3]<0||r[0]>FR.bw||r[1]>FR.bh)continue;
+    const x0=Math.max(0,Math.floor(r[0]/CB)),y0=Math.max(0,Math.floor(r[1]/CB)),x1=Math.min(cw-1,Math.floor((r[0]+r[2])/CB)),y1=Math.min(ch-1,Math.floor((r[1]+r[3])/CB));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)dcell[y*cw+x]=1;}
+  const out=[];let open=new Map();
+  for(let y=0;y<ch;y++){const next=new Map();let x=0;
+    while(x<cw){if(!dcell[y*cw+x]){x++;continue;}let e=x;while(e+1<cw&&dcell[y*cw+e+1])e++;const key=x*65536+e;let r=open.get(key);
+      if(r){r[3]+=CB;open.delete(key);}else{r=[x*CB,y*CB,(e-x+1)*CB,CB];out.push(r);}next.set(key,r);x=e+1;}
+    open=next;}
+  const k=FR.k;for(const r of out){const x1=Math.ceil((r[0]+r[2])/k)*k,y1=Math.ceil((r[1]+r[3])/k)*k;r[0]=Math.floor(r[0]/k)*k;r[1]=Math.floor(r[1]/k)*k;r[2]=x1-r[0];r[3]=y1-r[1];}
+  return out;}
+function renderFull(now){
+  const z=cam.z,v=view(),eff=z*DS;
+  /* k: device pixels per world pixel, an integer no larger than the display needs (a buffer is never drawn bigger and scaled down) */
+  let k=Math.max(1,Math.floor(eff+.1));while(k>1&&((v.w+2)*k>4096||(v.h+2)*k>2600))k--;
+  const ox=Math.floor(v.x*k)/k,oy=Math.floor(v.y*k)/k,bw=Math.ceil((v.w+2)*k),bh=Math.ceil((v.h+2)*k);
+  /* the canvas grows while the camera moves (no reallocation mid-flight) and fits itself again once it is at rest */
+  const moving=camMoving();
+  if(wcv.width<bw||wcv.height<bh)(wcv.width=Math.max(wcv.width,bw),wcv.height=Math.max(wcv.height,bh));
+  else if(!moving&&(wcv.width>bw+8||wcv.height>bh+8))(wcv.width=bw,wcv.height=bh);
+  const css=`${wcv.width}|${wcv.height}|${((ox-v.x)*z).toFixed(3)}|${((oy-v.y)*z).toFixed(3)}|${(z/k).toFixed(5)}`;
+  if(css!==FR.css){FR.css=css;const st=wcv.style;st.width=wcv.width+"px";st.height=wcv.height+"px";st.transform=`translate(${((ox-v.x)*z).toFixed(3)}px,${((oy-v.y)*z).toFixed(3)}px) scale(${(z/k).toFixed(5)})`;}
+  Object.assign(FR,{k,ox,oy,bw,bh,v,tf:Math.max(1,Math.round(clamp(1.7*FIT.z/z,1,1.7)*k)/k)});
+  FR.glints=glintsFor(glT,v);FR.glT=glT;FR.flagBoxes=[];FR.glowBoxes=[];
+  prepare();paintStack(now,null);FR.prev=new Map(animItems(now).map(a=>[a[0],a]));FR.tok=tokSig();
+  const mo=(.25+.75*EMPH).toFixed(3);if(mo!==mistO){mistO=mo;mistEl.style.opacity=mo;}}
+function renderPartial(now){const rects=[];
+  if(FR.glT!==glT){const gb=gl=>[(gl[0]-FR.ox)*FR.k-1,(gl[1]-FR.oy)*FR.k-1,3*FR.k+2,FR.k+2];FR.glints.forEach(gl=>rects.push(gb(gl)));FR.glints=glintsFor(glT,FR.v);FR.glT=glT;FR.glints.forEach(gl=>rects.push(gb(gl)));}
+  prepare();const cur=new Map();
+  for(const it of animItems(now)){cur.set(it[0],it);const was=FR.prev.get(it[0]);if(was&&was[1]===it[1])continue;rects.push(it[2]);if(was)rects.push(was[2]);}
+  for(const[id,was]of FR.prev)if(!cur.has(id))rects.push(was[2]);
+  FR.prev=cur;if(!rects.length)return false;
+  for(const R of dirtyRects(rects))paintStack(now,R);
+  return true;}
 const mistEl=$("#mist");let mistO="";
 
 /* the board layer: brass number discs on the Ring, owner flags and level pips on the plinths, the hover glow */
@@ -1225,28 +1269,34 @@ function boardPts(i){if(i%10===0)return{disc:DISC_AT[i]};const f=frontOf(i),A=f.
   /* the disc stands beside the tokens resting mid-lot, never behind their heads: on the x-facing sides "along" runs up the screen,
      so there the disc takes the low end and the flag the high end (which also keeps 39's flag off the Customs House dome) */
   return PLOT[i].o==="x"?{disc:at(.14,.58),mark:at(.8,0)}:{disc:at(.86,.58),mark:at(.2,0)};}
-function drawBoardLayer(now,v,Q){const g=dg,toD=(wx,wy)=>[(wx-v.x)*Q,(wy-v.y)*Q];
-  // hover / focus glow on a plinth
-  [[focusSq,.75+.25*Math.sin(now/320)],[hoverSq,1]].forEach(([i,a])=>{if(i<0)return;const p=PLOT[i],x0=p.x0,y0=p.y0,x1=x0+3,y1=y0+3;
+const hitB=(R,b)=>!R||(b[0]<R[0]+R[2]&&b[0]+b[2]>R[0]&&b[1]<R[1]+R[3]&&b[1]+b[3]>R[1]);
+/* the hover / focus glow on a plinth; unit: buffer pixels per stage pixel. R limits it to a rectangle; boxes collects its extent */
+function drawBoardLayer(g,toD,unit,now,R,boxes){
+  [[focusSq,.75+.25*Math.sin(AT/320)],[hoverSq,1]].forEach(([i,a])=>{if(i<0)return;const p=PLOT[i],x0=p.x0,y0=p.y0,x1=x0+3,y1=y0+3;
     const c=(x,y,zz)=>toD(...P(x,y,zz));const T=[c(x0,y0,PH),c(x1,y0,PH),c(x1,y1,PH),c(x0,y1,PH)],Bm=[c(x0,y1,0),c(x1,y1,0),c(x1,y0,0)];
+    const xs=T.concat(Bm).map(q=>q[0]),ys=T.concat(Bm).map(q=>q[1]),m=30*unit,bb=[Math.min(...xs)-m,Math.min(...ys)-m,Math.max(...xs)-Math.min(...xs)+2*m,Math.max(...ys)-Math.min(...ys)+2*m];
+    if(boxes&&i===focusSq)boxes.push(bb);if(!hitB(R,bb))return;
     g.save();g.globalAlpha=a;g.lineJoin="round";
     g.beginPath();g.moveTo(...T[0]);T.slice(1).forEach(q=>g.lineTo(...q));g.closePath();g.fillStyle="rgba(255,226,150,.16)";g.fill();
     g.moveTo(...T[3]);g.lineTo(...Bm[0]);g.lineTo(...Bm[1]);g.lineTo(...Bm[2]);g.lineTo(...T[1]);g.moveTo(...T[2]);g.lineTo(...Bm[1]);
-    g.shadowColor="rgba(255,200,96,.95)";g.shadowBlur=18*DS;g.lineWidth=3*DS;g.strokeStyle="rgba(255,222,140,.9)";g.stroke();g.shadowBlur=0;g.lineWidth=1.4*DS;g.strokeStyle="#fff4cc";g.stroke();g.restore();});}
-function drawPieces(g,toD,unit,now){const piece=unit*clamp(.92+.22*(cam.z/FIT.z-1),.92,1.5);       // game pieces grow a little as you zoom
+    g.shadowColor="rgba(255,200,96,.95)";g.shadowBlur=18*unit;g.lineWidth=3*unit;g.strokeStyle="rgba(255,222,140,.9)";g.stroke();g.shadowBlur=0;g.lineWidth=1.4*unit;g.strokeStyle="#fff4cc";g.stroke();g.restore();});}
+/* R limits the pieces to a rectangle (buffer pixels); flags collects each owner flag's box (they wave) */
+function drawPieces(g,toD,unit,now,R,flags){const piece=unit*clamp(.92+.22*(cam.z/FIT.z-1),.92,1.5);       // game pieces grow a little as you zoom
   for(let i=0;i<40;i++){const pts=boardPts(i);
     const own=ownable(i)?ownerOf(i):-1;
-    if(own>=0&&pts.mark){const[mx,my]=toD(...P(pts.mark[0],pts.mark[1],PH*.5));const r0=flagRise[i];const rise=r0?clamp((now-r0)/650,0,1):1;
+    if(own>=0&&pts.mark){const[mx,my]=toD(...P(pts.mark[0],pts.mark[1],PH*.5));const bb=[mx-19*piece,my-31*piece,44*piece,41*piece];if(flags)flags.push({i,r:bb,X:isStreet(i)?mx-(7*piece*4+2*piece)/2+(9*piece)/2:mx,s:piece});
+      if(hitB(R,bb)){const r0=flagRise[i];const rise=r0?clamp((now-r0)/650,0,1):1;
       if(isStreet(i)){const cw=7*piece*4+2*piece,ch=5*piece+4*piece;flagV(g,mx-cw/2+ch/2,my-ch/2+1*piece,piece,PCOL[own],rise,now);pipsV(g,mx,my,piece,levelOf(i));if(mortOf(i))mortV(g,mx+cw/2+3*piece,my,piece);}
-      else{flagV(g,mx,my,piece,PCOL[own],rise,now);if(mortOf(i))mortV(g,mx+7*piece,my-2*piece,piece);}}
-    const[dx,dy]=toD(...P(pts.disc[0],pts.disc[1],0));discV(g,dx,dy,unit*clamp(6.6*cam.z/1.1,11.5,20),i,i===hoverSq||i===focusSq);}}
+      else{flagV(g,mx,my,piece,PCOL[own],rise,now);if(mortOf(i))mortV(g,mx+7*piece,my-2*piece,piece);}}}
+    const[dx,dy]=toD(...P(pts.disc[0],pts.disc[1],0)),rx=unit*clamp(6.6*cam.z/1.1,11.5,20);
+    if(hitB(R,[dx-rx*1.2,dy-rx*1.2,rx*2.4,rx*2.4]))discV(g,dx,dy,rx,i,i===hoverSq||i===focusSq);}}
 function discV(g,X,Y,rx,n,hi){const ry=rx*.74;g.save();
   g.fillStyle="rgba(24,16,8,.38)";g.beginPath();g.ellipse(X,Y+rx*.2,rx*1.04,ry*1.02,0,0,7);g.fill();
   const gr=g.createLinearGradient(0,Y-ry,0,Y+ry);if(hi){gr.addColorStop(0,"#fff0b8");gr.addColorStop(.5,"#e2bc62");gr.addColorStop(1,"#a5802f");}else{gr.addColorStop(0,"#e2c985");gr.addColorStop(.5,"#b89443");gr.addColorStop(1,"#7f6127");}
   g.fillStyle=gr;g.beginPath();g.ellipse(X,Y,rx,ry,0,0,7);g.fill();g.lineWidth=Math.max(1,rx*.1);g.strokeStyle="#33240c";g.stroke();
   g.lineWidth=Math.max(.6,rx*.05);g.strokeStyle="rgba(255,240,190,.5)";g.beginPath();g.ellipse(X,Y,rx*.78,ry*.74,0,0,7);g.stroke();
   g.fillStyle="#24180a";g.font=`${(rx*1.16).toFixed(1)}px "IM Fell English SC", Georgia, serif`;g.textAlign="center";g.textBaseline="middle";g.fillText(String(n),X,Y+rx*.07);g.restore();}
-function flagV(g,X,Y,s,col,rise,now){const h=21*s*(.2+.8*rise),w=15*s,fh=10*s,wv=reduced?0:Math.sin(now/520+X*.013)*1.3*s;g.save();
+function flagV(g,X,Y,s,col,rise,now){const h=21*s*(.2+.8*rise),w=15*s,fh=10*s,wv=reduced?0:Math.sin(AT/520+X*.013)*1.3*s;g.save();
   g.fillStyle="rgba(20,14,8,.35)";g.beginPath();g.ellipse(X+1*s,Y+1*s,3.2*s,1.6*s,0,0,7);g.fill();
   g.strokeStyle="#231a14";g.lineWidth=2.2*s;g.lineCap="round";g.beginPath();g.moveTo(X,Y);g.lineTo(X,Y-h);g.stroke();
   g.strokeStyle="#7a5e2a";g.lineWidth=1*s;g.beginPath();g.moveTo(X-.4*s,Y-1*s);g.lineTo(X-.4*s,Y-h+1*s);g.stroke();
@@ -1265,32 +1315,55 @@ function pipsV(g,X,Y,s,lv){const r=2.5*s,sp=7*s,w=sp*4+2*s,h=r*2+4*s;g.save();
   for(let k=0;k<4;k++){const cx=X-sp*1.5+k*sp;g.beginPath();g.arc(cx,Y,r,0,7);if(k<lv){g.fillStyle="#f0d27e";g.fill();}else{g.lineWidth=1*s;g.strokeStyle="rgba(240,220,170,.5)";g.stroke();}}g.restore();}
 
 /* ---------- 6. the frame loop ---------- */
-/* Every frame while something the player follows moves (the camera, a token's walk, a drag, a flag going up, the hover);
-   otherwise the living city (water, smoke, boats, people, flags in the wind) ticks at an ambient rate: its motion is
-   scaled by the elapsed time, so it looks the same at a fraction of the cost. A hidden page draws nothing; a walk or a
-   camera move still finishes on a slow timer. kick() wakes the loop at once. */
-const AMBIENT_MS=50, AMBIENT_NEAR_MS=33, CALM_MS=84, REST_MS=250, HIDDEN_MS=250;
-let rafId=0, tmId=0, hotUntil=0, camPrev="";
+/* Every frame while something the player follows moves (the camera, a token's walk, a drag, a flag going up, the hover):
+   each of those changes the static picture, which is then drawn whole. Otherwise, while the window has the focus, the
+   living city (boats, smoke, gulls, glints, flags in the wind) ticks at an ambient rate and repaints only where it lives;
+   its motion is scaled by the elapsed time. Without the focus, under reduced motion, or when nothing changed, the loop only
+   checks now and then whether the picture changed and draws nothing. A hidden page draws nothing; a walk or a camera move
+   still finishes on a slow timer. kick() wakes the loop at once. */
+const AMBIENT_MS=125, AMBIENT_NEAR_MS=125, IDLE_MS=400, REST_MS=250, HIDDEN_MS=250;
+let rafId=0, tmId=0, hotUntil=0, camPrev="", viaHot=false, lastLoop=0;
 function kick(ms=0){if(ms>0)hotUntil=Math.max(hotUntil,performance.now()+ms);wake();}
 function wake(){if(rafId||!booted)return;if(tmId){clearTimeout(tmId);tmId=0;}if(document.hidden){tmId=setTimeout(hiddenTick,0);return;}rafId=requestAnimationFrame(loop);}
 function flagsRising(now){for(const k in flagRise)if(now-flagRise[k]<700)return true;return false;}
 function hot(now){if(camTw||WALK||(drag&&drag.moved)||now<hotUntil||flagsRising(now))return true;
   const c=cam.cx.toFixed(2)+","+cam.cy.toFixed(2)+","+cam.z.toFixed(4);const moved=c!==camPrev;camPrev=c;return moved;}
+/* the ambient city lives only while the player can be looking at it */
+function ambientOn(){return!reduced&&!document.hidden&&!ST.full&&document.hasFocus();}
 function schedule(now){if(rafId||tmId)return;
   if(document.hidden){tmId=setTimeout(hiddenTick,HIDDEN_MS);return;}
-  if(!ST.full&&hot(now)){rafId=requestAnimationFrame(loop);return;}
-  const gap=ST.full?REST_MS:reduced?CALM_MS:(focusSq>=0||cam.z>FIT.z*1.6)?AMBIENT_NEAR_MS:AMBIENT_MS;
-  tmId=setTimeout(()=>{tmId=0;if(document.hidden){hiddenTick();return;}rafId=requestAnimationFrame(loop);},Math.max(0,gap-(performance.now()-now)-12));}
+  if(!ST.full&&hot(now)){viaHot=true;rafId=requestAnimationFrame(loop);return;}
+  if(ST.full){tmId=setTimeout(()=>{tmId=0;if(document.hidden){hiddenTick();return;}rafId=requestAnimationFrame(loop);},REST_MS);return;}
+  if(ambientOn()){const gap=(focusSq>=0||cam.z>FIT.z*1.6)?AMBIENT_NEAR_MS:AMBIENT_MS;
+    tmId=setTimeout(()=>{tmId=0;if(document.hidden){hiddenTick();return;}rafId=requestAnimationFrame(loop);},Math.max(0,gap-(performance.now()-now)-12));return;}
+  tmId=setTimeout(idleTick,IDLE_MS);}
+/* at rest: nothing is drawn unless the picture changed (a missed kick, the fonts) or the ambient city may live again */
+function idleTick(){tmId=0;const now=performance.now();
+  if(document.hidden){hiddenTick();return;}
+  if(ambientOn()||hot(now)||staticSig(now)!==FR.sig||tokSig()!==FR.tok||oversized()){lastFrame=now;rafId=requestAnimationFrame(loop);return;}
+  lastFrame=now;try{updateWalk(now);}catch(e){console.error(e);}schedule(now);}
 function hiddenTick(){tmId=0;const now=performance.now(),dt=Math.min(100,now-lastFrame);lastFrame=now;
   try{updateWalk(now);updateCam(now,dt);}catch(e){console.error(e);}schedule(now);}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastFrame=performance.now();if(tmId){clearTimeout(tmId);tmId=0;}wake();}});
-function loop(now){rafId=0;try{loopBody(now);}catch(e){if(DEBUG)window.__err=String(e&&e.stack||e);console.error(e);}schedule(now);}
+/* the event markers' little glyph animations rest with the city */
+function restUI(){stageEl.classList.toggle("ll-asleep",document.hidden||!document.hasFocus());}
+document.addEventListener("visibilitychange",()=>{restUI();if(!document.hidden){lastFrame=performance.now();if(tmId){clearTimeout(tmId);tmId=0;}wake();}});
+addEventListener("focus",()=>{restUI();lastFrame=performance.now();wake();});
+addEventListener("blur",()=>{restUI();});
+restUI();
+/* draw counters for the perf probe (the play-through reads window.__boardPerf): frames drawn (whole or in part), ms spent in
+   the frame loop, backing sizes */
+const PERF=window.__boardPerf={frames:0,full:0,partial:0,ms:0,hotFrames:0,hotMs:0,reset(){this.frames=this.full=this.partial=this.ms=this.hotFrames=this.hotMs=0;},size(){return{canvas:wcv.width+"x"+wcv.height,k:FR.k,css:wcv.style.transform};}};
+function loop(now){rafId=0;if(viaHot&&lastLoop){PERF.hotFrames++;PERF.hotMs+=now-lastLoop;}viaHot=false;lastLoop=now;const t0=performance.now();try{loopBody(now);}catch(e){if(DEBUG)window.__err=String(e&&e.stack||e);console.error(e);}PERF.ms+=performance.now()-t0;schedule(now);}
 function loopBody(now){const dt=Math.min(100,now-lastFrame);lastFrame=now;const f=dt/66.7;
   updateWalk(now);updateCam(now,dt);
   if(ST.full)return;                       // the street covers the city: let the city rest
-  if(!reduced){stepMovers(f);}
-  emitP(view(),reduced?0:f);
-  render(now);placeMarkers();}
+  const amb=ambientOn();
+  if(amb){AT=now;stepMovers(f);glT=Math.floor(now/400);}
+  emitP(view(),amb?f:0);
+  const sig=staticSig(now);
+  if(sig!==FR.sig||!FR.k||oversized()){renderFull(now);FR.sig=sig;PERF.frames++;PERF.full++;}
+  else{FR.tok=tokSig();if(renderPartial(now)){PERF.frames++;PERF.partial++;}}
+  placeMarkers();}
 
 /* ---------- 7. input on the city: drag to pan, wheel to zoom, hover to highlight, click to fly ---------- */
 const worldEl=$("#world");let drag=null;
@@ -1314,7 +1387,7 @@ function zoomStep(f){const z=clamp(cam.z*f,FIT.z,Z_MAX);const c=view();camTo(c.x
 function zoomUI(){const g=$("#zoomgrp"),z=cam.z/FIT.z,tw=camTw?camTw.b.z/FIT.z:z;g.dataset.max=(Z_MAX/FIT.z).toFixed(2);LB.zoom(g,tw);
   const at=Math.abs(tw-1)<.01&&Math.abs(cam.cx-FIT.cx)<4&&Math.abs(cam.cy-FIT.cy)<4,fz=$("#zFit");
   if(!at){fz.removeAttribute("aria-disabled");delete fz.dataset.reason;}else{fz.setAttribute("aria-disabled","true");fz.dataset.reason="Already showing the whole board";}}
-function findMe(){if(!state.tokens[ME])return;const[x,y]=tokenWorld(ME);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,950);focusSq=state.tokens[ME].sq;later(()=>{if(focusSq===state.tokens[ME].sq)focusSq=-1;},2400);}
+function findMe(){if(!state.tokens[ME])return;const[x,y]=tokenWorld(ME);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,950);focusSq=state.tokens[ME].sq;later(()=>{if(focusSq===state.tokens[ME].sq){focusSq=-1;kick();}},2400);}
 function flyTo(i){const[x,y]=sqWorld(i,30);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,950);}
 $("#zIn").addEventListener("ll-commit",()=>zoomStep(1.45));$("#zOut").addEventListener("ll-commit",()=>zoomStep(1/1.45));
 $("#zFit").addEventListener("ll-commit",()=>{camHome(800);later(zoomUI,850);});$("#zFind").addEventListener("ll-commit",findMe);
@@ -1339,10 +1412,14 @@ function setHover(i,src){if(i===hoverSq&&src!=="ribbon")return;hoverSq=i;kick(12
 
 /* ---------- 9. the HUD ---------- */
 function odoHTML(str){return`<span class="odo">${[...str].map(ch=>/\d/.test(ch)?`<span class="wh"><span style="transform:translateY(-${+ch}em)">${[0,1,2,3,4,5,6,7,8,9].map(d=>`<i>${d}</i>`).join("")}</span></span>`:`<span>${ch}</span>`).join("")}</span>`;}
-function setOdo(el,str){const cur=el.querySelector(".odo");const old=el.dataset.s||"";
-  /* a new shape of number (more digits, pence appearing, a minus sign): new wheels in the new shape, starting at 0, then roll */
-  if(!cur||old.length!==str.length||old.replace(/\d/g,"0")!==str.replace(/\d/g,"0")){el.innerHTML=odoHTML(cur?str.replace(/\d/g,"0"):str);el.dataset.s=str;requestAnimationFrame(()=>requestAnimationFrame(()=>setOdo(el,str)));return;}
-  const wh=[...cur.querySelectorAll(".wh > span")];let k=0;[...str].forEach(ch=>{if(/\d/.test(ch)){if(wh[k])wh[k].style.transform=`translateY(-${+ch}em)`;k++;}});el.dataset.s=str;}
+function setOdo(el,str){const cur=el.querySelector(".odo");const old=el.dataset.s||"";el.dataset.want=str;
+  /* a new shape of number (more digits, pence appearing, a minus sign): new wheels in the new shape, starting at 0, then roll
+     to the newest figure asked for (not this call's: another may have landed in between) */
+  if(!cur||!sameOdoShape(old,str)){el.innerHTML=odoHTML(cur?str.replace(/\d/g,"0"):str);el.dataset.s=str;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{const w=el.dataset.want;if(w&&sameOdoShape(el.dataset.s||"",w))rollOdo(el,w);}));return;}
+  rollOdo(el,str);}
+function sameOdoShape(a,b){return a.length===b.length&&a.replace(/\d/g,"0")===b.replace(/\d/g,"0");}
+function rollOdo(el,str){const cur=el.querySelector(".odo");if(!cur)return;const wh=[...cur.querySelectorAll(".wh > span")];let k=0;[...str].forEach(ch=>{if(/\d/.test(ch)){if(wh[k])wh[k].style.transform=`translateY(-${+ch}em)`;k++;}});el.dataset.s=str;}
 function setCash(p,v,kind){G.cash[p]=v;if(p===ME){const el=$("#cash");setOdo(el,fl(v));if(kind){el.classList.remove("flash","gain");void el.offsetWidth;el.classList.add(kind==="minus"?"flash":"gain");}}else renderRivals();}
 /* the Exchequer base rate on the date plate: the one public fact of the money market (the cycle's phase is hidden information,
    so the dial reads the rate on a 0–20% scale, not a phase) */
@@ -1456,7 +1533,9 @@ function impress(target,word,color="red",x=50,y=50,rot){const k=String(word).toL
   return LLK.cards.impress(target,{text:String(word).toUpperCase(),color:INKC[color]||"red",shape:"rect",at,tilt:rot});}
 const notesFor=c=>Math.min(7,2+Math.round(c/6000));
 /* money arriving: notes fly from where it came from into your cash plate, then the odometer turns (the amounts are the engine's) */
-function moneyIn(p,cents,fromPt,quick){if(p===ME){const cp=stagePt($("#cash"));if(!quick)flyNotes(fromPt,cp,notesFor(cents));later(()=>{setCash(ME,(G.cash[ME]||0)+cents,"plus");floatNum("+"+fl(cents),[cp[0],cp[1]+80],true);if(!quick)sfx.cashIn();},reduced||quick?0:560);}
+/* the view's figures already hold the money: a view synced before the notes land is not added to again */
+let cashGen=0;
+function moneyIn(p,cents,fromPt,quick){if(p===ME){const cp=stagePt($("#cash"));if(!quick)flyNotes(fromPt,cp,notesFor(cents));const gen=cashGen;later(()=>{if(gen===cashGen)setCash(ME,(G.cash[ME]||0)+cents,"plus");floatNum("+"+fl(cents),[cp[0],cp[1]+80],true);if(!quick)sfx.cashIn();},reduced||quick?0:560);}
   else{G.cash[p]=(G.cash[p]||0)+cents;renderRivals();}}
 function moneyOut(p,cents,toPt,quick){if(p===ME){const cp=stagePt($("#cash"));if(!quick)flyNotes(cp,toPt,notesFor(cents));setCash(ME,(G.cash[ME]||0)-cents,"minus");floatNum("−"+fl(cents),[cp[0],cp[1]+80],false);if(!quick)sfx.cashOut();}
   else{G.cash[p]=(G.cash[p]||0)-cents;renderRivals();}}
@@ -1703,7 +1782,7 @@ const nameList=a=>a.length>1?a.slice(0,-1).join(", ")+" and "+a[a.length-1]:(a[0
 function touchesYou(ev){const w=evWard(ev);return wardStreets(w).some(j=>ownerOf(j)===ME)||(ev.sq!=null&&ownerOf(ev.sq)===ME);}
 function evInfo(ev){const K=EV_KIND[ev.type]||{t:ev.type,i:"crowd"};const F=H.eventFacts(ev)||{line:"",facts:[]};return{title:K.t,line:F.line,facts:F.facts};}
 function blinkSquares(list){if(!list.length)return;const pts=list.map(i=>sqWorld(i,20));const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
-  camTo(cx,cy,FIT.z*2.1,1000);later(zoomUI,1050);let n=0;const blink=()=>{focusSq=list[n%list.length];n++;if(n<list.length*2+1)later(blink,520);else focusSq=-1;};later(blink,700);}
+  camTo(cx,cy,FIT.z*2.1,1000);later(zoomUI,1050);let n=0;const blink=()=>{focusSq=list[n%list.length];n++;kick();if(n<list.length*2+1)later(blink,520);else{focusSq=-1;kick();}};later(blink,700);}
 
 /* the markers float over the event's lot, pinned to its roof */
 const evLayer=$("#evLayer");
@@ -1829,7 +1908,7 @@ function sync(M,opt={}){
   NAMES=M.seats.map(s=>s.name);SHORT=M.seats.map(s=>s.short||s.name);PCOL=M.seats.map(s=>s.ink).concat([CITY_INK]);
   OWN.length=0;M.seats.forEach(s=>OWN.push({n:s.name,c:s.ink}));OWN.push({n:"The city",c:CITY_INK});
   G.seatIds=M.seats.map(s=>s.id);G.portraits=M.seats.map(s=>s.portrait);G.grade=M.seats.map(s=>s.grade);G.gone=M.seats.map(s=>!!s.gone);
-  if(!opt.keepCash)G.cash=M.seats.map(s=>s.cash);
+  if(!opt.keepCash){G.cash=M.seats.map(s=>s.cash);cashGen++;}
   while(state.tokens.length<NSEAT){const k=state.tokens.length;state.tokens.push({k,s:restOf(0),sq:0});}
   state.tokens.length=NSEAT;
   M.seats.forEach((s,k)=>{const t=state.tokens[k];t.gone=!!s.gone;if(!(WALK&&WALK.k===k)&&t.sq!==s.pos){t.sq=s.pos;t.s=restOf(s.pos);}});
@@ -1884,7 +1963,7 @@ function boot(M){
   applyMute(LLK.audio.muted);buildMarkers();cityAudio();
   setPrompt("","roll",{instant:true});actEl.style.display="none";zoomUI();
   kick();
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(let i=0;i<40;i++)tileX[i]=$("#rt"+i).offsetLeft+$("#rt"+i).offsetWidth/2;placeRibbonTokens();});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{LAYV++;kick();for(let i=0;i<40;i++)tileX[i]=$("#rt"+i).offsetLeft+$("#rt"+i).offsetWidth/2;placeRibbonTokens();});
   const v=$("#loadveil");if(v){v.classList.add("out");later(()=>v.parentNode&&v.parentNode.removeChild(v),700);}}
 
 return{
@@ -1902,7 +1981,7 @@ return{
   sfx,snd,
   focusLot,unfocus,get framed(){return framed;},camHome,flyTo,blinkSquares,
   follow(k){if(k==null){FOLLOW=null;return;}FOLLOW=()=>tokenWorld(k);},
-  setActive(k){state.active=k;renderRivals();placeRibbonTokens();},
+  setActive(k){state.active=k;renderRivals();placeRibbonTokens();kick();},
   get streetOpen(){return UIO.street;},exitStreet,enterStreet,
   /* for the play-through's diagnostics: the street view's own state */
   streetState(){return{street:UIO.street,busy:ST.busy,busyAt:ST.busyAt||0,wantOut:!!ST.wantOut,on:ST.on,ev:ST.ev&&ST.ev.id,now:performance.now()|0,log:(window.__stLog||[]).slice(-8)};},

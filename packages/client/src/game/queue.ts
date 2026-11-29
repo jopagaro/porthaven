@@ -12,6 +12,10 @@
  *   setPace("normal" | "fast")   the setting ("a setting for fast")
  *   skipToMyTurn()               Space: rivals' batches play instantly until the game
  *                                waits on you again (or ends)
+ *
+ * Catching up: a screen must not fall behind the table. When the queue is behind (catchUpAt batches waiting behind the
+ * one playing, or the next one has waited maxBehindMs: a card held the queue, the room played on), or the page is
+ * hidden, the rivals' batches play instantly until it is current again; the player's own batches still play in full.
  */
 import type { SeatId } from "@lien/engine";
 import type { Batch, SeatView } from "../source/types";
@@ -34,7 +38,15 @@ export interface QueueOptions {
   fastSpeed?: number;
   /** Longest any one event may hold the queue, ms (default 20 000). */
   maxEventMs?: number;
+  /** Rivals' batches play instantly while this many batches wait behind the one playing (default 3; 0: never). */
+  catchUpAt?: number;
+  /** ...or while the next batch has waited this long, ms (default 5000; 0: never). */
+  maxBehindMs?: number;
+  /** ...or while nobody can see the page (a hidden tab: its timers crawl, so it would fall minutes behind). */
+  hidden?: () => boolean;
 }
+
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 export class AnimationQueue {
   private readonly opts: QueueOptions;
@@ -44,11 +56,16 @@ export class AnimationQueue {
   private _pace: Pace;
   private _skipping = false;
   private skipWaiters = new Set<() => void>();
+  /** Rivals' waits inside a holding animator: Space ends them, catching up does not. */
+  private holdWaiters = new Set<() => void>();
   private idleWaiters: Array<() => void> = [];
   /** Bumped by a reset: the batch now playing stops animating. */
   private generation = 0;
   /** Holding animators running now (see Animator.hold). */
   private _holding = 0;
+  /** When each waiting batch arrived (performance.now()). */
+  private readonly arrived = new WeakMap<Batch, number>();
+  private behindTimer: ReturnType<typeof setTimeout> | null = null;
   seat: SeatId | null;
 
   constructor(opts: QueueOptions) {
@@ -84,6 +101,41 @@ export class AnimationQueue {
     return this._skipping;
   }
 
+  /** True while the queue is behind the source (see QueueOptions.catchUpAt / maxBehindMs): rivals' batches play instantly. */
+  get catchingUp(): boolean {
+    if (this.opts.hidden?.()) return true;
+    const n = this.opts.catchUpAt ?? 3;
+    if (n > 0 && this.items.length >= n) return true;
+    const ms = this.opts.maxBehindMs ?? 5000;
+    const next = this.items[0];
+    return ms > 0 && !!next && now() - (this.arrived.get(next) ?? now()) >= ms;
+  }
+
+  /** Look again whether the queue is behind (the page was hidden, say): if so the rivals' waits end now. */
+  nudge(): void {
+    this.checkBehind();
+  }
+
+  /** The queue fell behind: end the rivals' waits now (as Space does), and look again when the next batch is due to. */
+  private checkBehind(): void {
+    if (this.behindTimer) clearTimeout(this.behindTimer);
+    this.behindTimer = null;
+    if (!this.running) return;
+    if (this.catchingUp) {
+      this.releaseWaits();
+      return;
+    }
+    const ms = this.opts.maxBehindMs ?? 5000;
+    const next = this.items[0];
+    if (ms > 0 && next) this.behindTimer = setTimeout(() => this.checkBehind(), Math.max(0, ms - (now() - (this.arrived.get(next) ?? now()))) + 5);
+  }
+
+  private releaseWaits(): void {
+    const w = [...this.skipWaiters];
+    this.skipWaiters.clear();
+    for (const r of w) r();
+  }
+
   setPace(p: Pace): void {
     if (p === this._pace) return;
     this._pace = p;
@@ -95,9 +147,10 @@ export class AnimationQueue {
     if (this._skipping) return;
     if (!this.busy && this.waitsOnMe(this._view)) return;
     this._skipping = true;
-    const w = [...this.skipWaiters];
-    this.skipWaiters.clear();
-    for (const r of w) r();
+    this.releaseWaits();
+    const h = [...this.holdWaiters];
+    this.holdWaiters.clear();
+    for (const r of h) r();
     this.opts.onPace?.(this._pace, true);
   }
 
@@ -115,7 +168,9 @@ export class AnimationQueue {
       this.stopSkipping();
     }
     this.items.push(batch);
+    this.arrived.set(batch, now());
     if (!this.running) void this.drain();
+    else this.checkBehind();
   }
 
   /** Resolves when every queued batch has played. */
@@ -141,6 +196,7 @@ export class AnimationQueue {
     try {
       while (this.items.length) {
         const b = this.items.shift()!;
+        this.checkBehind();
         const gen = this.generation;
         const rival = this.isRival(b);
         this.opts.onStart?.(b, rival);
@@ -157,6 +213,8 @@ export class AnimationQueue {
       }
     } finally {
       this.running = false;
+      if (this.behindTimer) clearTimeout(this.behindTimer);
+      this.behindTimer = null;
       const w = this.idleWaiters;
       this.idleWaiters = [];
       for (const r of w) r();
@@ -167,7 +225,10 @@ export class AnimationQueue {
     const self = this;
     const fast = this.opts.fastSpeed ?? 0.35;
     const maxMs = this.opts.maxEventMs ?? 20_000;
-    const instant = () => (rival && self._skipping) || gen !== self.generation;
+    // A holding animator (a moment the player reads: the Gazette, the council's sitting) is not cut short by catching
+    // up, only by the player's own Space; the batches behind it then catch up.
+    let holdRunning = false;
+    const instant = () => (rival && (self._skipping || (!holdRunning && self.catchingUp))) || gen !== self.generation;
     const ctx: AnimateContext = {
       batch: b,
       rival,
@@ -178,12 +239,13 @@ export class AnimationQueue {
         return instant() ? 0 : rival && self._pace === "fast" ? fast : 1;
       },
       wait(ms: number) {
-        return self.wait(ms * ctx.speed, instant, rival);
+        return self.wait(ms * ctx.speed, instant, rival, holdRunning);
       },
     };
     for (const ev of b.events) {
       if (gen !== this.generation) return;
       for (const fn of this.opts.animators.for(ev)) {
+        holdRunning = fn.hold === true;
         let done: Promise<unknown>;
         try {
           done = Promise.resolve(fn(ev, ctx));
@@ -211,17 +273,18 @@ export class AnimationQueue {
     }
   }
 
-  /** Wait ms; a rival's wait ends early when skipping starts. */
-  private wait(ms: number, instant: () => boolean, skippable: boolean): Promise<void> {
+  /** Wait ms; a rival's wait ends early when skipping starts (or catching up, unless a holding animator waits). */
+  private wait(ms: number, instant: () => boolean, skippable: boolean, inHold = false): Promise<void> {
     if (ms <= 0 || instant()) return Promise.resolve();
     return new Promise((resolve) => {
+      const set = inHold ? this.holdWaiters : this.skipWaiters;
       const done = () => {
         clearTimeout(t);
-        this.skipWaiters.delete(done);
+        set.delete(done);
         resolve();
       };
       const t = setTimeout(done, ms);
-      if (skippable) this.skipWaiters.add(done);
+      if (skippable) set.add(done);
     });
   }
 }

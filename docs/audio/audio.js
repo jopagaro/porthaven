@@ -138,6 +138,18 @@ function applyVolumes(ramp) {
     LIVE.buses[k].gain.setTargetAtTime(v, t, tau);
     LIVE.sends[k].gain.setTargetAtTime(v, t, tau);
   }
+  rest();
+}
+/* Silence costs nothing: muted (or the master at 0), the context is suspended once the fade is done, so the music,
+   the beds and the reverb stop being computed; sound brought back resumes it (the faders and the mute are presses). */
+const silent = () => MUTED || !(VOL.master > 0);
+let restT = 0;
+function rest() {
+  if (!LIVE) return;
+  clearTimeout(restT); restT = 0;
+  const ctx = LIVE.ctx;
+  if (silent()) { restT = setTimeout(() => { restT = 0; if (silent() && ctx.state === 'running') ctx.suspend().catch(() => {}); }, 600); return; }
+  if (ctx.state === 'suspended') { resumeAsked = Date.now(); ctx.resume().catch(() => {}); }
 }
 
 /* ---------------------------------------------------------------- primitives */
@@ -1431,6 +1443,7 @@ function init() {
     ctx.onstatechange = () => { if (ctx.state === 'running') applyWanted(); };
   }
   C = LIVE.ctx; R = LIVE;
+  if (silent()) return Promise.resolve(LIVE.ctx.state);   // nothing to hear: the context rests until sound comes back
   if (LIVE.ctx.state !== 'running') resumeAsked = Date.now();
   const p = LIVE.ctx.state === 'running' ? Promise.resolve() : LIVE.ctx.resume();
   return Promise.resolve(p).catch(() => {}).then(() => { if (LIVE.ctx.state === 'running') applyWanted(); return LIVE.ctx.state; });
@@ -1472,7 +1485,7 @@ function setBed(name, level) {
 if (typeof document !== 'undefined') {
   const first = () => { init(); };
   ['pointerdown', 'keydown', 'touchend'].forEach(ev => document.addEventListener(ev, first, { capture: true, passive: true }));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && LIVE && LIVE.ctx.state !== 'running' && LIVE.ctx.state !== 'closed') LIVE.ctx.resume().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && LIVE && !silent() && LIVE.ctx.state !== 'running' && LIVE.ctx.state !== 'closed') LIVE.ctx.resume().catch(() => {}); });
 }
 
 /* ================================================================ OFFLINE ANALYSIS (dev tool) */

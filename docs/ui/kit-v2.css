@@ -432,7 +432,9 @@ textarea{font:inherit; color:inherit}
 .ll-btn--sm::before{inset:4px}
 .ll-btn--lg{height:72px; padding:0 44px; font-size:32px}
 /* the one primary action: breathing glow so it is the single focal point */
-.ll-btn.is-ready{animation:ll-ready 2.4s ease-in-out infinite}
+/* the ready pulse repaints the button (filter + box-shadow, not compositor properties): it breathes three times, then
+   holds lit at its peak, so a card left waiting on the player costs nothing */
+.ll-btn.is-ready{animation:ll-ready 2.4s ease-in-out 3.5 forwards}
 @keyframes ll-ready{0%,100%{filter:brightness(1); box-shadow:var(--sh-btn), 0 0 0 0 rgba(255,214,120,0)}50%{filter:brightness(1.06); box-shadow:var(--sh-btn), 0 0 28px 4px rgba(255,214,120,.38)}}
 .ll-btn.is-ready:hover{animation:none}
 /* secondary: brass bezel around a dark walnut face (still brass, still pressable, quieter) */
@@ -1377,7 +1379,7 @@ html.ll-rm .ll-pa-tray{transition-duration:120ms; transform:none}
 .ll-door[aria-expanded="true"]{--lift:1px; --face:var(--brass-face-dn);
   --sh:inset 0 2px 6px rgba(60,40,10,.5), inset 0 0 0 1px rgba(80,56,16,.65), inset 0 -3px 0 #a3271f, var(--rim-out), 0 1px 0 var(--plinth-b,#2a1c08), 0 2px 4px rgba(0,0,0,.4)}
 /* ready: rim-only breathing, the one focal point (Post when a decision blocks play) */
-.ll-door.is-ready:not(:hover,:focus-visible,.is-hover,.is-focus,[aria-expanded="true"]){animation:ll-door-ready 2.4s ease-in-out infinite}
+.ll-door.is-ready:not(:hover,:focus-visible,.is-hover,.is-focus,[aria-expanded="true"]){animation:ll-door-ready 2.4s ease-in-out 3.5 forwards}   /* drop-shadow repaints: three breaths, then held lit */
 @keyframes ll-door-ready{0%,100%{filter:drop-shadow(0 0 0 rgba(255,214,120,0))}50%{filter:drop-shadow(0 0 13px rgba(255,214,120,.62))}}
 .ll-door.is-quiet{opacity:.55}
 /* the Post unread seal: red enamel, pops once when the count rises, never loops */
@@ -2845,7 +2847,7 @@ html.ll-rm .ll-pushkey:hover .ll-pushkey__top{transform:translateY(-1px)}
 .tx-btn--sm{height:48px; padding:0 20px; font-size:22px; gap:8px}
 .tx-btn--sm::before{inset:4px}
 .tx-btn--lg{height:72px; padding:0 44px; font-size:32px}
-.tx-btn.is-ready:not(:hover):not(:focus-visible){animation:tx-ready 2.4s ease-in-out infinite}
+.tx-btn.is-ready:not(:hover):not(:focus-visible){animation:tx-ready 2.4s ease-in-out 3.5 forwards}   /* box-shadow repaints: three breaths, then held lit */
 @keyframes tx-ready{0%,100%{box-shadow:var(--sh-btn), 0 0 0 2px rgba(42,28,10,.85), 0 0 0 0 rgba(255,214,120,0)}50%{box-shadow:var(--sh-btn), 0 0 0 2px rgba(42,28,10,.85), 0 0 28px 4px rgba(255,214,120,.38)}}
 @keyframes tx-sweep{0%{opacity:1; transform:skewX(-22deg) translateX(-120%)}100%{opacity:1; transform:skewX(-22deg) translateX(560%)}}
 .tx-btn svg{width:24px; height:24px; flex:none; stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 0 rgba(255,238,185,.5))}

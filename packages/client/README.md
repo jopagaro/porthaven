@@ -188,6 +188,14 @@ Your own actions always play at normal speed.
 "fast" setting); **Space** skips to the player's turn (Game handles it when the game
 is not waiting on the player; otherwise the action key has Space).
 
+**Catching up:** a window must not fall behind the table. While the queue is behind (three batches waiting behind the
+one playing, or the next one has waited 5 s: a card held the queue while the room played on) or the page is hidden,
+the rivals' batches play instantly (`queue.catchingUp`; `QueueOptions.catchUpAt`, `maxBehindMs`, `hidden`). The
+player's own batches and holding animators (the Gazette, the council) still play in full.
+
+**Money on the HUD:** only the player's own odometer moves with the events (`board/cash.ts`); a rival's chip is a band
+from the view, whose figure for a rival is the band's floor, never an amount to add to.
+
 ## Tests
 
 `test/local.test.ts` plays an all-AI game through LocalSource (worker host

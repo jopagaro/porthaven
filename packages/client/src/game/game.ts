@@ -58,7 +58,11 @@ export class Game {
       apply: (batch) => this.bus.emit("view", { view: batch.view, batch }),
       consumed: (seq) => opts.source.consumed?.(seq),
       onPace: (pace, skipping) => this.bus.emit("pace", { pace, skipping }),
+      // a hidden tab's timers crawl (a background tab, a phone's locked screen): the rivals' turns play instantly
+      // there, so the window is current the moment it is looked at again
+      hidden: () => typeof document !== "undefined" && document.visibilityState === "hidden",
     });
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => this.queue.nudge());
     const base: Omit<ScreenContext, "id" | "mount"> = {
       stage: opts.stage,
       get seat() {

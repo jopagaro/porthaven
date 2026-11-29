@@ -575,7 +575,7 @@ export {
 } from "./utilities";
 export { disposition, councillorViews, mayorOf, campaignShift, incumbentShare, pPassBp, castVotes, decide } from "./council";
 export { agendaOrder, specProblem, tableProblem, filingFee } from "./motions";
-export { auditFine, auditBase } from "./reputation";
+export { auditFine, auditBase, CURRENT_RULES_VERSION } from "./reputation";
 export { franchiseHolder, UTILITY_IDS } from "./util";
 export { describeMotion } from "./docket";
 export { POLITICS_INTERNAL_ACTIONS } from "./actions";
