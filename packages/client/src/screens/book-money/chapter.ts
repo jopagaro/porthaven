@@ -222,7 +222,7 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
         doneText: (d) => d.label.replace(/^Settle/, "Settled"),
       };
     }
-    if (kind === "hmOne" && line) {
+    if ((kind === "hmOne" || kind === "one") && line) {
       const key = JSON.stringify(line.action);
       const t = type;
       const ST: Record<string, { kind: string; verb: string; danger?: boolean }> = {
@@ -232,14 +232,18 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
         "banking/hmReport": { kind: "filed", verb: "REPORT", danger: true },
         "banking/smuggle": { kind: "accepted", verb: "RUN IT", danger: true },
         "banking/refuseFavour": { kind: "denied", verb: "REFUSE" },
+        "property/payArrears": { kind: "paid", verb: "PAY" },
+        "events/setAssessorPreference": { kind: "filed", verb: "FILE" },
       };
+      const EYE: Record<string, string> = { "property/payArrears": "The Treasury · land tax", "events/setAssessorPreference": "The Assessor’s Office · Square 4" };
       return {
-        id: "hmOne:" + t,
-        eyebrow: "The Harbourmaster",
+        id: kind + ":" + t,
+        eyebrow: kind === "one" ? EYE[t] ?? "The Treasury" : "The Harbourmaster",
         title: line.label,
         facts: () => {
           const g = facts();
           if (!g) return "";
+          if (kind === "one") return cashLi(g.cash);
           return cashLi(g.cash) + li("Owed to him now", g.hm.loan ? `<span class="ll-owe">${esc(F2(g.hm.loan.owed))}</span>` : "nothing");
         },
         lines: () => {
@@ -248,7 +252,7 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
         },
         start: line,
         stamp: (d) => ({ ...(ST[t] ?? { kind: "approved", verb: "STAMP" }), amount: d.cost && d.available !== false ? F(d.cost) : "" }),
-        caption: t === "banking/hmReport" ? "The desk sergeant" : "The stamp lands here",
+        caption: t === "banking/hmReport" ? "The desk sergeant" : t === "property/payArrears" ? "The Treasury's stamp" : "The stamp lands here",
         doneText: (d) => d.label,
       };
     }

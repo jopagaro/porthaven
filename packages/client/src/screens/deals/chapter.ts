@@ -21,7 +21,7 @@ import type { ScreenContext } from "../../game/screens";
 import type { SeatView } from "../../source/types";
 import { por } from "./art";
 import { LL, repaintPortraits, sfx, sleep, stampOn, reduced } from "./kitx";
-import { contractOf, dealFiles, esc, fl, lapseQuarter, lineOf, linesFor, nextObligations, quarterName, STATUS_WORD, tableOf, type Table } from "./model";
+import { CASE_WORD, contractOf, dealFiles, esc, fl, lapseQuarter, linesForCase, liveCases, lineOf, linesFor, nextObligations, quarterName, STATUS_WORD, tableOf, type Table } from "./model";
 import { factHTML, Lines, obligationsHTML, otherLinesHTML, termsHTML } from "./render";
 import "./deals.css";
 
@@ -150,10 +150,17 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
       const others = c.draft.parties.filter((p) => p !== T.me);
       return row(`dlRw-${c.id}`, T.of(others[0])?.ink ?? "", esc(c.draft.title || c.id), `to ${esc(others.map((p) => T.name(p)).join(", "))} · lapses at the close of ${esc(quarterName(lapseQuarter(c)))}`, "sent", "faint", `data-dl-open="${esc(c.id)}"`);
     });
+    const court = liveCases(V).map((k) => {
+      const mine = k.plaintiff === T.me;
+      const other = mine ? k.defendant : k.plaintiff;
+      const open = linesForCase(V.docket, k.id).some((d) => d.available !== false);
+      return row(`dlCase-${k.id}`, T.of(other)?.ink ?? "", `Case ${esc(k.id)} · ${mine ? `your suit against ${esc(T.name(other))}` : `${esc(T.name(other))}'s suit against you`}`, `claim ${fl(k.claimCents)} · ${k.status === "open" ? `hearing at the close of ${esc(quarterName(k.hearingQuarter))}` : esc(CASE_WORD[k.status] ?? k.status)}`, open ? "your move" : CASE_WORD[k.status] ?? k.status, open ? "red" : "faint", `data-dl-case="${esc(k.id)}"`);
+    });
     return `<div class="dl-ch"><div class="ll-book__head"><div class="ll-eyebrow">On your desk</div><h2 class="sm">Waiting on you</h2></div>
       ${waiting.length || dueRows.length ? `<ul class="rows">${waiting.join("")}</ul>${dueRows.length ? `<ul class="rows">${dueRows.join("")}</ul>` : ""}` : `<p class="dl-none">Nothing waits on you.</p>`}
       <div class="dl-k">In force</div>${force.length ? `<ul class="rows">${force.join("")}</ul>` : `<p class="dl-none">No contract in force.</p>`}
       ${out.length ? `<div class="dl-k">Your offers out</div><ul class="rows">${out.join("")}</ul>` : ""}
+      ${court.length ? `<div class="dl-k">In court</div><ul class="rows">${court.join("")}</ul>` : ""}
       ${folio(32)}</div>`;
   }
 
@@ -265,6 +272,11 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
     if (a) {
       if (a.dataset.dlAct === "compose") ctx.open("deals", { opener: a, parent: host?.bookEl ?? null });
       else if (a.dataset.dlAct === "counter") ctx.open("deals", { counter: a.dataset.dlC, opener: a, parent: host?.bookEl ?? null });
+      return;
+    }
+    const kc = t.closest<HTMLElement>("[data-dl-case]");
+    if (kc) {
+      ctx.open("letters", { letter: `k:${kc.dataset.dlCase}`, opener: kc });
       return;
     }
     const o = t.closest<HTMLElement>("[data-dl-open]");

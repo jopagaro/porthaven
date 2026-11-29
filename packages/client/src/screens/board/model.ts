@@ -189,8 +189,8 @@ export function linesFor(ev: CityEvent, docket: SeatView["docket"]): SeatView["d
     const a = d.action as unknown as Record<string, unknown>;
     if (a.type === "events/concedeStrike" || a.type === "events/hireStrikebreakers") return ev.type === "strike" && a.ward === wardId;
     if (a.type === "events/buyInsurance") {
-      if (a.kind === "fire") return a.target === sq && ev.type !== "strike" && ev.type !== "outage";
-      if (a.kind === "rentGuarantee") return a.target === wardId && ev.type !== "strike";
+      if (a.policy === "fire") return a.target === sq && ev.type !== "strike" && ev.type !== "outage";
+      if (a.policy === "rentGuarantee") return a.target === wardId && ev.type !== "strike";
       return false;
     }
     if (a.type === "property/build") return a.square === sq && (ev.type === "fire" || ev.type === "arson" || ev.type === "riot");

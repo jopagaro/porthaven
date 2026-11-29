@@ -11,7 +11,7 @@ import { greyByTurn } from "../../core/turnRules";
 import { BOURSE_OFF_TURN_ACTIONS } from "./actions";
 import { bondsOf, sharesOf } from "../../core/tables";
 import type { Action, GameState, SeatId, Ticker } from "../../core/types";
-import { BOND_FACE, INITIAL_MARGIN, OPENING_BELL_CAP, PERMANENT_SHARE, RUMOUR_COST, RUMOUR_COST_PGZ, SHORT_COLLATERAL } from "./params";
+import { BOND_FACE, COMMISSION_WINDOW_TURNS, INITIAL_MARGIN, OPENING_BELL_CAP, PERMANENT_SHARE, REPORT_COST, RUMOUR_COST, RUMOUR_COST_PGZ, SHORT_COLLATERAL } from "./params";
 import { bourseOf, mustCompany, quote, refCents, tradingRestriction } from "./market";
 import { bankingLive, bankingPledged, contractsEncumbered, contractsForbidSale, politicsMarginBan } from "./integration";
 import {
@@ -157,6 +157,18 @@ function rawBourseDocket(state: Readonly<GameState>, seat: SeatId): BourseDocket
     if (myCash >= rc && (t === "PGZ" || held > 0 || sp))
       for (const d of [1, -1] as const)
         out.push(item({ type: "bourse/rumour", seat, ticker: t, direction: d }, `Plant a ${d > 0 ? "bullish" : "bearish"} rumour about ${t}`, "Bourse", rc, "Believed ~70% of the time (crowd drift ~8%); scandal +3; raises Commission odds."));
+    // Reports (§8.12): a rival with an open round trip in this ticker inside the Commission window.
+    if (myCash >= REPORT_COST)
+      for (const r of state.seats) {
+        if (r.id === seat || r.status !== "active") continue;
+        const tb = b.trips?.[r.id]?.[t];
+        if (!tb) continue;
+        const turn = state.turn.turnNumber;
+        if (tb.reportedUntilTurn !== null && turn <= tb.reportedUntilTurn) continue;
+        const recent = [...tb.buys, ...tb.shorts].some((l) => turn - l.turn <= COMMISSION_WINDOW_TURNS);
+        if (!recent) continue;
+        out.push(item({ type: "bourse/report", seat, target: r.id, ticker: t }, `Report ${r.name}'s ${t} trading to the Commission`, "Bourse", REPORT_COST, "Doubles their inquiry chance on a profitable close for 8 rolls."));
+      }
     // Payout policy (controlling holder).
     if (controllerOf(state, t) === seat)
       for (const bp of [0, 4000, 10000])

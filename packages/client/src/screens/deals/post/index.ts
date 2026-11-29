@@ -22,6 +22,8 @@ import type { SeatView } from "../../../source/types";
 import { CLOSE, ENVELOPE, holdHTML, por, postmark, wax } from "../art";
 import { $, $$, hydrate, LL, pha, pressAll, reduced, repaintPortraits, sfx, sleep, stampOn } from "../kitx";
 import {
+  CASE_WORD,
+  liveCases,
   casesFor,
   contractOf,
   dealFiles,
@@ -86,7 +88,7 @@ export function createPost(ctx: ScreenContext) {
   const view = () => ctx.view();
 
   // ------------------------------------------------------------------ the envelopes, from the view
-  function envelopes(v: SeatView): { need: Env[]; waiting: Env[]; force: Env[]; file: Env[] } {
+  function envelopes(v: SeatView): { need: Env[]; waiting: Env[]; force: Env[]; court: Env[]; file: Env[] } {
     const T = tableOf(v);
     const files = dealFiles(v);
     const docket = v.docket;
@@ -113,12 +115,15 @@ export function createPost(ctx: ScreenContext) {
         need.push(env(c, "due", c.draft.title || c.id, w.kind === "pay" ? fl(w.cents) : w.kind === "deed" ? "a deed" : `${w.qty} ${w.ticker}`, "due from you"));
       } else force.push(env(c, "contract", c.draft.title || c.id, c.draft.registered ? "Registered" : "Handshake", ""));
     }
-    for (const k of casesFor(v)) {
+    const court: Env[] = [];
+    for (const k of liveCases(v)) {
       const ans = linesForCase(docket, k.id).filter((d) => d.action.type === "contracts/answerSettlement");
+      const mine = k.plaintiff === T.me;
       if (k.status === "open" && ans.length) {
         const o = k.offers.find((x) => x.status === "open" && x.from !== T.me);
-        need.push({ id: `k:${k.id}`, kind: "court", k: "Settlement offer", from: T.name(o?.from), sum: `Case ${k.id}: ${k.plaintiff === T.me ? "your suit" : "a suit against you"}`, fig: o ? fl(o.cents) : "", figK: "offered", unread: false });
-      }
+        need.push({ id: `k:${k.id}`, kind: "court", k: "Settlement offer", from: T.name(o?.from), sum: `Case ${k.id}: ${mine ? "your suit" : "a suit against you"}`, fig: o ? fl(o.cents) : "", figK: "offered", unread: false });
+      } else
+        court.push({ id: `k:${k.id}`, kind: "court", k: mine ? "Your suit" : "Summons", from: mine ? `v. ${T.name(k.defendant)}` : `${T.name(k.plaintiff)} v. you`, sum: `Case ${k.id} · ${CASE_WORD[k.status] ?? k.status}`, fig: fl(k.claimCents), figK: "claimed", unread: false });
     }
     const waiting = files.outgoing.map((c) => env(c, "outgoing", c.draft.title || c.id, quarterName(lapseQuarter(c)).replace(" · Year ", " · Y"), "lapses at its close"));
     const file: Env[] = items.map((i) => {
@@ -136,7 +141,7 @@ export function createPost(ctx: ScreenContext) {
         unread: !i.read,
       };
     });
-    return { need, waiting, force, file };
+    return { need, waiting, force, court, file };
   }
 
   function envHTML(m: Env, k: number): string {
@@ -161,6 +166,7 @@ export function createPost(ctx: ScreenContext) {
         ${grp("Needs your answer", g.need, "Nothing waits on you.")}
         ${grp("Waiting on others", g.waiting, null)}
         ${grp("In force", g.force, null)}
+        ${grp("In court", g.court, null)}
         ${grp("For your file", g.file, "The drawer is empty. Letters arrive by tube.")}
       </div>
       <div class="dl-post__ft"><span>[ ] the next letter</span><span>Esc closes</span></div>
@@ -255,6 +261,31 @@ export function createPost(ctx: ScreenContext) {
         <p class="dl-err" role="alert">${esc(note)}</p><div class="dl-foot"><span>Filed ${esc(quarterName(k.filedQuarter))}</span><span>${esc(quarterName(stateOf(v).clock.quarter))}</span></div></div></article>`;
   }
 
+  /** The Docket lines a letter is about, with the word for each key: a tender offer, a franchise tender, a strike. */
+  function letterLines(v: SeatView, e: Any): Array<[DocketItem, string]> {
+    const dk = v.docket;
+    const A = (d: DocketItem) => d.action as Any;
+    if (e?.type === "bourse/tenderOffer") {
+      const VERB: Record<string, string> = { "bourse/tender": "Tender shares", "bourse/withdrawTender": "Withdraw tendered shares", "bourse/injunction": "Seek an injunction", "bourse/inviteWhiteKnight": "Invite a white knight", "bourse/poisonPill": "Poison pill" };
+      return dk
+        .filter((d) => (A(d).offer === e.offer && VERB[d.action.type]) || (d.action.type === "bourse/poisonPill" && A(d).ticker === e.ticker))
+        .map((d) => [d, d.action.type === "bourse/tender" ? `Tender ${A(d).qty} shares` : VERB[d.action.type]!] as [DocketItem, string]);
+    }
+    if (e?.type === "politics/tenderOpened")
+      return dk.filter((d) => d.action.type === "politics/tenderBid" && A(d).utility === e.utility).map((d) => [d, d.label.replace(/^Tender for [^:]*: /, "Bid ")] as [DocketItem, string]);
+    if (e?.type === "events/strikeStarted")
+      return dk
+        .filter((d) => (d.action.type === "events/concedeStrike" || d.action.type === "events/hireStrikebreakers") && A(d).ward === e.ward)
+        .map((d) => [d, d.action.type === "events/concedeStrike" ? "Concede to the strikers" : "Hire strikebreakers"] as [DocketItem, string]);
+    if (e?.type === "banking/shortfall" && e.seat !== v.seat)
+      return dk
+        .filter((d) => (d.action.type === "banking/offerRescue" && A(d).target === e.seat) || (d.action.type === "banking/withdrawRescue" && d.label.endsWith(" " + e.seat)))
+        .map((d) => [d, d.action.type === "banking/offerRescue" ? "Offer a rescue" : "Withdraw your rescue"] as [DocketItem, string]);
+    if (e?.type === "events/infirmaryAdmitted" && e.seat !== v.seat)
+      return dk.filter((d) => d.action.type === "events/sendFlowers" && A(d).to === e.seat).map((d) => [d, "Send flowers"] as [DocketItem, string]);
+    return [];
+  }
+
   function postLetter(v: SeatView, i: PostItem): string {
     const T = tableOf(v);
     const e = i.event as Any;
@@ -265,6 +296,10 @@ export function createPost(ctx: ScreenContext) {
       ${head(kind, esc(T.words(i.title)), esc(ENVELOPE[kind]!.k), `No. ${i.n}<br>${esc(quarterName(i.quarter))} · turn ${i.turn}`)}
       <div class="dl-body ll-scroll">${facts.length ? `<ul class="ll-leaders">${facts.map(([a, b]) => `<li><span>${esc(a)}</span><i class="ll-dots"></i><span>${esc(b)}</span></li>`).join("")}</ul>` : `<p class="dl-lead">${esc(T.words(i.title))}.</p>`}
         ${contract ? `<div class="dl-lines"><button class="ll-btn ll-btn--sm ll-btn--secondary" type="button" data-dl-goto="c:${esc(contract)}">The contract, ${esc(contract)}</button></div>` : ""}
+        ${(() => {
+          const ls = letterLines(v, e);
+          return ls.length ? `<div class="dl-lines">${ls.map(([d, verb]) => lines.btn(d, verb, " ll-btn--secondary")).join("")}</div>` : "";
+        })()}
         <div class="dl-foot"><span>Filed ${esc(quarterName(i.quarter))}, turn ${i.turn}</span><span>${i.read ? "Read" : "New"}</span></div></div></article>`;
   }
 
@@ -528,7 +563,7 @@ export function createPost(ctx: ScreenContext) {
 
   function envelopesIds(v: SeatView): string[] {
     const g = envelopes(v);
-    return [...g.need, ...g.waiting, ...g.force].map((e) => e.id);
+    return [...g.need, ...g.waiting, ...g.force, ...g.court].map((e) => e.id);
   }
 }
 

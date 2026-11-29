@@ -508,6 +508,7 @@ registerScreen({
             key: "Pay",
             ico: "note",
             frame: Number((p.data as Any).square ?? 4),
+            standing: true,
           });
         case "receivership":
         case "foreclosure":
@@ -902,13 +903,14 @@ registerScreen({
     }
 
     // ---- 5 · a choice among Docket lines (the Assessor; any decision without its own card)
-    function choiceCard(v: SeatView, p: PendingDecision, answers: Action[], o: { band: string; lead: string; key: string; ico?: string; frame?: number }) {
+    function choiceCard(v: SeatView, p: PendingDecision, answers: Action[], o: { band: string; lead: string; key: string; ico?: string; frame?: number; standing?: boolean }) {
       const lines = answers.map((a) => lineFor(v, a) ?? ({ action: a, label: a.type, group: "" } as DocketItem));
       const html = `<article class="ll-moment mc" aria-labelledby="moT">
         <div class="ll-moment__band">${o.band}</div>
         <div class="ll-moment__body">
           ${o.lead}
           <div class="mo-lines" role="radiogroup" aria-label="Your answer">${lines.map((l, i) => lineRow(l, i, false)).join("")}</div>
+          ${o.standing ? `<label class="mo-standing"><input type="checkbox" id="moStanding"> <span>Every time: pay this way without asking</span><small>A standing instruction to your clerk. Book II · Money lists it, and turns it back to “ask me”.</small></label>` : ""}
           <ul class="mo-facts"><li><span>Your cash</span><i>${fl(cashOf(v))}</i></li></ul>
           <p class="mo-err" role="alert"></p>
         </div>
@@ -930,7 +932,15 @@ registerScreen({
         go?.classList.add("is-ready");
       };
       rows.forEach((r) => press(r, () => (sfx("tick", 1.2), choose(Number(r.dataset.i)))));
-      onCommit(go, () => answers[pick] && void act(s, answers[pick]!, go));
+      onCommit(go, () => {
+        const a = answers[pick];
+        if (!a) return;
+        const keep = o.standing && $<HTMLInputElement>("#moStanding", s.card)?.checked;
+        const choice = (a as Any).choice;
+        if (keep && v.seat && (choice === "flat" || choice === "percent"))
+          void ctx.propose({ type: "events/setAssessorPreference", seat: v.seat, preference: choice } as Action).then(() => act(s, a, go));
+        else void act(s, a, go);
+      });
       primary(go);
     }
 
@@ -1059,8 +1069,17 @@ registerScreen({
       const roll = rollOf(v);
       // one line each (the card shows all six without scrolling): the hint goes into the label
       const law = v.docket
-        .filter((d) => d.action.type === "events/payBail" || d.action.type === "events/lawyerAppeal")
-        .map((d) => ({ ...d, label: d.action.type === "events/payBail" ? "Pay bail: released now" : `${d.label} · ${(d.hint ?? "").replace(/ of release$/, "")}`, hint: "" }));
+        .filter((d) => d.action.type === "events/payBail" || d.action.type === "events/lawyerAppeal" || d.action.type === "politics/requestPardon")
+        .map((d) => ({
+          ...d,
+          label:
+            d.action.type === "events/payBail"
+              ? "Pay bail: released now"
+              : d.action.type === "politics/requestPardon"
+                ? "Mayor’s pardon: released · influence −20, scandal +5"
+                : `${d.label.replace(/^Appeal through an? /, "")} · ${(d.hint ?? "").replace(/ chance of release$/, "").replace(/ of release$/, "")}`,
+          hint: "",
+        }));
       return [...(roll ? [{ ...roll, label: "Roll for doubles", group: "The dice", hint: "Doubles: released, and the token moves. Otherwise you stay.", cost: 0 }] : []), ...law];
     }
     function maybeGaol() {
@@ -1074,15 +1093,15 @@ registerScreen({
     const OFFENCE: Record<string, string> = { irregularAccounting: "Irregular accounting", contempt: "Contempt of court", auditFraud: "Audit fraud", smuggling: "Smuggling", indictment: "Indictment", card: "A card", other: "Other" };
     function gaolBody(v: SeatView, note = ""): string {
       const g = gaolOf(v)!;
-      const rows = gaolLines(v)
-        .map((l, i) => lineRow(l, i, false, l.action.type === "core/roll" ? "" : undefined))
-        .join("");
+      const all = gaolLines(v).map((l, i) => ({ l, h: lineRow(l, i, false, l.action.type === "core/roll" ? "" : undefined) }));
+      const rows = all.filter((x) => x.l.action.type !== "events/lawyerAppeal").map((x) => x.h).join("");
+      const appeals = all.filter((x) => x.l.action.type === "events/lawyerAppeal").map((x) => x.h).join("");
       return `<p class="mc-lead" style="margin:0">${esc(OFFENCE[g.offence] ?? g.offence)} · ${g.turnsServed} of ${g.maxTurns} turns served · ${g.attempts} ${g.attempts === 1 ? "try" : "tries"} at doubles · cash ${fl(cashOf(v))}</p>
-        <p class="mc-lead mc-soft" style="margin:4px 0 0">After ${g.maxTurns} turns served you are released at the close of business and the bail of ${fl(g.bail)} is charged.</p>
+        <p class="mc-lead mc-soft mo-gaol-rule" style="margin:4px 0 0">After ${g.maxTurns} turns served you are released at the close of business and the bail of ${fl(g.bail)} is charged.</p>
         ${note ? `<p class="mc-lead" role="status" style="margin:4px 0 0"><b>${esc(note)}</b></p>` : ""}
-        <div class="mo-lines mo-lines--tight" role="radiogroup" aria-label="Ways out of the Gaol">${rows}</div>`;
+        <div class="mo-lines mo-lines--tight" role="radiogroup" aria-label="Ways out of the Gaol">${rows}${appeals ? `<div class="mo-gaol-appeals" role="group" aria-label="Appeal through counsel">${appeals}</div>` : ""}</div>`;
     }
-    const GAOL_VERB: Record<string, string> = { "core/roll": "Roll", "events/payBail": "Pay bail", "events/lawyerAppeal": "Appeal" };
+    const GAOL_VERB: Record<string, string> = { "core/roll": "Roll", "events/payBail": "Pay bail", "events/lawyerAppeal": "Appeal", "politics/requestPardon": "Ask for a pardon" };
     function gaolCard(v: SeatView) {
       const html = `<article class="ll-moment ll-moment--invoice mc mo-gaol" aria-labelledby="moT">
         <div class="ll-moment__band"><small>Square 10 · the Debtors’ Gaol</small><b id="moT">You are in the Gaol</b></div>

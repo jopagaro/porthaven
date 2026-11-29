@@ -1,0 +1,40 @@
+/* The Porthaven Almanac: a bound reference on the desk (chapters on the left, the text on the right). */
+.alm{position:absolute; left:180px; top:80px; width:1560px; height:920px; display:flex; flex-direction:column; padding:30px 44px 26px;
+  background-color:var(--onion, #efe6cf); color:var(--ink); font-family:var(--f-body);
+  box-shadow:0 26px 46px rgba(0,0,0,.55), 0 4px 8px rgba(0,0,0,.35)}
+.alm::before{content:""; position:absolute; inset:10px; border:1px solid rgba(107,74,43,.4); pointer-events:none}
+.alm-hd{display:flex; align-items:flex-end; justify-content:space-between; gap:24px; padding-bottom:14px; border-bottom:2px solid rgba(107,74,43,.35)}
+.alm-hd .ll-d2{margin:2px 0 0}
+.alm-body{flex:1; min-height:0; display:grid; grid-template-columns:360px 1fr; gap:34px; padding-top:16px}
+
+.alm-toc{overflow:auto; padding-right:10px; border-right:1px solid rgba(107,74,43,.3)}
+.alm-toc ol{list-style:none; margin:0; padding:0}
+.alm-toc button{all:unset; box-sizing:border-box; display:flex; gap:10px; width:100%; padding:6px 8px; cursor:pointer; font-family:var(--f-type); font-size:17px; line-height:1.25; color:var(--ink); border-radius:2px}
+.alm-toc button:hover{background:rgba(107,74,43,.1)}
+.alm-toc button:focus-visible{outline:2px solid var(--blue, #2f4a6b); outline-offset:1px}
+.alm-toc button[aria-current]{background:rgba(107,74,43,.16); font-weight:600}
+.alm-toc .rn{flex:0 0 46px; color:var(--ink-soft); font-family:var(--f-display)}
+.alm-secs{margin:2px 0 8px 56px !important}
+.alm-secs button{font-size:15px; padding:3px 8px; color:var(--ink-soft)}
+.alm-secs button[aria-current]{color:var(--ink)}
+
+.alm-text{overflow:auto; padding:0 18px 40px 0; font-size:19px; line-height:1.55; outline:none}
+.alm-text h1,.alm-text h2,.alm-text h3,.alm-text h4{font-family:var(--f-display); font-weight:400; line-height:1.15; scroll-margin-top:12px}
+.alm-text .alm-h1{font-size:40px; margin:0 0 6px}
+.alm-text .alm-h2{font-size:34px; margin:34px 0 10px; padding-top:18px; border-top:3px double rgba(107,74,43,.45)}
+.alm-text .alm-h3{font-size:25px; margin:24px 0 6px}
+.alm-text .alm-h4{font-size:20px; margin:18px 0 4px; font-style:italic}
+.alm-text .is-hit{box-shadow:inset 5px 0 0 rgba(176,132,40,.85); padding-left:14px}
+.alm-text p{margin:0 0 12px; max-width:62em}
+.alm-text ul,.alm-text ol{margin:0 0 12px; padding-left:28px; max-width:60em}
+.alm-text li{margin:0 0 4px}
+.alm-text hr{border:0; border-top:1px solid rgba(107,74,43,.35); margin:20px 0}
+.alm-text code{font-family:var(--f-type); font-size:.92em}
+.alm-tbl{overflow-x:auto; margin:6px 0 16px}
+.alm-text table{border-collapse:collapse; font-family:var(--f-type); font-size:16px}
+.alm-text th,.alm-text td{border-bottom:1px solid rgba(107,74,43,.3); padding:5px 14px 5px 0; text-align:left; vertical-align:top}
+.alm-text th{color:var(--ink-soft); font-weight:600}
+
+/* the terms that open it */
+.mo-term,.hc-term{cursor:pointer}
+.alm-text blockquote{margin:0 0 12px; padding-left:16px; border-left:2px solid rgba(107,74,43,.35); font-style:italic; color:var(--ink-soft); max-width:60em}

@@ -242,7 +242,7 @@
 .hc .fr{display:grid; grid-template-columns:42px 1fr 120px 44px; gap:14px; align-items:center; height:38px}
 .hc .fr b{font-family:var(--f-body); font-weight:400; font-size:18px; white-space:nowrap}
 .hc .fr .cr__v{font-size:20px}
-.hc .rd-acts{display:flex; gap:16px; margin-top:auto; padding-top:14px}
+.hc .rd-acts{display:flex; flex-wrap:wrap; gap:10px 16px; margin-top:auto; padding-top:14px}
 .hc .ed{display:grid; grid-template-columns:96px 1fr; gap:18px; align-items:center; min-height:76px; padding:10px 10px 10px 6px; border-bottom:1px solid rgba(107,74,43,.2)}
 .hc .eds .ed:first-child{border-top:1px solid rgba(107,74,43,.2)}
 .hc .ed__d{font-family:var(--f-type); font-size:15px; line-height:1.3; letter-spacing:.06em; color:var(--ink-soft)}
@@ -378,3 +378,4 @@
 .hc .news__box,.hc .news__cols{hyphens:manual}
 .hc .news__box div{align-items:baseline}
 .hc .news__box div > span:last-child{white-space:nowrap}
+.hc .stance--ed{margin-top:6px; gap:8px}

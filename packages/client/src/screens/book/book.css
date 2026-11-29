@@ -291,3 +291,6 @@
 #llBook .bk-shelves.is-dense ~ .sum-ix .ll-index li > *{padding:6px 6px}
 #llBook .bk-shelves.is-dense ~ .sum-ix .ll-index li > * > b{font-size:22px}
 #llBook .bk-shelves.is-dense .mini .bb-imp{top:46px}
+#llBook .shelf__pol{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:6px; font-family:var(--f-type); font-size:15px; color:var(--ink-soft)}
+#llBook .shelf__pol > span{margin-right:4px}
+#llBook .shelf__pol .ll-btn{margin:0; padding:2px 8px; font-size:14px}

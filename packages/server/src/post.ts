@@ -7,6 +7,8 @@
  * it is only ever sent to that seat.
  */
 import type { GameEvent, GameState, SeatId } from "@lien/engine";
+import { WARDS } from "@lien/engine/src/core/board";
+import { utilityInfo } from "@lien/engine/src/modules/politics/utilities";
 
 export interface PostItem {
   /** 1-based number within this seat's post. */
@@ -100,9 +102,48 @@ function florins(c: unknown): string {
   return typeof c === "number" ? (c / 100).toFixed(2) : "?";
 }
 
+/**
+ * Letters that need the state to address: a tender offer goes to every other holder of the
+ * shares, a franchise tender to every seat, a strike to the owners of the ward's streets.
+ */
+export function lettersWithState(ev: GameEvent, state: GameState): Array<{ seat: SeatId; kind: PostItem["kind"]; title: string }> {
+  const e = ev as unknown as E;
+  const active = state.seats.filter((s) => s.status === "active").map((s) => s.id);
+  switch (e.type) {
+    case "bourse/tenderOffer": {
+      const t = String(e.ticker ?? "");
+      const holders = active.filter((s) => s !== e.bidder && (state.shares.holdings[s]?.[t] ?? 0) > 0);
+      return holders.map((s) => ({ seat: s, kind: "notice" as const, title: `A tender offer for ${t} shares: ƒ${florins(e.priceCents)} a share` }));
+    }
+    case "politics/tenderOpened": {
+      let name = String(e.utility ?? "");
+      try {
+        name = utilityInfo(e.utility as Parameters<typeof utilityInfo>[0]).name;
+      } catch {
+        /* the id stands */
+      }
+      return active.map((s) => ({ seat: s, kind: "notice" as const, title: `The ${name} franchise is open to tender` }));
+    }
+    case "events/strikeStarted": {
+      const w = WARDS.find((x) => x.id === e.ward);
+      if (!w) return [];
+      const owners = new Set(w.streets.map((sq) => state.lots[sq]?.owner).filter((o): o is SeatId => typeof o === "string" && active.includes(o as SeatId)));
+      return [...owners].map((s) => ({ seat: s, kind: "notice" as const, title: `A strike in ${w.name}` }));
+    }
+    case "banking/shortfall":
+    case "events/infirmaryAdmitted": {
+      const who = state.seats.find((x) => x.id === e.seat)?.name ?? String(e.seat);
+      const title = e.type === "banking/shortfall" ? `${who} is short of cash` : `${who} is in the Infirmary`;
+      return active.filter((s) => s !== e.seat).map((s) => ({ seat: s, kind: "notice" as const, title }));
+    }
+    default:
+      return [];
+  }
+}
+
 /** File letters for this (already redacted per seat) event into the seat's mailbox. */
 export function file(box: Mailbox, seat: SeatId, ev: GameEvent, state: GameState): void {
-  for (const l of lettersFor(ev)) {
+  for (const l of [...lettersFor(ev), ...lettersWithState(ev, state)]) {
     if (l.seat !== seat) continue;
     box.items.push({ n: box.next++, quarter: state.clock.quarter, turn: state.turn.turnNumber, kind: l.kind, title: l.title, event: ev, read: false });
   }

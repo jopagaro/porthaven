@@ -488,6 +488,12 @@ export function casesFor(v: SeatView): CourtCase[] {
     .sort((a, b) => numId(b.id) - numId(a.id));
 }
 
+/** The cases still before the court for this seat, or with a Docket line for it (an appeal after judgment). */
+export function liveCases(v: SeatView): CourtCase[] {
+  return casesFor(v).filter((k) => k.status === "open" || k.status === "judged" || k.status === "appealed" || linesForCase(v.docket, k.id).length > 0);
+}
+export const CASE_WORD: Record<string, string> = { open: "before the court", settled: "settled", judged: "judged", dismissed: "dismissed", withdrawn: "withdrawn", appealed: "on appeal", closed: "closed" };
+
 // ------------------------------------------------------------------ the post
 
 export type PostItem = NonNullable<SeatView["post"]>["items"][number];

@@ -82,7 +82,7 @@ function lineBtn(P: PageCtx, d: DocketItem, label: string, cls = ""): string {
   const off = d.available === false;
   const tip = off ? `data-tip="${esc(d.label)}" data-tag-why="${esc(d.reason ?? "Not available now")}" aria-disabled="true"` : `data-tip="${esc(d.label)}" data-tip-d="${esc(d.hint ?? "")}"`;
   const a = d.action as unknown as Record<string, unknown>;
-  const id = "ln-" + [a.type, a.square ?? a.target ?? a.policyId ?? a.policy ?? ""].join("-").replace(/[^a-zA-Z0-9-]/g, "_");
+  const id = ("ln-" + [a.type, a.square ?? a.target ?? a.policyId ?? a.policy ?? ""].join("-") + (a.ward !== undefined ? `-w${a.ward}` : "")).replace(/[^a-zA-Z0-9-]/g, "_");
   return `<button class="ll-btn ll-btn--sm${cls}" type="button" id="${id}" data-line="${k}" data-sound="none" ${tip}>${esc(label)}</button>`;
 }
 /** The preview line for a Docket line: its label and the engine's terms (or, greyed, its reason). */
@@ -146,6 +146,18 @@ function miniBtn(P: PageCtx, sq: number, s: number): string {
     <span class="mini__nm">${esc(name)}</span><span class="mini__lv">${esc(sub)}</span></button>`;
 }
 
+const POLICY_X: Record<string, string> = { benevolent: "×0.80", fair: "×1.00", firm: "×1.20", gouging: "×1.50" };
+/** A chartered ward's rent policy: the one in force (or set for next quarter) and the others as keys. */
+function rentPolicyRow(P: PageCtx, ward: number): string {
+  const lines = P.docket.filter((d) => d.action.type === "property/setRentPolicy" && (d.action as unknown as { ward: number }).ward === ward);
+  if (!lines.length) return "";
+  const pol = (d: DocketItem) => String((d.action as unknown as { policy: string }).policy);
+  const offered = new Set(lines.map(pol));
+  const cur = Object.keys(POLICY_X).find((k) => !offered.has(k));
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  return `<div class="shelf__pol"><span>Rent policy${cur ? `: <b>${esc(cap(cur))}</b> ${POLICY_X[cur]}` : ""}</span>${lines.map((d) => lineBtn(P, d, `${cap(pol(d))} ${POLICY_X[pol(d)] ?? ""}`)).join("")}</div>`;
+}
+
 function summaryR(P: PageCtx): string {
   const f = P.f;
   const others = f.deeds.filter((d) => d.kind !== "street");
@@ -154,7 +166,7 @@ function summaryR(P: PageCtx): string {
   const shelf = (w: BookFacts["wards"][number]) => {
     const status = w.charter ? `<span class="shelf__st ok">${w.held} of ${w.streets.length} · Charter</span>` : `<span class="shelf__st">${w.held} of ${w.streets.length}${nw > 2 ? "" : " streets"}</span>`;
     return `<div class="shelf" data-ward="${w.ward - 1}"><div class="shelf__hd"><span class="wchip" aria-hidden="true">${ROMAN[w.ward - 1]}</span><b>${esc(w.name)}</b><i></i>${status}</div>
-      <div class="shelf__row">${w.streets.map((sq) => miniBtn(P, sq, s)).join("")}</div></div>`;
+      <div class="shelf__row">${w.streets.map((sq) => miniBtn(P, sq, s)).join("")}</div>${w.charter ? rentPolicyRow(P, w.ward) : ""}</div>`;
   };
   const othersH = others.length
     ? `<div class="shelf bk-others"><div class="shelf__hd"><span class="wchip" aria-hidden="true" style="--ward:#857860">T</span><b>Trams &amp; utilities</b><i></i><span class="shelf__st">${others.length} held</span></div>

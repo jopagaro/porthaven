@@ -78,6 +78,7 @@ const PLAQUES = [
   { id: "resume", n: "Resume", sub: "Back to the table · Esc", d: "Back to the table, where you left it." },
   { id: "save", n: "Save the Ledger", sub: "The Continue slot, and a file", d: "File the ledger in the Continue slot now, and take a copy as a file. The game also saves itself whenever it comes back to you." },
   { id: "settings", n: "Settings", sub: "Sound, motion, the rivals' pace", d: "Sound, motion, and how your rivals' turns play out on the board." },
+  { id: "almanac", n: "The Almanac", sub: "The rules, chapter by chapter", d: "The Porthaven Almanac: every rule of the game in thirteen chapters and a glossary." },
   { id: "menu", n: "Main Menu", sub: "Back to the Customs House", d: "Leave the table for the main menu. The game is saved on the way out, and Continue brings you straight back." },
 ] as const;
 type Plaque = { id: (typeof PLAQUES)[number]["id"]; n: string; sub: string; d: string };
@@ -389,7 +390,10 @@ export class PauseMenu {
     if (!d) return;
     if (id === "resume") d.close(this.board, { reason: "commit" });
     else if (id === "save") await this.save();
-    else if (id === "settings") {
+    else if (id === "almanac") {
+      d.close(this.board, { reason: "commit" });
+      this.ctx.open("almanac", {});
+    } else if (id === "settings") {
       this.syncSettings();
       this.sheet.hidden = false;
       d.open(this.sheet, { kind: "doc", parent: this.board, label: "Settings" });

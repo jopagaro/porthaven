@@ -126,7 +126,18 @@ export function stanceSeg(P: HallCtx, m: MotionFact, id: string): string {
     const off = d && d.available === false;
     return `<button class="ll-regkey" type="button" role="radio" id="${id}-${v < 0 ? "no" : v > 0 ? "yes" : "nil"}" data-value="${v}" aria-checked="${cur === v}"${k >= 0 ? ` data-h-line="${k}"` : ""}${off ? ` aria-disabled="true" data-tag-why="${esc(d!.reason ?? "")}"` : ""}>${t}</button>`;
   };
-  return `<div class="stance"><span>You</span><div class="ll-regkeys" role="radiogroup" aria-label="Your stance on ${esc(m.title)}" data-h-stance="${esc(m.id)}" id="${id}"${blocked ? ` aria-disabled="true" data-tip="Your stance" data-tag-why="${esc(why)}"` : ""}>${key(-1, "Oppose")}${key(0, "Neutral")}${key(1, "Support")}</div></div>`;
+  return `<div class="stance"><span>You</span><div class="ll-regkeys" role="radiogroup" aria-label="Your stance on ${esc(m.title)}" data-h-stance="${esc(m.id)}" id="${id}"${blocked ? ` aria-disabled="true" data-tip="Your stance" data-tag-why="${esc(why)}"` : ""}>${key(-1, "Oppose")}${key(0, "Neutral")}${key(1, "Support")}</div></div>${editorialSeg(P, m, id)}`;
+}
+
+/** The Gazette's editorial on a motion: shown to the Gazette's (PGZ) controlling holder only. */
+function editorialSeg(P: HallCtx, m: MotionFact, id: string): string {
+  const lines = P.docket.filter((d) => d.action.type === "politics/editorial" && (d.action as unknown as { motion: string }).motion === m.id);
+  if (!lines.some((d) => d.available !== false)) return "";
+  const btn = (d: DocketItem) => {
+    const slant = (d.action as unknown as { slant: number }).slant;
+    return lineBtn(P, d, slant > 0 ? "Editorial for" : "Editorial against", "ll-btn ll-btn--sm ll-btn--secondary", `${id}-ed${slant > 0 ? "yes" : "no"}`);
+  };
+  return `<div class="stance stance--ed"><span>The Gazette</span>${lines.map(btn).join("")}</div>`;
 }
 
 /** The "Table a motion" key: opens the tabling sheet (pre-filtered by `filter`), present only when the Docket offers a table line. */
@@ -387,13 +398,23 @@ function rivalsL(P: HallCtx): string {
     return `<button class="ll-card ll-card--press rvc" type="button" role="option" id="rv-${esc(r.id)}" data-h-act="selR" data-h-r="${esc(r.id)}" aria-selected="${sel}" tabindex="${sel ? 0 : -1}">
       <span class="rvc__por" data-por="${esc(r.portrait)}"></span>
       <span class="rvc__tx"><b>${esc(r.name)}</b><small><span class="hc-ink" style="--c:${esc(r.ink)}"></span>${r.out ? "Bankrupt" : `Rep. ${r.standing.reputation}`}${sc !== null ? ` · Scandal ${sc}` : ""} · ${r.deeds.length} deed${r.deeds.length === 1 ? "" : "s"}</small>
-        <em>${r.sponsored.length ? `Tabled: ${esc(r.sponsored.join("; "))}` : r.stances.length ? `${r.stances.length} stance${r.stances.length === 1 ? "" : "s"} declared` : "Nothing on the order paper"}</em></span>
+        <em>${rivalNow(P, r.id) || (r.sponsored.length ? `Tabled: ${esc(r.sponsored.join("; "))}` : r.stances.length ? `${r.stances.length} stance${r.stances.length === 1 ? "" : "s"} declared` : "Nothing on the order paper")}</em></span>
       ${r.grade ? `<span class="ll-rating" data-grade="${esc(r.grade)}">${esc(r.grade)}</span>` : ""}</button>`;
   };
   return `<div class="ll-book__head"><div class="ll-eyebrow">City Hall · Rivals' dossiers</div><h2 class="sm">Your rivals</h2></div>
     <div class="rv-list" role="listbox" aria-label="Rivals" id="rvList">${f.rivals.map(card).join("")}</div>
     <p class="note hc-foot">What the city has on record.</p>
     ${folio(HALL_FOLIO["hall-rivals"][0])}`;
+}
+
+/** What the rival is in now, when the Docket offers you a line for it (the Infirmary, a shortfall). */
+function rivalNow(P: HallCtx, rival: string): string {
+  const ls = rivalLines(P, rival);
+  const t = new Set(ls.map((d) => d.action.type));
+  const out: string[] = [];
+  if (t.has("events/sendFlowers")) out.push("In the Infirmary");
+  if (t.has("banking/offerRescue") || t.has("banking/withdrawRescue")) out.push("Short of cash");
+  return out.join(" · ");
 }
 
 const LEVEL = ["Lot", "Terrace", "Tenement", "Block", "Tower"];
@@ -415,8 +436,22 @@ function rivalsR(P: HallCtx, offer: boolean): string {
     <div class="lbl mt">On the order paper</div>
     ${paper.length ? `<ul class="ll-leaders hold">${paper.map((t) => `<li><span>${t}</span></li>`).join("")}</ul>` : `<p class="note">Nothing tabled, no stance declared.</p>`}
     ${r.standing.flags.length ? `<div class="lbl mt">On file</div><ul class="ll-leaders hold">${r.standing.flags.map((x) => `<li><span>${esc(x.k)}</span><span class="ll-dots"></span><span>${esc(x.v)}</span></li>`).join("")}</ul>` : ""}
-    ${offer && !r.out ? `<div class="rd-acts"><button class="ll-btn ll-btn--secondary" type="button" id="actOffer" data-h-act="offer" data-h-r="${esc(r.id)}" data-tip="Make an offer" data-tip-d="The deal sheet opens here.">Make an offer</button></div>` : ""}
+    ${offer && !r.out ? `<div class="rd-acts"><button class="ll-btn ll-btn--secondary" type="button" id="actOffer" data-h-act="offer" data-h-r="${esc(r.id)}" data-tip="Make an offer" data-tip-d="The deal sheet opens here.">Make an offer</button>${rivalLines(P, r.id)
+      .map((d) => lineBtn(P, d, RIVAL_KEY[d.action.type] ?? d.label, "ll-btn ll-btn--secondary", `act-${d.action.type.replace(/\W/g, "_")}`))
+      .join("")}</div>` : ""}
     ${folio(HALL_FOLIO["hall-rivals"][1])}`;
+}
+
+const RIVAL_KEY: Record<string, string> = { "events/sendFlowers": "Send flowers", "banking/offerRescue": "Offer a rescue", "banking/withdrawRescue": "Withdraw your rescue" };
+/** Docket lines aimed at one rival: flowers in the Infirmary, a rescue in shortfall (offer or withdraw). */
+export function rivalLines(P: Pick<HallCtx, "docket">, rival: string): DocketItem[] {
+  return P.docket.filter((d) => {
+    const a = d.action as unknown as { type: string; to?: string; target?: string };
+    if (a.type === "events/sendFlowers") return a.to === rival;
+    if (a.type === "banking/offerRescue") return a.target === rival;
+    if (a.type === "banking/withdrawRescue") return d.label.endsWith(" " + rival);
+    return false;
+  });
 }
 
 // ------------------------------------------------------------------ the Gazette archive (pp. 51–52)

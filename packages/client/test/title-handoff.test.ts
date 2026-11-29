@@ -86,9 +86,9 @@ describe("play.html's room addresses", () => {
 
 describe("the pause board in a room", () => {
   it("offers Save to the host only", () => {
-    expect(plaquesFor(false, false).map((p) => p.id)).toEqual(["resume", "save", "settings", "menu"]);
-    expect(plaquesFor(true, true).map((p) => p.id)).toEqual(["resume", "save", "settings", "menu"]);
-    expect(plaquesFor(true, false).map((p) => p.id)).toEqual(["resume", "settings", "menu"]);
+    expect(plaquesFor(false, false).map((p) => p.id)).toEqual(["resume", "save", "settings", "almanac", "menu"]);
+    expect(plaquesFor(true, true).map((p) => p.id)).toEqual(["resume", "save", "settings", "almanac", "menu"]);
+    expect(plaquesFor(true, false).map((p) => p.id)).toEqual(["resume", "settings", "almanac", "menu"]);
     expect(plaquesFor(true, false).find((p) => p.id === "menu")!.d).toMatch(/Rejoin/);
     expect(plaquesFor(true, true).find((p) => p.id === "save")!.d).not.toMatch(/Continue/);
   });

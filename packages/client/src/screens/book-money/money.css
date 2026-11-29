@@ -213,3 +213,7 @@ html.ll-rm #llBook .hm-cover{transition:none !important}
 #llBook .bkm-due-box{max-height:340px; overflow-y:auto; overscroll-behavior:contain; flex:none}
 #llBook .bkm-due-box:focus-visible{outline:3px solid var(--blue); outline-offset:2px}
 #llBook .bkm-due-box thead th{position:sticky; top:0; background:var(--paper, #efe6cf)}
+#llBook .bkm-assessor{margin-top:18px}
+#llBook .bkm-assessor__keys{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px}
+#llBook .bkm-assessor .ll-btn{margin:0}
+#llBook .bkm-due .bkm-rowkey{margin-left:8px; vertical-align:baseline}

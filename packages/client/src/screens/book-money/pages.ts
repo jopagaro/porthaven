@@ -98,15 +98,30 @@ function summaryL(P: MoneyPageCtx): string {
         <span class="ll-figure__sub">the bank's grade</span></div>
     </div>
     <p class="ll-sentence bkm-sentence">${f.debts ? `You owe <b>${esc(F(f.owed))}</b> on ${plural(f.debts, "debt")}.` : "You owe <b>nothing</b>."}</p>
+    ${assessorNote(P)}
     ${folio(MONEY_FOLIO.money[0])}`;
+}
+
+/** The standing instruction to the Assessor (Square 4), with the other two instructions as keys. */
+function assessorNote(P: MoneyPageCtx): string {
+  const lines = P.docket.filter((d) => d.action.type === "events/setAssessorPreference");
+  if (!lines.length) return "";
+  const prefs = (P.f.st.modules as { events?: { seats?: Record<string, { assessorPreference?: string }> } }).events?.seats;
+  const cur = prefs?.[P.f.me]?.assessorPreference ?? "ask";
+  const NOW: Record<string, string> = { ask: "ask me each time", flat: "always pay the flat ƒ150", percent: "always pay 8% of net worth" };
+  const KEY: Record<string, string> = { ask: "Ask me each time", flat: "Always the flat ƒ150", percent: "Always 8% of net worth" };
+  const keys = lines.map((d) => lineBtn(P, d, KEY[String((d.action as { preference?: string }).preference)] ?? d.label, "one")).join(" ");
+  return `<div class="bkm-assessor"><p class="bkm-note">Income tax at the Assessor (Square 4): <b>${esc(NOW[cur] ?? cur)}</b></p><div class="bkm-assessor__keys">${keys}</div></div>`;
 }
 
 function summaryR(P: MoneyPageCtx): string {
   const f = P.f;
+  const arrearsLine = P.docket.find((d) => d.action.type === "property/payArrears") ?? null;
   const rows = f.contracted
-    .map(
-      (c) => `<tr${c.quarter === null ? ' class="is-now"' : ""}><td>${esc(Q(c.quarter))}</td><td>${esc(c.what)}<small>${esc(c.terms)}</small></td><td class="n">${c.cents === null ? "—" : esc(F2(c.cents))}</td></tr>`,
-    )
+    .map((c) => {
+      const pay = c.quarter === null && c.what === "Land tax arrears" && arrearsLine ? ` ${lineBtn(P, arrearsLine, "Pay", "one", " bkm-rowkey")}` : "";
+      return `<tr${c.quarter === null ? ' class="is-now"' : ""}><td>${esc(Q(c.quarter))}</td><td>${esc(c.what)}<small>${esc(c.terms)}${pay}</small></td><td class="n">${c.cents === null ? "—" : esc(F2(c.cents))}</td></tr>`;
+    })
     .join("");
   const nLoans = f.loans.length + f.hm.notes.length;
   const nMort = f.deeds.filter((d) => d.mortgaged).length;
