@@ -78,9 +78,14 @@ export interface City {
   pending(on: boolean, html?: string): void;
   readonly pendingKey: boolean;
   throwDice(a: number, b: number): Promise<void>;
-  clearDice(): void;
+  /** Take the dice off the table; true: at once (no fade). */
+  clearDice(now?: boolean): void;
   walk(k: number, from: number, steps: number, o?: AnimOpts): Promise<void>;
   finishWalk(): void;
+  /** Animations off: put seat k's token down on square sq at once and mark where it landed (a still diamond). */
+  putDown(k: number, sq: number): void;
+  /** Animations off: the camera stays unless square sq is out of sight, then it cuts home. (On: glides home.) */
+  reveal(sq: number): void;
   readonly walking: boolean;
   moneyIn(k: number, cents: number, from: [number, number], quick?: boolean): void;
   moneyOut(k: number, cents: number, to: [number, number], quick?: boolean): void;

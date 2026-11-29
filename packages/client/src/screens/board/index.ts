@@ -34,6 +34,12 @@ type Ev = { type: string; [k: string]: unknown };
 /** city.js moneyIn turns the player's odometer 560 ms after the notes start flying; a little more, to be sure. */
 const IN_MS = 600;
 
+/** Animations off: how long the dice and the landed token stay in view before a card covers the table, ms. */
+const STILL_BEAT_MS = 800;
+/** The batch ends with a card over the table: a decision waits on the player, or a note (rent, a drawn card, a tip). */
+const coversTable = (a: AnimateContext) =>
+  !!a.batch.view.answers?.length || a.batch.events.some((x) => /^(property\/rentPaid|events\/(cardDrawn|tipReceived))$/.test(x.type));
+
 /** Arguments other screens may pass to ctx.open("board", arg). */
 export type BoardArg = { frame: number } | { home: true } | { street: string };
 
@@ -241,6 +247,8 @@ registerScreen({
 
     A.on("core/turnStarted", async (e, a) => {
       const ev = e as unknown as Ev;
+      // animations off: the last throw's dice stay on the table until the next turn (or a card frames a lot)
+      if (a.still) city?.clearDice(true);
       city?.setActive(idx(ev.seat));
       if (isMe(ev.seat)) say = "";
       if (!isMe(ev.seat)) {
@@ -252,7 +260,12 @@ registerScreen({
     A.on("core/diceRolled", async (e, a) => {
       if (!city) return;
       const ev = e as unknown as Ev & { d1: number; d2: number; total: number; doubles: boolean };
-      if (isMe(ev.seat) && !a.instant) {
+      if (isMe(ev.seat) && !a.instant && a.still) {
+        // animations off: the two faces and the stamped total are on the table at once; they stay there while the
+        // token is put down, until the next turn or a moment card
+        await city.throwDice(ev.d1, ev.d2);
+        city.setPrompt(`${ev.d1} and ${ev.d2}${ev.doubles ? ", doubles" : ""}. <em>${ev.total} squares along the Ring.</em>`, "moving");
+      } else if (isMe(ev.seat) && !a.instant) {
         city.setPrompt("Rolling…", "throw");
         await city.throwDice(ev.d1, ev.d2);
         // the stamped slip stays on the table while the prompt reads the throw (dice.html), then the token walks
@@ -272,6 +285,19 @@ registerScreen({
       const k = idx(ev.seat);
       if (k < 0) return;
       const steps = ev.steps > 0 ? ev.steps : (ev.to - ev.from + 40) % 40;
+      if (a.still && !a.instant) {
+        // animations off: the token is put down on its square at once and its landing marked; the camera stays put
+        // unless the square is out of sight
+        city.putDown(k, ev.to);
+        if (isMe(ev.seat)) {
+          city.reveal(ev.to);
+          // a card is about to cover the table (a decision, the rent invoice, a drawn card): the throw and the landing
+          // stay in view a moment first. Nothing moves; it is a pause, not an animation
+          if (coversTable(a)) await new Promise((r) => setTimeout(r, STILL_BEAT_MS));
+        }
+        await a.wait(isMe(ev.seat) ? 220 : 120);
+        return;
+      }
       const jump = ev.direct && steps > 12;
       const o = { ...opts(a), follow: isMe(ev.seat) && !a.instant, fast: !isMe(ev.seat) };
       const step = (o.fast ? 200 : 300) * (steps > 12 ? 0.6 : 1);
@@ -295,7 +321,8 @@ registerScreen({
     function moneyInMine(k: number, cents: number, from: [number, number], a: AnimateContext): Promise<void> {
       const quick = a.instant;
       city?.moneyIn(k, cents, from, quick);
-      return quick ? Promise.resolve() : new Promise((r) => setTimeout(r, IN_MS));
+      // animations off: moneyIn has set the figure already
+      return quick || a.still ? Promise.resolve() : new Promise((r) => setTimeout(r, IN_MS));
     }
 
     A.on("core/stipendPaid", async (e, a) => {
@@ -325,6 +352,7 @@ registerScreen({
           return x.type === "core/pendingAdded" && !!p?.seats?.includes(view?.seat ?? "") && p?.data?.square === ev.square;
         });
         if (asks) city.focusLot(ev.square);
+        else if (a.still) city.reveal(ev.square);
         else city.camHome(1000);
         city.setPrompt(say, "moving");
         await a.wait(260);

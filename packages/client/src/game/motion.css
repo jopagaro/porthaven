@@ -1,0 +1,18 @@
+/* Animations off (html.ll-instant, src/game/motion.ts): every transition and keyframe animation ends at once, except
+   where motion is kept (motion.ts EXEMPT: the press room and the Gazettes, the council's sitting, the street view, the
+   event markers, the Bourse door's tape). :where() keeps this rule's weight low, so the still holds below win. */
+html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run) *)),
+html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run) *))::before,
+html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run) *))::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* a floating figure (+ƒ200 by the cash plate) is information: it stands still where it would have risen to, for as long
+   as it would have shown, then goes */
+@keyframes ll-instant-hold { 0%, 99.9% { opacity: 1 } 100% { opacity: 0 } }
+html.ll-instant .floatnum:not(#street *) { animation: ll-instant-hold 1.5s linear both !important; transform: translate(-50%, -14px) }
+html.ll-instant .ll-float:not(#street *, #qzRoom *, #qzEnd *) { animation: ll-instant-hold 1.4s linear both !important; transform: translate(-50%, -14px) }

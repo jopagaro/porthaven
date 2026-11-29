@@ -38,6 +38,7 @@ import {
   type Quote,
 } from "./facts";
 import { civic, esc, F2, Kit, LL, P2, reduced, sentence, sfx } from "./ui";
+import { instantMs } from "../../game/motion";
 
 type Fn = "WEI" | "DES" | "GP" | "BOND" | "PORT" | "NEWS" | "RIVL" | "ORD" | "HELP";
 const FN: Record<Fn, { f: string; d: string; sec?: boolean }> = {
@@ -1045,7 +1046,7 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
       } catch {
         /* the stamp is a nicety */
       }
-    }, reduced() ? 50 : 760);
+    }, instantMs(reduced() ? 50 : 760));
     noteT = later(fileNote, 7000);
   }
   function fileNote(): void {
@@ -1057,7 +1058,7 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
     later(() => {
       sl.hidden = true;
       sl.className = "ll-paper ll-paper--onion";
-    }, 450);
+    }, instantMs(450));
   }
   E.note.addEventListener("click", fileNote);
 
@@ -1491,7 +1492,7 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
           say(hello);
         }
       else say(hello);
-    }, 700);
+    }, instantMs(700));
   }
   function powerOff(): void {
     S.on = false;
@@ -1506,7 +1507,7 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
       if (S.on) return;
       E.crt.classList.add("is-off");
       el.hidden = true;
-    }, reduced() ? 120 : 430);
+    }, instantMs(reduced() ? 120 : 430));
   }
   function close(reason = "code"): void {
     if (!S.on) return;

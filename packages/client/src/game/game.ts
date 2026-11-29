@@ -9,6 +9,7 @@ import type { Action, DocketItem, SeatId } from "@lien/engine";
 import { namedReason, type GameSource, type LocalSaveFile, type ProposeResult, type SeatView } from "../source/types";
 import { Animators, Bus } from "./bus";
 import { mountDesk, type PanelDesk } from "./kit";
+import { instantDesk, setAnimations } from "./motion";
 import { AnimationQueue } from "./queue";
 import { clearContinue, writeContinue } from "./saves";
 import { ScreenHost, type DocketFilter, type ScreenContext, type ScreenId } from "./screens";
@@ -48,12 +49,15 @@ export class Game {
     this.source = opts.source;
     this.continueSlot = opts.continueSlot ?? opts.source.kind !== "room";
     this.settings = loadSettings();
-    this.desk = mountDesk(opts.stage);
+    setAnimations(this.settings.animations === "on");
+    this.desk = instantDesk(mountDesk(opts.stage));
     const self = this;
     this.queue = new AnimationQueue({
       seat: opts.source.seat,
       animators: this.animators,
       pace: this.settings.pace,
+      // animations off (the default): the player's own batches play without waits, the change shown at once
+      still: () => this.settings.animations !== "on",
       onStart: (batch, rival) => this.bus.emit("batch", { batch, rival }),
       apply: (batch) => this.bus.emit("view", { view: batch.view, batch }),
       consumed: (seq) => opts.source.consumed?.(seq),
@@ -149,6 +153,7 @@ export class Game {
     this.settings[key] = value;
     saveSettings(this.settings);
     if (key === "pace") this.queue.setPace(value as PlaySettings["pace"]);
+    if (key === "animations") setAnimations(value === "on");
   }
 
   /** True when this window may save the game: always in solo; in a room only the host (the server refuses guests). */

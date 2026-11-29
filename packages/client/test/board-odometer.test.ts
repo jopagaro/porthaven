@@ -63,11 +63,12 @@ function makeEl(): FakeEl {
   return el;
 }
 
-function harness() {
+function harness(instant = false) {
   let queued: Array<() => void> = [];
   const raf = (f: () => void) => void queued.push(f);
   const body = [grab("odoHTML"), grab("setOdo"), grab("sameOdoShape"), grab("rollOdo")].join("\n");
-  const setOdo = new Function("requestAnimationFrame", `${body}\nreturn setOdo;`)(raf) as (el: FakeEl, s: string) => void;
+  // INSTANT: city.js's "animations off" flag (html.ll-instant)
+  const setOdo = new Function("requestAnimationFrame", "INSTANT", `${body}\nreturn setOdo;`)(raf, instant) as (el: FakeEl, s: string) => void;
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) {
       const f = queued;
@@ -108,5 +109,22 @@ describe("the cash odometer", () => {
     frames(4);
     expect(el.shown()).toBe("ƒ912.25");
     expect(el.dataset.s).toBe("ƒ912.25");
+  });
+
+  it("with animations off, a new shape is built on the newest figure at once: no wheels at zero, nothing to roll", () => {
+    const { setOdo, frames, pending } = harness(true);
+    const el = makeEl();
+    setOdo(el, "ƒ1,200");
+    expect(el.shown()).toBe("ƒ1,200");
+    setOdo(el, "ƒ987.50"); // pence appear: a new shape
+    expect(el.shown()).toBe("ƒ987.50");
+    expect(pending()).toBe(0);
+    setOdo(el, "ƒ1,150"); // whole florins again
+    setOdo(el, "ƒ1,175"); // same shape: the wheels are set
+    expect(el.shown()).toBe("ƒ1,175");
+    expect(el.dataset.s).toBe("ƒ1,175");
+    frames(10);
+    expect(el.shown()).toBe("ƒ1,175");
+    expect(pending()).toBe(0);
   });
 });

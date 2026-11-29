@@ -3,6 +3,7 @@
  * these are the mock-ups' classic-script libraries (see docs/ui/components/README.md). Every call is guarded, so a
  * missing library degrades to plain markup instead of breaking the game.
  */
+import { instantMotion } from "../../game/motion";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 const W = (): Any => (typeof window !== "undefined" ? window : {});
@@ -18,9 +19,10 @@ export function $$<T extends Element = HTMLElement>(sel: string, root: ParentNod
   return [...root.querySelectorAll(sel)] as T[];
 }
 
+/** Calm motion, or animations off (game/motion.ts): the kit's reduced-motion paths. */
 export const reduced = (): boolean => {
   const k = Kit();
-  return !!(k?.reduced || document.documentElement.classList.contains("ll-rm"));
+  return !!(k?.reduced || document.documentElement.classList.contains("ll-rm") || instantMotion());
 };
 
 export function sfx(name: string, ...args: unknown[]): void {
@@ -223,7 +225,7 @@ export function hideTag(): void {
 }
 
 /** A plain timer wait for the player's own actions (rivals' animations use the queue's ctx.wait). */
-export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, reduced() ? Math.min(ms, 150) : ms));
+export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, instantMotion() ? 0 : reduced() ? Math.min(ms, 150) : ms));
 
 /**
  * The §2.3 press cycle on the paper keys a screen builds (.ll-btn): sound on press-down, `ll-commit` on release inside,
@@ -258,5 +260,5 @@ export function repaintPortraits(root: ParentNode, ms = 380): void {
       el._por = 0;
     });
     portraits(root);
-  }, ms);
+  }, instantMotion() ? 0 : ms);
 }

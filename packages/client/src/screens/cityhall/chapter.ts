@@ -15,6 +15,7 @@
 import type { DocketItem, SeatId } from "@lien/engine";
 import type { ScreenContext } from "../../game/screens";
 import { florins } from "../../game/money";
+import { instantMs } from "../../game/motion";
 import { hydrate as bookHydrate } from "../book/binding.js";
 import { factHint, qLabel, readHall, rollCall, type HallFacts } from "./facts";
 import { HALL_FOLIO, HALL_PAGES, hallHTML, hallTabSub, type HallCtx, type HallPage, type HallSel } from "./pages";
@@ -375,7 +376,7 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
       if (arg.utility) sel.u = arg.utility;
       if (arg.rival) sel.r = arg.rival;
       const p: HallPage = arg.page ?? (arg.councillor ? "hall-council" : arg.utility ? "hall-utils" : arg.rival ? "hall-rivals" : "hall");
-      if (arg.table) setTimeout(() => openSheet(arg.table!, null), 420);
+      if (arg.table) setTimeout(() => openSheet(arg.table!, null), instantMs(420)); // after the page turn
       return p;
     },
     debug: () => ({

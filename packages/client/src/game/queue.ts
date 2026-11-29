@@ -44,6 +44,12 @@ export interface QueueOptions {
   maxBehindMs?: number;
   /** ...or while nobody can see the page (a hidden tab: its timers crawl, so it would fall minutes behind). */
   hidden?: () => boolean;
+  /**
+   * Animations are off (game/motion.ts): the player's own batches play without waits (their animators show the end
+   * state at once). The rivals' turns keep their beats at the chosen pace, and holding animators (the Gazette, the
+   * council's sitting) are untouched.
+   */
+  still?: () => boolean;
 }
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -229,16 +235,21 @@ export class AnimationQueue {
     // up, only by the player's own Space; the batches behind it then catch up.
     let holdRunning = false;
     const instant = () => (rival && (self._skipping || (!holdRunning && self.catchingUp))) || gen !== self.generation;
+    const still = () => !!self.opts.still?.();
     const ctx: AnimateContext = {
       batch: b,
       rival,
       get instant() {
         return instant();
       },
+      get still() {
+        return still();
+      },
       get speed() {
         return instant() ? 0 : rival && self._pace === "fast" ? fast : 1;
       },
       wait(ms: number) {
+        if (!rival && !holdRunning && still()) return Promise.resolve();
         return self.wait(ms * ctx.speed, instant, rival, holdRunning);
       },
     };

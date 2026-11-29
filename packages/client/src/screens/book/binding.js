@@ -80,7 +80,8 @@ export function makeBook(book, o) {
 /* ---------- the page turn (§9.9): 360 ms on --e-std, the leaf carries copies of the old and new pages.
    Not LLNav.turn: in WebKit (the Mac app) its leaf ignores backface-visibility inside preserve-3d and shows the
    old page mirrored for the second half; here the faces swap at the half-turn instead. It also always cleans up,
-   even when the window is hidden and the animation never reports its end. Reduced motion: a 150 ms cross-fade. ---------- */
+   even when the window is hidden and the animation never reports its end. Reduced motion: a 150 ms cross-fade.
+   Animations off: none at all. ---------- */
 export function turn(spread, dir, apply, p = {}) { return new Promise(res => {
   if (spread._bbEnd) spread._bbEnd();
   dir = dir < 0 ? -1 : 1;
@@ -96,6 +97,8 @@ export function turn(spread, dir, apply, p = {}) { return new Promise(res => {
   let t = 0;
   const end = () => { clearTimeout(t); spread._bbEnd = null; anims.forEach(a => { try { a.cancel(); } catch (e) {} }); made.forEach(m => m.remove()); res(); };
   spread._bbEnd = end;
+  /* animations off (html.ll-instant, src/game/motion.ts): the new pages are simply there, no turn and no cross-fade */
+  if (document.documentElement.classList.contains("ll-instant")) p = Object.assign({}, p, {instant: true});
   if (p.instant || LL().calm() || !spread.animate) {
     if (!p.instant) [oldL, oldR].forEach((img, side) => anims.push(add("bb-ghost", side, [img]).animate([{opacity: 1}, {opacity: 0}], {duration: 150, fill: "forwards"})));
     t = later(end, p.instant ? 0 : 170); return;

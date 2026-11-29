@@ -4,18 +4,21 @@
  *
  *   I   Resume            back to the table
  *   II  Save the Ledger   writes the Continue slot and offers the save as a file
- *   III Settings          sound (kit v2's one mute and the four faders), calm motion, the rivals' pace
+ *   III Settings          sound (kit v2's one mute and the four faders), animations (off / on), calm motion, the
+ *                         rivals' pace
  *   IV  Main Menu         the leave card, then Quit (the game is saved on the way out)
  *
  * In a LAN game (a room): Save is the host's alone (the room's game as a file; guests do not see it), and the leave
  * card says what leaving a room does (the chair stays this window's; see multiplayer/entry.ts leaveRoom).
  *
  * Settings are per machine: the volumes and motion are title.html's own "ll.prefs" record (so the title and the game
- * agree), the mute is kit v2's "ll-muted", the rivals' pace is the game's play setting (ctx.setSetting).
+ * agree), the mute is kit v2's "ll-muted", the rivals' pace and the animations are the game's play settings
+ * (ctx.setSetting; "ll.play").
  */
 import { exportSave } from "../../game/saves";
 import type { ScreenContext } from "../../game/screens";
 import type { SeatView } from "../../source/types";
+import { instantMotion } from "../../game/motion";
 import { roman } from "./edition";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -23,7 +26,7 @@ const W = () => window as any;
 const K = () => W().Kit;
 const LLx = () => W().LL;
 const later = (fn: () => void, ms: number) => setTimeout(fn, ms);
-const calm = () => !!(K()?.reduced || document.documentElement.classList.contains("ll-rm"));
+const calm = () => !!(K()?.reduced || document.documentElement.classList.contains("ll-rm") || instantMotion());
 const sfx = (n: string, ...a: unknown[]) => {
   try {
     K()?.sfx?.[n]?.(...a);
@@ -98,6 +101,11 @@ export function plaquesFor(room: boolean, host: boolean): Plaque[] {
   });
 }
 
+const ANIM_NOTE = {
+  off: "Nothing moves: the dice, the token, the Book's pages, the cards and the figures change at once. The press room, the street scenes and the harbour keep theirs.",
+  on: "The desk animates: the dice tumble, tokens walk the Ring, pages turn, cards slide in and the figures roll.",
+};
+
 const PACE_NOTE = {
   normal: "Rivals' turns play out on the board at full length. Space skips to your turn.",
   fast: "Rivals' turns play out on the board at about a third of the time. Space skips to your turn.",
@@ -155,6 +163,12 @@ export class PauseMenu {
         </div>
         <div class="set-col">
           <div class="set-h"><h3>Display</h3><span>how the desk moves</span></div>
+          <div class="set-row"><span class="ll-label" id="qzLblAnim">Animations</span>
+            <div class="ll-regkeys" role="radiogroup" aria-labelledby="qzLblAnim" id="qzSetAnim">
+              <button type="button" role="radio" aria-checked="true" data-value="off">Off</button>
+              <button type="button" role="radio" aria-checked="false" data-value="on">On</button>
+            </div>
+            <p class="d" id="qzAnimNote"></p></div>
           <div class="set-row"><span class="ll-label" id="qzLblMotion">Motion</span>
             <div class="ll-regkeys" role="radiogroup" aria-labelledby="qzLblMotion" id="qzSetMotion">
               <button type="button" role="radio" aria-checked="true" data-value="full">Full motion</button>
@@ -260,7 +274,8 @@ export class PauseMenu {
     this.sheet.addEventListener("ll-change", (e) => {
       const t = e.target as HTMLElement;
       const value = (e as CustomEvent<{ value: string }>).detail?.value;
-      if (t.closest("#qzSetMotion")) this.prefs.motion = value === "reduced" ? "reduced" : "full";
+      if (t.closest("#qzSetAnim")) this.ctx.setSetting("animations", value === "on" ? "on" : "off");
+      else if (t.closest("#qzSetMotion")) this.prefs.motion = value === "reduced" ? "reduced" : "full";
       else if (t.closest("#qzSetPace")) this.ctx.setSetting("pace", value === "fast" ? "fast" : "normal");
       else return;
       this.savePrefs();
@@ -271,6 +286,7 @@ export class PauseMenu {
     this.q("#qzSetDefaults").addEventListener("ll-commit", () => {
       this.prefs = { ...this.prefs, ...DEFAULTS };
       this.ctx.setSetting("pace", "normal");
+      this.ctx.setSetting("animations", "off");
       this.savePrefs();
       sfx("paper");
     });
@@ -306,16 +322,19 @@ export class PauseMenu {
     ] as const)
       this.faders[id]?.set(Number(this.prefs[key]));
     try {
+      tg?.set?.(this.q("#qzSetAnim"), this.ctx.settings.animations);
       tg?.set?.(this.q("#qzSetMotion"), this.prefs.motion);
       tg?.set?.(this.q("#qzSetPace"), this.ctx.settings.pace);
     } catch {
       /* the registers keep their own state */
     }
     this.q("#qzPaceNote").textContent = PACE_NOTE[this.ctx.settings.pace];
+    this.q("#qzAnimNote").textContent = ANIM_NOTE[this.ctx.settings.animations];
     this.q("#qzMotionNote").textContent =
-      this.prefs.motion === "reduced"
+      (this.prefs.motion === "reduced"
         ? "Fades instead of glides, spins and flying banknotes. The sounds and the numbers stay."
-        : "Reduced swaps glides, spins and flying banknotes for quick fades. The sounds and the numbers stay.";
+        : "Reduced swaps glides, spins and flying banknotes for quick fades. The sounds and the numbers stay.") +
+      (this.ctx.settings.animations === "on" ? "" : " It applies while animations are on.");
     const muted = !!LLx()?.audio?.muted;
     this.q("#qzMuteNote").textContent = muted ? "Sound is off. Press M, or the knob, to bring it back." : "Sound is on. Every click, stamp and till bell is made fresh, never a recording.";
   }

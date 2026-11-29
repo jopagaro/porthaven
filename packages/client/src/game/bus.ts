@@ -64,6 +64,11 @@ export interface AnimateContext {
   readonly speed: number;
   /** True while the player is skipping to their turn: finish at once, no sound. Can flip to true mid-animation. */
   readonly instant: boolean;
+  /**
+   * Animations are off (the play setting, game/motion.ts): show the end state at once, with no motion. The player's own
+   * waits resolve at once (a rival's keep the pace's beats; a holding animator's are its own).
+   */
+  readonly still: boolean;
   /** Wait `ms` (scaled by speed); resolves early the moment skipping starts. Use it instead of setTimeout. */
   wait(ms: number): Promise<void>;
 }

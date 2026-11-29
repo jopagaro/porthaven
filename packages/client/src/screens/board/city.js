@@ -896,7 +896,7 @@ function tokenDraw(g,x,y,col,hop,active){ // a magnate in a top hat
   px(g,x-2,Y-6,5,6,shade(col,.8));px(g,x-2,Y-6,2,6,col);px(g,x-2,Y-1,5,1,"#2b2a26");
   px(g,x-1,Y-9,3,3,"#e6c9a0");px(g,x-1,Y-8,1,1,"#2b2a26");
   px(g,x-3,Y-10,7,1,"#1d1c18");px(g,x-2,Y-15,5,5,"#1d1c18");px(g,x-2,Y-12,5,1,col);px(g,x-2,Y-15,1,5,"#3a3530");
-  if(active){const b=reduced?0:Math.round(Math.sin(AT/180)*1.5);px(g,x-2,Y-22+b,5,1,C.brass);px(g,x-1,Y-21+b,3,1,C.brass);px(g,x,Y-20+b,1,1,C.brass);}}
+  if(active){const b=reduced||INSTANT?0:Math.round(Math.sin(AT/180)*1.5);px(g,x-2,Y-22+b,5,1,C.brass);px(g,x-1,Y-21+b,3,1,C.brass);px(g,x,Y-20+b,1,1,C.brass);}}
 function dynamics(){const D=[],now=AT;
   state.ward.forEach((st,w)=>{if(st!=="strike")return;lots.filter(o=>SQ[o.sq].ward===w).forEach(o=>{const s0=sOf(o.sq);const p=PLOT[o.sq];for(let k=0;k<5;k++){const ss=s0-1.2+k*.6+Math.sin(now/900+k)*.25;const[si]=segIdx(ss),off=-(p.o==="y"?SEG[si].ny:SEG[si].nx)*1.05;const[x,y]=laneAt(ss,off);
     D.push({x0:x-.1,x1:x+.1,y0:y-.1,y1:y+.1,cx:x,cy:y,tall:true,draw:(g)=>{const[a,b]=P(x,y);personDraw(g,a,b-7,"#4b3a34","#2b2a26",(Math.floor(now/300+k))%2);px(g,a+2,b-16,1,9,"#4b3a2a");px(g,a-1,b-19,7,5,"#efe6cf");px(g,a,b-17,5,1,"#a3271f");}});}});});
@@ -905,9 +905,9 @@ function dynamics(){const D=[],now=AT;
     D.push({...fp,cx:(fp.x0+fp.x1)/2,cy:(fp.y0+fp.y1)/2,draw:(g)=>{const bob=Math.round(Math.sin(now/700+x)*.6);const[a,b]=P(x,y,-6);g.drawImage(sp.img,a-sp.ax,b-sp.ay+bob);},boatSp:sp,boatXY:[x,y],bid});});
   state.tokens.forEach((t,k)=>{if(t.gone)return;let s=t.s,hop=0;if(state.walk&&state.walk.k===k){s=state.walk.cur;hop=state.walk.hop;}
     const[x,y]=laneAt(s,laneOff(k));const act=k===state.active;
-    D.push({x0:x-.12,x1:x+.12,y0:y-.12,y1:y+.12,cx:x,cy:y,token:k,hop,act,draw:(g)=>{const[a,b]=P(x,y);if(act)youAreHere(g,a,b,OWN[k].c,AT);tokenDraw(g,a,b-2,OWN[k].c,Math.round(hop),act&&!state.walk);}});});
+    D.push({x0:x-.12,x1:x+.12,y0:y-.12,y1:y+.12,cx:x,cy:y,token:k,hop,act,draw:(g)=>{const[a,b]=P(x,y);if(landedOn(k))landMark(g,a,b,OWN[k].c);if(act)youAreHere(g,a,b,OWN[k].c,AT);tokenDraw(g,a,b-2,OWN[k].c,Math.round(hop),act&&!state.walk);}});});
   return D;}
-function youAreHere(g,a,b,col,now){const pulse=reduced?0:Math.round((Math.sin(now/260)+1)*1.5),rx=9+pulse,ry=Math.round(rx/2);
+function youAreHere(g,a,b,col,now){const pulse=reduced||INSTANT?0:Math.round((Math.sin(now/260)+1)*1.5),rx=9+pulse,ry=Math.round(rx/2);
   for(let i=0;i<48;i++){const t=i/48*Math.PI*2;const x=Math.round(a+Math.cos(t)*rx),y=Math.round(b+Math.sin(t)*ry);g.fillStyle=i%2?C.brass:col;g.fillRect(x,y,1,1);}}
 function insertDynamics(D){ // place each moving thing just after the last static it must be drawn in front of
   const slots=new Map();const ov=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
@@ -993,6 +993,13 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 const LLK=window.LL, PA=LLK.actions, LB=LLK.buttons, LST=LLK.stamps;
 reduced=LLK.calm();
 document.addEventListener("ll-calm",e=>{reduced=!!(e.detail&&e.detail.calm);});
+/* animations off (the play setting; src/game/motion.ts sets html.ll-instant): nothing on the desk moves. The dice show
+   their faces at once, a token is put down on its square (and its landing marked), the camera stays put unless what it
+   must show is off the screen (then it cuts there), the cash plate is set at once. The ambient city (boats, smoke,
+   flags) and the street views keep their motion. */
+let INSTANT=document.documentElement.classList.contains("ll-instant");
+document.addEventListener("ll-anim",e=>{INSTANT=!(e.detail&&e.detail.on);kick();});
+const MS=ms=>INSTANT?0:ms;
 
 
 /* ---------- 1. the game as the board sees it (filled by sync() from the engine's view; nothing here is a rule) ---------- */
@@ -1125,7 +1132,7 @@ function computeFit(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
 const Z_MAX=4.2;
 function clampCam(c=cam){const vw=1920/c.z,vh=1080/c.z;const mx0=-PAD+vw/2,mx1=WW+PAD-vw/2,my0=-PAD+vh/2,my1=WH+PAD-vh/2;
   c.cx=mx0>mx1?WW/2:clamp(c.cx,mx0,mx1);c.cy=my0>my1?WH/2:clamp(c.cy,my0,my1);return c;}
-function camTo(cx,cy,z,ms=900){z=clamp(z,FIT.z,Z_MAX);const b=clampCam({cx,cy,z});if(reduced||!ms){Object.assign(cam,b);camTw=null;kick();return;}camTw={a:{...cam},b,t0:performance.now(),ms};kick();}
+function camTo(cx,cy,z,ms=900,keep){z=clamp(z,FIT.z,Z_MAX);const b=clampCam({cx,cy,z});if(reduced||!ms||(INSTANT&&!keep)){Object.assign(cam,b);camTw=null;kick();return;}camTw={a:{...cam},b,t0:performance.now(),ms};kick();}
 function camHome(ms=1000){FOLLOW=null;camTo(FIT.cx,FIT.cy,FIT.z,ms);}
 function updateCam(now,dt){
   if(camTw){const k=clamp((now-camTw.t0)/camTw.ms,0,1),e=easeIO(k);const a=camTw.a,b=camTw.b;cam.z=a.z*Math.pow(b.z/a.z,e);cam.cx=lerp(a.cx,b.cx,e);cam.cy=lerp(a.cy,b.cy,e);if(k>=1)camTw=null;}
@@ -1172,11 +1179,11 @@ function staticSig(now){let s=cam.cx.toFixed(2)+","+cam.cy.toFixed(2)+","+cam.z.
   for(let i=0;i<40;i++)s+=ownable(i)?ownerOf(i)+"."+levelOf(i)+(mortOf(i)?"m":"")+";":";";
   return s;}
 /* where the tokens stand and whose turn it is: these are repainted in place, not by a full redraw */
-function tokSig(){let s=state.active+"|";for(const t of state.tokens)s+=t.s.toFixed(3)+(t.gone?"g":"")+",";if(state.walk)s+="w"+state.walk.cur.toFixed(3)+":"+state.walk.hop.toFixed(2);return s;}
+function tokSig(){let s=state.active+"|"+(LANDED&&performance.now()<LANDED.until?"L"+LANDED.k:"")+"|";for(const t of state.tokens)s+=t.s.toFixed(3)+(t.gone?"g":"")+",";if(state.walk)s+="w"+state.walk.cur.toFixed(3)+":"+state.walk.hop.toFixed(2);return s;}
 function prepare(){const D=dynamics(),live=[],toks=[],v=FR.v;LASTDYN=D;
   for(const d of D){if(d.token!==undefined){toks.push(d);continue;}const r=dynRect(d);if(!(r[0]+r[2]>v.x&&r[0]<v.x+v.w&&r[1]+r[3]>v.y&&r[1]<v.y+v.h))continue;d.r=r;live.push(d);}
   live.sort((a,b)=>(a.cx+a.cy)-(b.cx+b.cy));toks.sort((a,b)=>(a.cx+a.cy)-(b.cx+b.cy));FR.live=live;FR.toks=toks;}
-function tokRect(d){const[a,b]=P(d.cx,d.cy),t=FR.tf;return[a-13*t,b-34*t,26*t,42*t];}
+function tokRect(d){const[a,b]=P(d.cx,d.cy),t=FR.tf;return[a-18*t,b-34*t,36*t,44*t];}
 /* the camera is under way (a flight, a drag, following a token); a canvas left bigger than the view once it rests is refitted */
 const camMoving=()=>!!(camTw||(drag&&drag.moved)||FOLLOW);
 const oversized=()=>!camMoving()&&(wcv.width>FR.bw+8||wcv.height>FR.bh+8);
@@ -1220,9 +1227,9 @@ function animItems(now){const out=[],k=FR.k,ox=FR.ox,oy=FR.oy;const wb=r=>[(r[0]
   for(const p of particles){if(!p.id)p.id=++PID;const a=p.t==="smoke"?Math.min(.7,p.life/60):Math.min(1,p.life/14);out.push([p.id,Math.round(p.x)+","+Math.round(p.y)+","+p.sz+","+Math.round(a*20),wb([p.x-1,p.y-1,(p.sz||1)+2,(p.sz||1)+2])]);}
   gulls.forEach((gl,n)=>{const[a,b]=P(gl.cx+Math.cos(gl.a)*gl.r,gl.cy+Math.sin(gl.a)*gl.r*.6,gl.h);out.push(["g"+n,Math.round(a)+","+Math.round(b)+","+Math.floor(AT/180+gl.r)%2,wb([a-3,b-2,7,4])]);});
   for(const f of FR.flagBoxes){const r0=flagRise[f.i],rise=r0?clamp((now-r0)/650,0,1):1;out.push(["f"+f.i,(reduced?0:Math.round(Math.sin(AT/520+f.X*.013)*1.3*f.s*2))+","+rise.toFixed(3),f.r]);}
-  for(const d of FR.toks){const[a,b]=P(d.cx,d.cy),ring=d.act&&!reduced;
-    out.push(["t"+d.token,Math.round(a*k)+","+Math.round(b*k)+","+Math.round(d.hop)+","+(d.act?1:0)+(state.walk?"w":"")+(ring?","+Math.round((Math.sin(AT/260)+1)*1.5)+","+(state.walk?0:Math.round(Math.sin(AT/180)*1.5)):""),wb(tokRect(d))]);}
-  if(focusSq>=0)for(const r of FR.glowBoxes)out.push(["h"+r[0],Math.round((.75+.25*Math.sin(AT/320))*40),r]);
+  for(const d of FR.toks){const[a,b]=P(d.cx,d.cy),ring=d.act&&!reduced&&!INSTANT;
+    out.push(["t"+d.token,Math.round(a*k)+","+Math.round(b*k)+","+Math.round(d.hop)+","+(d.act?1:0)+(landedOn(d.token)?"L":"")+(state.walk?"w":"")+(ring?","+Math.round((Math.sin(AT/260)+1)*1.5)+","+(state.walk?0:Math.round(Math.sin(AT/180)*1.5)):""),wb(tokRect(d))]);}
+  if(focusSq>=0)for(const r of FR.glowBoxes)out.push(["h"+r[0],INSTANT?40:Math.round((.75+.25*Math.sin(AT/320))*40),r]);
   return out;}
 /* the changed rectangles, snapped to 32-pixel cells and merged into a few larger ones */
 const CB=48;let dcell=new Uint8Array(0);
@@ -1272,7 +1279,7 @@ function boardPts(i){if(i%10===0)return{disc:DISC_AT[i]};const f=frontOf(i),A=f.
 const hitB=(R,b)=>!R||(b[0]<R[0]+R[2]&&b[0]+b[2]>R[0]&&b[1]<R[1]+R[3]&&b[1]+b[3]>R[1]);
 /* the hover / focus glow on a plinth; unit: buffer pixels per stage pixel. R limits it to a rectangle; boxes collects its extent */
 function drawBoardLayer(g,toD,unit,now,R,boxes){
-  [[focusSq,.75+.25*Math.sin(AT/320)],[hoverSq,1]].forEach(([i,a])=>{if(i<0)return;const p=PLOT[i],x0=p.x0,y0=p.y0,x1=x0+3,y1=y0+3;
+  [[focusSq,INSTANT?1:.75+.25*Math.sin(AT/320)],[hoverSq,1]].forEach(([i,a])=>{if(i<0)return;const p=PLOT[i],x0=p.x0,y0=p.y0,x1=x0+3,y1=y0+3;
     const c=(x,y,zz)=>toD(...P(x,y,zz));const T=[c(x0,y0,PH),c(x1,y0,PH),c(x1,y1,PH),c(x0,y1,PH)],Bm=[c(x0,y1,0),c(x1,y1,0),c(x1,y0,0)];
     const xs=T.concat(Bm).map(q=>q[0]),ys=T.concat(Bm).map(q=>q[1]),m=30*unit,bb=[Math.min(...xs)-m,Math.min(...ys)-m,Math.max(...xs)-Math.min(...xs)+2*m,Math.max(...ys)-Math.min(...ys)+2*m];
     if(boxes&&i===focusSq)boxes.push(bb);if(!hitB(R,bb))return;
@@ -1382,15 +1389,15 @@ addEventListener("pointerup",e=>{if(!drag)return;const d=drag;drag=null;worldEl.
 worldEl.addEventListener("pointerleave",()=>{if(!drag)setHover(-1);});
 worldEl.addEventListener("wheel",e=>{e.preventDefault();const[sx,sy]=stagePtOf(e);zoomAt(sx,sy,Math.exp(-clamp(e.deltaY,-120,120)*.0022));},{passive:false});
 function zoomAt(sx,sy,f){camTw=null;FOLLOW=null;const[wx,wy]=s2w(sx,sy);const z=clamp(cam.z*f,FIT.z,Z_MAX);cam.z=z;cam.cx=wx-(sx-960)/z;cam.cy=wy-(sy-540)/z;clampCam();zoomUI();kick(120);}
-function zoomStep(f){const z=clamp(cam.z*f,FIT.z,Z_MAX);const c=view();camTo(c.x+c.w/2,c.y+c.h/2,z,380);later(zoomUI,400);}
+function zoomStep(f){const z=clamp(cam.z*f,FIT.z,Z_MAX);const c=view();camTo(c.x+c.w/2,c.y+c.h/2,z,380);later(zoomUI,MS(400));}
 /* the kit's zoom group: its scale window and the disabled-with-a-reason ends; "whole board" stays live while the city is panned */
 function zoomUI(){const g=$("#zoomgrp"),z=cam.z/FIT.z,tw=camTw?camTw.b.z/FIT.z:z;g.dataset.max=(Z_MAX/FIT.z).toFixed(2);LB.zoom(g,tw);
   const at=Math.abs(tw-1)<.01&&Math.abs(cam.cx-FIT.cx)<4&&Math.abs(cam.cy-FIT.cy)<4,fz=$("#zFit");
   if(!at){fz.removeAttribute("aria-disabled");delete fz.dataset.reason;}else{fz.setAttribute("aria-disabled","true");fz.dataset.reason="Already showing the whole board";}}
-function findMe(){if(!state.tokens[ME])return;const[x,y]=tokenWorld(ME);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,950);focusSq=state.tokens[ME].sq;later(()=>{if(focusSq===state.tokens[ME].sq){focusSq=-1;kick();}},2400);}
-function flyTo(i){const[x,y]=sqWorld(i,30);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,950);}
+function findMe(){if(!state.tokens[ME])return;const[x,y]=tokenWorld(ME);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,MS(950));focusSq=state.tokens[ME].sq;later(()=>{if(focusSq===state.tokens[ME].sq){focusSq=-1;kick();}},2400);}
+function flyTo(i){const[x,y]=sqWorld(i,30);camTo(x,y,Math.max(cam.z,FIT.z*2.25),900);later(zoomUI,MS(950));}
 $("#zIn").addEventListener("ll-commit",()=>zoomStep(1.45));$("#zOut").addEventListener("ll-commit",()=>zoomStep(1/1.45));
-$("#zFit").addEventListener("ll-commit",()=>{camHome(800);later(zoomUI,850);});$("#zFind").addEventListener("ll-commit",findMe);
+$("#zFit").addEventListener("ll-commit",()=>{camHome(800);later(zoomUI,MS(850));});$("#zFind").addEventListener("ll-commit",findMe);
 
 /* ---------- 8. tags: the kit v2 hang tag (hover 300 ms, at once on Tab, ⌥ for the working) ---------- */
 /* an element trigger carries data-tag plus a live _tagSrc getter; a point on the city canvas borrows #tagAnchor */
@@ -1415,7 +1422,8 @@ function odoHTML(str){return`<span class="odo">${[...str].map(ch=>/\d/.test(ch)?
 function setOdo(el,str){const cur=el.querySelector(".odo");const old=el.dataset.s||"";el.dataset.want=str;
   /* a new shape of number (more digits, pence appearing, a minus sign): new wheels in the new shape, starting at 0, then roll
      to the newest figure asked for (not this call's: another may have landed in between) */
-  if(!cur||!sameOdoShape(old,str)){el.innerHTML=odoHTML(cur?str.replace(/\d/g,"0"):str);el.dataset.s=str;
+  if(!cur||!sameOdoShape(old,str)){el.innerHTML=odoHTML(cur&&!INSTANT?str.replace(/\d/g,"0"):str);el.dataset.s=str;
+    if(INSTANT)return; /* animations off: built on the figure itself, nothing to roll */
     requestAnimationFrame(()=>requestAnimationFrame(()=>{const w=el.dataset.want;if(w&&sameOdoShape(el.dataset.s||"",w))rollOdo(el,w);}));return;}
   rollOdo(el,str);}
 function sameOdoShape(a,b){return a.length===b.length&&a.replace(/\d/g,"0")===b.replace(/\d/g,"0");}
@@ -1519,7 +1527,7 @@ LLK.audio.adopt("ingame",{setMuted:applyMute});
 const fxEl=$("#juice");
 function stagePt(el){const r=el.getBoundingClientRect(),s=stageEl.getBoundingClientRect();return[(r.left+r.width/2-s.left)/stageK,(r.top+r.height/2-s.top)/stageK];}
 function lotStagePt(i){const[x,y]=w2s(...sqWorld(i,20));return[x,y];}
-function flyNotes(a,b,n){if(reduced)return;for(let k=0;k<n;k++){const el=document.createElement("div");el.className="note-fly";fxEl.appendChild(el);
+function flyNotes(a,b,n){if(reduced||INSTANT)return;for(let k=0;k<n;k++){const el=document.createElement("div");el.className="note-fly";fxEl.appendChild(el);
   const mx=(a[0]+b[0])/2+(Math.random()-.5)*160,my=Math.min(a[1],b[1])-110-Math.random()*80,r0=(Math.random()-.5)*40,r1=(Math.random()-.5)*30;
   const an=el.animate([{transform:`translate(${a[0]-37}px,${a[1]-18}px) rotate(${r0}deg) scale(.6)`,opacity:0},{offset:.15,opacity:1},{transform:`translate(${mx-37}px,${my-18}px) rotate(${(r0+r1)/2+180}deg) scale(1)`,opacity:1},{transform:`translate(${b[0]-37}px,${b[1]-18}px) rotate(${r1+360}deg) scale(.45)`,opacity:.15}],{duration:620+k*40,delay:k*65,easing:"cubic-bezier(.3,.6,.3,1)",fill:"both"});
   an.onfinish=()=>el.parentNode&&el.parentNode.removeChild(el);}}
@@ -1535,7 +1543,10 @@ const notesFor=c=>Math.min(7,2+Math.round(c/6000));
 /* money arriving: notes fly from where it came from into your cash plate, then the odometer turns (the amounts are the engine's) */
 /* the view's figures already hold the money: a view synced before the notes land is not added to again */
 let cashGen=0;
-function moneyIn(p,cents,fromPt,quick){if(p===ME){const cp=stagePt($("#cash"));if(!quick)flyNotes(fromPt,cp,notesFor(cents));const gen=cashGen;later(()=>{if(gen===cashGen)setCash(ME,(G.cash[ME]||0)+cents,"plus");floatNum("+"+fl(cents),[cp[0],cp[1]+80],true);if(!quick)sfx.cashIn();},reduced||quick?0:560);}
+function moneyIn(p,cents,fromPt,quick){if(p===ME){const cp=stagePt($("#cash"));if(!quick)flyNotes(fromPt,cp,notesFor(cents));const gen=cashGen;
+    const land=()=>{if(gen===cashGen)setCash(ME,(G.cash[ME]||0)+cents,"plus");floatNum("+"+fl(cents),[cp[0],cp[1]+80],true);if(!quick)sfx.cashIn();};
+    /* animations off: the figure is set now, before the batch's view (which then agrees) */
+    if(INSTANT)land();else later(land,reduced||quick?0:560);}
   else{G.cash[p]=(G.cash[p]||0)+cents;renderRivals();}}
 function moneyOut(p,cents,toPt,quick){if(p===ME){const cp=stagePt($("#cash"));if(!quick)flyNotes(cp,toPt,notesFor(cents));setCash(ME,(G.cash[ME]||0)-cents,"minus");floatNum("−"+fl(cents),[cp[0],cp[1]+80],false);if(!quick)sfx.cashOut();}
   else{G.cash[p]=(G.cash[p]||0)-cents;renderRivals();}}
@@ -1567,7 +1578,7 @@ function pending(on,html){
 let rattleV=null;const rattleStop=()=>{if(rattleV&&rattleV.stop)try{rattleV.stop();}catch(e){}rattleV=null;};
 /* the Roll key's own cup rattle and throw are replaced by the game's: these listeners run before the kit's and keep the roll for the page */
 actEl.addEventListener("ll-press",e=>{if(actEl.dataset.phase!=="roll")return;e.stopImmediatePropagation();
-  actEl.classList.toggle("is-shaking",!reduced);PA.lever(actEl,22,150,"cubic-bezier(.2,.8,.2,1)");rattleStop();rattleV=sfx.rattle();});
+  actEl.classList.toggle("is-shaking",!reduced&&!INSTANT);PA.lever(actEl,22,150,"cubic-bezier(.2,.8,.2,1)");rattleStop();if(!INSTANT)rattleV=sfx.rattle();});
 actEl.addEventListener("ll-cancel",()=>{rattleStop();actEl.classList.remove("is-shaking");});
 actEl.addEventListener("ll-commit",e=>{const ph=actEl.dataset.phase;
   if(ph==="roll"){e.stopImmediatePropagation();rattleStop();actEl.classList.remove("is-shaking");PA.lever(actEl,0,240,"cubic-bezier(.34,1.32,.64,1)");primary("roll");}
@@ -1641,7 +1652,7 @@ function throwDice(a,b){return new Promise(res0=>{let done=false;const res=()=>{
   clearDice(true);const O=tableO();DICEN++;
   const R=rng((DICEN*977+a*31+b*7)>>>0),seed=DICEN*977+a*13+b,jit=[R(),R(),R(),R()],power=.95;
   const cupP=stagePt($("#act .ll-act__icon")||actEl),from={x:cupP[0]-40,y:cupP[1]-150};
-  const sp=$("#spot");if(sp){sp.style.setProperty("--sx",O.x+"px");sp.style.setProperty("--sy",(O.y+40)+"px");sp.classList.add("on");}
+  const sp=$("#spot");if(sp&&!INSTANT){sp.style.setProperty("--sx",O.x+"px");sp.style.setProperty("--sy",(O.y+40)+"px");sp.classList.add("on");}
   const set=[a,b].map(val=>{const D=makeDie();fxEl.appendChild(D.sh);fxEl.appendChild(D.wrap);return{D,val};});
   const tg=[[-62+(jit[0]-.5)*28,(jit[1]-.5)*40],[60+(jit[2]-.5)*28,22+(jit[3]-.5)*40]];
   set.forEach((s,k)=>{const z=150,[fx,fy]=toFloor(from.x-k*26,from.y+k*10,z,O);const tx=tg[k][0],ty=tg[k][1];
@@ -1651,6 +1662,7 @@ function throwDice(a,b){return new Promise(res0=>{let done=false;const res=()=>{
     S.Q=remap(S.top,s.val);s.S=S;s.delay=k*.05;});
   DICE={set,O};
   const land=()=>{slipFor(a,b,O);res();};
+  if(INSTANT){set.forEach(s=>{poseAt(s.D,s.S,s.S.dur,O);});land();return;}
   if(reduced){set.forEach(s=>{poseAt(s.D,s.S,s.S.dur,O);});later(land,200);return;}
   sfx.tumble();
   const end=Math.max(...set.map(s=>s.S.dur+s.delay));
@@ -1667,23 +1679,33 @@ function slipFor(a,b,O){const s=document.createElement("div");s.className="dm-sl
   s.innerHTML=`<div class="dm-slip__hd"><span class="ll-label">The throw</span></div>
     <div class="dm-slip__eq">${a}<small>+</small>${b}</div>
     <div class="dm-slip__ft">${a===b?"Doubles":"Squares along the Ring"}</div>`;
-  fxEl.appendChild(s);if(!reduced)s.animate([{transform:"translateY(14px) rotate(-1.2deg)",opacity:0},{transform:"rotate(-.6deg)",opacity:1}],{duration:260,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"});
-  later(()=>{if(!s.isConnected)return;try{const el=LLK.cards.impress(s,{text:String(a+b),sub:a===b?"DOUBLES":"SQUARES",color:a===b?"green":"red",shape:"round",at:{x:362,y:104},tilt:-9,size:142,sound:true});
+  fxEl.appendChild(s);if(!reduced&&!INSTANT)s.animate([{transform:"translateY(14px) rotate(-1.2deg)",opacity:0},{transform:"rotate(-.6deg)",opacity:1}],{duration:260,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"});
+  const stampIt=()=>{if(!s.isConnected)return;try{const el=LLK.cards.impress(s,{text:String(a+b),sub:a===b?"DOUBLES":"SQUARES",color:a===b?"green":"red",shape:"round",at:{x:362,y:104},tilt:-9,size:142,sound:true});
     const t=el&&el.querySelector("svg > g > text:last-of-type");if(t){t.setAttribute("font-size","62");t.setAttribute("y",String(75+62*.35));t.setAttribute("letter-spacing","0");t.setAttribute("font-family","'Libre Caslon Text', Georgia, serif");}
-    if(el)el.querySelectorAll('svg path[d^="M38 64"]').forEach(p=>p.setAttribute("d",""));}catch(e){LLK.play&&LLK.play("stamp",.5);}},reduced?60:160);
+    if(el)el.querySelectorAll('svg path[d^="M38 64"]').forEach(p=>p.setAttribute("d",""));}catch(e){LLK.play&&LLK.play("stamp",.5);}};
+  if(INSTANT)stampIt();else later(stampIt,reduced?60:160);
   return s;}
 function clearDice(now){const sp=$("#spot");try{if(sp&&framed<0)sp.classList.remove("on");}catch(e){}
-  $$(".dm-diewrap,.dm-dieshadow,.dm-slip,.die,.dieshadow,.rollslip",fxEl).forEach(x=>{if(now===true||reduced){x.remove();return;}
+  $$(".dm-diewrap,.dm-dieshadow,.dm-slip,.die,.dieshadow,.rollslip",fxEl).forEach(x=>{if(now===true||reduced||INSTANT){x.remove();return;}
   const an=x.animate([{opacity:1,filter:"blur(0)"},{opacity:0,filter:"blur(2px)"}],{duration:420,easing:"ease-in",fill:"forwards"});an.onfinish=()=>x.remove();later(()=>x.remove(),520);});DICE=null;}
 let WALK=null;
 /* a token walks the Ring square by square (the engine's move: from, steps). speed scales the step (rivals at the fast pace);
    finishWalk() lands it at once (Space skips to your turn) */
 function walk(k,from,n,opt={}){return new Promise(res=>{const t=state.tokens[k];if(!t){res();return;}
   if(WALK)finishWalk();
-  if(reduced||opt.instant||n<=0){t.sq=(from+Math.max(0,n))%40;t.s=restOf(t.sq);placeRibbonTokens();res();return;}
+  if(reduced||INSTANT||opt.instant||n<=0){t.sq=(from+Math.max(0,n))%40;t.s=restOf(t.sq);placeRibbonTokens();if(INSTANT&&n>0)markLanding(k);kick();res();return;}
   const sp=Math.max(.2,opt.speed||1),step=(opt.fast?200:300)*sp*(n>12?.6:1);
   t.sq=from;WALK={k,from,n,t0:performance.now()+120*sp,step,i:0,res,f:from};state.walk={k,cur:restOf(from),hop:0};kick();
   if(opt.follow){FOLLOW=()=>tokenWorld(k);const[x,y]=tokenWorld(k);camTo(x,y,FIT.z*1.42,700);later(()=>{if(WALK)camTw=null;},720);}});}
+/* animations off: a token is put down on its square at once (a jump or a walk alike), and where it landed is marked */
+function putDown(k,sq){const t=state.tokens[k];if(!t)return;if(WALK)finishWalk();t.sq=sq;t.s=restOf(sq);placeRibbonTokens();markLanding(k);kick();}
+/* the landing mark: a still diamond round the token's square, in its ink, for a moment (no motion; it just appears) */
+let LANDED=null,landT=0;const LAND_MS=1800;
+function markLanding(k){LANDED={k,until:performance.now()+LAND_MS};clearTimeout(landT);landT=later(()=>{LANDED=null;kick();},LAND_MS+20);kick();}
+const landedOn=k=>!!LANDED&&LANDED.k===k&&performance.now()<LANDED.until;
+function landMark(g,a,b,col){const rx=15,ry=7;for(let i=-rx;i<=rx;i++){const dy=Math.round((rx-Math.abs(i))*ry/rx);
+    for(const y of[b-dy,b+dy]){g.fillStyle="#1d1c18";g.fillRect(a+i,y+1,1,1);g.fillStyle=col;g.fillRect(a+i,y,1,1);}}
+  g.fillStyle=C.brass;[[0,-ry],[0,ry],[-rx,0],[rx,0]].forEach(([x,y])=>g.fillRect(a+x-1,b+y-1,2,2));}
 function finishWalk(){const W=WALK;if(!W)return;const t=state.tokens[W.k];t.sq=(W.from+W.n)%40;t.s=restOf(t.sq);state.walk=null;WALK=null;placeRibbonTokens();W.res();}
 function updateWalk(now){const W=WALK;if(!W)return;if(now<W.t0)return;const el=(now-W.t0)/W.step;const i=Math.floor(el),f=el-i;
   if(i>=W.n){finishWalk();return;}
@@ -1702,8 +1724,17 @@ function spotOn(i){const[x,y]=lotStagePt(i);const s=$("#spot");s.style.setProper
 function spotOff(){$("#spot").classList.remove("on");}
 function frameLot(i,cardSide=true){const z=FIT.z*1.62,[x,y]=sqWorld(i,30);camTo(x-(cardSide?620-960:0)/z,y-(560-540)/z,z,900);}
 let framed=-1;
-function focusLot(i){framed=i;focusSq=i;frameLot(i);later(()=>{if(framed===i)spotOn(i);},reduced?0:620);}
-function unfocus(){if(framed<0&&focusSq<0)return;framed=-1;focusSq=-1;spotOff();camHome(1000);later(zoomUI,1050);}
+/* animations off: is a lot on the screen? (At the whole-board camera every lot is; only a zoomed-in camera loses one.) */
+function lotInSight(i){const[x,y]=lotStagePt(i);return x>=24&&x<=1896&&y>=24&&y<=1056;}
+let cutTo=false;
+function focusLot(i){framed=i;focusSq=i;
+  if(INSTANT){clearDice(true);if(!lotInSight(i)){frameLot(i);cutTo=true;}zoomUI();spotOn(i);kick();return;}
+  frameLot(i);later(()=>{if(framed===i)spotOn(i);},reduced?0:620);}
+function unfocus(){if(framed<0&&focusSq<0)return;framed=-1;focusSq=-1;spotOff();
+  if(INSTANT){if(cutTo)camHome(0);cutTo=false;zoomUI();kick();return;}
+  camHome(1000);later(zoomUI,1050);}
+/* animations off: the camera shows square i, cutting home only if it is out of sight */
+function reveal(i){if(!INSTANT){camHome(1000);return;}if(!lotInSight(i)){camHome(0);zoomUI();}}
 
 /* ---------- 17. doors, keys ---------- */
 /* the three doors are kit v2 .ll-door: the Book's ledger edge, the Post's letter slot and seal, the Bourse's live tape */
@@ -1816,7 +1847,7 @@ function enterStreet(id){const ev=EVS.find(e=>e.id===id);if(!ev||ST.busy||UIO.st
   if(H.busy()){slip("Finish this move first; then the street.");return;}
   hideTag();setHover(-1);ST.busy=true;ST.busyAt=performance.now();ST.wantOut=false;ST.ev=ev;ST.w=evWard(ev);ST.wheel=0;UIO.street=true;H.seen(ev);
   sfx.dive();cityAudio(.3);H.streetOpened(streetEl);
-  FOLLOW=null;const[x,y]=evAnchor(ev);camTo(x,y+60,Math.min(Z_MAX,FIT.z*5.2),reduced?0:1150);
+  FOLLOW=null;const[x,y]=evAnchor(ev);camTo(x,y+60,Math.min(Z_MAX,FIT.z*5.2),reduced?0:1150,true);
   stageEl.classList.add("diving");hudEl.inert=true;evLayer.inert=true;
   later(()=>{mountStreet(ev);streetEl.setAttribute("aria-hidden","false");streetEl.classList.add("on");},reduced?0:640);
   later(()=>{ST.full=true;},reduced?0:1300);
@@ -1887,7 +1918,7 @@ function exitStreet(then){const L=(window.__stLog=window.__stLog||[]);L.push("ex
   ST.wantOut=false;
   ST.busy=true;ST.busyAt=0;ST.on=false;ST.full=false;hideTag();sfx.dive();cityAudio(1);
   if(stCard){stCard.classList.add("out");}streetEl.classList.remove("ready");streetEl.classList.add("leaving");streetEl.classList.remove("on");
-  camHome(reduced?0:1150);later(()=>{stageEl.classList.remove("diving");hudEl.inert=false;evLayer.inert=false;},reduced?0:520);
+  FOLLOW=null;camTo(FIT.cx,FIT.cy,FIT.z,reduced?0:1150,true);later(()=>{stageEl.classList.remove("diving");hudEl.inert=false;evLayer.inert=false;},reduced?0:520);
   later(()=>{try{PS.destroy();}catch(e){}if(stCard){if(stCard.parentNode)stCard.parentNode.removeChild(stCard);stCard=null;}$("#stTags").innerHTML="";streetEl.classList.remove("leaving");streetEl.setAttribute("aria-hidden","true");
     const ev=ST.ev;UIO.street=false;ST.busy=false;ST.ev=null;ST.hov=-1;H.streetClosed(streetEl);buildMarkers();later(zoomUI,reduced?0:520);
     if(typeof then==="function")then();else{const m=ev&&EVS.find(e=>e.id===ev.id);const el=m&&m.el;ST.quiet=true;(el||actEl).focus({preventScroll:true});ST.quiet=false;}},reduced?0:720);}
@@ -1924,7 +1955,7 @@ function sync(M,opt={}){
   for(let i=0;i<40;i++){if(!ownable(i))continue;const n=M.lots[i]||{own:-1,lv:0,mort:false,build:false},o=LOTX[i];
     if(sameLot(o,n))continue;const newOwner=!o||o.own!==n.own;LOTX[i]={own:n.own,lv:n.lv,mort:!!n.mort,build:!!n.build};
     if(isStreet(i))state.lot[i]={lv:n.lv,own:n.own,build:n.build?1:0,mort:n.mort?1:0};
-    if(newOwner&&n.own>=0&&booted&&opt.animate!==false)flagRise[i]=performance.now();
+    if(newOwner&&n.own>=0&&booted&&opt.animate!==false&&!INSTANT)flagRise[i]=performance.now();
     changed.push([i,newOwner&&n.own>=0&&booted]);}
   if(wardSig!==state.ward.join(","))for(let i=0;i<40;i++)if(isStreet(i)&&!changed.some(c=>c[0]===i))changed.push([i,false]);
   if(booted){
@@ -1971,11 +2002,11 @@ return{
   get booted(){return booted;},
   setPrompt,quiet,pending,get pendingKey(){return keyHeld;},
   throwDice,clearDice,
-  walk,finishWalk,get walking(){return!!WALK;},
+  walk,finishWalk,putDown,reveal,get walking(){return!!WALK;},
   moneyIn,moneyOut,chipPt,lotStagePt,stagePt,cashPt:()=>stagePt($("#cash")),slip,floatNum,
   /* the engine's event says a deed changed: show it now, before the view (the view then agrees) */
   setLot(i,n,o={}){const old=LOTX[i];LOTX[i]={own:n.own,lv:n.lv,mort:!!n.mort,build:!!n.build};if(isStreet(i)){state.lot[i]={lv:n.lv,own:n.own,build:n.build?1:0,mort:n.mort?1:0};refreshSquare(i);}
-    const nu=(!old||old.own!==n.own)&&n.own>=0;if(nu&&o.flag!==false)flagRise[i]=performance.now();updateTile(i,nu||!!o.build);kick();},
+    const nu=(!old||old.own!==n.own)&&n.own>=0;if(nu&&o.flag!==false&&!INSTANT)flagRise[i]=performance.now();updateTile(i,nu||!!o.build);kick();},
   adjustCash(k,d){if(!d)return;if(k===ME)setCash(ME,(G.cash[ME]||0)+d,d<0?"minus":"plus");else{G.cash[k]=(G.cash[k]||0)+d;renderRivals();}},
   room(fn){try{LLK.sfx.room(fn);}catch(e){}},
   sfx,snd,

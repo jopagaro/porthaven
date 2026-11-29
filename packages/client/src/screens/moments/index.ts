@@ -50,6 +50,7 @@ import {
   type Fact,
   type Seats,
 } from "./facts";
+import { instantMs } from "../../game/motion";
 import { $, $$, Cards, LL, hideTag, hydrate, icon, kitIcon, onCommit, pha, press, primary, primaryNow, reduced, setOff, sfx, shake, sleep, stampOn, typeInto } from "./kitx";
 import "./moments.css";
 
@@ -357,7 +358,7 @@ registerScreen({
       if (shown === s) shown = null;
       if (s.panel.contains(primaryNow())) primary(s.prevPrimary && s.prevPrimary.isConnected && !s.prevPrimary.closest(".mo-panel") ? s.prevPrimary : null);
       for (const d of s.done.splice(0)) d();
-      setTimeout(() => s.panel.remove(), 600);
+      setTimeout(() => s.panel.remove(), instantMs(600));
     }
 
     /** Take a card away. "file" sends it to the cash plate; otherwise it slides off the desk. */
@@ -1028,7 +1029,7 @@ registerScreen({
               ctx.open("board", { home: true });
               next();
             }
-          }, reduced() ? 300 : 1300);
+          }, instantMs(reduced() ? 300 : 1300));
           return;
         }
         const t = $("#moT", s.card);
@@ -1073,7 +1074,7 @@ registerScreen({
             retire(s);
             ctx.open("board", { home: true });
           }
-        }, reduced() ? 120 : 520);
+        }, instantMs(reduced() ? 120 : 520));
       });
       makePrimary(s, ok);
       return s;
@@ -1195,7 +1196,7 @@ registerScreen({
             retire(s);
             ctx.open("board", { home: true });
           }
-        }, reduced() ? 120 : 600);
+        }, instantMs(reduced() ? 120 : 600));
       });
       return s;
     }

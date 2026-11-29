@@ -4,6 +4,7 @@
  * window.PorthavenAudio); every call is guarded so a missing library degrades to plain markup.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { instantMotion } from "../../game/motion";
 import { florins } from "../../game/money";
 
 type Any = any;
@@ -55,7 +56,8 @@ export function civic(name: string, o?: Record<string, unknown>): boolean {
   }
 }
 
-export const reduced = (): boolean => !!(Kit()?.reduced || (typeof document !== "undefined" && document.documentElement.classList.contains("ll-rm")));
+/** Calm motion, or animations off (game/motion.ts): the reduced-motion paths. */
+export const reduced = (): boolean => !!(Kit()?.reduced || (typeof document !== "undefined" && document.documentElement.classList.contains("ll-rm")) || instantMotion());
 
 /** kit v2's §2.3 press cycle on the controls in root: sound on press-down, a bubbling ll-commit on release (ll-refuse when aria-disabled). */
 const OWN = "[role=radio], .ll-regkeys *, .ll-fkey, .ll-sec, .ll-ibtn, [data-own-press]";

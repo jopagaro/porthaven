@@ -3,6 +3,7 @@
  * classic-script libraries. Every call is guarded, so a missing library degrades to plain markup instead of breaking
  * the game (and the Node tests never touch them).
  */
+import { instantMotion } from "../../game/motion";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 const W = (): Any => (typeof window !== "undefined" ? window : {});
@@ -116,7 +117,7 @@ export function say(text: string): void {
 
 export const calm = (): boolean => {
   try {
-    return !!(Kit()?.reduced || document.documentElement.classList.contains("ll-rm") || LL()?.calm?.());
+    return !!(Kit()?.reduced || document.documentElement.classList.contains("ll-rm") || LL()?.calm?.() || instantMotion());
   } catch {
     return false;
   }

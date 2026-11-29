@@ -16,6 +16,8 @@
 import { configFromCharter, randomSeed, type CharterHandoff } from "./game/charter";
 import { Game } from "./game/game";
 import { mountDebugDesk } from "./game/debug";
+import { setAnimations } from "./game/motion";
+import { loadSettings } from "./game/settings";
 import { readCharter, readContinue } from "./game/saves";
 import { LocalSource, type WorkerLike } from "./source/local";
 import type { LocalSaveFile } from "./source/types";
@@ -68,6 +70,8 @@ async function bootRoom(stage: HTMLElement, debug: boolean): Promise<boolean> {
 
 async function boot(): Promise<void> {
   const stage = document.getElementById("stage")!;
+  // animations off (the default) from the first frame, the lobby included
+  setAnimations(loadSettings().animations === "on");
   const hash = location.hash.replace(/^#/, "");
   const debug = new URLSearchParams(location.search).has("debug");
   if (await bootRoom(stage, debug)) return;

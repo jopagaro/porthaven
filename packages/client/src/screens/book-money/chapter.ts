@@ -17,6 +17,7 @@
  */
 import type { DocketItem } from "@lien/engine";
 import type { ScreenContext } from "../../game/screens";
+import { instantMs } from "../../game/motion";
 import { registeredScreens } from "../../game/screens";
 import { quarterLabel, readMoney, type MoneyFacts } from "./facts";
 import { A, availableFirst, borrowLines, hmBorrowLines, hmKindLines, mortgageLines, repayLines } from "./lines";
@@ -421,7 +422,7 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
       if (typeof o.square === "number") selDeed = o.square;
       if (typeof o.position === "string") selLoan = o.position;
       const page = o.page && owns(o.page) ? o.page : o.chapter === "money" ? "money" : null;
-      if (o.sheet) setTimeout(() => openByName(o.sheet!, o), 420);
+      if (o.sheet) setTimeout(() => openByName(o.sheet!, o), instantMs(420)); // after the page turn
       return page;
     }
     return null;
