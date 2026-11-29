@@ -49,6 +49,14 @@ registerScreen({
   order: 10,
   init(ctx) {
     const hudMount = ctx.stage.querySelector<HTMLElement>('[data-screen-mount="hud"]') ?? ctx.mount;
+    // the prompt's "bail and appeal" (a turn that starts in the Gaol): the Gaol card opens again in place
+    hudMount.addEventListener("click", (e) => {
+      const t = (e.target as HTMLElement | null)?.closest?.("[data-gaol-open]");
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      ctx.open("moments", { kind: "gaol" });
+    });
     ctx.mount.innerHTML = BOARD_HTML;
     hudMount.innerHTML = HUD_HTML;
     // the street view joins the panel desk while it is open, so Esc and the moment cards treat it as one layer
@@ -225,7 +233,15 @@ registerScreen({
       if (mine && roll) {
         city.quiet(false);
         const again = /again/i.test(roll.label);
-        city.setPrompt(again ? `Doubles. <em>Roll again.</em>` : "Your turn. Roll the dice.", "roll");
+        const inGaol = view.docket.some((d) => d.action.type === "events/payBail");
+        city.setPrompt(
+          inGaol
+            ? `In the Debtors’ Gaol. <em>Roll for doubles</em>, or <button type="button" class="say-gaol" data-gaol-open>bail and appeal</button>.`
+            : again
+              ? `Doubles. <em>Roll again.</em>`
+              : "Your turn. Roll the dice.",
+          "roll",
+        );
         return;
       }
       if (mine && end) {

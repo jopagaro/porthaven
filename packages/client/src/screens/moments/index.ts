@@ -59,6 +59,8 @@ type Ev = Record<string, Any> & { type: string };
 
 /** What the board may ask for: ctx.open("moments", arg). */
 export type MomentsArg = { kind: "offer"; to: SeatId; square?: number | null; opener?: HTMLElement | null };
+/** The board's prompt asks for the Gaol card again: ctx.open("moments", { kind: "gaol" }). */
+export type MomentsGaolArg = { kind: "gaol" };
 
 /** Funding actions the rescue sheet lists, as the Docket offers them (in the Docket's own order). */
 const FUNDING = new Set([
@@ -137,6 +139,8 @@ registerScreen({
     let shortCause: { square: number; owner: string; cents: number; kind: string } | null = null;
     /** The rescue sheet was closed by the player at this (turn, cash). */
     let rescueClosedAt = "";
+    /** The Gaol card was closed by the player on this turn (the board's prompt opens it again). */
+    let gaolClosedAt = "";
     /** Our open offers: contract id → what was offered (for the reply card). */
     const myOffers = new Map<string, { to: string; square: number; mode: "buy" | "sell"; cents: number }>();
 
@@ -238,6 +242,7 @@ registerScreen({
             // Esc / right-click on a card that may go: it goes, and the next one comes
             finish(s);
             if (s.kind === "rescue") rescueClosedAt = rescueKey();
+            if (s.kind === "gaol") gaolClosedAt = gaolKey();
             queueMicrotask(next);
           }
           return true;
@@ -419,6 +424,7 @@ registerScreen({
       const n = infoQ.shift();
       if (n) return n();
       maybeRescue();
+      if (!shown) maybeGaol();
     }
 
     function queueInfo(fn: () => void) {
@@ -455,7 +461,7 @@ registerScreen({
         const after = ctx.source.view?.version;
         if (typeof after === "number") s.waitFor = after;
         // one answer settles these cards (the auction room and the rescue sheet take several)
-        if (s.kind !== "english" && s.kind !== "rescue") {
+        if (s.kind !== "english" && s.kind !== "rescue" && s.kind !== "gaol") {
           s.answered = true;
           if (s.pendingId && typeof after === "number") answeredAt.set(s.pendingId, after);
         }
@@ -1038,6 +1044,130 @@ registerScreen({
         if (body) body.innerHTML = rescueBody(nv);
         hydrate(body!);
         lines = wire();
+      };
+    }
+
+    // ------------------------------------------------------------------ the Gaol card (a turn that starts in the Debtors' Gaol)
+    type GaolRec = { offence: string; bail: number; turnsServed: number; maxTurns: number; attempts: number; lastAppealTurn: number | null };
+    const gaolKey = () => (view ? `${st().turn.turnNumber}` : "");
+    function gaolOf(v: SeatView): GaolRec | null {
+      const ev = (stateOf(v).modules as unknown as { events?: { seats?: Record<string, { gaol?: GaolRec | null }> } }).events;
+      return (v.seat && ev?.seats?.[v.seat]?.gaol) || null;
+    }
+    const rollOf = (v: SeatView) => v.docket.find((d) => d.action.type === "core/roll" && d.available !== false);
+    function gaolLines(v: SeatView): DocketItem[] {
+      const roll = rollOf(v);
+      // one line each (the card shows all six without scrolling): the hint goes into the label
+      const law = v.docket
+        .filter((d) => d.action.type === "events/payBail" || d.action.type === "events/lawyerAppeal")
+        .map((d) => ({ ...d, label: d.action.type === "events/payBail" ? "Pay bail: released now" : `${d.label} · ${(d.hint ?? "").replace(/ of release$/, "")}`, hint: "" }));
+      return [...(roll ? [{ ...roll, label: "Roll for doubles", group: "The dice", hint: "Doubles: released, and the token moves. Otherwise you stay.", cost: 0 }] : []), ...law];
+    }
+    function maybeGaol() {
+      const v = view;
+      if (!v || shown || !myTurn(v) || ctx.queue.length > 0) return;
+      if (openDecisions(v).length || cashOf(v) < 0) return;
+      if (!gaolOf(v) || !rollOf(v)) return;
+      if (gaolClosedAt === gaolKey()) return;
+      gaolCard(v);
+    }
+    const OFFENCE: Record<string, string> = { irregularAccounting: "Irregular accounting", contempt: "Contempt of court", auditFraud: "Audit fraud", smuggling: "Smuggling", indictment: "Indictment", card: "A card", other: "Other" };
+    function gaolBody(v: SeatView, note = ""): string {
+      const g = gaolOf(v)!;
+      const rows = gaolLines(v)
+        .map((l, i) => lineRow(l, i, false, l.action.type === "core/roll" ? "" : undefined))
+        .join("");
+      return `<p class="mc-lead" style="margin:0">${esc(OFFENCE[g.offence] ?? g.offence)} · ${g.turnsServed} of ${g.maxTurns} turns served · ${g.attempts} ${g.attempts === 1 ? "try" : "tries"} at doubles · cash ${fl(cashOf(v))}</p>
+        <p class="mc-lead mc-soft" style="margin:4px 0 0">After ${g.maxTurns} turns served you are released at the close of business and the bail of ${fl(g.bail)} is charged.</p>
+        ${note ? `<p class="mc-lead" role="status" style="margin:4px 0 0"><b>${esc(note)}</b></p>` : ""}
+        <div class="mo-lines mo-lines--tight" role="radiogroup" aria-label="Ways out of the Gaol">${rows}</div>`;
+    }
+    const GAOL_VERB: Record<string, string> = { "core/roll": "Roll", "events/payBail": "Pay bail", "events/lawyerAppeal": "Appeal" };
+    function gaolCard(v: SeatView) {
+      const html = `<article class="ll-moment ll-moment--invoice mc mo-gaol" aria-labelledby="moT">
+        <div class="ll-moment__band"><small>Square 10 · the Debtors’ Gaol</small><b id="moT">You are in the Gaol</b></div>
+        <div class="ll-moment__body" id="moGlBody">${gaolBody(v)}</div>
+        <div class="ll-moment__body" style="padding-top:0"><p class="mo-err" role="alert"></p></div>
+        <div class="ll-moment__actions">${keyHTML({ id: "moGlTake", label: "Choose a line", space: true, tag: "Hold to stamp", d: "Hold until the red line is inked." })}<button class="ll-act ll-act--sec ll-act--lg" type="button" id="moGlLater"><span class="ll-act__label">Close</span></button></div>
+        <div class="ll-moment__foot"><span style="white-space:normal">Listed as the Docket lists them. <span class="mo-term" data-tag="The Debtors’ Gaol" data-tag-d="Almanac: the Debtors’ Gaol, bail and appeals.">The Gaol</span></span></div>
+      </article>`;
+      const s = present({ key: "gaol:" + gaolKey(), kind: "gaol", html, mandatory: false, sound: false, frame: 10 });
+      sfx("paper");
+      let pick = -1;
+      let lines: DocketItem[] = [];
+      const take = $("#moGlTake", s.card);
+      const wire = () => {
+        lines = gaolLines(view!);
+        const rows = $$<HTMLElement>(".mo-line", s.card);
+        pick = -1;
+        setOff(take, "Choose one of the lines first.");
+        setLabel(take, "Choose a line");
+        rows.forEach((r) =>
+          press(r, () => {
+            const l = lines[Number(r.dataset.i)];
+            if (!l || l.available === false) return;
+            pick = Number(r.dataset.i);
+            rows.forEach((x) => x.setAttribute("aria-checked", String(x === r)));
+            sfx("tick", 1.2);
+            setOff(take, null);
+            setLabel(take, (GAOL_VERB[l.action.type] ?? "Take it") + (l.cost ? ` · ${fl(l.cost)}` : ""));
+            take?.setAttribute("data-tag", l.label);
+            take?.classList.add("is-ready");
+            primary(take);
+          }),
+        );
+      };
+      wire();
+      let rolled = false;
+      let appealedAt: number | null = gaolOf(v)?.lastAppealTurn ?? null;
+      const leave = () => {
+        if (s.closed) return;
+        s.settled = true;
+        setTimeout(() => {
+          if (shown === s) {
+            retire(s);
+            ctx.open("board", { home: true });
+            next();
+          }
+        }, instantMs(reduced() ? 200 : 900));
+      };
+      onCommit(take, async () => {
+        const l = lines[pick];
+        if (!l || l.available === false) return;
+        const isRoll = l.action.type === "core/roll";
+        const ok = await act(s, l.action, take);
+        if (ok && isRoll) {
+          rolled = true;
+          retire(s);
+          ctx.open("board", { home: true });
+        }
+      });
+      onCommit($("#moGlLater", s.card), () => {
+        gaolClosedAt = gaolKey();
+        retire(s);
+        ctx.open("board", { home: true });
+        queueMicrotask(next);
+      });
+      s.update = (nv) => {
+        if (rolled || s.settled) return;
+        const g = gaolOf(nv);
+        if (!g) {
+          stampOn(s.card, { text: "RELEASED", sub: quarterName(stateOf(nv).clock.quarter).toUpperCase(), color: "blue", at: { x: 360, y: 160 } });
+          setOff(take, "Released.");
+          leave();
+          return;
+        }
+        if (!rollOf(nv) || !myTurn(nv)) {
+          retire(s);
+          return;
+        }
+        let note = "";
+        if (g.lastAppealTurn !== appealedAt && g.lastAppealTurn === stateOf(nv).turn.turnNumber) note = "The appeal was heard and refused.";
+        appealedAt = g.lastAppealTurn;
+        const body = $("#moGlBody", s.card);
+        if (body) body.innerHTML = gaolBody(nv, note);
+        hydrate(body!);
+        wire();
       };
     }
 
@@ -1712,7 +1842,7 @@ registerScreen({
               return;
             }
             if (!s.settled) retire(s);
-          } else if (s.kind === "rescue") {
+          } else if (s.kind === "rescue" || s.kind === "gaol") {
             if (ds.length) retire(s);
             else if (!s.settled) {
               s.update?.(v);
@@ -1730,13 +1860,17 @@ registerScreen({
         if (!shown) next();
       },
       open(arg?: unknown) {
-        const o = arg as Partial<MomentsArg> | undefined;
-        if (o && o.kind === "offer" && o.to) offerSlip(o as MomentsArg);
-        else next();
+        const o = arg as Partial<MomentsArg> | MomentsGaolArg | undefined;
+        if (o && o.kind === "offer" && (o as Partial<MomentsArg>).to) offerSlip(o as MomentsArg);
+        else if (o && o.kind === "gaol") {
+          gaolClosedAt = "";
+          if (!shown) maybeGaol();
+        } else next();
       },
       close() {
         if (!shown || shown.mandatory) return;
         if (shown.kind === "rescue") rescueClosedAt = rescueKey();
+        if (shown.kind === "gaol") gaolClosedAt = gaolKey();
         retire(shown);
       },
       isOpen: () => !!shown,

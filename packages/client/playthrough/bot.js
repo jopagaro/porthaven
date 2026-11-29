@@ -239,6 +239,21 @@
         if (enabled(take)) return { el: take, why: "rescue-take", kind: "rescue" };
         return { wait: "rescue-disabled" };
       }
+      const gtake = first("#moGlTake", m);
+      if (gtake) {
+        // the Gaol card: a random way out (roll for doubles, bail, an appeal)
+        const rows = vis(".mo-line", m);
+        const sel = rows.find((r) => r.getAttribute("aria-checked") === "true" && enabled(r));
+        if (!sel) {
+          const ok = rows.filter(enabled);
+          const r = ok[Math.floor(Math.random() * ok.length)];
+          if (r) { S.gaol = S.gaol || { shown: 0, picks: {} }; S.gaol.shown++; const t = (r.textContent || "").trim().slice(0, 24); S.gaol.picks[t] = (S.gaol.picks[t] || 0) + 1; return { el: r, why: "gaol-pick" }; }
+          const close = first("#moGlLater", m);
+          if (close) return { el: close, why: "gaol-close" };
+        }
+        if (enabled(gtake)) return { el: gtake, why: "gaol-take" };
+        return { wait: "gaol-disabled" };
+      }
       const sign = first("#moSign", m), rej = first("#moRej", m);
       if (sign || rej) {
         const ctr = first("#moCounter", m);

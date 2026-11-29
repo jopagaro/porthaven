@@ -427,3 +427,4 @@ html.ll-rm .evm .ring{display:none}
 .dm-slip .ll-impress{z-index:3}
 /* a board slip never lies over the Gazette or the end of the game (the quarter screen owns the stage then) */
 #stage:has(#qzRoom:not([hidden]), #qzEnd:not([hidden])) > .slip{visibility:hidden}
+#prompt .say .say-gaol{font:inherit; font-style:italic; color:var(--ink); background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-underline-offset:3px}

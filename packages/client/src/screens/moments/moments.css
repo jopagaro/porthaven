@@ -330,3 +330,7 @@ html.ll-rm & .flip.is-turned .flip__back{visibility:hidden}
 /* a room game: the server's clock on a decision, on the card itself (the room's column steps aside while a document is open) */
 .mo-clock{margin:10px 0 0; font:600 15px/1.3 var(--ll-font-ui, inherit); letter-spacing:.02em; color:var(--ll-ink-soft, #5a5048)}
 .mo-clock.is-low{color:var(--ll-red, #8a1f18)}
+/* the Gaol card: six lines (the dice, bail, four counsel) fit without scrolling */
+.mo-lines--tight{gap:5px; margin-top:10px}
+.mo-lines--tight .mo-line{padding:6px 14px}
+.mo-lines--tight .mo-line small{margin-top:1px; font-size:15px}
