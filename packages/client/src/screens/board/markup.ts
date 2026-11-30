@@ -56,6 +56,7 @@ export const HUD_HTML = `
   <div class="plate" id="prompt"><div class="face"><div class="say" id="say" aria-live="polite"></div></div></div>
   <button class="ll-act ll-act--xl ll-act--lever" id="act" type="button" data-ll-primary></button>
 </div>
+<div class="plate" id="dicePlate" role="status" aria-label="The throw" hidden><div class="face"><div class="dw-win"><div class="dw-strip"></div></div><div class="dw-win"><div class="dw-strip"></div></div><div class="dw-sum"><span class="dw-lbl"></span><span class="dw-tot"></span><span class="dw-note"></span></div></div></div>
 <div class="plate" id="ribbon" role="group" aria-label="Route Ribbon: the forty squares in order"><div class="face"><div class="row" id="ribbonRow"></div></div></div>
 <span id="doorsHost"></span>
 `;

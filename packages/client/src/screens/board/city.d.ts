@@ -77,8 +77,9 @@ export interface City {
   /** End Turn pressed, the answer not yet shown: the key stays seated with busy dots and takes no second press. */
   pending(on: boolean, html?: string): void;
   readonly pendingKey: boolean;
-  throwDice(a: number, b: number): Promise<void>;
-  /** Take the dice off the table; true: at once (no fade). */
+  /** Set the dice plate's two reels to a and b (spun with animations on). who: a rival's name; spin false: at once; sound false: silent. */
+  throwDice(a: number, b: number, o?: { who?: string | undefined; spin?: boolean; sound?: boolean }): Promise<void>;
+  /** The dice plate keeps the latest throw; this only puts out the table's spotlight. */
   clearDice(now?: boolean): void;
   walk(k: number, from: number, steps: number, o?: AnimOpts): Promise<void>;
   finishWalk(): void;

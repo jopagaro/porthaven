@@ -109,7 +109,7 @@ describe("the board with animations off", () => {
     await play(animators, { type: "core/moved", seat: me, from: 0, to: 7, steps: 7, direct: false }, a);
     const names = calls.map((c) => c[0]);
     expect(calls.find((c) => c[0] === "throwDice")).toEqual(["throwDice", 3, 4]);
-    expect(names).not.toContain("clearDice"); // the dice stay on the table
+    expect(names).not.toContain("clearDice"); // the dice plate keeps the throw
     expect(calls.some((c) => c[0] === "setPrompt" && String(c[1]).startsWith("3 and 4") && String(c[1]).includes("7 squares"))).toBe(true);
     expect(calls.some((c) => c[0] === "setPrompt" && c[1] === "Rolling…")).toBe(false);
     expect(calls.find((c) => c[0] === "putDown")).toEqual(["putDown", 0, 7]);

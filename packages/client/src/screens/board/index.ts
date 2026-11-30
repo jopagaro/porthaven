@@ -257,7 +257,7 @@ registerScreen({
 
     A.on("core/turnStarted", async (e, a) => {
       const ev = e as unknown as Ev;
-      // animations off: the last throw's dice stay on the table until the next turn (or a card frames a lot)
+      // animations off: the dice plate keeps the last throw; the table's spotlight goes out
       if (a.still) city?.clearDice(true);
       city?.setActive(idx(ev.seat));
       if (isMe(ev.seat)) say = "";
@@ -271,18 +271,20 @@ registerScreen({
       if (!city) return;
       const ev = e as unknown as Ev & { d1: number; d2: number; total: number; doubles: boolean };
       if (isMe(ev.seat) && !a.instant && a.still) {
-        // animations off: the two faces and the stamped total are on the table at once; they stay there while the
-        // token is put down, until the next turn or a moment card
+        // animations off: the two reels on the dice plate are set at once and keep the throw until the next one
         await city.throwDice(ev.d1, ev.d2);
         city.setPrompt(`${ev.d1} and ${ev.d2}${ev.doubles ? ", doubles" : ""}. <em>${ev.total} squares along the Ring.</em>`, "moving");
       } else if (isMe(ev.seat) && !a.instant) {
         city.setPrompt("Rolling…", "throw");
+        // animations on: the reels spin down to the throw, then the token walks
         await city.throwDice(ev.d1, ev.d2);
-        // the stamped slip stays on the table while the prompt reads the throw (dice.html), then the token walks
         city.setPrompt(`${ev.d1} and ${ev.d2}${ev.doubles ? ", doubles" : ""}. <em>${ev.total} squares along the Ring.</em>`, "moving");
-        await a.wait(950);
-        city.clearDice();
+        await a.wait(300);
       } else {
+        // a rival's throw (or yours, skipped): the plate names whose it is
+        // a rival by surname ("Baron Ashgrove" -> Ashgrove), to fit the plate
+        const who = isMe(ev.seat) ? undefined : (nameOf(ev.seat).trim().split(/\s+/).pop() ?? nameOf(ev.seat));
+        void city.throwDice(ev.d1, ev.d2, { who, spin: !a.instant && !a.still, sound: false });
         if (!a.instant) city.room(() => city!.snd("dice", { volume: 0.6 }));
         rivalSay(a, `<b>${esc(nameOf(ev.seat))}</b> rolls ${ev.d1} and ${ev.d2}.`);
         await a.wait(520);

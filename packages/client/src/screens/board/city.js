@@ -1593,101 +1593,42 @@ let spaceHeld=false;
 const quietHud=()=>hudEl.classList.contains("quiet");
 function keyLive(){const ph=actEl.dataset.phase;return actEl.style.display!=="none"&&(ph==="roll"||ph==="end")&&!quietHud()&&!anyOpen();}
 function spaceDown(){if(!keyLive())return false;spaceHeld=PA.press(actEl);return true;}
-/* ---------- the dice: docs/ui/dice.html's ivory dice (a seeded rigid-body throw replayed in CSS 3D), landing on the
-   table inside the Ring, then the stamped slip. Driven by the engine's core/diceRolled (a, b): the throw only shows it. */
-const qmul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
-const qnorm=q=>{const l=Math.hypot(q[0],q[1],q[2],q[3])||1;return[q[0]/l,q[1]/l,q[2]/l,q[3]/l];};
-const qaxis=(ax,ang)=>{const l=Math.hypot(ax[0],ax[1],ax[2])||1,s=Math.sin(ang/2);return[Math.cos(ang/2),ax[0]/l*s,ax[1]/l*s,ax[2]/l*s];};
-const qmat=([w,x,y,z])=>[[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y)],[2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x)],[2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]];
-const mv=(m,v)=>[m[0][0]*v[0]+m[0][1]*v[1]+m[0][2]*v[2],m[1][0]*v[0]+m[1][1]*v[1]+m[1][2]*v[2],m[2][0]*v[0]+m[2][1]*v[1]+m[2][2]*v[2]];
-function qslerp(a,b,t){let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];if(d<0){b=b.map(v=>-v);d=-d;}
-  if(d>.9995)return qnorm(a.map((v,i)=>v+(b[i]-v)*t));const th=Math.acos(Math.min(1,d)),s=Math.sin(th);return a.map((v,i)=>(v*Math.sin((1-t)*th)+b[i]*Math.sin(t*th))/s);}
-const AXES=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]], FACEV=[3,4,2,5,1,6];
-const DA=36, GRAV=3000, DCOS=.866, DSIN=.5;
-const VS=Math.sin(Math.PI*58/180), VC=Math.cos(Math.PI*58/180);
-function topAxis(q){const m=qmat(q);let best=0,bz=-2;AXES.forEach((a,i)=>{const z=mv(m,a)[2];if(z>bz){bz=z;best=i;}});return best;}
-function simulate(seed,launch,target,power){const R=rng(seed),dt=1/240,fr=[],ev=[];
-  let p=launch.p.slice(),v=launch.v.slice(),q=qnorm([R()-.5,R()-.5,R()-.5,R()-.5]);
-  let w=[(R()-.5)*26*power,(R()-.5)*26*power,(R()-.5)*16*power],phase=0,t=0,n=0,lastTop=-1,q0=null,qf=null,ts=0,z0=0;const ST=.34;
-  const sup=q=>{const m=qmat(q);return DA*(Math.abs(m[2][0])+Math.abs(m[2][1])+Math.abs(m[2][2]));};
-  const spin=(q,w,dt)=>qnorm(q.map((c,i)=>c+.5*dt*qmul([0,w[0],w[1],w[2]],q)[i]));
-  while(t<5){
-    if(phase===0){v[2]-=GRAV*dt;p[0]+=v[0]*dt;p[1]+=v[1]*dt;p[2]+=v[2]*dt;q=spin(q,w,dt);const h=sup(q);
-      if(p[2]<=h){p[2]=h;if(v[2]<-190){const imp=Math.min(1,-v[2]/1100);ev.push({t,v:.35+.65*imp});v[2]=-v[2]*.4;v[0]*=.74;v[1]*=.74;
-          w=w.map(c=>c*.5+(R()-.5)*18*imp);}else{phase=1;v[2]=0;}}}
-    else if(phase===1){const k=Math.exp(-2.7*dt);v[0]*=k;v[1]*=k;w=[-v[1]/DA*.92,v[0]/DA*.92,w[2]*Math.exp(-4*dt)];q=spin(q,w,dt);p[0]+=v[0]*dt;p[1]+=v[1]*dt;p[2]=sup(q);
-      const ta=topAxis(q);if(lastTop>=0&&ta!==lastTop)ev.push({t,v:.22});lastTop=ta;
-      if(Math.hypot(v[0],v[1])<52){phase=2;q0=q;const m=qmat(q),ax=AXES[topAxis(q)],up=mv(m,ax),c=[up[1],-up[0],0],ang=Math.acos(clamp(up[2],-1,1));qf=qnorm(qmul(qaxis(c,ang),q));ts=0;z0=p[2];}}
-    else{ts+=dt;const u=Math.min(1,ts/ST),e=1+2.2*Math.pow(u-1,3)+1.2*Math.pow(u-1,2);q=qslerp(q0,qf,clamp(e,0,1.06));p[0]+=v[0]*dt;p[1]+=v[1]*dt;v[0]*=Math.exp(-9*dt);v[1]*=Math.exp(-9*dt);p[2]=lerp(z0,DA,u);
-      if(u>=1){ev.push({t,v:.18});fr.push({p:p.slice(),q:qf});break;}}
-    if(n++%4===0)fr.push({p:p.slice(),q});t+=dt;}
-  const end=fr[fr.length-1].p,dx=target[0]-end[0],dy=target[1]-end[1],L=fr.length-1;
-  fr.forEach((f,i)=>{const u=smooth(0,1,i/L);f.p[0]+=dx*u;f.p[1]+=dy*u;});
-  return{fr,ev,top:topAxis(fr[L].q),dur:L/60};}
-function remap(top,val){const nv=AXES[FACEV.indexOf(val)],nt=AXES[top];const d=nv[0]*nt[0]+nv[1]*nt[1]+nv[2]*nt[2];
-  if(d>.5)return[1,0,0,0];if(d<-.5){const perp=Math.abs(nv[0])<.5?[1,0,0]:[0,1,0];return qaxis(perp,Math.PI);}
-  return qaxis([nv[1]*nt[2]-nv[2]*nt[1],nv[2]*nt[0]-nv[0]*nt[2],nv[0]*nt[1]-nv[1]*nt[0]],Math.PI/2);}
-const PIPS={1:[5],2:[3,7],3:[3,5,7],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
-function faceMatrix(n,off=DA){const up=Math.abs(n[1])>.5?[0,0,1]:[0,1,0];const u=[up[1]*n[2]-up[2]*n[1],up[2]*n[0]-up[0]*n[2],up[0]*n[1]-up[1]*n[0]];const vv=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
-  return`matrix3d(${u[0]},${u[1]},${u[2]},0,${vv[0]},${vv[1]},${vv[2]},0,${n[0]},${n[1]},${n[2]},0,${n[0]*off},${n[1]*off},${n[2]*off},1)`;}
-function makeDie(){const wrap=document.createElement("div");wrap.className="dm-diewrap";const die=document.createElement("div");die.className="dm-die";
-  die.innerHTML=[[1,0,0],[0,1,0],[0,0,1]].map(n=>`<i class="dm-core" style="transform:${faceMatrix(n,0)}"></i>`).join("")
-    +AXES.map((n,i)=>{const v=FACEV[i];return`<div class="dm-face${v===1?" is-ace":""}" data-v="${v}" style="transform:${faceMatrix(n)}">${PIPS[v].map(p=>`<b style="grid-area:${Math.ceil(p/3)}/${(p-1)%3+1}"></b>`).join("")}</div>`;}).join("");
-  wrap.appendChild(die);const sh=document.createElement("div");sh.className="dm-dieshadow";return{wrap,die,sh,faces:$$(".dm-face",die)};}
-const DLIGHT=(()=>{const l=[-.45,-.35,.82],m=Math.hypot(...l);return l.map(c=>c/m);})();
-function poseDie(D,p,q,O){const R=qmat(q);
-  const V=[[1,0,0],[0,VS,-VC],[0,VC,VS]],M=[0,1,2].map(r=>[0,1,2].map(c=>V[r][0]*R[0][c]+V[r][1]*R[1][c]+V[r][2]*R[2][c]));
-  const sx=O.x+p[0],sy=O.y+p[1]*DSIN-p[2]*VC,fy=O.y+p[1]*DSIN;
-  D.wrap.style.transform=`translate(${sx.toFixed(2)}px,${sy.toFixed(2)}px)`;D.wrap.style.zIndex=String(1000+Math.round(p[1]*DCOS+p[2]*DSIN));
-  D.die.style.transform=`matrix3d(${M[0][0]},${M[1][0]},${M[2][0]},0,${M[0][1]},${M[1][1]},${M[2][1]},0,${M[0][2]},${M[1][2]},${M[2][2]},0,0,0,0,1)`;
-  D.faces.forEach((f,i)=>{const nw=mv(R,AXES[i]),d=nw[0]*DLIGHT[0]+nw[1]*DLIGHT[1]+nw[2]*DLIGHT[2];f.style.setProperty("--s",(clamp(.5-.55*d,0,.62)).toFixed(3));});
-  const hz=Math.max(0,p[2]-DA),k=1+hz/260;D.sh.style.transform=`translate(${(sx+12+hz*.3).toFixed(1)}px,${(fy+24+hz*.08).toFixed(1)}px) scale(${k.toFixed(3)},${k.toFixed(3)})`;D.sh.style.opacity=(clamp(1-hz/200,0,1)).toFixed(3);}
-function poseAt(D,S,t,O){const f=t*60,i=Math.min(S.fr.length-1,Math.floor(f)),j=Math.min(S.fr.length-1,i+1),u=f-i,A=S.fr[i],B=S.fr[j];
-  poseDie(D,[lerp(A.p[0],B.p[0],u),lerp(A.p[1],B.p[1],u),lerp(A.p[2],B.p[2],u)],qmul(qslerp(A.q,B.q,u),S.Q),O);}
-/* the table: the harbour basin inside the Ring, seen at the whole-board camera (dice.html's tableO) */
-function tableO(){const v={x:FIT.cx-960/FIT.z,y:FIT.cy-540/FIT.z};const[wx,wy]=P(32.6,31.6,0);return{x:(wx-v.x)*FIT.z,y:(wy-v.y)*FIT.z-74};}
-const toFloor=(sx,sy,z,O)=>[sx-O.x,(sy-O.y+z*VC)/DSIN];
-let DICE=null,DICEN=0;
-function throwDice(a,b){return new Promise(res0=>{let done=false;const res=()=>{if(done)return;done=true;res0();};
-  clearDice(true);const O=tableO();DICEN++;
-  const R=rng((DICEN*977+a*31+b*7)>>>0),seed=DICEN*977+a*13+b,jit=[R(),R(),R(),R()],power=.95;
-  const cupP=stagePt($("#act .ll-act__icon")||actEl),from={x:cupP[0]-40,y:cupP[1]-150};
-  const sp=$("#spot");if(sp&&!INSTANT){sp.style.setProperty("--sx",O.x+"px");sp.style.setProperty("--sy",(O.y+40)+"px");sp.classList.add("on");}
-  const set=[a,b].map(val=>{const D=makeDie();fxEl.appendChild(D.sh);fxEl.appendChild(D.wrap);return{D,val};});
-  const tg=[[-62+(jit[0]-.5)*28,(jit[1]-.5)*40],[60+(jit[2]-.5)*28,22+(jit[3]-.5)*40]];
-  set.forEach((s,k)=>{const z=150,[fx,fy]=toFloor(from.x-k*26,from.y+k*10,z,O);const tx=tg[k][0],ty=tg[k][1];
-    const vz=520+200*power,tImp=(vz+Math.sqrt(vz*vz+2*GRAV*(z-DA)))/GRAV,frac=.64;
-    const launch={p:[fx,fy,z],v:[(tx-fx)*frac/tImp,(ty-fy)*frac/tImp,vz]};
-    let S=simulate(seed*31+k*7919,launch,[tx,ty],power),tries=0;while((S.dur>3.4||S.dur<1)&&tries++<6)S=simulate(seed*31+k*7919+tries*104729,launch,[tx,ty],power);
-    S.Q=remap(S.top,s.val);s.S=S;s.delay=k*.05;});
-  DICE={set,O};
-  const land=()=>{slipFor(a,b,O);res();};
-  if(INSTANT){set.forEach(s=>{poseAt(s.D,s.S,s.S.dur,O);});land();return;}
-  if(reduced){set.forEach(s=>{poseAt(s.D,s.S,s.S.dur,O);});later(land,200);return;}
-  sfx.tumble();
-  const end=Math.max(...set.map(s=>s.S.dur+s.delay));
-  /* a page the system has hidden gets no animation frames: the throw still lands, on a timer */
-  later(()=>{if(!done){set.forEach(s=>poseAt(s.D,s.S,s.S.dur,O));land();}},end*1000+600);
-  const t0=performance.now();
-  const step=now=>{if(done)return;const t=(now-t0)/1000;
-    set.forEach(s=>poseAt(s.D,s.S,clamp(t-s.delay,0,s.S.dur),O));
-    if(t<end)requestAnimationFrame(step);else land();};
-  requestAnimationFrame(step);});}
-/* the stamped result slip (dice.html's slipFor): the two faces, the total stamped beside them */
-function slipFor(a,b,O){const s=document.createElement("div");s.className="dm-slip ll-paper ll-paper--onion";
-  s.style.left=(O.x-230)+"px";s.style.top=(O.y+80)+"px";
-  s.innerHTML=`<div class="dm-slip__hd"><span class="ll-label">The throw</span></div>
-    <div class="dm-slip__eq">${a}<small>+</small>${b}</div>
-    <div class="dm-slip__ft">${a===b?"Doubles":"Squares along the Ring"}</div>`;
-  fxEl.appendChild(s);if(!reduced&&!INSTANT)s.animate([{transform:"translateY(14px) rotate(-1.2deg)",opacity:0},{transform:"rotate(-.6deg)",opacity:1}],{duration:260,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"});
-  const stampIt=()=>{if(!s.isConnected)return;try{const el=LLK.cards.impress(s,{text:String(a+b),sub:a===b?"DOUBLES":"SQUARES",color:a===b?"green":"red",shape:"round",at:{x:362,y:104},tilt:-9,size:142,sound:true});
-    const t=el&&el.querySelector("svg > g > text:last-of-type");if(t){t.setAttribute("font-size","62");t.setAttribute("y",String(75+62*.35));t.setAttribute("letter-spacing","0");t.setAttribute("font-family","'Libre Caslon Text', Georgia, serif");}
-    if(el)el.querySelectorAll('svg path[d^="M38 64"]').forEach(p=>p.setAttribute("d",""));}catch(e){LLK.play&&LLK.play("stamp",.5);}};
-  if(INSTANT)stampIt();else later(stampIt,reduced?60:160);
-  return s;}
-function clearDice(now){const sp=$("#spot");try{if(sp&&framed<0)sp.classList.remove("on");}catch(e){}
-  $$(".dm-diewrap,.dm-dieshadow,.dm-slip,.die,.dieshadow,.rollslip",fxEl).forEach(x=>{if(now===true||reduced||INSTANT){x.remove();return;}
-  const an=x.animate([{opacity:1,filter:"blur(0)"},{opacity:0,filter:"blur(2px)"}],{duration:420,easing:"ease-in",fill:"forwards"});an.onfinish=()=>x.remove();later(()=>x.remove(),520);});DICE=null;}
+/* ---------- the dice: two flat reels in a brass plate above the Roll lever (#dicePlate), the latest throw and its total.
+   Animations off: the faces are set at once. On: each reel spins down to its face (a transform only, ~0.7 s).
+   Driven by the engine's core/diceRolled (a, b): the plate only shows it. */
+const PIPXY={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],
+  5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
+const dieSvg=n=>`<svg class="dw-face" viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="6" width="88" height="88" rx="14" fill="#f6efdc" stroke="#3a2a17" stroke-width="3"/><rect x="11" y="11" width="78" height="78" rx="10" fill="none" stroke="rgba(107,74,43,.28)" stroke-width="1.5"/>${
+  PIPXY[n].map(([x,y])=>n===1?`<circle cx="${x}" cy="${y}" r="11" fill="#9b2b1f"/>`:`<circle cx="${x}" cy="${y}" r="8.5" fill="#2b2118"/>`).join("")}</svg>`;
+const DW_STEP=70, DW_TOP=18; /* a face is 64 px with 6 px between; the face in the 100 px window sits 18 px down, its neighbours peek above and below */
+const dwPrev=n=>(n+4)%6+1, dwNext=n=>n%6+1;
+let DICEN=0;
+/* o.who: a rival's name ("Ashgrove’s throw"); o.spin false: set the faces at once even with animations on; o.sound false: silent */
+function throwDice(a,b,o={}){return new Promise(res=>{const pl=$("#dicePlate");if(!pl){res();return;}DICEN++;const my=DICEN;
+  const wins=$$(".dw-win",pl),lbl=$(".dw-lbl",pl),tot=$(".dw-tot",pl),note=$(".dw-note",pl);
+  const spin=!INSTANT&&!reduced&&o.spin!==false;
+  const dbl=a===b;
+  lbl.textContent=o.who?`${o.who}’s throw`:"Your throw";
+  pl.setAttribute("aria-label",`${o.who?o.who+"’s":"Your"} throw: ${a} and ${b}, ${a+b}${dbl?", doubles":""}`);
+  const sum=()=>{tot.textContent=String(a+b);note.textContent=dbl?"Doubles":"squares";note.classList.toggle("is-dbl",dbl);};
+  pl.hidden=false;
+  if(!spin){wins.forEach((w,k)=>{const n=k?b:a,s=w.firstElementChild;s.getAnimations().forEach(x=>x.cancel());
+      s.innerHTML=dieSvg(dwPrev(n))+dieSvg(n)+dieSvg(dwNext(n));s.style.transform=`translateY(${DW_TOP-DW_STEP}px)`;});
+    sum();if(o.sound!==false)snd("dice",{volume:.6});res();return;}
+  tot.textContent="";note.textContent="";note.classList.remove("is-dbl");
+  if(o.sound!==false)sfx.tumble();
+  const R=rng((my*977+a*31+b*7)>>>0);let left=wins.length;
+  wins.forEach((w,k)=>{const n=k?b:a,s=w.firstElementChild,len=9+k*3;s.getAnimations().forEach(x=>x.cancel());
+    /* the reel: faces counting up to n, one more below it */
+    let f=(n+Math.floor(R()*6))%6+1;const seq=[];for(let i=0;i<len;i++){seq.push(f);f=dwNext(f);}
+    seq[len-1]=dwPrev(n);seq.push(n,dwNext(n));
+    s.innerHTML=seq.map(dieSvg).join("");
+    const from=`translateY(${DW_TOP-DW_STEP}px)`,to=`translateY(${DW_TOP-DW_STEP*len}px)`;s.style.transform=to;
+    const an=s.animate([{transform:from},{transform:to}],{duration:620+k*180,easing:"cubic-bezier(.15,.7,.25,1.04)"});
+    const fin=()=>{if(--left>0)return;if(my===DICEN)sum();res();};
+    an.onfinish=fin;an.oncancel=fin;});});}
+/* the plate keeps the latest throw until the next one: nothing to take off the table */
+function clearDice(){const sp=$("#spot");try{if(sp&&framed<0)sp.classList.remove("on");}catch(e){}}
 let WALK=null;
 /* a token walks the Ring square by square (the engine's move: from, steps). speed scales the step (rivals at the fast pace);
    finishWalk() lands it at once (Space skips to your turn) */
