@@ -1594,7 +1594,8 @@ const quietHud=()=>hudEl.classList.contains("quiet");
 function keyLive(){const ph=actEl.dataset.phase;return actEl.style.display!=="none"&&(ph==="roll"||ph==="end")&&!quietHud()&&!anyOpen();}
 function spaceDown(){if(!keyLive())return false;spaceHeld=PA.press(actEl);return true;}
 /* ---------- the dice: two flat reels in a brass plate above the Roll lever (#dicePlate), the latest throw and its total.
-   Animations off: the faces are set at once. On: each reel spins down to its face (a transform only, ~0.7 s).
+   The reels always spin down to their faces, with animations on or off (the player asked for the roll to be seen):
+   the left reel stops at 1.3 s, the right at 1.8 s, a transform only. Reduced motion or spin false: set at once.
    Driven by the engine's core/diceRolled (a, b): the plate only shows it. */
 const PIPXY={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],
   5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
@@ -1603,10 +1604,10 @@ const dieSvg=n=>`<svg class="dw-face" viewBox="0 0 100 100" aria-hidden="true"><
 const DW_STEP=70, DW_TOP=18; /* a face is 64 px with 6 px between; the face in the 100 px window sits 18 px down, its neighbours peek above and below */
 const dwPrev=n=>(n+4)%6+1, dwNext=n=>n%6+1;
 let DICEN=0;
-/* o.who: a rival's name ("Ashgrove’s throw"); o.spin false: set the faces at once even with animations on; o.sound false: silent */
+/* o.who: a rival's name ("Ashgrove’s throw"); o.spin false: set the faces at once; o.sound false: silent */
 function throwDice(a,b,o={}){return new Promise(res=>{const pl=$("#dicePlate");if(!pl){res();return;}DICEN++;const my=DICEN;
   const wins=$$(".dw-win",pl),lbl=$(".dw-lbl",pl),tot=$(".dw-tot",pl),note=$(".dw-note",pl);
-  const spin=!INSTANT&&!reduced&&o.spin!==false;
+  const spin=!reduced&&o.spin!==false;
   const dbl=a===b;
   lbl.textContent=o.who?`${o.who}’s throw`:"Your throw";
   pl.setAttribute("aria-label",`${o.who?o.who+"’s":"Your"} throw: ${a} and ${b}, ${a+b}${dbl?", doubles":""}`);
@@ -1618,15 +1619,17 @@ function throwDice(a,b,o={}){return new Promise(res=>{const pl=$("#dicePlate");i
   tot.textContent="";note.textContent="";note.classList.remove("is-dbl");
   if(o.sound!==false)sfx.tumble();
   const R=rng((my*977+a*31+b*7)>>>0);let left=wins.length;
-  wins.forEach((w,k)=>{const n=k?b:a,s=w.firstElementChild,len=9+k*3;s.getAnimations().forEach(x=>x.cancel());
+  wins.forEach((w,k)=>{const n=k?b:a,s=w.firstElementChild,len=16+k*6;s.getAnimations().forEach(x=>x.cancel());
     /* the reel: faces counting up to n, one more below it */
     let f=(n+Math.floor(R()*6))%6+1;const seq=[];for(let i=0;i<len;i++){seq.push(f);f=dwNext(f);}
     seq[len-1]=dwPrev(n);seq.push(n,dwNext(n));
     s.innerHTML=seq.map(dieSvg).join("");
     const from=`translateY(${DW_TOP-DW_STEP}px)`,to=`translateY(${DW_TOP-DW_STEP*len}px)`;s.style.transform=to;
-    const an=s.animate([{transform:from},{transform:to}],{duration:620+k*180,easing:"cubic-bezier(.15,.7,.25,1.04)"});
+    const an=s.animate([{transform:from},{transform:to}],{duration:1300+k*500,easing:"cubic-bezier(.12,.55,.22,1.02)"});
     const fin=()=>{if(--left>0)return;if(my===DICEN)sum();res();};
-    an.onfinish=fin;an.oncancel=fin;});});}
+    an.onfinish=fin;an.oncancel=fin;
+    /* a page the system has hidden may hold its animations: the reels still land, on a timer */
+    later(()=>{if(an.playState==="running"||an.playState==="paused")an.finish();},1300+k*500+700);});});}
 /* the plate keeps the latest throw until the next one: nothing to take off the table */
 function clearDice(){const sp=$("#spot");try{if(sp&&framed<0)sp.classList.remove("on");}catch(e){}}
 let WALK=null;

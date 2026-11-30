@@ -1,9 +1,9 @@
 /* Animations off (html.ll-instant, src/game/motion.ts): every transition and keyframe animation ends at once, except
    where motion is kept (motion.ts EXEMPT: the press room and the Gazettes, the council's sitting, the street view, the
-   event markers, the Bourse door's tape). :where() keeps this rule's weight low, so the still holds below win. */
-html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run) *)),
-html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run) *))::before,
-html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run) *))::after {
+   event markers, the Bourse door's tape, the dice plate's reels). :where() keeps this rule's weight low, so the still holds below win. */
+html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, #dicePlate, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, #dicePlate) *)),
+html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, #dicePlate, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, #dicePlate) *))::before,
+html.ll-instant :where(:not(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, #dicePlate, :is(#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, #dicePlate) *))::after {
   animation-duration: 0s !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;

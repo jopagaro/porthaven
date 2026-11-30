@@ -23,7 +23,7 @@ import "./motion.css";
 
 export const INSTANT_CLASS = "ll-instant";
 /** What keeps its motion with animations off (kept in step with motion.css). */
-export const EXEMPT = "#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run";
+export const EXEMPT = "#qzRoom, #qzEnd, #czRoom, #street, #evLayer, .ll-door__run, #dicePlate";
 
 const root = (): HTMLElement | null => (typeof document !== "undefined" ? document.documentElement : null);
 

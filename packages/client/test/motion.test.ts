@@ -142,10 +142,10 @@ describe("still frames (a Web Animation with animations off)", () => {
 });
 
 describe("what keeps its motion", () => {
-  it("motion.css spares exactly what motion.ts spares (the Gazettes, the council, the street, the markers, the tape)", () => {
+  it("motion.css spares exactly what motion.ts spares (the Gazettes, the council, the street, the markers, the tape, the dice reels)", () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/game/motion.css"), "utf8");
     const list = EXEMPT.split(",").map((x) => x.trim());
-    expect(list).toEqual(["#qzRoom", "#qzEnd", "#czRoom", "#street", "#evLayer", ".ll-door__run"]);
+    expect(list).toEqual(["#qzRoom", "#qzEnd", "#czRoom", "#street", "#evLayer", ".ll-door__run", "#dicePlate"]);
     const rules = [...css.matchAll(/:where\(:not\(([^:]+), :is\(([^)]+)\) \*\)\)/g)];
     expect(rules.length).toBe(3);
     for (const m of rules) {

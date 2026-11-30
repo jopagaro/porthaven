@@ -111,7 +111,7 @@ describe("the board with animations off", () => {
     expect(calls.find((c) => c[0] === "throwDice")).toEqual(["throwDice", 3, 4]);
     expect(names).not.toContain("clearDice"); // the dice plate keeps the throw
     expect(calls.some((c) => c[0] === "setPrompt" && String(c[1]).startsWith("3 and 4") && String(c[1]).includes("7 squares"))).toBe(true);
-    expect(calls.some((c) => c[0] === "setPrompt" && c[1] === "Rolling…")).toBe(false);
+    expect(calls.some((c) => c[0] === "setPrompt" && c[1] === "Rolling…")).toBe(true); // the reels spin first
     expect(calls.find((c) => c[0] === "putDown")).toEqual(["putDown", 0, 7]);
     expect(calls.find((c) => c[0] === "reveal")).toEqual(["reveal", 7]);
     expect(names).not.toContain("walk");
