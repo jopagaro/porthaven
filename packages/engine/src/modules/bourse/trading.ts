@@ -25,11 +25,12 @@ import {
   RUMOUR_SCANDAL,
   SHORT_COLLATERAL,
 } from "./params";
-import { addCrowdTotal, bourseOf, executeFill, midCents, mustCompany, quote, refCents, type Fill } from "./market";
+import { addCrowdTotal, bourseOf, executeFill, midCents, mustCompany, quote, refCents, shiftRefLog, type Fill } from "./market";
 import { bankingLive, bankingPledged, contractsEncumbered, contractsForbidSale, politicsCgtBp, politicsMarginBan, reportSaleToContracts } from "./integration";
 import {
   absorbAllowed,
   addScandal,
+  carryDue,
   assertMarketOpen,
   assertPositiveInt,
   assertTradable,
@@ -473,6 +474,85 @@ export function markShorts(state: GameState, ctx: ModuleContext, seat: SeatId): 
     }
     cover(state, ctx, seat, ticker, k, "buyIn");
   }
+}
+
+// ------------------------------------------------------------------ Short and cover previews (the order slip's exact figures)
+
+/** What a short sale or a cover would do to the seat's cash and collateral: the engine's own arithmetic, nothing applied. */
+export interface ShortTicket {
+  ticker: Ticker;
+  qty: number;
+  /** Average fill a share, cents (unrounded). */
+  avgPrice: number;
+  notional: Cents;
+  commission: Cents;
+  /** Short fee owed up to now on the open short, charged before the order. */
+  fee: Cents;
+  /** Short: collateral added (from the proceeds first, then your cash). Cover: collateral released to you. */
+  collateral: Cents;
+  /** The change in your cash, cents. */
+  cash: Cents;
+  /** Mid after the order, cents. */
+  newMid: number;
+  floor: boolean;
+  /** The short after the order: shares and collateral held. */
+  leftQty: number;
+  leftCollateral: Cents;
+  /** At close of business the collateral is reset to 150% of the price: above this price (cents a share) it is topped up from cash. */
+  topUpAbove: number | null;
+  /** Above this price (cents a share) the collateral and your cash after the order no longer cover 150%: the Bourse buys shares back. */
+  buyInAbove: number | null;
+}
+
+function thresholds(qty: number, coll: Cents, cash: Cents): Pick<ShortTicket, "topUpAbove" | "buyInAbove"> {
+  if (qty <= 0) return { topUpAbove: null, buyInAbove: null };
+  return { topUpAbove: coll / (SHORT_COLLATERAL * qty), buyInAbove: (coll + Math.max(0, cash)) / (SHORT_COLLATERAL * qty) };
+}
+
+/** short(state, …, qty) as figures: proceeds, the collateral it takes, the fee, your cash after. Null if it cannot be quoted. */
+export function shortTicket(state: Readonly<GameState>, seat: SeatId, ticker: Ticker, qty: number): ShortTicket | null {
+  if (!(qty >= 1) || !Number.isInteger(qty)) return null;
+  const c0 = bourseOf(state).companies[ticker];
+  if (!c0) return null;
+  const floor = onFloor(state, seat);
+  const fill = quote(state, ticker, -qty, { onFloor: floor, absorb: absorbAllowed(state, seat, ticker, -qty), seat });
+  // the trade moves P_ref first (its permanent share); the fee and the collateral are read after it, as short() does
+  const c1 = { ...c0 };
+  shiftRefLog(c1, PERMANENT_SHARE * fill.logImpact);
+  const b = bourseOf(state);
+  const after = { ...state, modules: { ...state.modules, bourse: { ...b, companies: { ...b.companies, [ticker]: c1 } } } } as GameState;
+  const pos = shortPos(state, seat, ticker);
+  const fee = pos ? carryDue(after, pos, tauPpm(state)) : 0;
+  const total = shortQty(pos) + qty;
+  const need = roundHalfEven(SHORT_COLLATERAL * refCents(c1) * total);
+  const add = Math.max(0, need - shortCollateral(pos));
+  const cash = fill.notional - fill.commission - add - fee;
+  const leftCollateral = shortCollateral(pos) + add;
+  return {
+    ticker, qty, avgPrice: fill.avgPrice, notional: fill.notional, commission: fill.commission, fee, collateral: add, cash, newMid: fill.newMid, floor,
+    leftQty: total, leftCollateral, ...thresholds(total, leftCollateral, (state.ledger.cash[seat] ?? 0) + cash),
+  };
+}
+
+/** cover(state, …, qty) as figures: what the shares cost, the collateral released, the fee, your cash after. Null if not short. */
+export function coverTicket(state: Readonly<GameState>, seat: SeatId, ticker: Ticker, qty: number): ShortTicket | null {
+  if (!(qty >= 1) || !Number.isInteger(qty)) return null;
+  const pos = shortPos(state, seat, ticker);
+  if (!pos) return null;
+  const have = shortQty(pos);
+  if (qty > have) return null;
+  const fee = carryDue(state, pos, tauPpm(state));
+  const floor = onFloor(state, seat);
+  const fill = quote(state, ticker, qty, { onFloor: floor, absorb: absorbAllowed(state, seat, ticker, qty), seat });
+  const coll = shortCollateral(pos);
+  const release = qty === have ? coll : roundHalfEven((coll * qty) / have);
+  const cash = release - fill.notional - fill.commission - fee;
+  const leftQty = have - qty;
+  const leftCollateral = coll - release;
+  return {
+    ticker, qty, avgPrice: fill.avgPrice, notional: fill.notional, commission: fill.commission, fee, collateral: release, cash, newMid: fill.newMid, floor,
+    leftQty, leftCollateral, ...thresholds(leftQty, leftCollateral, (state.ledger.cash[seat] ?? 0) + cash),
+  };
 }
 
 // ------------------------------------------------------------------ Margin calls (§8.8, GAME_DESIGN §5.5)

@@ -28,13 +28,19 @@ import {
   quarterName,
   readMarket,
   sellableOf,
+  lendableOf,
+  sideOf,
+  slipLine,
   slipPath,
   slipQuote,
+  slipTicket,
   templateLine,
   tickerOf,
   bondOf,
   type MarketFacts,
+  type SlipKind,
   type SlipQuote,
+  type SlipTicket,
 } from "./facts";
 import { esc, F, F2, fig, hydrate, LL as LLk, num, plainNum, sentence, sfx, stamp } from "./ui";
 
@@ -57,7 +63,7 @@ export interface ChapterHost {
 export interface MarketArg {
   page?: MarketPage;
   ticker?: string;
-  side?: "buy" | "sell";
+  side?: SlipKind;
   qty?: number;
   bond?: string;
 }
@@ -83,7 +89,22 @@ export interface MarketChapter {
 const qTxt = (n: number) => `${n} share${n === 1 ? "" : "s"}`;
 
 export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): MarketChapter {
-  const O = { t: "", side: 1 as 1 | -1, qty: 10, filled: null as null | { qty: number; t: string; avg: number; side: 1 | -1; notional: number; commission: number; floor: boolean }, slam: false, msg: "" as string, refused: false };
+  const O = {
+    t: "",
+    kind: "buy" as SlipKind,
+    side: 1 as 1 | -1,
+    qty: 10,
+    filled: null as null | { qty: number; t: string; avg: number; side: 1 | -1; kind: string; notional: number; commission: number; floor: boolean },
+    /** A short or cover as the slip showed it when signed (the engine's ticket): the contract note's collateral and cash lines. */
+    note: null as SlipTicket | null,
+    slam: false,
+    msg: "" as string,
+    refused: false,
+  };
+  const setKind = (k: SlipKind) => {
+    O.kind = k;
+    O.side = sideOf(k);
+  };
   let bondSel = "";
   let marSel = "";
   let lines: DocketItem[] = [];
@@ -98,7 +119,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       for (const ev of batch.events as Array<{ type: string; seat?: SeatId; [k: string]: unknown }>) {
         if (ev.type !== "bourse/trade" || ev.seat !== ctx.seat) continue;
         const q = Number(ev.qty);
-        O.filled = { qty: Math.abs(q), t: String(ev.ticker), avg: Number(ev.avgPriceCents), side: q > 0 ? 1 : -1, notional: Number(ev.notional), commission: Number(ev.commission), floor: !!ev.onFloor };
+        O.filled = { qty: Math.abs(q), t: String(ev.ticker), avg: Number(ev.avgPriceCents), side: q > 0 ? 1 : -1, kind: String(ev.kind ?? ""), notional: Number(ev.notional), commission: Number(ev.commission), floor: !!ev.onFloor };
         O.slam = true;
       }
     }),
@@ -140,8 +161,13 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       );
     for (const b of f.bonds.filter((x) => x.held > 0))
       rows.push(`<tr><td><b>${esc(couponText(b.couponBp))}</b><span>${esc(b.issuerName)} · matures ${esc(quarterName(b.maturityQuarter))}</span></td><td class="n">${b.held} bd</td><td class="n">—</td><td class="n">${esc(F(b.held * 10000))} face</td><td class="n">—</td></tr>`);
-    for (const s of f.shorts)
-      rows.push(`<tr><td><b>${esc(s.ticker)}</b><span>short</span></td><td class="n">−${s.qty} sh</td><td class="n">${esc(F2(f.quotes.find((q) => q.ticker === s.ticker)?.mid ?? 0))}</td><td class="n">${esc(F2(s.collateral))} in escrow</td><td class="n">—</td></tr>`);
+    for (const s of f.shorts) {
+      const mid = f.quotes.find((q) => q.ticker === s.ticker)?.mid ?? 0;
+      rows.push(
+        `<tr class="mk-shortrow"><td><b>${esc(s.ticker)}</b><span>short</span></td><td class="n">−${s.qty} sh</td><td class="n">${esc(F2(mid))}</td><td class="n">−${esc(F2(s.qty * mid))}</td><td class="n">—</td></tr>` +
+          `<tr class="mk-shortrow mk-shortrow--sub"><td colspan="5"><div class="mk-shortline"><span>${s.openedTurn !== null ? `Sold short on turn ${s.openedTurn} · ` : ""}<b>${esc(F2(s.collateral))}</b> held as collateral, returned when you cover</span><button class="ll-btn ll-btn--sm" type="button" id="mkCover-${esc(s.ticker)}" data-mk-go="order" data-mk-t="${esc(s.ticker)}" data-mk-kind="cover" data-mk-qty="${s.qty}" data-tag="Write a cover slip for ${esc(s.ticker)}">Cover…</button></div></td></tr>`,
+      );
+    }
     for (const m of f.margin)
       rows.push(`<tr><td><b>Margin</b><span>${esc(m.ticker)} loan${m.rateBp !== null ? ` at ${(m.rateBp / 100).toFixed(2)}%` : ""}</span></td><td class="n">${m.pledged} pledged</td><td class="n"></td><td class="n bm-neg">−${esc(F2(m.principal))}</td><td class="n">${m.called ? '<span class="bm-neg">called</span>' : ""}</td></tr>`);
     if (!rows.length) rows.push(`<tr class="is-quiet"><td colspan="5">Your register is empty: no shares, bonds, shorts or margin loans.</td></tr>`);
@@ -150,7 +176,12 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       head("Chapter III · Summary", "Market", "", false) +
       `<div class="ll-figures" id="mkSumFig">` +
       fig("Shares at the quote", num(f.sharesAtQuote, "xl", { id: "mkFigShares" }), nSh ? `${nSh} shares in ${companies} compan${companies === 1 ? "y" : "ies"}` : "none held") +
-      fig("Bonds held", plainNum(f.bondUnits, "md", "mkFigBonds"), f.bondUnits === 1 ? "unit of ƒ100 face" : "units of ƒ100 face") +
+      (f.shorts.length && !f.bondUnits
+        ? ""
+        : fig("Bonds held", plainNum(f.bondUnits, "md", "mkFigBonds"), f.bondUnits === 1 ? "unit of ƒ100 face" : "units of ƒ100 face")) +
+      (f.shorts.length
+        ? fig("Held as collateral", num(f.shorts.reduce((a, x) => a + x.collateral, 0), "md", { pence: true, id: "mkFigColl" }), "for your shorts")
+        : "") +
       fig("Cash", num(f.cash, "md", { pence: true, id: "mkFigCash" }), "in hand") +
       `</div>` +
       `<div class="bm-sec"><span class="bm-k">What you hold</span><table class="bb-table bm-hold" id="mkHold" aria-label="What you hold"><thead><tr><th>Holding</th><th class="n">Qty</th><th class="n">Quote</th><th class="n">At the quote</th><th class="n">Paid</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>` +
@@ -221,42 +252,78 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     const docket = ctx.docket(/^bourse\//);
     const q = f.quotes.find((x) => x.ticker === O.t) ?? f.quotes[0];
     const t = q?.ticker ?? "";
-    const tpl = t ? templateLine(docket, t, O.side) : null;
+    const kind = O.kind;
+    const tpl = t ? slipLine(docket, t, kind) : null;
     const sellMax = t ? sellableOf(docket, t) : 0;
-    const max = O.side > 0 ? (q?.jobber ?? 0) : sellMax;
-    if (O.side < 0 && sellMax > 0 && O.qty > sellMax) O.qty = sellMax;
+    const have = f.shorts.find((x) => x.ticker === t)?.qty ?? 0;
+    const lend = t ? lendableOf(f.st, t) : 0;
+    const max = kind === "buy" ? (q?.jobber ?? 0) : kind === "sell" ? sellMax : kind === "short" ? lend : have;
+    if (kind === "sell" && sellMax > 0 && O.qty > sellMax) O.qty = sellMax;
     if (O.qty < 1) O.qty = 1;
     if (max > 0 && O.qty > max) O.qty = max;
-    const fill: SlipQuote | null = t && tpl ? slipQuote(f.st, f.seat, t, O.side, O.qty) : null;
-    const chips = t ? linesFor(docket, t, O.side > 0 ? "buy" : "sell").map(qtyOf).filter((n, i, a) => n > 0 && a.indexOf(n) === i) : [];
+    const short = kind === "short" || kind === "cover";
+    const fill: SlipQuote | null = t && tpl && !short ? slipQuote(f.st, f.seat, t, O.side, O.qty) : null;
+    const ticket: SlipTicket | null = t && tpl && short ? slipTicket(f.st, f.seat, t, kind, O.qty) : null;
+    const chips = !t
+      ? []
+      : kind === "short"
+        ? [10, 20, 50].filter((n) => n <= lend)
+        : kind === "cover"
+          ? have > 0
+            ? [...[10, 20, 30, 40, 50].filter((n) => n < have).slice(-3), have]
+            : []
+          : linesFor(docket, t, kind).map(qtyOf).filter((n, i, a) => n > 0 && a.indexOf(n) === i);
     const bell = t ? linesFor(docket, t, "bell") : [];
-    const refused = tpl && fill && !O.filled && !busy ? engineVerdict({ ...(tpl.action as object), qty: O.qty } as DocketItem["action"]) : "";
-    return { docket, q, t, tpl, max, fill, chips, bell, refused };
+    const refused = tpl && (fill || ticket) && !O.filled && !busy ? engineVerdict({ ...(tpl.action as object), qty: O.qty } as DocketItem["action"]) : "";
+    return { docket, q, t, kind, tpl, max, have, lend, sellMax, fill: fill ?? ticket, ticket, chips, bell, refused };
+  }
+
+  /** The order keys: Buy, Sell, Short, Cover. A key greyed carries the reason (the Docket's own, where it gives one). */
+  function kindKeys(s: ReturnType<typeof slipState>): string {
+    const shortLine = s.t ? linesFor(s.docket, s.t, "short")[0] : undefined;
+    const why: Record<SlipKind, string> = {
+      buy: "",
+      sell: s.t && !linesFor(s.docket, s.t, "sell").length ? "You hold none to sell." : "",
+      short: !shortLine ? `None of ${s.t} is free to borrow.` : shortLine.available === false ? sentence(shortLine.reason ?? "Not available now") : "",
+      cover: s.have > 0 ? "" : `You are not short ${s.t}.`,
+    };
+    const key = (k: SlipKind, label: string) =>
+      `<button class="ll-regkey" type="button" role="radio" id="mkSide${label}" aria-checked="${O.kind === k}" data-mk-side="${k}"${why[k] ? ` aria-disabled="true" data-tag-why="${esc(why[k])}"` : ""}>${label}</button>`;
+    return key("buy", "Buy") + key("sell", "Sell") + key("short", "Short") + key("cover", "Cover");
   }
 
   function orderL(f: MarketFacts): string {
     const s = slipState(f);
     const tks = f.quotes
-      .map((q) => `<button type="button" role="radio" class="bm-tk" id="mkTk-${esc(q.ticker)}" aria-checked="${q.ticker === s.t}" tabindex="${q.ticker === s.t ? 0 : -1}" data-mk-t="${esc(q.ticker)}" aria-label="${esc(q.name)}, ${esc(F2(q.mid))}"><b>${esc(q.ticker)}</b><small>${esc(F2(q.mid))}</small>${q.held ? '<span class="bm-dot" aria-hidden="true"></span>' : ""}</button>`)
+      .map((q) => `<button type="button" role="radio" class="bm-tk" id="mkTk-${esc(q.ticker)}" aria-checked="${q.ticker === s.t}" tabindex="${q.ticker === s.t ? 0 : -1}" data-mk-t="${esc(q.ticker)}" aria-label="${esc(q.name)}, ${esc(F2(q.mid))}"><b>${esc(q.ticker)}</b><small>${esc(F2(q.mid))}</small>${q.held || f.shorts.some((x) => x.ticker === q.ticker) ? '<span class="bm-dot" aria-hidden="true"></span>' : ""}</button>`)
       .join("");
-    const canSell = !!s.t && linesFor(s.docket, s.t, "sell").length > 0;
-    const side = (v: 1 | -1, label: string, off: boolean) =>
-      `<button class="ll-regkey" type="button" role="radio" id="mkSide${v > 0 ? "Buy" : "Sell"}" aria-checked="${O.side === v}" data-mk-side="${v}"${off ? ' aria-disabled="true" data-tag-why="You hold none to sell."' : ""}>${label}</button>`;
-    const chipBtns = s.chips.map((n) => `<button class="mk-qchip" type="button" data-mk-qty="${n}" aria-pressed="${n === O.qty}">${n === s.max && O.side < 0 ? `All ${n}` : n}</button>`).join("");
-    const hint = O.side > 0 ? `the jobber holds ${s.q?.jobber ?? 0}` : s.max ? `${s.max} free to sell` : `you hold no ${esc(s.t)}`;
+    const allOf = s.kind === "sell" ? s.max : s.kind === "cover" ? s.have : 0;
+    const chipBtns = s.chips.map((n) => `<button class="mk-qchip" type="button" data-mk-qty="${n}" aria-pressed="${n === O.qty}">${allOf && n === allOf ? `All ${n}` : n}</button>`).join("");
+    const hint =
+      s.kind === "buy"
+        ? `the jobber holds ${s.q?.jobber ?? 0}`
+        : s.kind === "sell"
+          ? s.max
+            ? `${s.max} free to sell`
+            : `you hold no ${esc(s.t)}`
+          : s.kind === "short"
+            ? `${s.lend} free to borrow`
+            : s.have
+              ? `you are short ${s.have}`
+              : `you are not short ${esc(s.t)}`;
     const venue = f.floor
       ? `<div class="mk-floor"><span class="mk-badge">Floor privilege</span><p>You are on the Bourse floor this turn: <b>no spread and no commission</b> on this order.</p></div>${tipsHTML(f)}`
       : s.fill
         ? `<p><b>From your desk.</b> Commission on this order: <b>${esc(F2(s.fill.commission))}</b>.</p>`
         : "";
-    const bell = s.bell.length ? `<div class="mk-bell"><span class="bm-k">Opening bell</span>${s.bell.map((d) => lineBtn(d)).join("")}</div>` : "";
+    const bell = s.bell.length && (s.kind === "buy" || s.kind === "sell") ? `<div class="mk-bell"><span class="bm-k">Opening bell</span>${s.bell.map((d) => lineBtn(d)).join("")}</div>` : "";
     return (
       head("Chapter III · Market", "Order slip", `cash ${esc(F2(f.cash))}`) +
       `<form class="ll-paper ll-paper--onion bm-slip${O.filled ? " is-filled" : ""}" id="mkSlip" autocomplete="off" onsubmit="return false">` +
       `<div class="bm-slip__hd"><span class="ll-d3">Bourse order</span><span class="ll-fileno">${esc(f.quarterLabel)} · round ${f.round}</span></div>` +
       `<div class="bm-field"><span class="bm-field__label" id="mkTkLbl">Company</span><div class="bm-tks" role="radiogroup" aria-labelledby="mkTkLbl" id="mkTks">${tks}</div></div>` +
-      `<div class="bm-row"><div class="bm-field"><span class="bm-field__label" id="mkSideLbl">Order</span><div class="ll-regkeys" role="radiogroup" aria-labelledby="mkSideLbl" id="mkSide">${side(1, "Buy", false)}${side(-1, "Sell", !canSell)}</div></div>` +
-      `<div class="bm-field bm-grow"><label for="mkQty">Shares</label><div class="bm-row" style="gap:18px; align-items:center"><span class="bm-step"><button class="ll-ibtn ll-ibtn--s" type="button" id="mkQtyDn" data-mk-step="-1" aria-label="One fewer share" data-tag="One fewer share">−</button><input class="bm-in" id="mkQty" type="number" inputmode="numeric" min="1"${s.max ? ` max="${s.max}"` : ""} value="${O.qty}"><button class="ll-ibtn ll-ibtn--s" type="button" id="mkQtyUp" data-mk-step="1" aria-label="One more share" data-tag="One more share">+</button></span></div><span class="bm-field__hint" id="mkQtyHint">${hint}</span>${chipBtns ? `<span class="mk-qchips" aria-label="Quantities the Bourse offers">${chipBtns}</span>` : ""}</div></div>` +
+      `<div class="bm-field"><span class="bm-field__label" id="mkSideLbl">Order</span><div class="ll-regkeys bm-kinds" role="radiogroup" aria-labelledby="mkSideLbl" id="mkSide">${kindKeys(s)}</div></div>` +
+      `<div class="bm-field bm-grow"><label for="mkQty">Shares</label><div class="bm-qrow"><span class="bm-step"><button class="ll-ibtn ll-ibtn--s" type="button" id="mkQtyDn" data-mk-step="-1" aria-label="One fewer share" data-tag="One fewer share">−</button><input class="bm-in" id="mkQty" type="number" inputmode="numeric" min="1"${s.max ? ` max="${s.max}"` : ""} value="${O.qty}"><button class="ll-ibtn ll-ibtn--s" type="button" id="mkQtyUp" data-mk-step="1" aria-label="One more share" data-tag="One more share">+</button></span>${chipBtns ? `<span class="mk-qchips" aria-label="Quantities">${chipBtns}</span>` : ""}</div><span class="bm-field__hint" id="mkQtyHint">${hint}</span></div>` +
       `<div class="bm-venue" id="mkVenue">${venue}</div>${bell}` +
       (O.filled ? `<span class="mk-imp" data-mk-imp="FILLED" data-mk-imp-sub="${esc(`${O.filled.qty} ${O.filled.t} @ ${F2(O.filled.avg)}`)}" aria-hidden="true"></span>` : "") +
       `</form>` +
@@ -284,7 +351,16 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     const heldNow = s.q?.held ?? 0;
     let body = "";
     const done = O.filled;
-    if (done) {
+    const sk = done ? done.kind === "short" || done.kind === "cover" : O.kind === "short" || O.kind === "cover";
+    if (sk && done) {
+      body = ticketBody(f, done.t, O.note, done);
+    } else if (sk && !s.tpl) {
+      body = `<p class="bm-note">${O.kind === "short" ? `The Bourse offers no short of ${esc(s.t)} now.` : `You are not short ${esc(s.t)}.`}</p>`;
+    } else if (sk && !s.ticket) {
+      body = `<p class="bm-note">Set a number of shares.</p>`;
+    } else if (sk && s.ticket) {
+      body = ticketBody(f, s.t, s.ticket, null);
+    } else if (done) {
       const b2 = done.side > 0;
       const tot = b2 ? done.notional + done.commission : done.notional - done.commission;
       body =
@@ -326,15 +402,72 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       ? `<button class="ll-btn" type="button" id="mkSign" aria-disabled="true" data-tag="Sign the slip" data-tag-why="${esc(sentence(s.refused))}">Sign the slip</button>`
       : s.tpl
       ? `<button class="ll-btn${O.filled ? "" : " is-ready"}" type="button" id="mkSign" data-mk-sign="${k}" data-sound="none">${O.filled ? "Filled" : "Sign the slip"}</button>`
-      : `<button class="ll-btn" type="button" id="mkSign" aria-disabled="true" data-tag-why="${esc(buy ? "No buy order is offered now." : "Nothing to sell.")}">Sign the slip</button>`;
+      : `<button class="ll-btn" type="button" id="mkSign" aria-disabled="true" data-tag-why="${esc(
+          { buy: "No buy order is offered now.", sell: "Nothing to sell.", short: "No short is offered now.", cover: "Nothing to cover." }[O.kind],
+        )}">Sign the slip</button>`;
     return (
-      head(O.filled ? "The contract note" : "The fill · exact", O.filled ? (O.filled.side > 0 ? "Bought" : "Sold") : buy ? "Buying" : "Selling", esc(O.filled ? O.filled.t : s.t)) +
+      head(
+        O.filled ? "The contract note" : "The fill · exact",
+        O.filled
+          ? ({ short: "Sold short", cover: "Covered" } as Record<string, string>)[O.filled.kind] ?? (O.filled.side > 0 ? "Bought" : "Sold")
+          : { buy: "Buying", sell: "Selling", short: "Selling short", cover: "Covering" }[O.kind],
+        esc(O.filled ? O.filled.t : s.t),
+      ) +
       body +
       `<div class="ll-preview${O.refused || (s.refused && !O.msg) ? " is-refused" : ""}" id="mkPreview" aria-live="polite">${msg}</div>` +
       `<div class="bm-act">${sign}<span class="bm-sub" id="mkSignSub">${O.filled ? "Change the slip for another order." : "Cannot be undone."}</span></div>` +
       turnR("bonds", "Bonds board") +
       folio(FOLIO.order[1])
     );
+  }
+
+  /**
+   * A short or a cover, in figures: the engine's ticket (shortTicket / coverTicket) before it is signed, and after it as
+   * the contract note (the fill as the engine reported it, the collateral and cash lines as the ticket had them).
+   */
+  function ticketBody(f: MarketFacts, t: string, k: SlipTicket | null, done: NonNullable<typeof O.filled> | null): string {
+    const kind = (done?.kind as "short" | "cover" | undefined) ?? k?.kind ?? "cover";
+    const qty = done?.qty ?? k?.qty ?? 0;
+    const avg = done?.avg ?? k?.avg ?? 0;
+    const notional = done?.notional ?? k?.notional ?? 0;
+    const commission = done?.commission ?? k?.commission ?? 0;
+    const floor = done?.floor ?? k?.floor ?? false;
+    const sg = (c: number) => `${c < 0 ? "−" : "+"}${F2(Math.abs(c))}`;
+    const li = (a: string, b: string, cls = "") => `<li${cls ? ` class="${cls}"` : ""}><span>${a}</span><span class="ll-dots"></span><span>${b}</span></li>`;
+    const sh = kind === "short";
+    const held = f.shorts.find((x) => x.ticker === t);
+    const figs = sh
+      ? fig("Sale proceeds", num(notional - commission, "xl", { pence: true, cls: "ll-num--gain", id: "mkPay" }), `${esc(F2(avg))} a share on average`) +
+        (k ? fig("Held as collateral", num(k.leftCollateral, "md", { pence: true, id: "mkColl" }), "150% of the price") : "")
+      : fig(done ? "You paid" : "You pay", num(notional + commission, "xl", { pence: true, id: "mkPay" }), `${esc(F2(avg))} a share on average`) +
+        (k ? fig("Collateral back", num(k.collateral, "md", { pence: true, cls: "ll-num--gain", id: "mkColl" }), k.leftQty ? `of ${esc(F2(k.collateral + k.leftCollateral))}` : "all of it") : "");
+    const rows = k
+      ? (sh
+          ? li(`${qTxt(qty)} sold short at ${esc(F2(avg))}<small>average fill</small>`, sg(notional)) +
+            li(`Commission${floor ? "<small>floor privilege</small>" : ""}`, sg(-commission)) +
+            (k.fee > 0 ? li("Short fee to date", sg(-k.fee)) : "") +
+            li("Taken as collateral", sg(-k.collateral)) +
+            li("Your cash", sg(k.cash), "tot")
+          : li(`${qTxt(qty)} bought back at ${esc(F2(avg))}<small>average fill</small>`, sg(-notional)) +
+            li(`Commission${floor ? "<small>floor privilege</small>" : ""}`, sg(-commission)) +
+            (k.fee > 0 ? li("Short fee to date", sg(-k.fee)) : "") +
+            li("Collateral released", sg(k.collateral)) +
+            li("Your cash", sg(k.cash), "tot"))
+      : li(`${qTxt(qty)} at ${esc(F2(avg))}<small>average fill</small>`, esc(F2(notional))) + li("Commission", esc(F2(commission)));
+    const before = held?.qty ?? 0;
+    const ba = done
+      ? `<div class="mk-ba" id="mkBA"><span>Cash now <b>${esc(F2(f.cash))}</b></span><span>${esc(t)} short <b>${before}</b></span></div>`
+      : k
+        ? `<div class="mk-ba" id="mkBA"><span>Cash <b>${esc(F2(f.cash))}</b> → <b class="${k.cash < 0 ? "bm-neg" : "bm-pos"}">${esc(F2(f.cash + k.cash))}</b></span><span>${esc(t)} short <b>${before}</b> → <b>${k.leftQty}</b></span></div>`
+        : "";
+    const thr =
+      k && k.leftQty > 0 && k.topUpAbove !== null && k.buyInAbove !== null
+        ? `<p class="mk-thr" id="mkThr">${sh ? "The collateral is held by the Bourse, not spent: covering returns it, less what the shares cost to buy back. " : ""}At the end of each of your turns it is reset to 150% of ${esc(t)}’s price: above <b>${esc(F2(k.topUpAbove))}</b> it is topped up from your cash; above <b>${esc(F2(k.buyInAbove))}</b> the Bourse buys shares back for you.</p>`
+        : k && k.leftQty === 0
+          ? `<p class="mk-thr" id="mkThr">${done ? "The short is closed." : "This closes the short."}</p>`
+          : "";
+    const chart = done || !k ? "" : chartSVG(slipPath(f.st, f.seat, t, sideOf(kind), qty), avg, !sh);
+    return `<div class="ll-figures is-2" id="mkFillFig">${figs}</div>${chart}<ul class="ll-leaders" id="mkFillLeaders">${rows}</ul>${ba}${thr}`;
   }
 
   /** The price along the order (each point the engine's quote at a fraction of it) and the average fill. */
@@ -500,7 +633,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     const kind = lineKind(d);
     host.rerender();
     // the result, in place: a stamp on the document that did it
-    if (kind === "buy" || kind === "sell" || kind === "bell") {
+    if (kind === "buy" || kind === "sell" || kind === "bell" || btn?.dataset.mkSign !== undefined) {
       /* the slip's FILLED impression is part of its render (data-mk-imp), slammed once */
     } else {
       const page = roots.find((x) => x.querySelector(".mk-lines")) ?? roots[1] ?? null;
@@ -530,6 +663,10 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
         O.msg = "";
         O.refused = false;
       }
+      if (go.dataset.mkKind) {
+        setKind(go.dataset.mkKind as SlipKind);
+        if (go.dataset.mkQty) O.qty = Math.max(1, Number(go.dataset.mkQty));
+      }
       const page = go.dataset.mkGo as MarketPage;
       if (page === host.page()) host.rerender();
       else host.turnTo(page);
@@ -555,6 +692,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       if (!d || O.filled) return;
       O.msg = "";
       O.refused = false;
+      O.note = (O.kind === "short" || O.kind === "cover") && last ? slipTicket(last.st, last.seat, O.t, O.kind, O.qty) : null;
       const action = { ...(d.action as object), qty: O.qty } as DocketItem["action"];
       void doLine({ ...d, available: true }, sign, action);
       return;
@@ -589,15 +727,20 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     const sd = t.closest<HTMLElement>("[data-mk-side]");
     if (sd) {
       if (sd.getAttribute("aria-disabled") === "true") return sfx("denied");
-      const v = Number(sd.dataset.mkSide) as 1 | -1;
-      if (O.side !== v) {
-        O.side = v;
+      const v = sd.dataset.mkSide as SlipKind;
+      if (O.kind !== v) {
+        setKind(v);
         O.filled = null;
         O.msg = "";
         O.refused = false;
-        if (v < 0 && last) {
+        if (v === "sell" && last) {
           const n = sellableOf(ctx.docket(/^bourse\/sell$/), O.t);
           if (n) O.qty = Math.min(O.qty, n);
+        }
+        // Cover starts at the whole short; the chips and the stepper take it down
+        if (v === "cover" && last) {
+          const have = last.shorts.find((x) => x.ticker === O.t)?.qty ?? 0;
+          if (have) O.qty = have;
         }
         sfx("click");
         host.rerender();
@@ -759,7 +902,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
         O.t = arg.ticker;
         marSel = arg.ticker;
       }
-      if (arg.side) O.side = arg.side === "sell" ? -1 : 1;
+      if (arg.side) setKind(arg.side);
       if (typeof arg.qty === "number" && arg.qty > 0) O.qty = Math.floor(arg.qty);
       if (arg.bond) bondSel = arg.bond;
       if (arg.ticker || arg.side || arg.qty) {

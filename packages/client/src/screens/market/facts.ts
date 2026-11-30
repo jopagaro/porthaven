@@ -7,7 +7,8 @@
  */
 import { SQUARE_BOURSE, type DocketItem, type GameState, type SeatId } from "@lien/engine";
 import { midPriceCents, quote, refCents } from "@lien/engine/src/modules/bourse/market";
-import { absorbAllowed, onFloor } from "@lien/engine/src/modules/bourse/ops";
+import { absorbAllowed, lendable, onFloor } from "@lien/engine/src/modules/bourse/ops";
+import { coverTicket, shortTicket } from "@lien/engine/src/modules/bourse/trading";
 import { MARGIN_SPREAD_BP } from "@lien/engine/src/modules/bourse/params";
 import type { SeatView } from "../../source/types";
 
@@ -75,6 +76,8 @@ export interface ShortFact {
   ticker: string;
   qty: number;
   collateral: number;
+  /** The turn the short was opened. */
+  openedTurn: number | null;
 }
 
 export interface TipFact {
@@ -195,7 +198,7 @@ export function readMarket(v: SeatView | null): MarketFacts | null {
     if (p.kind === "margin") {
       const spread = typeof p.terms.spreadBp === "number" ? p.terms.spreadBp : MARGIN_SPREAD_BP;
       margin.push({ id: p.id, ticker: t, principal: p.principal, pledged: p.collateral?.kind === "shares" ? p.collateral.qty : 0, rateBp: baseBp + spread, called: p.id in (b.marginCalls ?? {}) });
-    } else if (p.kind === "short") shorts.push({ id: p.id, ticker: t, qty: Number(p.terms.qty ?? 0), collateral: Number(p.terms.collateralCents ?? 0) });
+    } else if (p.kind === "short") shorts.push({ id: p.id, ticker: t, qty: Number(p.terms.qty ?? 0), collateral: Number(p.terms.collateralCents ?? 0), openedTurn: typeof p.terms.openedTurn === "number" ? p.terms.openedTurn : null });
   }
   const tips: TipFact[] = ((b.tips?.[seat] ?? []) as unknown as Array<Record<string, unknown>>).map((x) => ({
     id: String(x.id),
@@ -353,6 +356,69 @@ export function linesFor(docket: DocketItem[], ticker: string | null, kind: Line
 export function templateLine(docket: DocketItem[], ticker: string, side: 1 | -1): DocketItem | null {
   const ls = linesFor(docket, ticker, side > 0 ? "buy" : "sell");
   return ls.find((d) => d.available !== false) ?? ls[0] ?? null;
+}
+
+/** The order slip's four registers: shares bought or sold, and shares borrowed and sold (short) or bought back (cover). */
+export type SlipKind = "buy" | "sell" | "short" | "cover";
+/** The direction a kind trades in against the jobber: +1 buys shares (buy, cover), −1 sells them (sell, short). */
+export const sideOf = (k: SlipKind): 1 | -1 => (k === "buy" || k === "cover" ? 1 : -1);
+
+/** The slip's template line for a kind: the Docket's own buy, sell, short or cover line for the ticker (an available one first). */
+export function slipLine(docket: DocketItem[], ticker: string, kind: SlipKind): DocketItem | null {
+  if (kind === "buy" || kind === "sell") return templateLine(docket, ticker, sideOf(kind));
+  const ls = linesFor(docket, ticker, kind);
+  return ls.find((d) => d.available !== false) ?? ls[0] ?? null;
+}
+
+/** Shares the Bourse has free to lend for a short (the engine's lendable). */
+export function lendableOf(st: GameState, ticker: string): number {
+  try {
+    return lendable(st, ticker);
+  } catch {
+    return 0;
+  }
+}
+
+/** A short or cover on the slip: the engine's own figures (shortTicket / coverTicket), nothing applied. */
+export interface SlipTicket extends SlipQuote {
+  kind: "short" | "cover";
+  /** Short fee owed to now, charged first. */
+  fee: number;
+  /** Short: collateral taken. Cover: collateral released. */
+  collateral: number;
+  leftQty: number;
+  leftCollateral: number;
+  /** Above this price (cents a share) the collateral is topped up from cash at close of business. */
+  topUpAbove: number | null;
+  /** Above this price the Bourse buys shares back (collateral and cash no longer cover 150%). */
+  buyInAbove: number | null;
+}
+
+export function slipTicket(st: GameState, seat: SeatId, ticker: string, kind: "short" | "cover", qty: number): SlipTicket | null {
+  if (!(qty >= 1) || !Number.isInteger(qty)) return null;
+  try {
+    const t = kind === "short" ? shortTicket(st, seat, ticker, qty) : coverTicket(st, seat, ticker, qty);
+    if (!t) return null;
+    return {
+      kind,
+      qty,
+      side: sideOf(kind),
+      avg: t.avgPrice,
+      notional: t.notional,
+      commission: t.commission,
+      cash: t.cash,
+      newMid: t.newMid,
+      floor: t.floor,
+      fee: t.fee,
+      collateral: t.collateral,
+      leftQty: t.leftQty,
+      leftCollateral: t.leftCollateral,
+      topUpAbove: t.topUpAbove,
+      buyInAbove: t.buyInAbove,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** The most shares the Docket offers to sell in one line (its "Sell all" line), or 0. */

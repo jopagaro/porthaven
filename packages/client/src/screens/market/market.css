@@ -441,3 +441,17 @@ html.ll-rm #mkTerm #mkTkSend.is-ready{animation:none}
 #llBook .mk-pg .mk-imp{position:absolute; right:40px; bottom:26px; width:220px; height:110px; pointer-events:none}
 #llBook .mk-pg .bm-chart{margin:4px 0 10px}
 #llBook .mk-pg .mk-shares{display:flex; flex-direction:column; gap:10px}
+
+/* the four order keys (Buy, Sell, Short, Cover) across the slip; the quantity on its own row, the chips beside it */
+#llBook .mk-pg .bm-slip .bm-kinds{display:flex}
+#llBook .mk-pg .bm-slip .bm-kinds .ll-regkey{min-width:0; flex:1}
+#llBook .mk-pg .bm-qrow{display:flex; align-items:center; gap:18px; flex-wrap:wrap}
+/* a short in "What you hold": the collateral line and its Cover button under the row */
+#llBook .mk-pg .bm-hold tr.mk-shortrow td{background:rgba(163,39,31,.05)}
+#llBook .mk-pg .bm-hold tr.mk-shortrow--sub td{border-top:0; padding-top:0; white-space:normal}
+#llBook .mk-pg .mk-shortline{display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 0 8px; font-family:var(--f-type); font-size:14px; letter-spacing:.03em; color:var(--ink-soft); white-space:normal}
+#llBook .mk-pg .bm-hold tr.mk-shortrow--sub .mk-shortline > span{flex:1; min-width:0; display:block !important; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; max-width:none !important; width:auto !important; font-size:14px}
+#llBook .mk-pg .mk-shortline b{color:var(--ink)}
+/* the short's collateral thresholds under the ticket */
+#llBook .mk-pg .mk-thr{margin:10px 0 0; font-family:var(--f-type); font-size:14px; letter-spacing:.02em; line-height:1.45; color:var(--ink-soft)}
+#llBook .mk-pg .mk-thr b{color:var(--ink)}
