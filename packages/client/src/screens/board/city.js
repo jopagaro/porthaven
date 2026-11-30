@@ -1634,11 +1634,11 @@ function throwDice(a,b,o={}){return new Promise(res=>{const pl=$("#dicePlate");i
 function clearDice(){const sp=$("#spot");try{if(sp&&framed<0)sp.classList.remove("on");}catch(e){}}
 let WALK=null;
 /* a token walks the Ring square by square (the engine's move: from, steps). speed scales the step (rivals at the fast pace);
-   finishWalk() lands it at once (Space skips to your turn) */
+   opt.force walks with animations off too, opt.step sets the ms a square; finishWalk() lands it at once (Space skips to your turn) */
 function walk(k,from,n,opt={}){return new Promise(res=>{const t=state.tokens[k];if(!t){res();return;}
   if(WALK)finishWalk();
-  if(reduced||INSTANT||opt.instant||n<=0){t.sq=(from+Math.max(0,n))%40;t.s=restOf(t.sq);placeRibbonTokens();if(INSTANT&&n>0)markLanding(k);kick();res();return;}
-  const sp=Math.max(.2,opt.speed||1),step=(opt.fast?200:300)*sp*(n>12?.6:1);
+  if(reduced||(INSTANT&&!opt.force)||opt.instant||n<=0){t.sq=(from+Math.max(0,n))%40;t.s=restOf(t.sq);placeRibbonTokens();if(INSTANT&&n>0)markLanding(k);kick();res();return;}
+  const sp=Math.max(.2,opt.speed||1),step=(opt.step||(opt.fast?200:300)*sp)*(n>12?.6:1);
   t.sq=from;WALK={k,from,n,t0:performance.now()+120*sp,step,i:0,res,f:from};state.walk={k,cur:restOf(from),hop:0};kick();
   if(opt.follow){FOLLOW=()=>tokenWorld(k);const[x,y]=tokenWorld(k);camTo(x,y,FIT.z*1.42,700);later(()=>{if(WALK)camTw=null;},720);}});}
 /* animations off: a token is put down on its square at once (a jump or a walk alike), and where it landed is marked */

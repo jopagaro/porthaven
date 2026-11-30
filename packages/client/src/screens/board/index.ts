@@ -33,6 +33,9 @@ const fl = (c: number) => florins(c);
 type Ev = { type: string; [k: string]: unknown };
 /** city.js moneyIn turns the player's odometer 560 ms after the notes start flying; a little more, to be sure. */
 const IN_MS = 600;
+/** Animations off: the ms a square for your token's walk and a rival's (long moves take 60% of it). */
+const WALK_MS_MINE = 220;
+const WALK_MS_RIVAL = 140;
 
 /** Arguments other screens may pass to ctx.open("board", arg). */
 export type BoardArg = { frame: number } | { home: true } | { street: string };
@@ -294,11 +297,18 @@ registerScreen({
       if (k < 0) return;
       const steps = ev.steps > 0 ? ev.steps : (ev.to - ev.from + 40) % 40;
       if (a.still && !a.instant) {
-        // animations off: the token is put down on its square at once and its landing marked; the camera stays put
-        // unless the square is out of sight
-        city.putDown(k, ev.to);
-        // no pause before a card: the throw and the landing stay on the table under it, and the prompt reads the throw
+        // animations off: the token still walks square by square (the player asked to see it move; yours at 220 ms a
+        // square, a rival's at 140), then its landing is marked. A jump (to the Gaol, a card's "advance to") is put down
+        // at once. The camera stays put unless the square is out of sight.
         if (isMe(ev.seat)) city.reveal(ev.to);
+        if (!(ev.direct && steps > 12) && steps > 0) {
+          const per = isMe(ev.seat) ? WALK_MS_MINE : WALK_MS_RIVAL;
+          const total = 120 + steps * per * (steps > 12 ? 0.6 : 1) + 600;
+          // a timer, not a.wait: with animations off a.wait does not wait on your own moves
+          await Promise.race([city.walk(k, ev.from, steps, { force: true, step: per }), new Promise((r) => setTimeout(r, total))]);
+          city.finishWalk();
+        }
+        city.putDown(k, ev.to);
         await a.wait(isMe(ev.seat) ? 220 : 120);
         return;
       }

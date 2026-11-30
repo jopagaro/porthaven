@@ -66,6 +66,10 @@ export interface AnimOpts {
   instant?: boolean;
   follow?: boolean;
   fast?: boolean;
+  /** Walk even with animations off (the player asked to see the token move). */
+  force?: boolean;
+  /** Milliseconds a square (long moves take 60% of it). */
+  step?: number;
 }
 
 export interface City {

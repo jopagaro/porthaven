@@ -98,7 +98,7 @@ async function play(animators: Animators, ev: Record<string, unknown>, a: Animat
 }
 
 describe("the board with animations off", () => {
-  it("shows the throw at once, puts the token down on its square, and walks nothing", async () => {
+  it("spins the dice, walks the token square by square, then marks its landing", async () => {
     const { source } = localSource();
     const view = await source.start(soloSpec());
     const animators = await boardWith(view);
@@ -114,7 +114,7 @@ describe("the board with animations off", () => {
     expect(calls.some((c) => c[0] === "setPrompt" && c[1] === "Rolling…")).toBe(true); // the reels spin first
     expect(calls.find((c) => c[0] === "putDown")).toEqual(["putDown", 0, 7]);
     expect(calls.find((c) => c[0] === "reveal")).toEqual(["reveal", 7]);
-    expect(names).not.toContain("walk");
+    expect(calls.find((c) => c[0] === "walk")).toEqual(["walk", 0, 0, 7, { force: true, step: 220 }]);
     expect(names).not.toContain("flyTo");
     // the next turn takes the dice off the table at once
     calls.length = 0;
