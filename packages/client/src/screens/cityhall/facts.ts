@@ -490,6 +490,8 @@ export const MOTION_GROUP: Record<MotionSpec["kind"], string> = {
   censure: "The chamber",
   policeBudget: "The chamber",
   publicHoliday: "The chamber",
+  noConfidence: "The chamber",
+  reliefBill: "Rents and land",
 };
 export const GROUP_ORDER = ["Zoning", "Rents and land", "Public works", "Utilities", "The chamber"];
 

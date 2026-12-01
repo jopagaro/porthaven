@@ -20,7 +20,8 @@ describe("equity cap at the opening bell", () => {
   for (const seed of [3, 11, 29, 47]) {
     it(`Brask and Sol stay within 20% of net worth through the opening bell (seed ${seed})`, () => {
       const ids: RivalId[] = ["brask", "sol", "vell", "marchetti"];
-      let state = engine.newGame(makeConfig({ seed, seatCount: 4, seats: ids.map((id) => ({ kind: "ai" as const, name: RIVALS[id].name, personality: RIVALS[id].configPersonality })) }));
+      // edition 2: in edition 3 shares bought toward a company's chair are outside the cap
+      let state = engine.newGame(makeConfig({ seed, seatCount: 4, rulesVersion: 2, seats: ids.map((id) => ({ kind: "ai" as const, name: RIVALS[id].name, personality: RIVALS[id].configPersonality })) }));
       const brains: Partial<Record<SeatId, Brain>> = {};
       ids.forEach((id, i) => (brains[`s${i}` as SeatId] = rivalBrain(id, "master")));
       const driver = createAiDriver(engine, brains);

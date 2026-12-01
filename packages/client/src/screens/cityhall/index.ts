@@ -8,6 +8,9 @@
  * queue until the player leaves the chamber. Skipping to the player's turn (a.instant) plays nothing: the Gazette
  * reports the votes.
  *
+ * Rules edition 3 adds election night: a politics/mayorElection in the batch (not an acclamation) plays the wards, the
+ * ballot, the vote and the return after the motions (or alone, when the player is party to none of them).
+ *
  * Others may call:
  *   ctx.open("council", {events, before?, after})   play the sitting in those events (any motion, party to or not)
  *   ctx.open("council", "last")                     replay the last sitting the player was shown
@@ -47,7 +50,26 @@ registerScreen({
         const first = evs.find((e) => e.type === "politics/vote");
         if (first !== ev || a.instant || !scene) return;
         const s = sittingFrom(evs, ctx.view(), a.batch.view, ctx.seat);
-        if (!s || !s.motions.some((m) => m.partyTo)) return;
+        if (!s) return;
+        // Election night (edition 3) plays for every seat; the motions only when the player is party to one of them.
+        if (!s.motions.some((m) => m.partyTo)) {
+          if (!s.election) return;
+          s.motions = [];
+        }
+        lastSitting = s;
+        await scene.play(s);
+      },
+      { hold: true },
+    );
+
+    // Election night with no motion heard at the sitting (a quiet fourth quarter, or a vacancy): the same scene.
+    ctx.animators.on(
+      "politics/mayorElection",
+      async (_ev, a) => {
+        const evs = a.batch.events;
+        if (a.instant || !scene || evs.some((e) => e.type === "politics/vote")) return;
+        const s = sittingFrom(evs, ctx.view(), a.batch.view, ctx.seat);
+        if (!s?.election) return;
         lastSitting = s;
         await scene.play(s);
       },

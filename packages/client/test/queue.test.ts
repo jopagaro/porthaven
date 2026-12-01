@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "@lien/engine";
 import { Animators } from "../src/game/bus";
-import { AnimationQueue } from "../src/game/queue";
+import { AnimationQueue, type QueueOptions } from "../src/game/queue";
 import type { Batch, SeatView } from "../src/source/types";
 
 function view(version: number, waitingOn: string[] = [], status = "playing"): SeatView {
@@ -14,12 +14,12 @@ function batch(by: "player" | "ai" | "server", events: string[], v: SeatView, re
   return b;
 }
 
-function setup() {
+function setup(extra: Partial<QueueOptions> = {}) {
   const animators = new Animators();
   const applied: number[] = [];
   const log: string[] = [];
   const consumed: number[] = [];
-  const q = new AnimationQueue({ seat: "s0", animators, apply: (b) => applied.push(b.view.version), consumed: (s) => consumed.push(s) });
+  const q = new AnimationQueue({ seat: "s0", animators, apply: (b) => applied.push(b.view.version), consumed: (s) => consumed.push(s), ...extra });
   return { q, animators, applied, log, consumed };
 }
 
@@ -121,6 +121,23 @@ describe("the animation queue", () => {
     expect(played).toEqual([[1, false], [2, true], [3, true], [4, false], [5, false], [6, false]]);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(850);
     expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  // A solo game (game.ts: a local source) turns catching up off: its rivals are worked out ahead of the page, so the
+  // queue is always "behind", and every rival's token went straight to its square.
+  it("solo (catchUpAt 0, maxBehindMs 0): every rival batch plays at pace however many wait", async () => {
+    const { q, animators, applied } = setup({ catchUpAt: 0, maxBehindMs: 0 });
+    const played: Array<[number, boolean]> = [];
+    animators.on("core/diceRolled", async (_e, ctx) => {
+      played.push([ctx.batch.view.version, ctx.instant]);
+      await ctx.wait(60);
+    });
+    for (let i = 1; i <= 5; i++) q.push(batch("ai", ["core/diceRolled"], view(i)));
+    const t0 = Date.now();
+    await q.idle();
+    expect(applied).toEqual([1, 2, 3, 4, 5]);
+    expect(played.every(([, instant]) => !instant)).toBe(true);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(5 * 60 - 20);
   });
 
   it("catches up: a rival batch that waited too long behind a held card plays instantly, and a wait in progress ends", async () => {

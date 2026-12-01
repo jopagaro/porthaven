@@ -141,6 +141,8 @@ export const STRIKEBREAKERS_COST: Cents = f(150);
 export const STRIKEBREAKERS_SUCCESS_BP = 5000;
 export const STRIKEBREAKERS_SCANDAL = 5;
 export const STRIKEBREAKERS_MOOD = -3;
+/** Edition 3: the Police Budget cannot take a ward below this crime level (docs/MAYORALTY.md §6 row 3). */
+export const POLICE_CRIME_FLOOR = 2;
 
 // ------------------------------------------------------------------ §11.6 Disasters, §9.7 riots
 

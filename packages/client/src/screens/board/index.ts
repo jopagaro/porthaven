@@ -27,6 +27,9 @@ import "./board.css";
 import { BOARD_HTML, HUD_HTML } from "./markup";
 import { journalDelta } from "./cash";
 import { buildModel, BOARD_FACTS, eventFacts, linesFor, seatIndex, stateOf, type Damage } from "./model";
+import "./telephone";
+import { boardCards, cardForEvent, crisisViews, type CrisisView } from "./crises";
+import { crisisFacts, phoneFor, streetCrisis } from "./crisis-card";
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const fl = (c: number) => florins(c);
@@ -67,6 +70,8 @@ registerScreen({
     let closingStreet = false;
     /** What the prompt said last about the player's own move (it stays up beside End Turn). */
     let say = "";
+    /** Edition 3: the crisis cards that touch the player (crises.ts), read at each view. */
+    let cards: CrisisView[] = [];
 
     const me = () => (view ? seatIndex(stateOf(view), view.seat) : 0);
     const nameOf = (id: unknown) => {
@@ -107,8 +112,21 @@ registerScreen({
         seen.add(ev.id);
         ev.seen = true;
       },
-      eventFacts: (ev: CityEvent) => (view ? eventFacts(stateOf(view), me(), ev, esc) : { line: "", facts: [] }),
+      eventFacts: (ev: CityEvent) => {
+        if (!view) return { line: "", facts: [] };
+        const f = eventFacts(stateOf(view), me(), ev, esc);
+        const c = cardForEvent(cards, ev);
+        return c ? { line: f.line, facts: [...f.facts, ...crisisFacts(c)] } : f;
+      },
       eventLines: (ev: CityEvent) => (view ? linesFor(ev, ctx.docket()) : []),
+      // edition 3: a crisis on this marker's ward or lot makes the street card its crisis card (answers with their terms)
+      crisisCard: (ev: CityEvent) => {
+        const c = cardForEvent(cards, ev);
+        return c ? streetCrisis(c) : null;
+      },
+      // edition 3: the telephone, pre-filled with this lot or ward
+      phoneFor: (ev: CityEvent) => (view ? phoneFor(view, ev) : null),
+      phone: (arg: unknown, el: HTMLElement) => ctx.open("telephone", { ...(arg as object), opener: el }),
       propose: async (a: unknown) => {
         proposing = true;
         try {
@@ -496,6 +514,13 @@ registerScreen({
           city?.pending(false);
         }
         const m = model(v);
+        // the crisis cards, and which of them sit on a marker now (the Post files the others under "Needs your answer")
+        cards = crisisViews(v);
+        boardCards.clear();
+        for (const ev of m.events) {
+          const c = cardForEvent(cards, ev);
+          if (c) boardCards.add(c.id);
+        }
         if (!city) {
           city = createCity(hooks as never);
           city.boot(m);

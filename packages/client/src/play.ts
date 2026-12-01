@@ -27,7 +27,7 @@ import { roomRequest, runLobby, startRoomGame } from "./screens/multiplayer/entr
 // Every screen folder registers itself on import (src/screens/<id>/index.ts).
 import.meta.glob("./screens/*/index.ts", { eager: true });
 
-/** The charter for a visit straight to play.html: three rivals at Broker, both instant victories. */
+/** The charter for a visit straight to play.html: three rivals at Broker, under the current edition's two wins (Mayor, or the last solvent). */
 export const DEFAULT_CHARTER: CharterHandoff = {
   mode: "solo",
   seats: 4,
@@ -40,7 +40,7 @@ export const DEFAULT_CHARTER: CharterHandoff = {
   bg: "self",
   perks: [],
   vices: [],
-  victory: { lastStanding: true, mayor: true, monopolist: true },
+  victory: { lastStanding: true, mayor: true, monopolist: false },
   name: "A. Magnate",
   ink: 0,
   rules: { harbour: true, bribery: true, mortgage: false, clean: false },

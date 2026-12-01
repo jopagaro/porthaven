@@ -39,7 +39,11 @@ export type BankingPlayerAction =
       assumeLoans?: PositionId[];
     }
   | { type: "banking/acceptRescue"; seat: SeatId; offer: string }
-  | { type: "banking/withdrawRescue"; seat: SeatId; offer: string };
+  | { type: "banking/withdrawRescue"; seat: SeatId; offer: string }
+  // ---- Edition 3: Ask the table (MULTIPLAYER_ECONOMY §2 rule 11)
+  | { type: "banking/askTable"; seat: SeatId; cents: Cents; quarters: number; pledge?: number[] }
+  | { type: "banking/bidLoan"; seat: SeatId; request: string; rateBp: number }
+  | { type: "banking/withdrawRequest"; seat: SeatId; request: string };
 
 /** Internal-only actions (other modules send these with ctx.dispatch). */
 export type BankingInternalAction =
@@ -100,6 +104,21 @@ export type BankingEvent =
   | { type: "banking/rescueOffered"; offer: string; rescuer: SeatId; target: SeatId; cents: Cents }
   | { type: "banking/rescued"; offer: string; rescuer: SeatId; target: SeatId }
   | { type: "banking/bankrupt"; seat: SeatId; writtenOff: Cents }
+  | { type: "banking/tableRequest"; request: string; seat: SeatId; cents: Cents; quarters: number; pledge: number[] }
+  /** A sealed bid: who bid is public, the rate is not until the request is settled. */
+  | { type: "banking/tableBid"; request: string; seat: SeatId }
+  | { type: "banking/tableWithdrawn"; request: string; seat: SeatId }
+  | {
+      type: "banking/tableSettled";
+      request: string;
+      seat: SeatId;
+      /** The winning seat, "MBP" when nobody bid and the Bank lent, or null when the request lapsed. */
+      lender: SeatId | "MBP" | null;
+      rateBp: number;
+      position: PositionId | null;
+      why: string | null;
+    }
+  | { type: "banking/pledgeForfeited"; position: PositionId; seat: EntityId; lender: EntityId; squares: number[]; valueCents: Cents; remainingCents: Cents }
   | { type: "banking/clerksRestart"; seat: SeatId }
   | { type: "banking/notice"; seat: SeatId | null; kind: string; delta: number; reason: string };
 

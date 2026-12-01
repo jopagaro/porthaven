@@ -28,9 +28,11 @@ import {
   type UtilityFact,
 } from "./facts";
 import type { Stance, Trait } from "@lien/engine/src/modules/politics/state";
+import { clubLines, endorseLine, noConfidenceLine, shortCllr, type MayorFacts } from "./mayoralty";
 
-export type HallPage = "hall" | "hall-council" | "hall-utils" | "hall-scandal" | "hall-rivals" | "hall-gazette";
-export const HALL_PAGES: HallPage[] = ["hall", "hall-council", "hall-utils", "hall-scandal", "hall-rivals", "hall-gazette"];
+export type HallPage = "hall" | "hall-council" | "hall-utils" | "hall-scandal" | "hall-rivals" | "hall-gazette" | "hall-mayor";
+/** The Mayoralty spread (pp. 53–54) is offered only in an edition-3 game (HallCtx.m); older games never reach it. */
+export const HALL_PAGES: HallPage[] = ["hall", "hall-council", "hall-utils", "hall-scandal", "hall-rivals", "hall-gazette", "hall-mayor"];
 export const HALL_FOLIO: Record<HallPage, [number, number]> = {
   hall: [41, 42],
   "hall-council": [43, 44],
@@ -38,6 +40,7 @@ export const HALL_FOLIO: Record<HallPage, [number, number]> = {
   "hall-scandal": [47, 48],
   "hall-rivals": [49, 50],
   "hall-gazette": [51, 52],
+  "hall-mayor": [53, 54],
 };
 
 export interface HallSel {
@@ -55,6 +58,8 @@ export interface HallCtx {
   sel: HallSel;
   /** Reputation and scandal changes seen this session (from the engine's events), newest first. */
   log: Array<{ q: string; kind: "rep" | "scandal"; delta: number; reason: string; to: number }>;
+  /** The Mayoralty's facts (edition 3), or null/absent in older editions. */
+  m?: MayorFacts | null;
 }
 
 export const esc = (s: unknown) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -160,9 +165,17 @@ function motionCard(P: HallCtx, m: MotionFact, no: number): string {
   return `<article class="mo ll-card" id="mo-${esc(m.id)}">
     <div class="mo__hd"><span class="no">No. ${no}</span><span>${m.sponsor ? `tabled by ${who(f, m.sponsor)}` : "tabled by the City"}${m.bidCents ? ` · paid ${F(m.bidCents)}` : ""}</span><span class="tag ${m.heard || m.filedThisTurn ? "is-quiet" : "is-held"}">${m.heard ? "On the next sitting" : m.filedThisTurn ? "Filed this turn" : "Held over"}</span></div>
     <h3 class="mo__t">${esc(m.title)}</h3>
-    ${declared}${mine}
+    ${m.kind === "noConfidence" ? ncTerms(P) : ""}${declared}${mine}
     <div class="mo__ft">${stanceSeg(P, m, "st-" + m.id)}</div>
   </article>`;
+}
+
+/** The No Confidence motion's terms, as the rules state them (edition 3): no forecast, no count. */
+function ncTerms(P: HallCtx): string {
+  const n = P.m?.next.seatsToWin ?? 7;
+  const seats = P.m?.seats ?? 13;
+  return `<p class="mo__fx mo__fx--nc">Heard first at the sitting; a tie fails; the Gazette may not slant it.</p>
+    <p class="mo__fx mo__fx--nc">If it carries, the Council elects a Mayor at this quarter-end: <b>${n} of ${seats}</b> votes to win.</p>`;
 }
 
 function summaryL(P: HallCtx): string {
@@ -227,11 +240,12 @@ function summaryR(P: HallCtx): string {
     ["hall-rivals", "Rivals' dossiers", `${f.rivals.filter((r) => !r.out).length} rivals`],
     ["hall-gazette", "The Gazette archive", f.editions.length ? `${f.editions.length} edition${f.editions.length === 1 ? "" : "s"}` : "no edition yet"],
   ];
+  if (P.m) ix.push(["hall-mayor", "The Mayoralty", `${P.m.mayor ? `Mayor ${P.m.mayor.name.split(" ").slice(-1)[0]}` : "The chair is vacant"} · election at the close of ${qLabel(P.m.next.quarter)}`]);
   return `<div class="ll-book__head"><div class="ll-eyebrow">Your standing with the thirteen</div><h2 class="sm">The chamber</h2></div>
     <div class="chamber" id="chamber">${chamberSVG(f)}</div>
     <div class="ch-key" aria-hidden="true"><span><i style="background:#2f6b3f"></i>Disposition +</span><span><i style="background:#f3eedf"></i>0</span><span><i style="background:#a3271f"></i>Disposition −</span><span><svg width="12" height="16" viewBox="0 0 12 16"><path d="M1 15 V1 l10 4 l-10 4" fill="#a3271f" stroke="#2b2a26" stroke-width="1.2"/></svg>Your land</span></div>
     <p class="ch-cap">${term("Disposition", "council-disposition", "Chapter X: Disposition")} toward you, from −50 to +50.</p>
-    <div class="sum-ix"><ul class="ll-index">${ix.map(([id, t, s]) => `<li><button type="button" id="ix-${id}" data-h-go="${id}"><b>${t}</b><i></i><small>${esc(s)} · p. ${HALL_FOLIO[id as HallPage][0]}</small></button></li>`).join("")}</ul></div>
+    <div class="sum-ix${P.m ? " sum-ix--six" : ""}"><ul class="ll-index">${ix.map(([id, t, s]) => `<li><button type="button" id="ix-${id}" data-h-go="${id}"><b>${t}</b><i></i><small>${esc(s)} · p. ${HALL_FOLIO[id as HallPage][0]}</small></button></li>`).join("")}</ul></div>
     ${folio(HALL_FOLIO.hall[1])}`;
 }
 
@@ -385,6 +399,7 @@ function scandalR(P: HallCtx): string {
     <p class="note hc-mt">${term("Scandal", "council-scandal", "Chapter X: Scandal")} is yours alone until it reaches 25.</p>
     <div class="hist"><div class="lbl mt">Changes on record</div>
       ${rows.length ? `<table class="bb-table"><tbody>${rows.map((x) => `<tr><td>${esc(x.q)}</td><td>${x.kind === "rep" ? "Reputation" : "Scandal"}: ${esc(x.reason)}</td><td class="n ${(x.kind === "rep" ? x.delta > 0 : x.delta < 0) ? "pos" : "neg"}">${sg(x.delta)}</td><td class="n">${x.to}</td></tr>`).join("")}</tbody></table>` : `<p class="note">No change on record yet.</p>`}</div>
+    ${P.docket.some((d) => d.action.type === "politics/dark") ? `<p class="hc-mt"><button class="ll-btn ll-btn--sm ll-btn--danger" type="button" id="hcPhone" data-telephone="tool=police" data-tip="The telephone" data-tip-d="H., the Mission and the Chief. Off the books.">The telephone…</button></p>` : ""}
     ${folio(HALL_FOLIO["hall-scandal"][1])}`;
 }
 
@@ -488,6 +503,90 @@ function gazetteR(P: HallCtx): string {
     ${folio(HALL_FOLIO["hall-gazette"][1])}`;
 }
 
+// ------------------------------------------------------------------ the Mayoralty (pp. 53–54, edition 3)
+
+function mayorL(P: HallCtx, m: MayorFacts): string {
+  const f = P.f;
+  const mc = m.mayor;
+  const nc = noConfidenceLine(P.docket);
+  const ncState = m.nc ? "on the order paper, heard first at this sitting" : nc ? (nc.available !== false ? `may be tabled now${typeof nc.cost === "number" ? ` · ${F(nc.cost)}` : ""}` : nc.reason ?? "not available now") : "not on the Docket";
+  const lead: Array<[string, string]> = [
+    ["Next Mayor election", m.next.label + (m.next.snap ? " (after a Motion of No Confidence)" : "")],
+    ["No Confidence", ncState],
+    ["Public mood", `${m.mood} of 100`],
+  ];
+  const tag = (x: FigureFactLike) => `${x.endorsement ? `<span class="mf-tag" title="The Gazette's endorsement">Gazette</span>` : ""}${x.club ? `<span class="mf-tag" title="The Crown Club">Club</span>` : ""}`;
+  const rows = m.figures
+    .map(
+      (x) => `<tr id="mf-${esc(x.c.id)}"><td>${seatChip(x.c)}</td><td><b>${esc(shortCllr(x.c))}</b><small>${esc(x.c.traits.map((t) => TRAIT_NAME[t]).join(", "))}</small></td>
+        <td class="n ${dCls(x.disposition)}">${sg(x.disposition)}</td><td class="n ${dCls(x.score)}">${sg(x.score)}${tag(x)}</td></tr>`,
+    )
+    .join("");
+  const ncCard = m.nc ? `<div class="mf-nc">${motionCard(P, m.nc, f.agenda.indexOf(m.nc) + 1)}</div>` : "";
+  return `<div class="ll-book__head"><div class="ll-eyebrow">City Hall · The Mayoralty</div><h2 class="sm">${mc ? `Mayor ${esc(mc.name)}` : "The chair is vacant"}</h2>
+      <span class="hd-meta">${mc ? `<b>${esc(mc.ward ? `Ward ${roman(mc.ward)} · ${mc.wardName ?? ""}` : "At large")}</b>${esc(mc.traits.map((t) => TRAIT_NAME[t]).join(", "))}` : "<b>The Council</b>names its candidate at the sitting"}</span></div>
+    ${mc && m.electedAt ? `<p class="note mf-at">Elected at ${esc(m.electedAt)}.</p>` : ""}
+    <ul class="ll-leaders uf-lead mf-lead">${lead.map(([k, v]) => `<li><span>${esc(k)}</span><span class="ll-dots"></span><span>${esc(v)}</span></li>`).join("")}</ul>
+    <div class="lbl mt">Your figures with the thirteen<small>${term("Disposition", "council-disposition", "Chapter X: Disposition")} · ${term("Election score", "council-mayor", "Chapter X: The Mayor")}</small></div>
+    <div class="hc-scroll mf-scroll">${rows ? `<table class="bb-table mf-t" aria-label="Your figures with the thirteen"><thead><tr><th></th><th>Councillor</th><th class="n">Disp.</th><th class="n">Election</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="note">No sitting councillor.</p>`}${ncCard}</div>
+    <ul class="ll-leaders uf-lead mf-foot"><li><span>At +30 or more toward you</span><span class="ll-dots"></span><span>${m.atThirty} of ${m.seats}</span></li></ul>
+    ${folio(HALL_FOLIO["hall-mayor"][0])}`;
+}
+type FigureFactLike = { endorsement: number; club: number };
+
+function mayorR(P: HallCtx, m: MayorFacts): string {
+  const f = P.f;
+  const mc = m.mayor;
+  const en = endorseLine(P.docket);
+  const sur = (n: string) => n.split(" ").slice(-1)[0] ?? n;
+  const line = (left: string, right: string, key = "", cls = "") => `<li class="mb-row${cls}"><span class="mb-who">${left}</span><span class="ll-dots"></span><span class="mb-v">${right}</span>${key}</li>`;
+  const ballot = [
+    line("The Council’s candidate", mc ? `named at the sitting · Mayor ${esc(sur(mc.name))} in the chair` : "named at the sitting", "", " mb-row--council"),
+    ...m.ballot.map((b) =>
+      line(
+        who(f, b.seat.id),
+        b.standing ? `Reputation ${b.reputation}${b.endorsed ? " · endorsed by the Gazette" : ""}` : `not on the ballot: ${esc(b.reasons.join("; "))}`,
+        b.seat.me && en ? lineBtn(P, en, "Endorse", "ll-btn ll-btn--sm ll-btn--secondary", "actEndorse") : "",
+        b.standing ? "" : " is-off",
+      ),
+    ),
+  ].join("");
+  const endorsedBy = m.endorsed ? (m.endorsed === f.me ? "You" : f.seats.find((s) => s.id === m.endorsed)?.name ?? m.endorsed) : "none this quarter";
+  const clubC = m.club ? f.councillors.find((c) => c.id === m.club!.councillor) : null;
+  const club = m.club ? `${m.club.seat === f.me ? "You" : esc(f.seats.find((s) => s.id === m.club!.seat)?.name ?? m.club.seat)}, ${esc(clubC ? shortCllr(clubC) : m.club.councillor)}` : "none this quarter";
+  const terms: Array<[string, string]> = [
+    ["Seats to win", `${m.next.seatsToWin} of ${m.seats}`],
+    [`Bar at today’s mood (${m.mood})`, sg(m.bar)],
+    ["The Gazette’s endorsement", esc(endorsedBy)],
+    ["The Crown Club", club],
+  ];
+  const nc = noConfidenceLine(P.docket);
+  const keys: string[] = [];
+  if (nc) keys.push(lineBtn(P, nc, "Table a Motion of No Confidence", "ll-btn ll-btn--sm", "actNoConf"));
+  for (const c of m.charters) {
+    const label = `Name a challenger · Ward ${roman(c.ward)}`;
+    keys.push(
+      `<button class="ll-btn ll-btn--sm ll-btn--secondary" type="button" id="actNominate${c.ward}" data-h-act="nominate" data-h-ward="${c.ward}" data-sound="none" data-tip="${esc(label)}"${c.problem ? ` aria-disabled="true" data-tag-why="${esc(c.problem)}"` : ` data-tip-d="${esc(`${c.name}${c.challenger ? ` · ${c.challenger.name}` : ""}`)}"`}>${esc(label)}</button>`,
+    );
+  }
+  const cl = clubLines(P.docket);
+  const clubKeys = cl.length
+    ? `<div class="mb-club"><span class="lbl">Host the Crown Club</span><div class="mb-club__keys">${cl
+        .map((d) => {
+          const c = f.councillors.find((x) => x.id === (d.action as unknown as { councillor: string }).councillor);
+          return lineBtn(P, d, c ? shortCllr(c) : d.label, "ll-btn ll-btn--sm ll-btn--secondary");
+        })
+        .join("")}</div></div>`
+    : "";
+  return `<div class="ll-book__head"><div class="ll-eyebrow">Election of a Mayor · ${esc(m.next.label)}</div><h2 class="sm">The ballot</h2>${backBtn("backMayor")}</div>
+    <ul class="ll-leaders mb-list">${ballot}</ul>
+    <ul class="ll-leaders uf-lead mb-terms">${terms.map(([k, v]) => `<li><span>${esc(k)}</span><span class="ll-dots"></span><span>${v}</span></li>`).join("")}</ul>
+    ${keys.length ? `<div class="cf-more hc-mt mb-keys">${keys.join("")}</div>` : ""}
+    ${clubKeys}
+    <div class="ll-preview" id="pvMayor" aria-live="polite"></div>
+    ${folio(HALL_FOLIO["hall-mayor"][1])}`;
+}
+
 /** One page's HTML. `opts.offer`: the rivals' dossier may offer "Make an offer" (the moments screen's slip). */
 export function hallHTML(page: HallPage, side: "L" | "R", P: HallCtx, opts: { offer?: boolean } = {}): string {
   const body = (() => {
@@ -504,6 +603,9 @@ export function hallHTML(page: HallPage, side: "L" | "R", P: HallCtx, opts: { of
         return side === "L" ? rivalsL(P) : rivalsR(P, opts.offer !== false);
       case "hall-gazette":
         return side === "L" ? gazetteL(P) : gazetteR(P);
+      case "hall-mayor":
+        if (!P.m) return side === "L" ? summaryL(P) : summaryR(P);
+        return side === "L" ? mayorL(P, P.m) : mayorR(P, P.m);
     }
   })();
   return `<div class="hc hc--${page}">${body}</div>`;

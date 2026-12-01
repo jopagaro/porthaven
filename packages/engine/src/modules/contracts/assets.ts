@@ -19,6 +19,7 @@ import type { Collateral, EntityId, GameState, JsonObject, Position, SeatId, Tic
 import type { AssetRef } from "./dsl";
 import { moveDeed } from "./bridge";
 import { getHost } from "./host";
+import { mayoralty } from "../../core/edition";
 import type { ContractRecord, ContractsState, EscrowEntry } from "./state";
 
 type Rd = Readonly<GameState>;
@@ -117,6 +118,14 @@ export function deedEncumbrance(state: Rd, sq: number, exceptContract: string | 
     if (e.asset.kind === "deed" && e.asset.square === sq && c.id !== exceptContract) return `it is pledged under contract ${c.id}`;
   for (const p of collateralPositions(state, exceptPosition))
     if (p.collateral!.kind === "lot" && p.collateral!.square === sq) return `it secures ${p.module} ${p.kind} ${p.id}`;
+  // Edition 3 (MULTIPLAYER_ECONOMY §4 hole 3): every deed a loan lists as pledged moves only with that loan.
+  if (mayoralty(state.config))
+    for (const id of Object.keys(state.positions)) {
+      const p = state.positions[id]!;
+      if (p.status !== "open" || p.id === exceptPosition) continue;
+      const pl = (p.terms as Record<string, unknown>)["pledged"];
+      if (Array.isArray(pl) && pl.includes(sq)) return `it secures ${p.module} ${p.kind} ${p.id}`;
+    }
   return null;
 }
 

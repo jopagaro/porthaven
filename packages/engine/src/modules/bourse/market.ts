@@ -26,6 +26,7 @@ import {
 } from "./params";
 import { macroView } from "./readers";
 import type { BourseState, CompanyState } from "./state";
+import { E3_DEPTH_CENTS, e3 } from "./edition3";
 
 export function bourseOf(state: Readonly<GameState>): BourseState {
   return state.modules.bourse as BourseState;
@@ -174,6 +175,17 @@ export function commissionExtra(state: Readonly<GameState>, seat: SeatId | undef
 export function quote(state: Readonly<GameState>, ticker: Ticker, qty: number, o: QuoteOptions): Fill {
   const c = mustCompany(state, ticker);
   const N = Math.max(1, outstanding(state, ticker));
+  if (e3(state)) {
+    // Edition 3 (M1 rule 8): linear impact (ƒ100 moves 1%), no spread, no crowd absorption.
+    return fillOrder({
+      midCents: o.fromRef ? (o.refLog ? refCents(c) * detExp(o.refLog) : refCents(c)) : midCents(c),
+      qty,
+      float: N,
+      halfSpread: 0,
+      commission: o.onFloor ? 0 : COMMISSION + commissionExtra(state, o.seat),
+      depthCents: E3_DEPTH_CENTS,
+    });
+  }
   const k = o.absorb ? absorptionFactor(c, qty) : 1;
   return fillOrder({
     midCents: o.fromRef ? (o.refLog ? refCents(c) * detExp(o.refLog) : refCents(c)) : midCents(c),
@@ -196,7 +208,8 @@ export function executeFill(state: GameState, ticker: Ticker, qty: number, onFlo
   const perm = PERMANENT_SHARE * I;
   shiftRefLog(c, perm);
   c.tempE9 = roundHalfEven(c.tempE9 + (1 - PERMANENT_SHARE) * I * LOG);
-  crowdOnTrade(c, perm, rng);
+  // Edition 3: trades raise no crowd (rumour, news and Gazette crowds stay).
+  if (!e3(state)) crowdOnTrade(c, perm, rng);
   return fill;
 }
 

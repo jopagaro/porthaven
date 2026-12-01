@@ -12,6 +12,7 @@ import { getPosition } from "../../core/tables";
 import type { GameState, SeatId } from "../../core/types";
 import type { ContractsAction } from "./actions";
 import { INTERNAL_ACTIONS, OFF_TURN_ACTIONS } from "./actions";
+import { unwindGifts } from "./edition3";
 import { cs } from "./assets";
 import {
   answerSettlement,
@@ -282,6 +283,9 @@ export const contractsModule = defineModule({
         ctx.emit({ type: "contracts/claimSettled", position: p.id, cents: applied, remaining: p.principal });
         return;
       }
+      case "contracts/unwindGifts":
+        unwindGifts(ctx, action.seat);
+        return;
       case "contracts/audit": {
         const total = markAudited(ctx, action.party);
         ctx.emit({ type: "contracts/audited", seat: action.party, flowsCents: total, fineCents: 0 });

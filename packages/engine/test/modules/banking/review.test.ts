@@ -110,7 +110,7 @@ describe("share sales: no impact-free slicing, no P_ref arbitrage", () => {
   });
 
   it("with the Bourse present, a margin sale trades at the market mid through the Bourse, not at P_ref", () => {
-    let s = defaultEngine.newGame({ seats: [{ kind: "human", name: "A" }, { kind: "human", name: "B" }], seatCount: 2, seed: 99 });
+    let s = defaultEngine.newGame({ seats: [{ kind: "human", name: "A" }, { kind: "human", name: "B" }], seatCount: 2, seed: 99, rulesVersion: 2 });
     s = playUntil(defaultEngine, s, (x) => x.turn.active === "s0" && x.turn.phase === "desk", 50).state;
     transferShares(s, "ECONOMY", "s0", "PTC", 20);
     const ref = refPriceCents(s, "PTC");
@@ -239,7 +239,7 @@ describe("receivership: margin collateral pays MBP first", () => {
   const engine = createEngine([bankingModule, bourseStub]);
 
   it("the margin lender is paid from the pledged shares, not demoted behind the shortfall", () => {
-    let s = engine.newGame({ seats: [{ kind: "human", name: "A" }, { kind: "human", name: "B" }], seatCount: 2, seed: 7, rules: { harbourmaster: true, comeback: false } });
+    let s = engine.newGame({ seats: [{ kind: "human", name: "A" }, { kind: "human", name: "B" }], seatCount: 2, seed: 7, rulesVersion: 2, rules: { harbourmaster: true, comeback: false } });
     giveShares(s, "s0", "PTC", 40);
     setPrice(s, "PTC", 5000);
     s = act(engine, s, { type: "banking/marginBorrow", seat: "s0", ticker: "PTC", qty: 40, cents: 50_000 }).state;

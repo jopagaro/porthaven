@@ -27,6 +27,15 @@ export function readPhase(state: Readonly<GameState>): string {
   return typeof p === "string" ? p : "expansion";
 }
 
+/**
+ * The credit-spread multiplier of the phase in force, millis (macro.creditSpreadMultMilli): PUBLIC, as
+ * every quoted yield and the corporate bond yield index carry it. null if the macro state does not publish it.
+ */
+export function readSpreadMultMilli(state: Readonly<GameState>): number | null {
+  const v = obj(state.modules.macro)?.["creditSpreadMultMilli"];
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
+}
+
 function pickWard(container: unknown, ward: WardId): unknown {
   if (Array.isArray(container)) {
     if (container.length === 8) return container[ward - 1];

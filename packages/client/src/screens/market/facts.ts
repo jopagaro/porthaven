@@ -9,7 +9,8 @@ import { SQUARE_BOURSE, type DocketItem, type GameState, type SeatId } from "@li
 import { midPriceCents, quote, refCents } from "@lien/engine/src/modules/bourse/market";
 import { absorbAllowed, lendable, onFloor } from "@lien/engine/src/modules/bourse/ops";
 import { coverTicket, shortTicket } from "@lien/engine/src/modules/bourse/trading";
-import { MARGIN_SPREAD_BP } from "@lien/engine/src/modules/bourse/params";
+import { COMMISSION, MARGIN_SPREAD_BP } from "@lien/engine/src/modules/bourse/params";
+import { e3 as e3Of, fullExchange as fullExchangeOf } from "@lien/engine/src/modules/bourse/edition3";
 import type { SeatView } from "../../source/types";
 
 export const stateOf = (v: SeatView): GameState => v.state as unknown as GameState;
@@ -112,6 +113,12 @@ export interface MarketFacts {
   myTurn: boolean;
   sharesAtQuote: number;
   bondUnits: number;
+  /** The game is played under rules edition 3 (the town-sized Bourse: 100 shares, own-turn orders, the price on the slip). */
+  e3: boolean;
+  /** The host's "Full Exchange" setting (shorts, margin, the opening bell, rumours, issues, takeover defences): on unless edition 3 has it off. */
+  fullExchange: boolean;
+  /** The commission on an order away from the Bourse square, bp (the engine's COMMISSION). */
+  commissionBp: number;
 }
 
 function nameOf(st: GameState, id: string, me: string | null): string {
@@ -236,6 +243,9 @@ export function readMarket(v: SeatView | null): MarketFacts | null {
     myTurn: st.turn.active === seat,
     sharesAtQuote: quotes.reduce((s, q) => s + q.held * q.mid, 0),
     bondUnits: bonds.reduce((s, x) => s + x.held, 0),
+    e3: e3Of(st),
+    fullExchange: fullExchangeOf(st),
+    commissionBp: Math.round(COMMISSION * 10000),
   };
 }
 
@@ -285,7 +295,7 @@ export function slipPath(st: GameState, seat: SeatId, ticker: string, side: 1 | 
 
 // ------------------------------------------------------------------ the Docket, sorted for the Market's pages
 
-export type LineKind = "buy" | "sell" | "margin" | "short" | "cover" | "repay" | "bell" | "rumour" | "payout" | "takeover" | "buyBond" | "sellBond" | "issueBond" | "ipo" | "other";
+export type LineKind = "buy" | "sell" | "margin" | "short" | "cover" | "repay" | "bell" | "rumour" | "payout" | "chairLoan" | "lever" | "takeover" | "buyBond" | "sellBond" | "issueBond" | "ipo" | "other";
 
 export function lineKind(d: DocketItem): LineKind {
   const a = d.action as unknown as { type: string; borrow?: number };
@@ -310,6 +320,11 @@ export function lineKind(d: DocketItem): LineKind {
       return "rumour";
     case "bourse/setPayout":
       return "payout";
+    case "bourse/chairLoan":
+    case "bourse/repayChairLoan":
+      return "chairLoan";
+    case "politics/lever":
+      return "lever";
     case "bourse/buyBond":
       return "buyBond";
     case "bourse/sellBond":
@@ -425,6 +440,15 @@ export function slipTicket(st: GameState, seat: SeatId, ticker: string, kind: "s
 export function sellableOf(docket: DocketItem[], ticker: string): number {
   return Math.max(0, ...linesFor(docket, ticker, "sell").filter((d) => d.available !== false).map(qtyOf));
 }
+
+/** The price an edition-3 order line carries (the mid it was written at; the engine refuses it if the price has moved), or null. */
+export const shownPriceOf = (d: DocketItem | null): number | null => {
+  const p = (d?.action as unknown as { priceCents?: number } | undefined)?.priceCents;
+  return typeof p === "number" ? p : null;
+};
+
+/** The engine's refusal code when an order's price has moved since the slip was written. */
+export const PRICE_MOVED = "BOURSE_PRICE_MOVED";
 
 /** A bond line's hint, with the yield the engine's hint leads with left out (FACTS ONLY: no yields on the page). */
 export function bondHint(d: DocketItem): string {

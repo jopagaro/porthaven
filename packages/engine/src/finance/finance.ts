@@ -176,6 +176,12 @@ export interface FillInput {
   float: number;
   halfSpread: number; // e.g. 0.01
   commission: number; // e.g. 0.01 of notional
+  /**
+   * Linear impact (rules edition 3): the order's florins at the mid ÷ this depth is its log impact
+   * (ƒ100 against ƒ10,000 moves the price 1%), with exact exponential averages for the fill.
+   * Absent: the square-root impact against `float`.
+   */
+  depthCents?: number;
 }
 export interface Fill {
   avgPrice: number; // cents per share, unrounded
@@ -191,14 +197,22 @@ export function fillOrder(x: FillInput): Fill {
   const q = Math.abs(x.qty);
   const sign = Math.sign(x.qty);
   if (q === 0) throw new Error("empty order");
-  const I = logImpact(q, x.float) * sign;
-  // Buys walk up e^{a√x}; sells walk down e^{−a√x}.
-  const avgMult = sign > 0 ? averageImpactMultiplier(q, x.float) : averageImpactMultiplierDown(q, x.float);
+  const linear = x.depthCents !== undefined && x.depthCents > 0;
+  const I = (linear ? (q * x.midCents) / x.depthCents! : logImpact(q, x.float)) * sign;
+  // Buys walk up e^{a√x}; sells walk down e^{−a√x}. Linear: the average of e^{±t} over [0, |I|].
+  const avgMult = linear ? linearAverageMultiplier(I) : sign > 0 ? averageImpactMultiplier(q, x.float) : averageImpactMultiplierDown(q, x.float);
   const avgPrice = x.midCents * avgMult * (1 + sign * x.halfSpread);
   const notional = roundHalfEven(avgPrice * q);
   const commission = roundHalfEven(notional * x.commission);
   const cashDelta = sign > 0 ? -(notional + commission) : notional - commission;
   return { avgPrice, notional, commission, cashDelta, newMid: x.midCents * detExp(I), logImpact: I };
+}
+
+/** Exact average of e^{t} over t between 0 and I (signed): (e^I − 1) / I, 1 at I = 0. */
+export function linearAverageMultiplier(I: number): number {
+  const a = Math.abs(I);
+  if (a < 1e-9) return 1;
+  return I > 0 ? (detExp(a) - 1) / a : (1 - detExp(-a)) / a;
 }
 
 /** Exact average of e^{−a√x} over [0, q]: (2/(a² q))·[1 − e^{−z}(z + 1)]. */

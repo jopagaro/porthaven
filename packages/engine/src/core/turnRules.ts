@@ -49,11 +49,13 @@ export interface TurnRuleSource {
   readonly internalActions?: readonly string[];
   readonly offTurnActions?: readonly string[];
   readonly answerActions?: readonly string[];
+  /** A rules edition may make some off-turn actions own-turn only (see EngineModule.offTurnNarrowed). */
+  readonly offTurnNarrowed?: (state: Readonly<GameState>, type: string) => boolean;
 }
 
-function ruleIn(m: TurnRuleSource, type: string): TurnRule {
+function ruleIn(m: TurnRuleSource, type: string, state?: Readonly<GameState>): TurnRule {
   if (m.answerActions?.includes(type)) return "answer";
-  if (m.offTurnActions?.includes(type)) return "offTurn";
+  if (m.offTurnActions?.includes(type)) return state && m.offTurnNarrowed?.(state, type) ? "own" : "offTurn";
   return "own";
 }
 
@@ -91,7 +93,7 @@ export function moduleTurnRefusal(m: TurnRuleSource, state: Readonly<GameState>,
   if (typeof seat !== "string") return null;
   if (actionPrefix(action.type) !== m.name) return null;
   if (state.turn.active === seat) return null;
-  const rule = ruleIn(m, action.type);
+  const rule = ruleIn(m, action.type, state);
   if (rule === "answer") return null;
   if (rule === "own")
     return { code: "NOT_YOUR_TURN", message: `${ONLY_ON_YOUR_TURN} (it is ${state.turn.active}'s turn, not ${seat}'s)`, reason: ONLY_ON_YOUR_TURN };

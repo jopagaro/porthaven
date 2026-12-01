@@ -13,7 +13,10 @@ import {
   charterHolder,
   companyOf,
   franchiseHolder,
+  mayoralty,
+  netCashPerShare,
   peCyclical,
+  WARD_LEVY_BP,
   peUtility,
   phaseParams,
   refPriceCents,
@@ -25,11 +28,16 @@ import {
 import type { Personality } from "./types";
 import { lviOf, rentOf, wardProgress, type SeatView } from "./view";
 
-/** Expected rent income per quarter for `owner` on `sq` (hypothetical charter / extra tram). */
+/** The share of a street's rent its landlord keeps (edition 3: the ward levy goes to the ward's company). */
+export function landlordShare(state: Readonly<GameState>, sq: number): number {
+  return mayoralty(state.config) && BOARD[sq]!.kind === "street" ? 1 - WARD_LEVY_BP / 10000 : 1;
+}
+
+/** Expected rent income per quarter for `owner` on `sq` (hypothetical charter / extra tram), net of the ward levy. */
 export function incomePerQuarter(state: Readonly<GameState>, v: SeatView, sq: number, owner: SeatId, opts: { chartered?: boolean; extraTrams?: number } = {}): number {
   const s = BOARD[sq]!;
   if (s.kind === "utility") return 2800 * v.landingRate + 4000; // landing fees + ≈ƒ40 royalty net of upkeep
-  return rentOf(state, sq, owner, v.rentMult, opts) * v.landingRate;
+  return rentOf(state, sq, owner, v.rentMult, opts) * v.landingRate * landlordShare(state, sq);
 }
 
 /** Value of the option to develop a ward (≈30% of its list prices, scaled by the time left to use it). */
@@ -168,8 +176,10 @@ export function stockView(state: Readonly<GameState>, v: SeatView, ticker: strin
   if (ref <= 0) return null;
   const eps = trailingEps(state, c);
   const utility = c.model === "utility";
-  const pe = utility ? peUtility(v.baseBp) : expectation(v.belief, (ph) => peCyclical(v.baseBp, ph));
-  const fair = Math.max(100, 4 * eps * pe);
+  // Edition 3: the cyclical P/E is held in its 7–16 band and the company's spare cash counts.
+  const e3 = mayoralty(state.config);
+  const pe = utility ? peUtility(v.baseBp) : expectation(v.belief, (ph) => peCyclical(v.baseBp, ph, e3));
+  const fair = Math.max(e3 ? 35 : 100, 4 * eps * pe + (e3 ? netCashPerShare(state, ticker) : 0));
   const gap = Math.max(-0.6, Math.min(1.5, fair / ref - 1));
   const open = c.quarterOpenE4 / 1e4;
   const momentum = open > 0 ? ref / open - 1 : 0;

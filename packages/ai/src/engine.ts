@@ -33,14 +33,20 @@ export {
   type StreetSquare,
 } from "@lien/engine";
 
-export { PHASES, START_POINT, STATE_COUNT, publicBelief, stateAt, phaseParams, type MacroPhase } from "@lien/engine/src/modules/macro/index";
-export { refPriceCents, companyOf, bourseOf } from "@lien/engine/src/modules/bourse/market";
-export { trailingEps, peCyclical, peUtility } from "@lien/engine/src/modules/bourse/company";
+export { PHASES, START_POINT, STATE_COUNT, publicBelief, stateAt, phaseParams, startPointOf, type MacroPhase } from "@lien/engine/src/modules/macro/index";
+export { refPriceCents, companyOf, bourseOf, quote } from "@lien/engine/src/modules/bourse/market";
+export { trailingEps, peCyclical, peUtility, netCashPerShare } from "@lien/engine/src/modules/bourse/company";
 export { currentRating, termLoanQuote } from "@lien/engine/src/modules/banking/credit";
-export { assessedValue, charterHolder } from "@lien/engine/src/modules/property/calc";
+export { assessedValue, charterHolder, rentCeilingCents, WARD_LEVY_BP } from "@lien/engine/src/modules/property/calc";
 export { polR, franchiseHolder } from "@lien/engine/src/modules/politics/util";
-export { disposition, councillorViews } from "@lien/engine/src/modules/politics/council";
+export { disposition, councillorViews, pPass, incumbentShare, campaignShift, moneyInfluence, controlledCount } from "@lien/engine/src/modules/politics/council";
+export { electionScore, mayorVoteBar, nextMayorElection, standingSeats, spendRoom, mayoraltyRace, chairOf, electionQuarter, crisisCards, exposuresOf, nominateProblem, hardTimesTerm, moodPull, type CrisisCard } from "@lien/engine/src/modules/politics/index";
+export { ELECTION_NOISE_SD, TOP_DONOR_MIN, COUNCILLOR_SPEND_CAP, MAYOR_SEATS_TO_WIN, NO_CONFIDENCE_DISPOSITION, SCANDAL_VISIBLE } from "@lien/engine/src/modules/politics/constants";
+export { bidCeilingBp, bidFloorBp, tableRequests } from "@lien/engine/src/modules/banking/table";
+export { mayoralty } from "@lien/engine/src/core/edition";
+export { normCdf } from "@lien/engine/src/math/det";
 export { cs } from "@lien/engine/src/modules/contracts/assets";
+export { wholeDealTax } from "@lien/engine/src/modules/contracts/edition3";
 export type { Rating } from "@lien/engine/src/modules/banking/state";
 export type { ContractDraft, Clause } from "@lien/engine/src/modules/contracts/dsl";
-export type { MotionSpec } from "@lien/engine/src/modules/politics/state";
+export type { MotionSpec, Motion, Councillor, Trait } from "@lien/engine/src/modules/politics/state";

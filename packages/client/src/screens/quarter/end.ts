@@ -13,6 +13,8 @@ import { florins } from "../../game/money";
 import type { PanelDesk } from "../../game/kit";
 import { ENGRAVING_DEFS, engraving } from "./engraving";
 import { LEVELS, roman } from "./edition";
+import { mayoralty } from "@lien/engine/src/core/edition";
+import { routeLine, winningElection } from "../cityhall/mayoralty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const W = () => window as any;
@@ -100,6 +102,25 @@ export function standings(st: GameState, me: SeatId | null, fallen: SeatId[]): S
   });
   const reason = res?.reason ?? "";
   const ord = ["", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth"];
+  if (mayoralty(st.config)) {
+    // Rules edition 3: two ways to win, Mayor or the last solvent player; the others are not ranked by their money.
+    const rec = winningElection(st);
+    const v = rec?.winner ? rec.votes[rec.winner] ?? 0 : 0;
+    const n = rec ? Object.keys(rec.ballot).length : 13;
+    const how = !rec
+      ? "Won: the last solvent player"
+      : rec.kind === "acclamation"
+        ? "Mayor of Porthaven · by acclamation"
+        : rec.kind === "snap"
+          ? `Mayor of Porthaven · elected ${v}–${n - v} after No Confidence`
+          : rec.kind === "vacancy"
+            ? `Mayor of Porthaven · elected ${v}–${n - v} to the vacant chair`
+            : `Mayor of Porthaven · elected ${v}–${n - v}`;
+    rows.forEach((r) => {
+      r.finish = r.win ? how : r.out ? "Bankrupt" : `Solvent at the close${r.grade ? ` · rated ${r.grade}` : ""}`;
+    });
+    return rows;
+  }
   rows.forEach((r, i) => {
     if (r.win) r.finish = /^Monopolist/.test(reason) ? "Won as Monopolist" : /^Mayor/.test(reason) ? "Won as Mayor of Porthaven" : "Won: the last magnate standing";
     else if (r.out) r.finish = "Bankrupt";
@@ -337,11 +358,23 @@ export class EndOfGame {
     const res = st.result;
     const win = this.rows.find((r) => r.win) ?? null;
     const c = st.clock;
-    const head = win ? (win.mine ? "THE NEW OWNER OF PORTHAVEN" : `${win.name.toUpperCase()} TAKES PORTHAVEN`) : "NO MAGNATE LEFT STANDING";
-    const how = /^Monopolist/.test(res?.reason ?? "") ? "as Monopolist" : /^Mayor/.test(res?.reason ?? "") ? "as Mayor of Porthaven" : "as the last magnate standing";
-    const sub = win ? `${win.mine ? "You win" : `${win.name} wins`} ${how}` : "The Receiver closes the last estate";
+    const ed3 = mayoralty(st.config);
+    const rec = ed3 ? winningElection(st) : null;
+    const head = win ? (rec ? (win.mine ? "YOU ARE MAYOR OF PORTHAVEN" : `${win.name.toUpperCase()}, MAYOR OF PORTHAVEN`) : win.mine ? "THE NEW OWNER OF PORTHAVEN" : `${win.name.toUpperCase()} TAKES PORTHAVEN`) : "NO MAGNATE LEFT STANDING";
+    const how = ed3
+      ? rec
+        ? "as Mayor of Porthaven"
+        : "as the last solvent player"
+      : /^Monopolist/.test(res?.reason ?? "")
+        ? "as Monopolist"
+        : /^Mayor/.test(res?.reason ?? "")
+          ? "as Mayor of Porthaven"
+          : "as the last magnate standing";
+    // edition 3: the deck line names the route ("Elected 7–6 at the close of Q4 · Year 3", "after a Motion of No Confidence", "by acclamation")
+    const route = rec ? routeLine(rec) : null;
+    const sub = win ? `${win.mine ? "You win" : `${win.name} wins`} ${how}${route ? `: ${route.charAt(0).toLowerCase()}${route.slice(1)}` : ""}` : "The Receiver closes the last estate";
     const rows = this.rows
-      .map((r, k) => `<tr class="${r.out ? "bk" : ""}"><td>${r.out ? "—" : roman(k + 1)} · ${h(r.mine ? "You" : r.name)}</td><td>${r.out ? "Bankrupt" : r.netWorth !== null ? florins(r.netWorth) : ""}</td></tr>`)
+      .map((r, k) => `<tr class="${r.out ? "bk" : ""}"><td>${r.out ? "—" : ed3 ? (r.win ? "★" : "·") : roman(k + 1)} · ${h(r.mine ? "You" : r.name)}</td><td>${r.out ? "Bankrupt" : r.netWorth !== null ? florins(r.netWorth) : ""}</td></tr>`)
       .join("");
     const others = this.rows
       .filter((r) => !r.win)
@@ -383,11 +416,13 @@ export class EndOfGame {
     this.q("#qzFaLede").textContent = win ? `${st.result?.reason ? st.result.reason.charAt(0).toUpperCase() + st.result.reason.slice(1) : ""}. Net worth is the Receiver’s final count, kept for the record.` : "No magnate was left solvent. Net worth is the Receiver’s final count, kept for the record.";
     const box = this.q("#qzStandings");
     let rank = 0;
+    const ed3 = mayoralty(st.config);
     box.innerHTML = this.rows
       .map((r) => {
-        const rk = r.out ? "—" : roman(++rank);
+        ++rank;
+        const rk = r.out ? "—" : ed3 ? (r.win ? "★" : "·") : roman(rank);
         return `<button class="st${r.win ? " is-win" : ""}${r.out ? " is-out" : ""}" type="button" role="option" data-id="${r.seat}" aria-selected="${r.seat === this.sel}" tabindex="${r.seat === this.sel ? 0 : -1}"
-          aria-label="${r.out ? "Out" : `Rank ${rank}`}: ${h(r.name)}, ${r.out ? "bankrupt" : r.netWorth !== null ? `net worth ${florins(r.netWorth)}` : ""}">
+          aria-label="${r.out ? "Out" : ed3 ? h(r.finish) : `Rank ${rank}`}:${h(r.name)}, ${r.out ? "bankrupt" : r.netWorth !== null ? `net worth ${florins(r.netWorth)}` : ""}">
           <span class="rk" aria-hidden="true">${rk}</span><span class="por" data-por="${h(r.portrait)}"></span>
           <span class="nm"><b><span class="nmt" title="${h(this.nameOf(r))}">${h(this.nameOf(r))}</span> <span class="qz-inkflag" style="--c:${h(r.ink)}"></span></b><small>${h(r.finish)}</small></span>
           <span class="val" data-tag="Net worth" data-tag-v="${r.netWorth !== null ? florins(r.netWorth, { pence: "always" }) : "—"}" data-tag-d="The Receiver’s final count, for the record.">

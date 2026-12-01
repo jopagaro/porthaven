@@ -26,6 +26,7 @@ import { assessedValue, macroView } from "./readers";
 import { tryDispatch } from "./integration";
 import { bourseOf } from "./market";
 import type { BondMeta } from "./state";
+import { e3 } from "./edition3";
 
 // ------------------------------------------------------------------ Pricing
 
@@ -88,10 +89,23 @@ export function defaultedUnitValue(state: Readonly<GameState>, id: BondId): { cl
 /** Dealer price per unit (cents, real) for a buy (side +1) or sell (−1) of `units`. */
 export function dealerUnitPrice(state: Readonly<GameState>, id: BondId, side: 1 | -1, units: number): number {
   const b = getBond(state as GameState, id);
+  if (cityBondE3(state, b)) {
+    // Edition 3 (MULTIPLAYER_ECONOMY rule 14): city bonds sell at the posted yield and the Exchequer
+    // buys them back at 2% under their value.
+    const f = bondFair(state, id);
+    return side > 0 ? f.dirty : f.dirty * (1 - E3_CITY_BUYBACK_DISCOUNT);
+  }
   const spread = dealerHalfSpread(state) + sizePenalty(units * b.faceCents);
   if (b.status === "defaulted") return defaultedUnitValue(state, id).recovery * (1 + side * spread);
   const f = bondFair(state, id);
   return f.clean * (1 + side * spread) + f.accrued;
+}
+
+/** Edition 3: the Exchequer buys back its own bonds at 2% under value. */
+export const E3_CITY_BUYBACK_DISCOUNT = 0.02;
+
+function cityBondE3(state: Readonly<GameState>, b: BondIssue): boolean {
+  return b.issuer === "EXCHEQUER" && b.status === "active" && e3(state);
 }
 
 /** Total cash for a dealer trade, cents (rounded once). */
@@ -118,7 +132,8 @@ export function issueTerms(state: Readonly<GameState>, issuer: EntityId, n: numb
   const q = bondQuote({ couponBp, quartersRemaining: n, faceCents: BOND_FACE }, y, tau);
   const unitPrice = (q.dirty * BOND_FACE) / 100;
   const gross = roundHalfEven(unitPrice * units);
-  const fee = issuer === "EXCHEQUER" ? 0 : roundHalfEven(gross * UNDERWRITING_FEE);
+  // The city pays no fee; MBP underwrites its own issues (a fee would be MBP paying itself).
+  const fee = issuer === "EXCHEQUER" || issuer === "MBP" ? 0 : roundHalfEven(gross * UNDERWRITING_FEE);
   return { couponBp, unitPrice, gross, fee, proceeds: gross - fee };
 }
 
@@ -311,7 +326,7 @@ export function bondAssets(state: Readonly<GameState>, entity: EntityId): number
     }
     if (b.status !== "active") continue;
     const f = bondFair(state, id);
-    v += (f.clean * (1 - hs) + f.accrued) * book[id]!;
+    v += (cityBondE3(state, b) ? f.dirty * (1 - E3_CITY_BUYBACK_DISCOUNT) : f.clean * (1 - hs) + f.accrued) * book[id]!;
   }
   return v;
 }

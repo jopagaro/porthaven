@@ -19,6 +19,12 @@ export interface CityHooks {
   eventFacts(ev: CityEvent): { line: string; facts: string[] };
   eventLines(ev: CityEvent): Array<{ action: unknown; label: string; cost?: number; hint?: string; available?: boolean; reason?: string | null }>;
   propose(action: unknown): Promise<{ ok: boolean; message?: string }>;
+  /** Edition 3: the street card as a crisis card (its answers' rows, their Docket lines, the closing key's word), or null. */
+  crisisCard?(ev: CityEvent): { close: string; html: string; lines: Array<{ action: unknown; label: string; hint?: string; available?: boolean; reason?: string | null; phone?: unknown }> } | null;
+  /** Edition 3: the street card's telephone key (pre-filled with the lot or ward), or null. */
+  phoneFor?(ev: CityEvent): { label: string; tag: string; d: string; arg: unknown } | null;
+  /** Edition 3: open the telephone in place, pre-filled. */
+  phone?(arg: unknown, opener: HTMLElement): void;
   streetOpened(el: HTMLElement): void;
   streetClosed(el: HTMLElement): void;
 }

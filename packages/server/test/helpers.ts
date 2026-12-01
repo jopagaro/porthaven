@@ -48,9 +48,14 @@ export async function until(cond: () => boolean, timeoutMs = 20_000, what = "con
 
 export type ViewState = { clock: { quarter: number }; turn: { turnNumber: number; active: string; phase: string }; status: string; [k: string]: unknown };
 
-/** The ledger's cash as a seat sees it while the game is on: its own exactly, every other seat's as its band floor. */
-export function seenCash(st: { ledger: { cash: Record<string, number> } }, seat: string | null | undefined): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [k, c] of Object.entries(st.ledger.cash)) out[k] = /^s[0-7]$/.test(k) && k !== seat ? cashBandFloor(c) : c;
+/**
+ * The ledger's cash as a seat sees it while the game is on: its own exactly, every other seat's as its band floor, the
+ * companies' exactly, and no sector's (the Economy, the Harbourmaster, the escrow, the Exchequer) at all.
+ */
+export function seenCash(st: { ledger: { cash: Record<string, number> } }, seat: string | null | undefined): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  for (const [k, c] of Object.entries(st.ledger.cash)) {
+    out[k] = /^s[0-7]$/.test(k) ? (k !== seat ? cashBandFloor(c) : c) : /^(EXCHEQUER|ECONOMY|HARBOURMASTER|ESCROW)$/.test(k) ? null : c;
+  }
   return out;
 }

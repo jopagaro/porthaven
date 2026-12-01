@@ -49,6 +49,8 @@ export interface MoneyProbeSpec {
   policies: readonly string[];
   maxQuarters?: number;
   maxActions?: number;
+  /** Rules edition (GameConfig.rulesVersion). Default: the current edition. */
+  rulesVersion?: number;
 }
 
 function brainOf(label: string): Brain {
@@ -99,6 +101,7 @@ export function probeMoney(spec: MoneyProbeSpec): MoneyProbeResult {
   const cfg = makeConfig({
     seed: spec.seed,
     seatCount: n,
+    ...(spec.rulesVersion !== undefined ? { rulesVersion: spec.rulesVersion } : {}),
     seats: spec.policies.map((p, i) => ({ kind: "ai" as const, name: `${p}-${i}`, personality: brains[`s${i}` as SeatId]!.personality.configPersonality })),
   });
   let state = engine.newGame(cfg);

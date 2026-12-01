@@ -5,7 +5,7 @@
  * without private cards. Lower difficulties blend in noise that is fixed for a
  * quarter. The true phase (state.modules.macro.phase) is never read.
  */
-import { PHASES, START_POINT, STATE_COUNT, phaseParams, publicBelief, stateAt, type GameState, type MacroPhase, type SeatId } from "./engine";
+import { PHASES, STATE_COUNT, phaseParams, publicBelief, startPointOf, stateAt, type GameState, type MacroPhase, type SeatId } from "./engine";
 import { quarterRng } from "./rng";
 import { nextFloat } from "./engine";
 import type { Difficulty } from "./types";
@@ -15,12 +15,15 @@ const cache = new Map<string, number[]>();
 
 /** P(phase) for the six phases, in PHASES order, from the public record. */
 export function publicPhaseBelief(state: Readonly<GameState>): number[] {
-  const obs = state.modules.macro?.observations;
-  if (!obs) return PHASES.map((p) => (p === START_POINT.phase ? 1 : 0));
-  const key = JSON.stringify(obs);
+  const macro = state.modules.macro;
+  const obs = macro?.observations;
+  // Edition 3 announces the opening phase (macro.opening); earlier editions all start at START_POINT.
+  const start = macro ? startPointOf(macro as never) : startPointOf({} as never);
+  if (!obs) return PHASES.map((p) => (p === start.phase ? 1 : 0));
+  const key = `${start.phase}|${start.baseBp}|${JSON.stringify(obs)}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const dist = publicBelief(START_POINT, obs as never);
+  const dist = publicBelief(start, obs as never);
   const out = PHASES.map(() => 0);
   for (let i = 0; i < dist.length; i++) out[PHASE_OF_STATE[i]!]! += dist[i]!;
   const tot = out.reduce((a, b) => a + b, 0) || 1;

@@ -36,12 +36,20 @@ import {
   visibleScandals,
 } from "./integration";
 import type { CompanyState } from "./state";
+import { leverEarnings } from "../politics";
+import { E3_PE_CAP_YIELD, E3_PE_FLOOR_YIELD, companyReserve, e3, minFairCents, pnlScale } from "./edition3";
 
 // ------------------------------------------------------------------ P/E (§8.3, §8.11)
 
-export function peCyclical(baseBp: number, phase: Phase): number {
+/**
+ * Cyclical P/E from the base rate and the phase. `banded` (edition 3, M1 rule 7) holds it in the
+ * 7–16 band; before edition 3 only the 3% earnings-yield floor applies (P/E ≤ 33).
+ */
+export function peCyclical(baseBp: number, phase: Phase, banded = false): number {
   const p = PHASE_PARAMS[phase];
-  return 1 / Math.max(PE_FLOOR_YIELD, baseBp / 10000 + p.erpBp / 10000 - growthOf(phase));
+  const y = baseBp / 10000 + p.erpBp / 10000 - growthOf(phase);
+  if (banded) return 1 / Math.min(E3_PE_CAP_YIELD, Math.max(E3_PE_FLOOR_YIELD, y));
+  return 1 / Math.max(PE_FLOOR_YIELD, y);
 }
 
 export function peUtility(baseBp: number): number {
@@ -50,7 +58,7 @@ export function peUtility(baseBp: number): number {
 
 export function peOf(state: Readonly<GameState>, c: CompanyState): number {
   const m = macroView(state);
-  return c.model === "utility" ? peUtility(m.baseBp) : peCyclical(m.baseBp, m.phase);
+  return c.model === "utility" ? peUtility(m.baseBp) : peCyclical(m.baseBp, m.phase, e3(state));
 }
 
 // ------------------------------------------------------------------ P&L inputs
@@ -102,6 +110,11 @@ export function mbpLinked(state: Readonly<GameState>): { margin: number; default
   return { margin, defaulted, newDefaults };
 }
 
+/** Edition 3: the ward levy the company has received this quarter (0 before edition 3). */
+export function wardLevyThisQuarter(state: Readonly<GameState>, ticker: Ticker): number {
+  return bourseOf(state).counters.levy?.[ticker] ?? 0;
+}
+
 /** Interest on a company's bourse loans this quarter (base + spread). */
 export function companyInterest(state: Readonly<GameState>, ticker: Ticker): number {
   const base = macroView(state).baseBp;
@@ -119,7 +132,8 @@ function cyclicalPnl(state: Readonly<GameState>, c: CompanyState, prm: CyclicalP
   let revenueNoncash = 0;
   switch (c.ticker) {
     case "PTC":
-      revenueCash = prm.H * (1 + x.B / 60) * demand + PTC_PER_TRAM_LANDING * k.tramLandings;
+      // Edition 3 (docs/MAYORALTY.md §4.3): the chair's free fares take no fare income this quarter.
+      revenueCash = leverEarnings(state, "PTC").noFares ? 0 : prm.H * (1 + x.B / 60) * demand + PTC_PER_TRAM_LANDING * k.tramLandings;
       break;
     case "FSI": {
       const build = Math.max(0, totalBuildSpend(state) - k.buildSpendSnapshot);
@@ -157,7 +171,12 @@ function cyclicalPnl(state: Readonly<GameState>, c: CompanyState, prm: CyclicalP
   const revenue = revenueCash + revenueNoncash;
   const costs = prm.F + c.fixedCostAdj + prm.v * revenue;
   const interest = companyInterest(state, c.ticker);
-  return { revenueCash, revenueNoncash, costs, interest, ebt: revenue - costs - interest };
+  // Edition 3: the company is town-sized, every line but interest × 0.07 (its loans are its own).
+  const sc = pnlScale(state);
+  // The ward levy is cash already collected from the town's rents: it is not scaled and carries no costs.
+  const lv = wardLevyThisQuarter(state, c.ticker);
+  if (sc !== 1) return { revenueCash: revenueCash * sc + lv, revenueNoncash: revenueNoncash * sc, costs: costs * sc, interest, ebt: (revenue - costs) * sc + lv - interest };
+  return { revenueCash: revenueCash + lv, revenueNoncash, costs, interest, ebt: revenue - costs + lv - interest };
 }
 
 /** Gazette scandal stories this quarter: reported stories, Commission inquiries and seats whose scandal is public. */
@@ -201,13 +220,16 @@ export function utilityRevenueCosts(
   const winter = prm.winter && x.quarterOfYear === 4;
   const revenue = tariff * prm.k * 100 * U * PHASE_PARAMS[x.phase].demandUtil * (winter ? 1.5 : 1);
   const costs = (prm.F + c.fixedCostAdj + prm.v * prm.k * 100 * U) * (winter ? 1.2 : 1);
+  const k = pnlScale(state);
+  if (k !== 1) return { revenue: revenue * k, costs: costs * k };
   return { revenue, costs };
 }
 
 function utilityPnl(state: Readonly<GameState>, c: CompanyState, prm: UtilityParams, x: PnlInputs): Pnl {
   const { revenue, costs } = utilityRevenueCosts(state, c, prm, x, utilityPolicy(state, c).tariff);
   const interest = companyInterest(state, c.ticker);
-  return { revenueCash: revenue, revenueNoncash: 0, costs, interest, ebt: revenue - costs - interest };
+  const lv = wardLevyThisQuarter(state, c.ticker);
+  return { revenueCash: revenue + lv, revenueNoncash: 0, costs, interest, ebt: revenue + lv - costs - interest };
 }
 
 function ipoPnl(state: Readonly<GameState>, c: CompanyState): Pnl {
@@ -223,7 +245,19 @@ export function quarterPnl(state: Readonly<GameState>, ticker: Ticker, x: PnlInp
   if (c.model === "ipo") return ipoPnl(state, c);
   const prm = COMPANY_PARAMS[ticker];
   if (!prm) return ipoPnl(state, c);
-  return prm.model === "utility" ? utilityPnl(state, c, prm, x) : cyclicalPnl(state, c, prm, x);
+  return withLevers(state, ticker, prm.model === "utility" ? utilityPnl(state, c, prm, x) : cyclicalPnl(state, c, prm, x));
+}
+
+/**
+ * Edition 3 (docs/MAYORALTY.md §2.7, §4.3; politics' chairs' levers): a company whose men struck
+ * after a lock-out earns nothing this quarter; MBP's underwriting fees are earned after the scale.
+ * Before edition 3 politics has no levers and this returns `p` unchanged.
+ */
+function withLevers(state: Readonly<GameState>, ticker: Ticker, p: Pnl): Pnl {
+  const l = leverEarnings(state, ticker);
+  if (l.struck) return { revenueCash: 0, revenueNoncash: 0, costs: 0, interest: p.interest, ebt: -p.interest };
+  if (l.feeCents > 0) return { ...p, revenueCash: p.revenueCash + l.feeCents, ebt: p.ebt + l.feeCents };
+  return p;
 }
 
 /** Tax 20% × max(0, EBT − lossCarryForward) and the new carry-forward. */
@@ -258,17 +292,40 @@ export function fairValueCents(state: Readonly<GameState>, ticker: Ticker): numb
     const keep = 1 - CORPORATE_TAX - pol.levyBp / 10000;
     eps += ((exp.revenue - now.revenue) * keep) / Math.max(1, outstanding(state, ticker));
   }
+  if (e3(state)) return Math.max(minFairCents(state), 4 * eps * peOf(state, c) + netCashPerShare(state, ticker));
   return Math.max(MIN_FAIR_CENTS, 4 * eps * peOf(state, c));
+}
+
+/**
+ * Edition 3 (M1 rule 7): the company's spare cash, cash − the reserve − its own loans + what its
+ * Chair owes it, never below 0. Cents.
+ */
+export function companySpareCash(state: Readonly<GameState>, ticker: Ticker): number {
+  let loans = 0;
+  for (const p of positionsOf(state as GameState, ticker, "debtor", { module: "bourse", kind: "companyLoan" })) loans += p.principal;
+  let lent = 0;
+  for (const p of positionsOf(state as GameState, ticker, "creditor", { module: "bourse", kind: "chairLoan" })) if (p.status === "open") lent += p.principal;
+  return Math.max(0, (state.ledger.cash[ticker] ?? 0) - companyReserve(state) - loans + lent);
+}
+
+/** Edition 3: a share's slice of the company's spare cash (IPO companies excluded: their cash is rent). Cents. */
+export function netCashPerShare(state: Readonly<GameState>, ticker: Ticker): number {
+  const c = mustCompany(state, ticker);
+  if (c.model === "ipo") return 0;
+  return companySpareCash(state, ticker) / Math.max(1, outstanding(state, ticker));
 }
 
 /**
  * Seed for the trailing-earnings history: the quarterly E at which fair value equals
  * the listing price (§8.2: H is solved so this holds at game start, with the linked
  * terms at their expected values, e.g. 1.6 tram landings a quarter for PTC).
+ * Edition 3: fair value also counts a share's net cash, so earnings are solved for the listing
+ * price less that cash (or listings would open below fair value and drift up).
  */
 export function calibratedEarnings(state: Readonly<GameState>, ticker: Ticker): Cents {
   const c = mustCompany(state, ticker);
-  return roundHalfEven((c.listingPriceCents * Math.max(1, outstanding(state, ticker))) / (4 * peOf(state, c)));
+  const target = e3(state) ? Math.max(0, c.listingPriceCents - netCashPerShare(state, ticker)) : c.listingPriceCents;
+  return roundHalfEven((target * Math.max(1, outstanding(state, ticker))) / (4 * peOf(state, c)));
 }
 
 /**
@@ -282,6 +339,6 @@ export function pnlFairValueCents(state: Readonly<GameState>, ticker: Ticker, x:
   const levy = c.model === "utility" ? (utilityPolicy(state, c).levyBp * Math.max(0, ebt)) / 10000 : 0;
   const e = ebt - CORPORATE_TAX * Math.max(0, ebt) - levy;
   const m = macroView(state);
-  const pe = c.model === "utility" ? peUtility(x.baseBp) : peCyclical(x.baseBp, x.phase ?? m.phase);
-  return Math.max(MIN_FAIR_CENTS, (4 * e * pe) / Math.max(1, outstanding(state, ticker)));
+  const pe = c.model === "utility" ? peUtility(x.baseBp) : peCyclical(x.baseBp, x.phase ?? m.phase, e3(state));
+  return Math.max(e3(state) ? minFairCents(state) : MIN_FAIR_CENTS, (4 * e * pe) / Math.max(1, outstanding(state, ticker)));
 }

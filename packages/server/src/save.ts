@@ -22,36 +22,46 @@ export function stateHash(state: GameState): number {
 }
 
 /**
+ * The editions a save from before configs named their edition (no `config.rulesVersion`) may have been played under,
+ * tried in this order: edition 2 (2026-11-28, before saves were stamped) and edition 1. Such a save can never be
+ * edition 3 or later, which came after the stamp; read with no edition it would replay under the current one.
+ */
+export const UNSTAMPED_EDITIONS: readonly number[] = [2, 1];
+
+/**
  * Replay a save through the engine, checking its hash. Throws on a malformed or mismatched save.
  *
- * A save from before the rules carried an edition (no `config.rulesVersion`) and whose replay does not match its hash
- * is tried again under edition 1, the rules it was played under (every audit floored at 10% of net worth). If that
- * matches, `config` comes back with `rulesVersion: 1`: the game goes on under its own rules, and its later saves say so.
- * The hash such a save recorded was taken of a state whose config had no edition, and is checked that way.
+ * A save that names its edition replays under it. A save from before the rules carried an edition (no
+ * `config.rulesVersion`) is tried under edition 2, then edition 1 (every audit floored at 10% of net worth), and the
+ * first whose replay matches its hash is taken: `config` comes back with that `rulesVersion`, so the game goes on
+ * under its own rules and its later saves say so. The hash such a save recorded was taken of a state whose config had
+ * no edition, and is checked that way. With no hash to check, it is taken as edition 2.
  */
 export function replaySave(engine: Engine, save: SaveFile): { state: GameState; events: GameEvent[]; config: GameConfig } {
   if (!save || save.format !== "lien-ledger-save" || save.version !== 1) throw new Error("not a Lien & Ledger save (format/version)");
   if (!save.config || !Array.isArray(save.actions)) throw new Error("the save has no config or action log");
-  let first: { state: GameState; events: GameEvent[] } | null = null;
+  const mismatch = () => new Error("the replayed game does not match the save's hash (was it made by another engine version?)");
+  if (save.config.rulesVersion !== undefined) {
+    const r = replay(engine, save, save.config);
+    if (typeof save.stateHash === "number" && stateHash(r.state) !== save.stateHash) throw mismatch();
+    return { ...r, config: save.config };
+  }
   let failure: unknown = null;
-  try {
-    first = replay(engine, save, save.config);
-  } catch (e) {
-    failure = e; // an action the current rules refuse: the older edition may still take it
-  }
-  if (first && (typeof save.stateHash !== "number" || stateHash(first.state) === save.stateHash)) return { ...first, config: save.config };
-  if (save.config.rulesVersion === undefined) {
-    const config: GameConfig = { ...save.config, rulesVersion: 1 };
-    let older: { state: GameState; events: GameEvent[] } | null = null;
+  let replayed = false;
+  for (const v of UNSTAMPED_EDITIONS) {
+    const config: GameConfig = { ...save.config, rulesVersion: v };
+    let r: { state: GameState; events: GameEvent[] };
     try {
-      older = replay(engine, save, config);
-    } catch {
-      older = null;
+      r = replay(engine, save, config);
+    } catch (e) {
+      failure ??= e; // an action this edition refuses: an older one may still take it
+      continue;
     }
-    if (older && (typeof save.stateHash !== "number" || hashWithoutEdition(older.state) === save.stateHash)) return { ...older, config };
+    replayed = true;
+    if (typeof save.stateHash !== "number" || hashWithoutEdition(r.state) === save.stateHash) return { ...r, config };
   }
-  if (failure) throw failure;
-  throw new Error("the replayed game does not match the save's hash (was it made by another engine version?)");
+  if (!replayed && failure) throw failure;
+  throw mismatch();
 }
 
 function replay(engine: Engine, save: SaveFile, config: GameConfig): { state: GameState; events: GameEvent[] } {

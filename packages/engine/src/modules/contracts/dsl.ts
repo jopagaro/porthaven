@@ -87,6 +87,13 @@ export type ClauseAction =
    * execution (0 = a gift). Subject to the anti-gift rule (GAME_DESIGN §5.3).
    */
   | { kind: "transfer_shares"; from: SeatId; to: SeatId; ticker: Ticker; qty: number; priceCents: Cents }
+  /**
+   * Edition 3 (registered only): `from` sells a note it holds (a banking loan owed to it, by
+   * position id) to `to` for `priceCents` in all; the debtor then owes `to`.
+   */
+  | { kind: "transfer_note"; from: SeatId; to: SeatId; position: string; priceCents: Cents }
+  /** Edition 3 (registered only): `from` sells `units` of bond `bond` to `to` at `priceCents` a unit. */
+  | { kind: "transfer_bonds"; from: SeatId; to: SeatId; bond: string; units: number; priceCents: Cents }
   /** `owner` passes `bp` of every rent collected on `square` to `beneficiary`. */
   | { kind: "rent_share"; owner: SeatId; beneficiary: SeatId; square: number; bp: number }
   /** `owner` waives the rent `beneficiary` would pay on `square`. */
@@ -179,7 +186,7 @@ export interface ContractDraft {
 }
 
 /** Clauses whose performance is a single act. */
-export const ONE_SHOT_KINDS: readonly ClauseKind[] = ["pay", "transfer_deed", "transfer_shares", "option", "loan"];
+export const ONE_SHOT_KINDS: readonly ClauseKind[] = ["pay", "transfer_deed", "transfer_shares", "transfer_note", "transfer_bonds", "option", "loan"];
 /** Clauses that, once fired, stand until the contract ends. */
 export const STANDING_KINDS: readonly ClauseKind[] = ["rent_share", "rent_waiver", "restrict", "vote_with", "gentleman"];
 
@@ -189,6 +196,8 @@ export function clauseObligor(a: ClauseAction): SeatId {
     case "pay":
     case "transfer_deed":
     case "transfer_shares":
+    case "transfer_note":
+    case "transfer_bonds":
       return a.from;
     case "rent_share":
     case "rent_waiver":
@@ -209,6 +218,8 @@ export function clauseBeneficiary(a: ClauseAction): SeatId {
     case "pay":
     case "transfer_deed":
     case "transfer_shares":
+    case "transfer_note":
+    case "transfer_bonds":
       return a.to;
     case "rent_share":
     case "rent_waiver":
@@ -236,6 +247,8 @@ export function clauseSeats(c: Clause): SeatId[] {
     case "pay":
     case "transfer_deed":
     case "transfer_shares":
+    case "transfer_note":
+    case "transfer_bonds":
       add(a.from);
       add(a.to);
       break;

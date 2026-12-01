@@ -65,4 +65,9 @@ export interface MacroState {
   history: MacroHistoryEntry[];
   /** Money-supply track, one entry per quarter end, plus the opening books. */
   moneySupply: MoneySupplyEntry[];
+  /**
+   * Edition 3 only: the announced opening phase and base rate (PUBLIC, unlike `phase`). Absent
+   * before edition 3, where every game opens in Expansion at 4%.
+   */
+  opening?: { phase: MacroPhase; baseBp: Bp };
 }

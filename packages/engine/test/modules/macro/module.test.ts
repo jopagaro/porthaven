@@ -62,7 +62,7 @@ function playToQuarter(s: GameState, quarter: number, events?: GameEvent[], eng 
 }
 
 describe("macro module: opening state", () => {
-  const s = ENG.newGame({ seatCount: 2, seed: 7 });
+  const s = ENG.newGame({ rulesVersion: 2, seatCount: 2, seed: 7 });
   const m = macro(s);
 
   it("starts in Expansion, age 1, at 4.00%", () => {
@@ -109,7 +109,7 @@ describe("macro module: opening state", () => {
 });
 
 describe("macro module: internal actions", () => {
-  const s0 = ENG.newGame({ seatCount: 2, seed: 11 });
+  const s0 = ENG.newGame({ rulesVersion: 2, seatCount: 2, seed: 11 });
 
   it("players cannot submit macro actions directly", () => {
     for (const type of ["macro/shiftBase", "macro/adjustAdvance", "macro/scheduleSurprise"]) {
@@ -209,7 +209,7 @@ describe("macro module: internal actions", () => {
 describe("macro module: quarter ticks over a long game", () => {
   const ev: GameEvent[] = [];
   // No time limit: play 40 full quarters (Q1..Q40) and stop at the start of Q41.
-  const s = playToQuarter(ENG.newGame({ seatCount: 2, seed: 2024 }), 41, ev);
+  const s = playToQuarter(ENG.newGame({ rulesVersion: 2, seatCount: 2, seed: 2024 }), 41, ev);
   const m = macro(s);
 
   it("ran one exchequer decision per quarter and recorded money supply each quarter", () => {
@@ -279,7 +279,7 @@ describe("macro module: quarter ticks over a long game", () => {
 describe("macro module: the tick is the published chain", () => {
   /** Run the macro tick on a hand-built state with a minimal context. */
   function tickFrom(seed: number, m: Partial<MacroState>): MacroState {
-    const s = deepClone(ENG.newGame({ seatCount: 2, seed }));
+    const s = deepClone(ENG.newGame({ rulesVersion: 2, seatCount: 2, seed }));
     Object.assign(s.modules.macro, m);
     const ctx = {
       rng: (name: string) => {
@@ -329,7 +329,7 @@ describe("macro module: fuzz", () => {
   it("random memo/tip/turn sequences keep every invariant and replay identically", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 0xffffffff }), fc.integer({ min: 2, max: 8 }), fc.array(op, { maxLength: 25 }), (seed, seats, ops) => {
-        let s = ENG.newGame({ seatCount: seats, seed });
+        let s = ENG.newGame({ rulesVersion: 2, seatCount: seats, seed });
         const actions: Action[] = [];
         for (const o of ops) {
           if (s.status !== "playing") break;
@@ -366,14 +366,14 @@ describe("macro module: fuzz", () => {
           }
         }
         expect(JSON.parse(JSON.stringify(s))).toEqual(s);
-        expect(stateHash(ENG.replay({ seatCount: seats, seed }, actions))).toBe(stateHash(s));
+        expect(stateHash(ENG.replay({ rulesVersion: 2, seatCount: seats, seed }, actions))).toBe(stateHash(s));
       }),
       { numRuns: 25 },
     );
   });
 
   it("different seeds give different cycles", () => {
-    const hist = (seed: number) => JSON.stringify(macro(playToQuarter(ENG.newGame({ seatCount: 2, seed }), 41)).history);
+    const hist = (seed: number) => JSON.stringify(macro(playToQuarter(ENG.newGame({ rulesVersion: 2, seatCount: 2, seed }), 41)).history);
     const hs = new Set([1, 2, 3, 4, 5].map(hist));
     expect(hs.size).toBeGreaterThan(1);
   });

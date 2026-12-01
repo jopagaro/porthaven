@@ -66,6 +66,8 @@ export interface LoanTerms {
   originalPrincipal: Cents;
   /** Pending id of a running foreclosure auction, or null. */
   foreclosure: PendingId | null;
+  /** Edition 3: a note won at "Ask the table" (another seat is the lender); two misses hand it the pledge. */
+  tableNote?: boolean;
   // ---- margin loans
   ticker: string | null;
   /** Shares pledged. */
@@ -203,6 +205,25 @@ export interface BankingNotice {
   square: number | null;
 }
 
+/** Edition 3: a sealed bid on a request at the table (annual rate in bp). */
+export interface TableBid {
+  seat: SeatId;
+  rateBp: number;
+  turn: number;
+}
+
+/** Edition 3: "Ask the table" — a seat names a sum, a term and any pledge; the others bid a rate. */
+export interface TableRequest {
+  id: string;
+  seat: SeatId;
+  cents: Cents;
+  quarters: number;
+  pledge: number[];
+  /** Global turn number when posted; it is settled at the start of the asker's next turn. */
+  madeTurn: number;
+  bids: TableBid[];
+}
+
 export interface BankingState {
   /** Credit files by entity (seats). */
   credit: Record<string, CreditFile>;
@@ -239,4 +260,8 @@ export interface BankingState {
    * down (ECONOMY_MATH §8.5), so splitting an order never avoids impact.
    */
   jobberSold: Record<string, { turn: number; qty: number }>;
+  /** Edition 3: open requests at the table (absent before edition 3). */
+  tableRequests?: TableRequest[];
+  /** Edition 3: the turn a seat last withdrew a request (no new request that turn). */
+  tableWithdrawn?: Record<string, number>;
 }

@@ -52,6 +52,9 @@ import {
   SCANDAL_DECAY,
   SCANDAL_DECAY_REFORMER_MAYOR,
   TOP_DONOR_BONUS,
+  TOP_DONOR_MIN,
+  BRIBE_SCANDAL_STEP,
+  NOMINEE_BONUS,
   WARD_SEATS,
   NOTORIOUS_BELOW,
   SCANDAL_VISIBLE,
@@ -89,6 +92,11 @@ import { addMotion, defaultSeatPolitics, emptyPoliticsState, isSeat, pol, polR, 
 import { notice, present, safeDispatch } from "./outbound";
 import { settle } from "./sync";
 import { pardonProblem, playerActionProblem } from "./validate";
+import { mayoralty } from "../../core/edition";
+import { checkAcclamation, councilElections, mayorVoteBar, nominate, playerMayor, race, recordSpend, takeQuarterSnapshot } from "./mayoralty";
+import { pullLever, pruneUnderwriting, rollDeferredUpkeep } from "./levers";
+import { burnPendingFires, callDark, gazetteExposures, harbourmasterPayoff } from "./dark";
+import { adopt, collectLevies, crisisMotions, moodStep, reportLoss, strikeRanItsCourse, tableRelief } from "./crises";
 
 // ------------------------------------------------------------------ Init
 
@@ -136,6 +144,7 @@ function onGameStart(state: GameState, ctx: ModuleContext): void {
     }
   }
   electMayor(state, ctx);
+  if (mayoralty(state.config)) takeQuarterSnapshot(state);
   settle(state, ctx);
 }
 
@@ -166,6 +175,7 @@ function handlePlayer(state: GameState, a: PoliticsPlayerAction, ctx: ModuleCont
       const c = p.councillors.find((x) => x.id === a.councillor)!;
       ctx.transfer(seat, "ECONOMY", a.cents, "politics:lobbying", { ref: c.id });
       c.lobby[seat] = (c.lobby[seat] ?? 0) + a.cents;
+      if (mayoralty(state.config)) recordSpend(state, c.id, seat, a.cents);
       ctx.emit({ type: "politics/lobbied", seat, councillor: c.id, cents: a.cents });
       return;
     }
@@ -173,6 +183,7 @@ function handlePlayer(state: GameState, a: PoliticsPlayerAction, ctx: ModuleCont
       const c = p.councillors.find((x) => x.id === a.councillor)!;
       ctx.transfer(seat, "ECONOMY", a.cents, "politics:donation", { ref: c.id });
       c.donations[seat] = (c.donations[seat] ?? 0) + a.cents;
+      if (mayoralty(state.config)) recordSpend(state, c.id, seat, a.cents);
       ctx.emit({ type: "politics/donated", seat, councillor: c.id, cents: a.cents });
       return;
     }
@@ -181,6 +192,7 @@ function handlePlayer(state: GameState, a: PoliticsPlayerAction, ctx: ModuleCont
       ctx.transfer(seat, "ECONOMY", a.cents, "politics:mayoralBacking", { ref: c.id });
       c.backing += a.cents;
       c.donations[seat] = (c.donations[seat] ?? 0) + a.cents;
+      if (mayoralty(state.config)) recordSpend(state, c.id, seat, a.cents);
       ctx.emit({ type: "politics/mayorBacked", seat, councillor: c.id, cents: a.cents });
       return;
     }
@@ -193,7 +205,9 @@ function handlePlayer(state: GameState, a: PoliticsPlayerAction, ctx: ModuleCont
       const reported = reformer && nextFloat(ctx.rng(POLITICS_STREAM)) < REFORMER_REPORT_CHANCE;
       if (!reported) m.bribes.push({ seat, councillor: c.id, side: a.side, cents: a.cents });
       ctx.emit({ type: "politics/bribed", seat, councillor: c.id, motion: m.id, cents: a.cents, reported });
-      addScandal(state, ctx, seat, reformer ? BRIBE_SCANDAL_REFORMER : BRIBE_SCANDAL, "bribe");
+      // Edition 3 (§2.6): +5 (+15 to a Reformer) for each ƒ250 or part of it.
+      const units = mayoralty(state.config) ? Math.max(1, Math.ceil(a.cents / BRIBE_SCANDAL_STEP)) : 1;
+      addScandal(state, ctx, seat, (reformer ? BRIBE_SCANDAL_REFORMER : BRIBE_SCANDAL) * units, "bribe");
       if (reported) addScandal(state, ctx, seat, REPORTED_BRIBE_SCANDAL, "bribe reported to the Gazette");
       return;
     }
@@ -219,6 +233,18 @@ function handlePlayer(state: GameState, a: PoliticsPlayerAction, ctx: ModuleCont
     case "politics/requestPardon":
       chargePardon(state, ctx, seat);
       ctx.dispatch({ type: "events/pardon", seat } as unknown as import("../../core/types").Action);
+      return;
+    case "politics/nominate":
+      nominate(state, ctx, seat, a.ward, a.traits);
+      return;
+    case "politics/lever":
+      pullLever(state, ctx, seat, a);
+      return;
+    case "politics/dark":
+      callDark(state, ctx, seat, a.tool, a.tool === "police" ? null : (a.target as number));
+      return;
+    case "politics/adopt":
+      adopt(state, ctx, seat, a.motion);
       return;
     case "politics/tenderBid": {
       const t = p.tenders.find((x) => x.utility === a.utility)!;
@@ -352,6 +378,17 @@ function handleInternal(state: GameState, a: PoliticsInternalAction, ctx: Module
     case "politics/audit":
       audit(state, ctx, needSeat(state, ctx, a.seat), a.reason);
       return;
+    // Edition 3 (the Mayoralty): reports from the events and banking modules. Ignored before it.
+    case "politics/strikeRan":
+      if (mayoralty(state.config)) strikeRanItsCourse(state, ctx, a.ward);
+      return;
+    case "politics/reportLoss":
+      if (mayoralty(state.config) && isSeat(a.owner) && state.seats.some((s) => s.id === a.owner))
+        reportLoss(state, { square: a.square, owner: a.owner, levels: a.levels, cause: a.cause, insured: a.insured });
+      return;
+    case "politics/policePayoffMade":
+      if (mayoralty(state.config)) harbourmasterPayoff(state, ctx, needSeat(state, ctx, a.seat), a.cents);
+      return;
   }
 }
 
@@ -359,7 +396,10 @@ function handleInternal(state: GameState, a: PoliticsInternalAction, ctx: Module
 
 function cityIndicesStep(state: GameState, ctx: ModuleContext): void {
   const p = pol(state);
-  if (readPhase(state) === "boom") moodChange(state, ctx, MOOD_BOOM, "boom");
+  // Edition 3 (§4.1): rent policies, then the boom term, Hard Times and the pull back to 60 as one
+  // line (moodStep: the terms are read from the published credit spread, never the hidden phase).
+  if (mayoralty(state.config)) moodStep(state, ctx);
+  else if (readPhase(state) === "boom") moodChange(state, ctx, MOOD_BOOM, "boom");
   // The events module rolls riots itself (§11.6) when it is running.
   if (p.mood < MOOD_RIOT_BELOW && !present(state, "events")) riot(state, ctx);
 }
@@ -383,42 +423,66 @@ function riot(state: GameState, ctx: ModuleContext): void {
       const cut = Math.min(lot.buildSpend, w.buildCost);
       if (cut > 0) addLotBuildSpend(state, sq, -cut);
       damaged++;
+      if (mayoralty(state.config) && isSeat(lot.owner)) reportLoss(state, { square: sq, owner: lot.owner, levels: 1, cause: "riot", insured: false });
     }
   }
   notice(state, ctx, "riot", { ward }, true);
   ctx.emit({ type: "politics/riot", ward, buildingsDamaged: damaged });
   p.grievingUntil = Math.max(p.grievingUntil, untilAfter(state, GRIEVING_QUARTERS));
-  moodChange(state, ctx, MOOD_GRIEVING, "Grieving Public");
+  // Edition 3 (§4.1): a riot no longer feeds itself, so it does not lower mood.
+  if (!mayoralty(state.config)) moodChange(state, ctx, MOOD_GRIEVING, "Grieving Public");
 }
 
-function elections(state: GameState, ctx: ModuleContext): void {
+/**
+ * The council races at a fourth quarter-end. Returns the bonuses paid in this step (millipoints by
+ * `${councillor}|${seat}`): under edition 3 they do not decay in the step they are paid.
+ */
+function elections(state: GameState, ctx: ModuleContext): Record<string, number> {
   const p = pol(state);
   const r = ctx.rng(POLITICS_STREAM);
   const order = state.seats.map((s) => s.id);
+  const ed3 = mayoralty(state.config);
+  const nominees = ed3 ? race(state).nominees : {};
+  const fresh: Record<string, number> = {};
+  const pay = (c: Councillor, seat: SeatId, millis: number) => {
+    c.bonus[seat] = (c.bonus[seat] ?? 0) + millis;
+    if (ed3) fresh[`${c.id}|${seat}`] = (fresh[`${c.id}|${seat}`] ?? 0) + millis;
+  };
   for (const c0 of [...p.councillors]) {
     if (c0.vacant) continue;
     const z = nextNormal(r);
     const share = incumbentShare(state, c0) + ELECTION_NOISE_SD * z;
     const won = share >= 50;
     const book = p.campaign[c0.id] ?? { incumbent: {}, challenger: {} };
-    const donor = topDonor(won ? book.incumbent : book.challenger, order);
+    // Edition 3 (§2.6): the top-donor bonus goes only to a gift of ƒ100 or more.
+    const donor = topDonor(won ? book.incumbent : book.challenger, order, ed3 ? TOP_DONOR_MIN : 1);
     let name = c0.name;
+    let nominator: SeatId | null = null;
     if (!won) {
       const ch = p.challengers[c0.id] ?? newChallenger(r, p.councillors.map((c) => c.name));
+      const named = nominees[c0.id];
+      const traits = named ? named.traits : ch.traits;
+      if (named && state.seats.some((s) => s.id === named.seat && s.status === "active")) nominator = named.seat;
       const wasMayor = p.mayor === c0.id;
-      name = replaceCouncillor(state, ctx, c0.id, "election", ch.name, ch.traits);
+      name = replaceCouncillor(state, ctx, c0.id, "election", ch.name, traits);
       if (wasMayor) p.mayor = null;
     } else {
       p.challengers[c0.id] = newChallenger(r, p.councillors.map((c) => c.name));
       p.campaign[c0.id] = { incumbent: {}, challenger: {} };
     }
     const c = p.councillors.find((x) => x.id === c0.id)!;
-    if (donor) c.bonus[donor] = (c.bonus[donor] ?? 0) + TOP_DONOR_BONUS * 1000;
+    if (donor) pay(c, donor, TOP_DONOR_BONUS * 1000);
     ctx.emit({ type: "politics/electionResult", councillor: c0.id, incumbentWon: won, incumbentShareBp: Math.round(share * 100), newCouncillor: name });
+    if (nominator) {
+      pay(c, nominator, NOMINEE_BONUS * 1000);
+      ctx.emit({ type: "politics/nomineeElected", seat: nominator, councillor: c.id });
+    }
   }
+  return fresh;
 }
 
-function decayInfluence(state: GameState): void {
+/** Quarterly decay. `fresh` (edition 3): bonuses paid in this step, which start to decay next quarter. */
+function decayInfluence(state: GameState, fresh?: Readonly<Record<string, number>>): void {
   for (const c of pol(state).councillors) {
     for (const book of [c.lobby, c.donations]) {
       for (const k of Object.keys(book) as SeatId[]) {
@@ -428,7 +492,8 @@ function decayInfluence(state: GameState): void {
       }
     }
     for (const k of Object.keys(c.bonus) as SeatId[]) {
-      const v = roundHalfEven(((c.bonus[k] ?? 0) * DECAY_BONUS_NUM) / DECAY_BONUS_DEN);
+      const f = fresh?.[`${c.id}|${k}`] ?? 0;
+      const v = f === 0 ? roundHalfEven(((c.bonus[k] ?? 0) * DECAY_BONUS_NUM) / DECAY_BONUS_DEN) : roundHalfEven((((c.bonus[k] ?? 0) - f) * DECAY_BONUS_NUM) / DECAY_BONUS_DEN) + f;
       if (v === 0) delete c.bonus[k];
       else c.bonus[k] = v;
     }
@@ -445,9 +510,32 @@ function councilStep(state: GameState, ctx: ModuleContext): void {
   for (const c of p.councillors) if (c.vacant) replaceCouncillor(state, ctx, c.id, "byElection");
   closeTenders(state, ctx);
 
-  holdSitting(state, ctx);
+  const ed3 = mayoralty(state.config);
+  if (ed3) {
+    const r = race(state);
+    if (r.playerMayor && !state.seats.some((s) => s.id === r.playerMayor && s.status === "active")) r.playerMayor = null;
+    // §4.2: the Relief levies due at this quarter-end.
+    collectLevies(state, ctx);
+  }
 
-  if (state.clock.quarterOfYear === 4) {
+  holdSitting(state, ctx);
+  if (ed3) {
+    pruneUnderwriting(state);
+    // §4.2: crises past their deadline put the council's answer on the next agenda.
+    crisisMotions(state, ctx, (spec) => specProblem(state, spec, null));
+  }
+
+  let fresh: Record<string, number> | undefined;
+  if (ed3)
+    councilElections(
+      state,
+      ctx,
+      () => {
+        fresh = elections(state, ctx);
+      },
+      () => electMayor(state, ctx),
+    );
+  else if (state.clock.quarterOfYear === 4) {
     elections(state, ctx);
     electMayor(state, ctx);
   } else if (mayorOf(state) === null) electMayor(state, ctx);
@@ -461,7 +549,7 @@ function councilStep(state: GameState, ctx: ModuleContext): void {
     sp.missedPayment = false;
     addScandal(state, ctx, s.id, -(reformerMayor ? SCANDAL_DECAY_REFORMER_MAYOR : SCANDAL_DECAY), "scandal fades");
   }
-  decayInfluence(state);
+  decayInfluence(state, fresh);
 
   // Automatic motions for the next sitting.
   syncHolders(state);
@@ -480,6 +568,7 @@ function councilStep(state: GameState, ctx: ModuleContext): void {
     const sp = seatPol(state, s.id);
     sp.controlStreak = s.status === "active" && controlledCount(state, s.id, CONTROL_DISPOSITION) >= CONTROL_SEATS ? sp.controlStreak + 1 : 0;
   }
+  if (ed3) checkAcclamation(state, ctx);
 }
 
 // ------------------------------------------------------------------ The module
@@ -499,14 +588,22 @@ export const politicsModule = defineModule({
   onTurnStart(state, _seat, ctx) {
     settle(state, ctx);
   },
-  onTurnEnd(state, _seat, ctx) {
+  onTurnEnd(state, seat, ctx) {
+    // Edition 3 (§2.8): a hired fire burns at its victim's close of business.
+    if (mayoralty(state.config)) burnPendingFires(state, ctx, seat);
     settle(state, ctx);
+  },
+  onQuarterStart(state) {
+    // Edition 3: what this quarter's Mayor vote reads "as at the start of the quarter".
+    if (mayoralty(state.config)) takeQuarterSnapshot(state);
   },
   onQuarterEnd(state, step, ctx) {
     switch (step) {
       case "utilities":
         settle(state, ctx);
         runUtilitiesStep(state, ctx);
+        // Edition 3 (§4.3): a chair's deferred upkeep rolls for an outage in its ward.
+        if (mayoralty(state.config)) rollDeferredUpkeep(state, ctx);
         break;
       case "cityIndices":
         cityIndicesStep(state, ctx);
@@ -514,6 +611,17 @@ export const politicsModule = defineModule({
       case "council":
         settle(state, ctx);
         councilStep(state, ctx);
+        break;
+      case "strikesDisasters":
+        // Edition 3: hired fires whose victim has not closed his books since burn now.
+        if (mayoralty(state.config)) burnPendingFires(state, ctx, null);
+        break;
+      case "gazette":
+        // Edition 3: the Gazette names exposed callers; this quarter's disasters table the Relief Bill.
+        if (mayoralty(state.config)) {
+          gazetteExposures(state, ctx);
+          tableRelief(state, ctx);
+        }
         break;
       default:
         break;
@@ -533,6 +641,8 @@ export const politicsModule = defineModule({
   availableActions,
   docketLines: (state, seat) => politicsDocket(state, seat),
   victoryCheck(state) {
+    // Edition 3: becoming Mayor always wins (elected, or acclaimed at the council step).
+    if (mayoralty(state.config)) return playerMayor(state);
     if (!state.config.instantVictories.includes("mayor")) return null;
     let best: SeatId | null = null;
     let bestN = -1;
@@ -582,6 +692,40 @@ export { POLITICS_INTERNAL_ACTIONS } from "./actions";
 export type { PoliticsAction, PoliticsEvent, PoliticsInternalAction, PoliticsPlayerAction } from "./actions";
 export type * from "./state";
 export { POLITICS_STREAM } from "./constants";
+export {
+  mayorBallot,
+  mayorVoteBar,
+  electionScore,
+  electionScores,
+  nextMayorElection,
+  noConfidenceTableProblem,
+  nominateProblem,
+  playerMayor,
+  spendRoom,
+  standingSeats,
+  tallyMayorElection,
+  wardCharterHolder,
+  pgzChairAtQuarterStart,
+  reputationAtQuarterStart,
+  frozenWardShare,
+  raceR as mayoraltyRace,
+} from "./mayoralty";
+export type { BallotLine, ElectionScoreLine, MayorTally, NextMayorElection } from "./mayoralty";
+export { chairOf, chairedLevers, electionQuarter, leverEarnings, leverProblem, LEVER_OF, leverUsed, wardOutageFactorBp, leversR as leversState } from "./levers";
+export type { LeverArgs, LeverEarnings } from "./levers";
+export { DARK_TOOLS, darkProblem, darkUsed, exposuresOf, stirredBp } from "./dark";
+export { adoptProblem, CITY_TEMPER, crisisCards, hardTimes, hardTimesTerm, landValues, moodPull, strikesNow, temperTerm, crisesR as crisesState } from "./crises";
+export type { CrisisCard, CrisisDeadline } from "./crises";
+
+/** Edition 3: the Mayor vote's bar at today's mood. */
+export function mayorVoteBarToday(state: R): number {
+  return mayorVoteBar(polR(state).mood);
+}
+
+/** Edition 3: why `seat` may not table a Motion of No Confidence now (the Docket's reason), or null. */
+export function noConfidenceProblem(state: R, seat: SeatId): { code: string; msg: string } | null {
+  return playerActionProblem(state, { type: "politics/table", seat, motion: { kind: "noConfidence" } });
+}
 
 /** Land tax rate per quarter, bp (council rate + Police Budget surcharge). */
 export function landTaxRateBp(state: R): number {

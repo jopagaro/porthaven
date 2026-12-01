@@ -26,6 +26,8 @@ export interface Job {
   pressure?: PressureId;
   /** Instant victories switched on (GAME_DESIGN §16.2). */
   instantVictories?: Array<"mayor" | "monopolist">;
+  /** Rules edition (GameConfig.rulesVersion). Default: the current edition. */
+  rulesVersion?: number;
   /** Harness safety cap in quarters (game.ts DEFAULT_MAX_QUARTERS when absent). */
   maxQuarters?: number;
 }

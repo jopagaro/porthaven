@@ -9,10 +9,31 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { engine } from "@lien/engine";
-import type { SaveFile } from "../src/protocol";
+import { CURRENT_EDITION, engine, makeConfig, type GameConfig, type GameState, type SeatId } from "@lien/engine";
+import type { LogEntry, SaveFile } from "../src/protocol";
 import { CURRENT_RULES_VERSION, replaySave, stampRules, stateHash } from "../src/save";
 import { startServer, until, type TestServer } from "./helpers";
+
+/** A short game under `config` (three humans, first legal move for whoever must act), as a save file. */
+function saveOf(config: GameConfig, moves: number): { save: SaveFile; state: GameState } {
+  let state = engine.start(config).state;
+  const actions: LogEntry[] = [];
+  for (let i = 0; i < moves && state.status === "playing"; i++) {
+    const seat = state.pending[0]?.seats[0] ?? state.turn.active;
+    const legal = engine.legalActions(state, seat);
+    const action = legal.find((a) => a.type === "core/roll") ?? legal.find((a) => a.type === "core/endTurn") ?? legal[0]!;
+    actions.push({ i, action, by: "player", turn: state.turn.turnNumber, quarter: state.clock.quarter });
+    state = engine.apply(state, action).state;
+  }
+  const save: SaveFile = {
+    format: "lien-ledger-save", version: 1, room: "ED2", savedAt: "2026-11-28T18:00:00Z", config, settings: {} as SaveFile["settings"],
+    seats: config.seats.map((_, i) => ({ seat: `s${i}` as SeatId, name: `P${i}`, claimed: true })),
+    actions, stateHash: stateHash(state), turn: state.turn.turnNumber, quarter: state.clock.quarter,
+  };
+  return { save, state };
+}
+
+const humans3 = (seed: number): GameConfig => makeConfig({ seatCount: 3, seed, seats: [0, 1, 2].map((i) => ({ kind: "human" as const, name: `P${i}` })) });
 
 const family = (): SaveFile => JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/family-MPVC-q3-t46.json"), "utf8")) as SaveFile;
 
@@ -20,12 +41,13 @@ describe("rules editions", () => {
   let ts: TestServer | null = null;
   afterAll(async () => ts?.close());
 
-  it("the family's save names no edition and does not match under the current rules", () => {
+  it("the family's save names no edition and does not match under edition 2 (the rules current when it was refused)", () => {
     const save = family();
     expect(save.config.rulesVersion).toBeUndefined();
-    let st = engine.start(save.config).state;
+    let st = engine.start({ ...save.config, rulesVersion: 2 }).state;
     for (const e of save.actions) st = engine.apply(st, e.action).state;
-    expect(stateHash(st)).not.toBe(save.stateHash);
+    const { rulesVersion: _v, ...bare } = st.config;
+    expect(stateHash({ ...st, config: bare } as GameState)).not.toBe(save.stateHash);
   });
 
   it("loads under edition 1, matching its hash, and says so in its config", () => {
@@ -53,6 +75,46 @@ describe("rules editions", () => {
     const back = replaySave(engine, JSON.parse(JSON.stringify(again)) as SaveFile);
     expect(stateHash(back.state)).toBe(again.stateHash);
     expect(back.config.rulesVersion).toBe(1);
+  });
+
+  it("the current edition is 3, the Mayoralty", () => {
+    expect(CURRENT_EDITION).toBe(3);
+    expect(CURRENT_RULES_VERSION).toBe(3);
+  });
+
+  it("a save that names edition 2 replays under it, and a room keeps it", () => {
+    const { save, state } = saveOf({ ...humans3(41), rulesVersion: 2 }, 150);
+    const back = replaySave(engine, JSON.parse(JSON.stringify(save)) as SaveFile);
+    expect(back.config.rulesVersion).toBe(2);
+    expect(stateHash(back.state)).toBe(stateHash(state));
+    expect(back.state.shares.outstanding.PTC).toBe(500);
+  });
+
+  it("an edition-2 save from before saves named their edition loads under edition 2, not the current one", () => {
+    // played under edition 2, written with no rulesVersion and hashed that way (as d2ce8ec's saves were)
+    const { save, state } = saveOf({ ...humans3(42), rulesVersion: 2 }, 150);
+    const { rulesVersion: _v, ...bare } = state.config;
+    const unstamped: SaveFile = { ...save, config: bare as GameConfig, stateHash: stateHash({ ...state, config: bare } as GameState) };
+    // read as the current edition (3) it would not match
+    expect(engine.start(unstamped.config).state.shares.outstanding.PTC).toBe(100);
+    const { state: back, config } = replaySave(engine, JSON.parse(JSON.stringify(unstamped)) as SaveFile);
+    expect(config.rulesVersion).toBe(2);
+    expect(back.config.rulesVersion).toBe(2);
+    expect(stateHash(back)).toBe(stateHash(state));
+    // with no hash to check it is still taken as edition 2
+    const noHash = { ...unstamped, stateHash: undefined } as unknown as SaveFile;
+    expect(replaySave(engine, noHash).config.rulesVersion).toBe(2);
+    // a tampered one is refused
+    expect(() => replaySave(engine, { ...unstamped, stateHash: (unstamped.stateHash + 1) >>> 0 })).toThrow(/hash/);
+  });
+
+  it("an edition-3 save replays under edition 3", () => {
+    const { save, state } = saveOf(stampRules(humans3(43)), 150);
+    expect(save.config.rulesVersion).toBe(3);
+    const back = replaySave(engine, JSON.parse(JSON.stringify(save)) as SaveFile);
+    expect(back.config.rulesVersion).toBe(3);
+    expect(stateHash(back.state)).toBe(stateHash(state));
+    expect(back.state.modules.politics.race).toBeDefined();
   });
 
   it("new games carry the current edition", async () => {

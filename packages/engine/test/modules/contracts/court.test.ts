@@ -98,7 +98,7 @@ describe("filing (§14.1)", () => {
 
   it("the Barrister background pays half filing and counsel fees", () => {
     resetContractsHost();
-    const s = E.newGame({ seats: [{ kind: "human", background: "barrister" }], seatCount: 2, seed: 3 });
+    const s = E.newGame({ seats: [{ kind: "human", background: "barrister" }], seatCount: 2, seed: 3, rulesVersion: 2 });
     const r = signAll(s, draft(["s0", "s1"], [clause("c1", { kind: "gentleman", party: "s1", beneficiary: "s0", text: "keeps the peace" })], { expiryQuarter: 4 }));
     const before = r.state.ledger.cash.s0!;
     const f = act(r.state, { type: "contracts/fileSuit", seat: "s0", defendant: "s1", contract: r.id, clause: "c1", claimCents: 2_000, counsel: "solicitor" });

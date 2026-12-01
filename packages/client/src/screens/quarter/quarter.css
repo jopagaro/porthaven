@@ -620,3 +620,10 @@ html.ll-rm .qz-pin{transform:none!important; transition:opacity .2s ease}
 /* a long name ("Councillor Brask (you)") takes a second line instead of running under the Receiver's stamp */
 .qz-end .st .nm b{white-space:normal; font-size:28px}
 .qz-end .st .nm b .nmt{min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
+/* rules edition 3: the vote for Mayor and the mood ledger on the quarter's edition */
+.qz-room .gz-elect{margin:6px 0 0; font-family:var(--f-body); font-size:15px; line-height:1.35}
+.qz-room .gz-mood{margin:2px 0 0; padding:0; list-style:none; font-size:15px}
+.qz-room .gz-mood li{padding:1px 0}
+.qz-room .gz-mood li .dn{color:var(--owe)}
+.qz-room .gz-mood li .up{color:var(--gain)}
+.qz-room .gz-mood li.tot{font-weight:700}

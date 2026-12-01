@@ -190,3 +190,24 @@ export const CLERKS_RESTART_REPUTATION = 30;
 export const POST_RECEIVERSHIP_RATING: Rating = "CCC";
 /** Notices older than this many quarters are dropped. */
 export const NOTICE_RETENTION_QUARTERS = 4;
+
+// ---------------------------------------------------------------- Edition 3 (MULTIPLAYER_ECONOMY §2 rules 11–14)
+
+/** "Ask the table": sums in ƒ50 steps from ƒ100; terms of 4 or 8 quarters. */
+export const TABLE_STEP_CENTS = 5_000;
+export const TABLE_MIN_CENTS = 10_000;
+export const TABLE_TERMS: readonly number[] = [4, 8];
+/** A pledge may be worth at most twice the sum asked (assessed value). */
+export const TABLE_PLEDGE_MAX_X = 2;
+/** Bids are whole quarter-points of annual rate. */
+export const TABLE_RATE_STEP_BP = 25;
+/** Usury: no player charges more than 6% a quarter (24% a year). */
+export const USURY_CAP_BP = 2_400;
+/** Two missed instalments on an unsecured debt call in the Receiver (it is three before edition 3). */
+export const E3_UNSECURED_RECEIVERSHIP_MISSES = 2;
+/** Smuggling pays ƒ50–150 (it is ƒ150–400 before edition 3). */
+export const E3_HM_SMUGGLE_PAY_MIN = 50;
+export const E3_HM_SMUGGLE_PAY_MAX = 150;
+/** A white-knight rescue is priced within 75–125% of what it takes (§4 hole 3). */
+export const RESCUE_BAND_LO_BP = 7_500;
+export const RESCUE_BAND_HI_BP = 12_500;

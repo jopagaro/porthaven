@@ -75,7 +75,7 @@ describe("review: the market conditions on the published credit-spread multiplie
   });
 
   it("module: Expansion→Boom after a Memo cut is priced as Boom once the corporate index prints", () => {
-    const s0 = ENG.newGame({ seatCount: 2, seed: 5 });
+    const s0 = ENG.newGame({ rulesVersion: 2, seatCount: 2, seed: 5 });
     let s = playToQuarter(s0, 2); // Expansion, age 2, 4.00%
     s = ENG.apply(s, relayAction({ type: "macro/shiftBase", deltaBp: -100, source: "memo:2" })).state; // 3.00%
     s = ENG.apply(s, relayAction({ type: "macro/adjustAdvance", deltaBp: 6500, source: "memo:14", seat: "s0" })).state; // certain advance
@@ -113,7 +113,7 @@ describe("review: the market conditions on the published credit-spread multiplie
   });
 
   it("the tick records the multiplier in the public record", () => {
-    const s = playToQuarter(ENG.newGame({ seatCount: 2, seed: 9 }), 2);
+    const s = playToQuarter(ENG.newGame({ rulesVersion: 2, seatCount: 2, seed: 9 }), 2);
     expect(macro(s).observations.at(-1)).toEqual({
       kind: "tick",
       ruleBaseBp: macro(s).baseBp,
@@ -152,7 +152,7 @@ describe("review: the market conditions on the published credit-spread multiplie
 // learned the first seat's private direction from its own event.
 // ---------------------------------------------------------------------------
 describe("review: private macro events reveal only the recipient's own information", () => {
-  const s0 = ENG.newGame({ seatCount: 3, seed: 21 });
+  const s0 = ENG.newGame({ rulesVersion: 2, seatCount: 3, seed: 21 });
 
   it("a second Cycle Advisory does not reveal the first one", () => {
     const a = ENG.apply(s0, relayAction({ type: "macro/adjustAdvance", deltaBp: 1500, source: "memo:14", seat: "s0" })).state;
@@ -181,7 +181,7 @@ describe("review: private macro events reveal only the recipient's own informati
 // The first scheduled direction stands; a same-direction tip is the same news.
 // ---------------------------------------------------------------------------
 describe("review: one Exchequer surprise per quarter", () => {
-  const s0 = ENG.newGame({ seatCount: 2, seed: 33 });
+  const s0 = ENG.newGame({ rulesVersion: 2, seatCount: 2, seed: 33 });
 
   it("two +1 point tips give a +1 point surprise, not +2", () => {
     let s = ENG.apply(s0, relayAction({ type: "macro/scheduleSurprise", deltaBp: 100, source: "bourse:tip" })).state;
@@ -214,7 +214,7 @@ describe("review: one Exchequer surprise per quarter", () => {
 // ---------------------------------------------------------------------------
 describe("review: the minutes announce the size of a surprise", () => {
   it("states the surprise in points", () => {
-    const s0 = ENG.newGame({ seatCount: 2, seed: 44 });
+    const s0 = ENG.newGame({ rulesVersion: 2, seatCount: 2, seed: 44 });
     let s = ENG.apply(s0, relayAction({ type: "macro/scheduleSurprise", deltaBp: -100, source: "tip:10" })).state;
     s = playToQuarter(s, 2);
     expect(macro(s).minutes).toContain("cut to 3.00%");
@@ -248,7 +248,7 @@ describe("review: independent golden checks", () => {
 
   it("§2.2: M = Σ cash of seats + companies + MBP + escrow at every Gazette", () => {
     const ev: GameEvent[] = [];
-    const s = playToQuarter(ENG.newGame({ seatCount: 4, seed: 99 }), 4, ev);
+    const s = playToQuarter(ENG.newGame({ rulesVersion: 2, seatCount: 4, seed: 99 }), 4, ev);
     // the latest entry is the Gazette of the quarter just ended; check the current books too
     const nonSector = Object.entries(s.ledger.cash)
       .filter(([id]) => !["EXCHEQUER", "ECONOMY", "HARBOURMASTER"].includes(id))

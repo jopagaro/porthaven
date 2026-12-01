@@ -95,7 +95,8 @@ describe("the Market's facts", () => {
   });
 
   it("keeps the slip live on another player's turn (the engine's off-turn lines)", () => {
-    const s = structuredClone(startGame(soloSpec("24680").config).state) as GameState;
+    // edition 2: share orders go through off-turn (edition 3 keeps them to the seat's own turn)
+    const s = structuredClone(startGame({ ...soloSpec("24680").config, rulesVersion: 2 }).state) as GameState;
     s.turn.active = s.seats[1]!.id;
     const docket = fullDocket(s, s.seats[0]!.id);
     const buy = templateLine(docket, "PTC", 1);

@@ -40,4 +40,6 @@ export type MacroEvent =
   | { type: "macro/advanceAdjusted"; deltaBp: number; source: string; seat: SeatId | null }
   /** Private to `seat` (if given). */
   | { type: "macro/surpriseScheduled"; deltaBp: Bp; source: string; seat: SeatId | null }
-  | { type: "macro/moneySupply"; quarter: number; supplyCents: Cents; changeCents: Cents; growthBp: number };
+  | { type: "macro/moneySupply"; quarter: number; supplyCents: Cents; changeCents: Cents; growthBp: number }
+  /** Edition 3: the announced opening phase (public). */
+  | { type: "macro/openingPhase"; phase: MacroPhase; baseBp: Bp; text: string };

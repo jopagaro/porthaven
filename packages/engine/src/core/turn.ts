@@ -12,7 +12,8 @@
  */
 import { nextInt } from "../math/rng";
 import { BOARD_SIZE, SQUARE_CUSTOMS_HOUSE, distanceForward } from "./board";
-import { seatIdOf, seatIndex, stipendCents } from "./config";
+import { roundsPerQuarter, seatIdOf, seatIndex, stipendCents } from "./config";
+import { mayoralty } from "./edition";
 import { fail } from "./errors";
 import { journalEvent, moneySupply, transfer } from "./ledger";
 import { CLOSE_OF_BUSINESS_STEPS, QUARTER_STEPS, type MoveOptions, type RollInfo } from "./module";
@@ -120,7 +121,8 @@ export function doRoll(rt: Runtime, seat: SeatId): void {
 // ------------------------------------------------------------------ Movement
 
 export function payStipend(rt: Runtime, seat: SeatId, landed: boolean): void {
-  const cents = stipendCents(rt.state.config.seats.length);
+  // Edition 3 (MULTIPLAYER_ECONOMY §2 rule 4): lap pay follows the solvent seats, not the seats dealt in.
+  const cents = stipendCents(mayoralty(rt.state.config) ? Math.max(2, activeSeats(rt.state).length) : rt.state.config.seats.length);
   const e = transfer(rt.state, "EXCHEQUER", seat, cents, "core:stipend", { ref: String(SQUARE_CUSTOMS_HOUSE) });
   if (e) emit(rt, journalEvent(e));
   emit(rt, { type: "core/stipendPaid", seat, cents, landed });
@@ -172,10 +174,11 @@ export function forfeitRoll(rt: Runtime, seat: SeatId): void {
   if (t.phase === "morningPost" || t.phase === "desk") setPhase(rt, "resolve");
 }
 
-export function markBankrupt(rt: Runtime, seat: SeatId): void {
+export function markBankrupt(rt: Runtime, seat: SeatId, shortfall?: number): void {
   const s = seatState(rt.state, seat);
   if (s.status === "bankrupt") return;
   s.status = "bankrupt";
+  rt.bankruptNow.push({ seat, shortfall: shortfall ?? null });
   emit(rt, { type: "core/seatBankrupt", seat });
   // Modules release anything still waiting on the seat (e.g. a sealed bid it can no longer give).
   forEachHook(rt, "onSeatBankrupt", (m, ctx) => m.onSeatBankrupt!(rt.state, seat, ctx));
@@ -244,12 +247,17 @@ function finishQuarter(rt: Runtime): void {
   }
   if (activeSeats(st).length <= 1) return finishGame(rt);
 
+  // Edition 3: count the rounds played so far before roundsPerQuarter may change (absolute rounds).
+  if (mayoralty(st.config)) c.roundsBefore = (c.roundsBefore ?? (c.quarter - 1) * c.roundsPerQuarter) + c.roundsPerQuarter;
   c.quarter += 1;
   c.quarterOfYear = ((c.quarter - 1) % 4) + 1;
   c.year = Math.floor((c.quarter - 1) / 4) + 1;
   c.round = 1;
   c.turnsThisQuarter = 0;
+  // Edition 3: a quarter stays about 16 turns as seats go bankrupt (rounds follow the solvent seats).
+  if (mayoralty(st.config)) c.roundsPerQuarter = roundsPerQuarter(Math.max(2, activeSeats(st).length));
   emit(rt, { type: "core/quarterStarted", quarter: c.quarter, year: c.year, quarterOfYear: c.quarterOfYear });
+  forEachHook(rt, "onQuarterStart", (m, ctx) => m.onQuarterStart!(st, ctx));
   startTurn(rt, nextActiveSeat(st, st.turn.active).seat);
 }
 
@@ -264,6 +272,18 @@ export function finishGame(rt: Runtime, winner?: SeatId, reason?: string): void 
   if (!w && active.length === 1) {
     w = active[0]!.id;
     why = "last solvent magnate";
+  }
+  // Edition 3: when the last seats all fail at once, the one that fell least short wins
+  // (ties: the earlier seat in turn order).
+  if (!w && active.length === 0 && mayoralty(st.config)) {
+    const order = (x: SeatId) => st.seats.findIndex((s) => s.id === x);
+    const fell = rt.bankruptNow
+      .map((b) => ({ seat: b.seat, shortfall: b.shortfall ?? Number.MAX_SAFE_INTEGER }))
+      .sort((a, b) => a.shortfall - b.shortfall || order(a.seat) - order(b.seat));
+    if (fell.length > 0) {
+      w = fell[0]!.seat;
+      why = "the last magnates failed together; the smallest shortfall wins";
+    }
   }
   if (!w) why = "no solvent magnate left";
   st.result = { winner: w, reason: why, netWorth };

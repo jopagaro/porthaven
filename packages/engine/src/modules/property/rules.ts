@@ -6,6 +6,7 @@ import type { Cents } from "../../math/money";
 import { MAX_LEVEL, square as boardSquare, ward as boardWard, type WardId } from "../../core/board";
 import { seatIndex } from "../../core/config";
 import type { GameState, SeatId } from "../../core/types";
+import { mayoralty } from "../../core/edition";
 import {
   arrearsOf,
   bankingLive,
@@ -91,9 +92,27 @@ export function checkDemolish(state: GameState, seat: SeatId, sq: number): Check
   if (constructionAt(state, sq)) return no("PROPERTY_UNDER_CONSTRUCTION", `${s.name} is under construction`);
   if (lot.level === 0) return no("PROPERTY_NO_BUILDINGS", `${s.name} has no buildings`);
   if (!seatMay(state, seat, "canSellBuildings")) return no("PROPERTY_RESTRICTED", "your condition prevents selling buildings");
+  // Edition 3 (MULTIPLAYER_ECONOMY §4 hole 2): the buildings on a pledged deed are the lender's security.
+  if (mayoralty(state.config)) {
+    if (pledgedToLoan(state, sq)) return no("PROPERTY_PLEDGED", `${s.name} is pledged as security for a loan: its buildings stay until the loan is repaid`);
+    const pledge = contractPledge(state, sq);
+    if (pledge) return no("PROPERTY_PLEDGED", `${s.name}'s buildings stay: ${pledge}`);
+  }
   const maxOther = Math.max(...boardWard(s.ward).streets.filter((x) => x !== sq).map((x) => effectiveLevel(state, x)));
   if (lot.level < maxOther) return no("PROPERTY_UNEVEN", "even building: demolish the taller streets of the ward first");
   return null;
+}
+
+/** The lot secures an open loan other than its own deed mortgage (a term loan's pledge, a note, a contract loan). */
+function pledgedToLoan(state: GameState, sq: number): boolean {
+  for (const id of Object.keys(state.positions)) {
+    const p = state.positions[id]!;
+    if (p.status !== "open" || p.kind === "mortgage") continue;
+    if (p.collateral?.kind === "lot" && p.collateral.square === sq) return true;
+    const pl = (p.terms as Record<string, unknown>)["pledged"];
+    if (Array.isArray(pl) && pl.includes(sq)) return true;
+  }
+  return false;
 }
 
 export function checkMortgage(state: GameState, seat: SeatId, sq: number): Check {

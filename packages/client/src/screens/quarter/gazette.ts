@@ -116,6 +116,17 @@ export function editionHTML(e: Edition, names: PaperNames): string {
         })
         .join("")}</ul>`
     : `<p class="gz-also">No motion came to a vote.</p>`;
+  // rules edition 3: the vote for Mayor, and the mood ledger in the engine's words
+  const city = e.city;
+  const electionHTML = city?.election ? `<p class="gz-elect">${esc(city.election.tally)}</p>` : "";
+  const sgn = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
+  const moodHTML =
+    city && city.mood.length
+      ? `<p class="gz-kick gz-kick--gap">The mood of the city</p><ul class="ll-leaders gz-mood">${city.mood
+          .slice(0, 4)
+          .map((m) => `<li><span>${esc(m.label)}</span><span class="ll-dots"></span><span class="${m.delta < 0 ? "dn" : "up"}">${sgn(m.delta)}</span></li>`)
+          .join("")}${city.mood.length > 4 ? `<li><span>${city.mood.length - 4} more</span><span class="ll-dots"></span><span>${sgn(city.mood.slice(4).reduce((a, m) => a + m.delta, 0))}</span></li>` : ""}${city.moodTo !== null ? `<li class="tot"><span>Public mood at the close</span><span class="ll-dots"></span><span>${city.moodTo} of 100</span></li>` : ""}</ul>`
+      : "";
   const sales = e.sales.length
     ? `<p class="gz-kick">Government land sale</p><ul class="gz-sales">${e.sales
         .map((s) => {
@@ -160,7 +171,8 @@ export function editionHTML(e: Edition, names: PaperNames): string {
       </section>
       <section class="gz-col" aria-label="The city and the Council">
         ${busts}<p class="gz-kick">The city</p>${newsHTML}
-        <div class="gz-council"><p class="gz-kick">The Council sits</p>${votesHTML}</div>
+        <div class="gz-council"><p class="gz-kick">The Council sits</p>${votesHTML}${electionHTML}</div>
+        ${moodHTML}
         ${sales}
       </section>
       <section class="gz-col" aria-label="The Bourse and the Exchequer">

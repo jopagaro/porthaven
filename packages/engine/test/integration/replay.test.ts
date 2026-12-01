@@ -16,7 +16,7 @@ describe("replay determinism (real registry, full games)", () => {
       expect(played.stuck).toBeNull();
       expect(played.state.status === "over" || played.unfinished).toBe(true);
       expect(played.actions.length).toBeGreaterThan(300);
-      const replayed = realEngine.replay(makeConfig(cfg), played.actions);
+      const replayed = realEngine.replay(makeConfig({ ...cfg, rulesVersion: 2 }), played.actions); // playGame plays edition 2
       expect(stateHash(replayed)).toBe(stateHash(played.state));
       expect(replayed).toEqual(played.state);
       expect(JSON.parse(JSON.stringify(played.state))).toEqual(played.state);

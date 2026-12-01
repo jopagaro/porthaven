@@ -235,6 +235,7 @@ registerScreen({
     function step(d: number) {
       let k = PAGES.indexOf(cur) + d;
       if (PAGES[k] === "insure" && !insuranceOffered()) k += d;
+      if (PAGES[k] && hall.owns(PAGES[k]!) && !hall.offered(PAGES[k]!)) k += d; // the Mayoralty: edition 3 only
       const id = PAGES[k];
       if (id) turnTo(id);
     }

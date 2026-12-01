@@ -163,3 +163,31 @@ html.ll-rm .cz #cz-cutVeil,html.ll-rm .cz #cz-cutCaption,html.ll-rm .cz #cz-hush
 .cz #cz-skipBtn[hidden]{display:none}
 .cz .nc--mayor{width:300px; margin-left:-150px}
 .cz #cz-lobby{min-height:0}
+/* ---------- election night (rules edition 3): the order paper turns to the Mayor's election ---------- */
+.cz #cz-elBody{display:none}
+.cz #cz-paper.is-election #cz-elBody{display:block; flex:1 1 auto; min-height:0}
+.cz #cz-paper.is-election #cz-opTitle,.cz #cz-paper.is-election #cz-opText,.cz #cz-paper.is-election #cz-opReason,.cz #cz-paper.is-election .div{display:none}
+.cz #cz-paper.is-election{height:auto; min-height:412px; max-height:500px}
+.cz #cz-paper.is-election.is-struck #cz-elBody{opacity:.62}
+.cz .el-h{margin:10px 0 2px; font-family:var(--f-display); font-weight:400; font-size:32px; line-height:1}
+.cz .el-sub{margin:0 0 8px; font-family:var(--f-type); font-size:16px; color:var(--ink-soft)}
+.cz .el-terms{margin:6px 0 8px; font-family:var(--f-body); font-size:18px}
+.cz .el-terms li{padding:3px 0}
+.cz .el-list{list-style:none; margin:0; padding:0}
+.cz .el-list li{display:grid; grid-template-columns:auto 1fr auto; align-items:baseline; gap:10px; padding:4px 0; border-bottom:1px dotted rgba(107,74,43,.45); font-family:var(--f-body); font-size:17px; line-height:1.25}
+.cz .el-list li > b{font-family:var(--f-type); font-weight:400; font-size:14px; letter-spacing:.06em; color:var(--ink-soft); min-width:24px}
+.cz .el-list li .el-r{font-family:var(--f-type); font-size:14px; color:var(--ink-soft); text-align:right}
+.cz .el-list li.is-new > span:nth-child(2){font-weight:700}
+.cz .el-list li.is-you{font-weight:700}
+.cz .el-list li.is-off{opacity:.7}
+.cz .el-list--two{display:grid; grid-template-columns:1fr 1fr; column-gap:22px}
+.cz .el-list--two li{grid-template-columns:26px 1fr auto; font-size:16px}
+.cz .el-pips{display:flex; gap:6px; justify-content:center; margin:4px 0 8px}
+.cz .el-pips .pip.v-cand{background:var(--vc,#c9b98a); box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.4)}
+.cz .el-to .cz-ink{width:12px; height:12px; margin-right:6px; vertical-align:-1px}
+.cz .nc.v-cand::before{background:var(--vc,#9a7a2c)}
+.cz .nc.v-council::before{background:repeating-linear-gradient(135deg,#9a7a2c 0 3px,#d8ceb2 3px 6px)}
+.cz #cz-wire.is-return .mins li{display:grid; grid-template-columns:22px 1fr auto; align-items:center}
+.cz #cz-wire.is-return .mins li > b{font-family:var(--f-body); font-size:24px; letter-spacing:0; color:var(--ink)}
+.cz #cz-wire.is-return .mins li.el-ret{display:block; font-family:var(--f-body); font-size:17px; color:var(--ink)}
+.cz #cz-wire.is-return .mins li.is-you{font-weight:700}

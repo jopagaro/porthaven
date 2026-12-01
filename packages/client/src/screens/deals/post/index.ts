@@ -47,6 +47,8 @@ import {
 } from "../model";
 import { factHTML, Lines, obligationsHTML, otherLinesHTML, termsHTML, verbOf } from "../render";
 import "../deals.css";
+import { boardCards, postCards, type CrisisView } from "../../board/crises";
+import { letterLine, letterRowsHTML } from "../../board/crisis-card";
 
 interface Env {
   id: string;
@@ -82,6 +84,10 @@ export function createPost(ctx: ScreenContext) {
   let busy = false;
   let lines = new Lines(tableOf({ state: { seats: [], config: { seats: [] } } } as unknown as SeatView));
   let note = "";
+  /** Crisis cards the player let run (edition 3): out of "Needs your answer", kept in the file while they last. */
+  const letRun = new Set<string>();
+  /** Crisis cards opened in the Post (no longer marked new). */
+  const readCx = new Set<string>();
   const newIds = new Set<string>();
   let seen = new Set<string>();
 
@@ -125,6 +131,10 @@ export function createPost(ctx: ScreenContext) {
       } else
         court.push({ id: `k:${k.id}`, kind: "court", k: mine ? "Your suit" : "Summons", from: mine ? `v. ${T.name(k.defendant)}` : `${T.name(k.plaintiff)} v. you`, sum: `Case ${k.id} · ${CASE_WORD[k.status] ?? k.status}`, fig: fl(k.claimCents), figK: "claimed", unread: false });
     }
+    // edition 3: crisis cards, off the player's turn (or with no place on the board), until answered or let run
+    const crises = postCards(v, boardCards);
+    const crisisEnv = (c: CrisisView): Env => ({ id: `x:${c.id}`, kind: "crisis", k: c.close === "Let it run" ? "Needs an answer" : "Notice", from: c.title, sum: c.deadline ?? c.eyebrow, fig: "", figK: "", unread: !letRun.has(c.id) && !readCx.has(c.id) });
+    for (const c of crises) if (!letRun.has(c.id)) need.push(crisisEnv(c));
     const waiting = files.outgoing.map((c) => env(c, "outgoing", c.draft.title || c.id, quarterName(lapseQuarter(c)).replace(" · Year ", " · Y"), "lapses at its close"));
     const file: Env[] = items.map((i) => {
       const e = i.event as Any;
@@ -141,6 +151,7 @@ export function createPost(ctx: ScreenContext) {
         unread: !i.read,
       };
     });
+    for (const c of crises) if (letRun.has(c.id)) file.unshift({ ...crisisEnv(c), k: "Let run" });
     return { need, waiting, force, court, file };
   }
 
@@ -266,7 +277,7 @@ export function createPost(ctx: ScreenContext) {
     const dk = v.docket;
     const A = (d: DocketItem) => d.action as Any;
     if (e?.type === "bourse/tenderOffer") {
-      const VERB: Record<string, string> = { "bourse/tender": "Tender shares", "bourse/withdrawTender": "Withdraw tendered shares", "bourse/injunction": "Seek an injunction", "bourse/inviteWhiteKnight": "Invite a white knight", "bourse/poisonPill": "Poison pill" };
+      const VERB: Record<string, string> = { "bourse/tender": "Tender shares", "bourse/withdrawTender": "Hold: withdraw the tender", "bourse/injunction": "Seek an injunction", "bourse/inviteWhiteKnight": "Invite a white knight", "bourse/poisonPill": "Poison pill" };
       return dk
         .filter((d) => (A(d).offer === e.offer && VERB[d.action.type]) || (d.action.type === "bourse/poisonPill" && A(d).ticker === e.ticker))
         .map((d) => [d, d.action.type === "bourse/tender" ? `Tender ${A(d).qty} shares` : VERB[d.action.type]!] as [DocketItem, string]);
@@ -283,6 +294,14 @@ export function createPost(ctx: ScreenContext) {
         .map((d) => [d, d.action.type === "banking/offerRescue" ? "Offer a rescue" : "Withdraw your rescue"] as [DocketItem, string]);
     if (e?.type === "events/infirmaryAdmitted" && e.seat !== v.seat)
       return dk.filter((d) => d.action.type === "events/sendFlowers" && A(d).to === e.seat).map((d) => [d, "Send flowers"] as [DocketItem, string]);
+    // rules edition 3: a Motion of No Confidence, answered on the letter (the stance in force has no key)
+    if (e?.type === "politics/motionTabled" && (e.spec as Any)?.kind === "noConfidence") {
+      const WORD: Record<string, string> = { "-1": "Oppose", "0": "Neutral", "1": "Support" };
+      return dk
+        .filter((d) => d.action.type === "politics/stance" && A(d).motion === e.motion)
+        .sort((a, b) => Number(A(a).stance) - Number(A(b).stance))
+        .map((d) => [d, WORD[String(A(d).stance)] ?? d.label] as [DocketItem, string]);
+    }
     return [];
   }
 
@@ -303,6 +322,21 @@ export function createPost(ctx: ScreenContext) {
         <div class="dl-foot"><span>Filed ${esc(quarterName(i.quarter))}, turn ${i.turn}</span><span>${i.read ? "Read" : "New"}</span></div></div></article>`;
   }
 
+  /** A crisis card as a letter (edition 3): its facts, its answers beside their terms, its deadline, its closing key. */
+  function crisisLetter(v: SeatView, c: CrisisView): string {
+    const T = tableOf(v);
+    const L = lines;
+    const rows = letterRowsHTML(c, (a, n) => L.btn(letterLine(a), a.key, n ? " ll-btn--secondary" : ""));
+    const due = c.deadline ? `<p class="cx-at"><b>${esc(c.deadline)}.</b>${c.atDeadline ? ` ${esc(c.atDeadline)}` : ""}</p>` : c.atDeadline ? `<p class="cx-at">${esc(c.atDeadline)}</p>` : "";
+    return `<article class="ll-paper dl-letter" data-surface="paper" aria-labelledby="dlRdT">${closeKnob}
+      ${head("crisis", esc(c.title), esc(c.eyebrow), `${esc(quarterName(stateOf(v).clock.quarter))}`)}
+      <div class="dl-body ll-scroll">${c.facts.map((f) => `<p class="dl-lead">${esc(T.words(f))}</p>`).join("")}
+        ${rows}${due}
+        <div class="dl-lines"><button class="ll-sec ll-sec--m" type="button" id="dlLetRun" data-cx="${esc(c.id)}"><span class="ll-sec__t">${esc(c.close)}</span></button></div>
+        <p class="dl-err" role="alert">${esc(note)}</p>
+        <div class="dl-foot"><span>City Hall</span><span>${esc(quarterName(stateOf(v).clock.quarter))}</span></div></div></article>`;
+  }
+
   function renderReader() {
     const v = view();
     if (!v || !reading) return;
@@ -315,6 +349,9 @@ export function createPost(ctx: ScreenContext) {
     } else if (kind === "k") {
       const k = casesFor(v).find((x) => x.id === id);
       html = k ? caseLetter(v, k) : "";
+    } else if (kind === "x") {
+      const c = postCards(v, boardCards).find((x) => x.id === id);
+      html = c ? crisisLetter(v, c) : "";
     } else {
       const it = postItems(v).find((x) => String(x.n) === id);
       html = it ? postLetter(v, it) : "";
@@ -356,6 +393,13 @@ export function createPost(ctx: ScreenContext) {
     "contracts/perform": { text: "PAID", color: "green" },
     "contracts/repayLoan": { text: "REPAID", color: "green" },
     "contracts/goToPapers": { text: "PRINTED", color: "red" },
+    // edition 3: a crisis card's answers
+    "events/concedeStrike": { text: "CONCEDED", color: "black" },
+    "events/hireStrikebreakers": { text: "FILED", color: "green" },
+    "politics/adopt": { text: "ADOPTED", color: "green" },
+    "politics/stance": { text: "DECLARED", color: "green" },
+    "politics/lever": { text: "FILED", color: "green" },
+    "politics/table": { text: "TABLED", color: "green" },
   };
   async function act(d: DocketItem, btn: HTMLElement | null, stamp?: { text: string; color: string }) {
     const v = view();
@@ -415,6 +459,14 @@ export function createPost(ctx: ScreenContext) {
     const t = e.target as HTMLElement;
     if (t.closest("#dlRdClose")) return closeReader();
     if (t.closest("#dlCounter")) return counter();
+    const lr = t.closest<HTMLElement>("#dlLetRun");
+    if (lr) {
+      // "Let it run": the card leaves "Needs your answer" (it stays in the file while the crisis lasts); "Close" only closes
+      if (lr.textContent?.trim() === "Let it run" && lr.dataset.cx) letRun.add(lr.dataset.cx);
+      closeReader();
+      if (isOpen) renderDrawer();
+      return;
+    }
     const go = t.closest<HTMLElement>("[data-dl-goto]");
     if (go) return openLetter(go.dataset.dlGoto!);
     const ln = t.closest<HTMLElement>("[data-dl-line]");
@@ -484,6 +536,7 @@ export function createPost(ctx: ScreenContext) {
     $$<HTMLElement>("[data-env]", drawer).forEach((b) => b.toggleAttribute("aria-current", b.dataset.env === id));
     sfx("paper");
     if (id.startsWith("p:")) markRead(v, Number(id.slice(2)));
+    if (id.startsWith("x:")) readCx.add(id.slice(2));
     if (!readerOpen) {
       readerOpen = true;
       reader.hidden = false;

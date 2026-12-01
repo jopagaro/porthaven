@@ -53,6 +53,7 @@ export const ENVELOPE: Record<string, { pm: string; word: string; icon: string; 
   margin: { pm: "pm-summons", word: "MARGIN CALL", icon: "bourse", wax: "#8a1f18", k: "Margin call" },
   decision: { pm: "pm-council", word: "CITY HALL", icon: "column", wax: "#5a3f7a", k: "Notice" },
   notice: { pm: "pm-council", word: "CITY HALL", icon: "column", wax: "#5a3f7a", k: "Notice" },
+  crisis: { pm: "pm-summons", word: "CITY HALL", icon: "column", wax: "#8a1f18", k: "Needs an answer" },
 };
 
 export const SWAP = `<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 14 H32 M26 8 L32 14 L26 20"/><path d="M34 26 H8 M14 20 L8 26 L14 32"/></svg>`;
@@ -60,7 +61,7 @@ export const CLOSE = `<svg class="ll-glyph" viewBox="0 0 24 24" aria-hidden="tru
 export const XSVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
 /** The hold-to-stamp: a rubber stamp on a brass handle (accepting, signing: irreversible, so it is held). */
-export function holdHTML(id: string, word: string, ink: "green" | "blue", label: string, off?: string | null): string {
+export function holdHTML(id: string, word: string, ink: "green" | "blue" | "red", label: string, off?: string | null): string {
   return `<button type="button" class="dl-hold dl-hold--${ink}" id="${id}" aria-label="${esc(label)}: press and hold"
       data-tag="${esc(label)}" data-tag-d="Hold it until the ink fills the face. Let go early and nothing happens."${off ? ` aria-disabled="true" data-tag-why="${esc(off)}"` : ""}>
     <span class="dl-hold__lab">${esc(label)}<small>${off ? esc(off) : "press and hold"}</small></span>

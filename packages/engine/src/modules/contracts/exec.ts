@@ -13,7 +13,7 @@ import { roundHalfEven, type Cents } from "../../math/money";
 import { square, wardOfSquare } from "../../core/board";
 import { cashOf } from "../../core/ledger";
 import type { ModuleContext } from "../../core/module";
-import { openPosition, sharesOf, transferShares } from "../../core/tables";
+import { openPosition, sharesOf, transferBonds, transferShares } from "../../core/tables";
 import type { GameState, JsonObject, Position, SeatId } from "../../core/types";
 import {
   assetValue,
@@ -23,6 +23,7 @@ import {
   cs,
   deedEncumbrance,
   forfeit,
+  freeBonds,
   freeShares,
   openJudgmentDebt,
   pct,
@@ -46,7 +47,9 @@ import { COND_RECEIVERSHIP, getHost, ratingQuality } from "./host";
 import type { BreachRecord, ClauseRuntime, ContractRecord, ContractsState, DueObligation } from "./state";
 import { openAutoCase } from "./court";
 import { openLoan, openOption } from "./loans";
-import { clauseValue, giftTaxDue } from "./validate";
+import { clauseValue, giftTaxDue, noteValue } from "./validate";
+import { bookPerformance, openDealBook, settleDealBook } from "./edition3";
+import { mayoralty } from "../../core/edition";
 import { moveDeed, sendToGaol } from "./bridge";
 
 type Rd = Readonly<GameState>;
@@ -140,7 +143,11 @@ export function activate(ctx: ModuleContext, c: ContractRecord, fee: Cents): voi
     C(st).notices.push({ kind: "registered", ref: c.id, quarter: st.clock.quarter, text: noticeText(c) });
   }
   ctx.emit({ type: "contracts/activated", contract: c.id, registered: c.draft.registered, feeCents: fee, faceValueCents: c.faceValueCents });
+  // Edition 3: what is performed is valued on both sides and taxed as a gift outside ±25% (§4 hole 1):
+  // the clauses that run at signing now, the rest as they run.
+  openDealBook(st, c);
   for (const cl of c.draft.clauses) if (cl.trigger.kind === "immediately") fireClause(ctx, c, cl, "immediately", true);
+  settleDealBook(ctx, c, "*");
   maybeFinish(ctx, c, true);
 }
 
@@ -295,6 +302,8 @@ export function fireClause(ctx: ModuleContext, c: ContractRecord, cl: Clause, la
   }
 
   const ok = executeRegistered(ctx, c, cl, atSigning);
+  // Edition 3: value what was performed (the signing settles its clauses together).
+  if (ok) bookPerformance(ctx, c, cl.id, a, !atSigning);
   if (a.kind === "loan" || a.kind === "option") {
     if (ok) rt.status = "open";
     else rt.status = "breached";
@@ -367,8 +376,29 @@ function executeRegistered(ctx: ModuleContext, c: ContractRecord, cl: Clause, at
       transferShares(st, a.from, a.to, a.ticker, a.qty);
       consumeSharePledges(c, a.from, a.ticker, sharesOf(st, a.from, a.ticker));
       if (consideration > 0) ctx.transfer(a.to, a.from, consideration, "contracts:shareConsideration", { ref: `${c.id}/${cl.id}` });
-      giftTax(ctx, c, cl.id, a.from, a.to, a.qty, a.priceCents, px);
+      if (!mayoralty(st.config)) giftTax(ctx, c, cl.id, a.from, a.to, a.qty, a.priceCents, px);
       ctx.emit({ type: "contracts/clauseExecuted", contract: c.id, clause: cl.id, kind: a.kind, detail: `${a.qty} ${a.ticker} ${a.from} → ${a.to} at ${a.priceCents}¢` });
+      return true;
+    }
+    case "transfer_note": {
+      const p = st.positions[a.position];
+      const value = noteValue(st, a.position);
+      if (!p || p.status !== "open" || p.creditor !== a.from) return breach(a.from, a.to, "nondelivery", value, `${a.from} no longer holds ${a.position}`);
+      if (p.debtor === a.to) return breach(a.from, a.to, "nondelivery", value, `${a.to} owes ${a.position}`);
+      if (cashOf(st, a.to) < a.priceCents) return breach(a.to, a.from, "nonpayment", a.priceCents, `${a.to} cannot pay for the note`);
+      if (a.priceCents > 0) ctx.transfer(a.to, a.from, a.priceCents, "contracts:noteSale", { ref: `${c.id}/${cl.id}` });
+      p.creditor = a.to;
+      ctx.emit({ type: "contracts/clauseExecuted", contract: c.id, clause: cl.id, kind: a.kind, detail: `note ${a.position} ${a.from} → ${a.to} for ${a.priceCents}¢` });
+      return true;
+    }
+    case "transfer_bonds": {
+      const value = (st.bonds.issues[a.bond]?.faceCents ?? 0) * a.units;
+      if (freeBonds(st, a.from, a.bond, c.id) < a.units) return breach(a.from, a.to, "nondelivery", value, `${a.from} lacks ${a.units} free units of ${a.bond}`);
+      const consideration = a.priceCents * a.units;
+      if (cashOf(st, a.to) < consideration) return breach(a.to, a.from, "nonpayment", consideration, `${a.to} cannot pay for the bonds`);
+      transferBonds(st, a.from, a.to, a.bond, a.units);
+      if (consideration > 0) ctx.transfer(a.to, a.from, consideration, "contracts:bondSale", { ref: `${c.id}/${cl.id}` });
+      ctx.emit({ type: "contracts/clauseExecuted", contract: c.id, clause: cl.id, kind: a.kind, detail: `${a.units} × ${a.bond} ${a.from} → ${a.to} at ${a.priceCents}¢` });
       return true;
     }
     case "option": {
@@ -613,10 +643,21 @@ export function performDue(ctx: ModuleContext, c: ContractRecord, due: DueObliga
         ctx.transfer(due.beneficiary, due.obligor, consideration, "contracts:handshakePay", { ref: c.id });
         recordFlow(ctx, c.id, due.beneficiary, due.obligor, consideration);
       }
-      giftTax(ctx, c, due.clause, due.obligor, due.beneficiary, w.qty, w.priceCents, getHost().refPrice(st, w.ticker));
+      if (!mayoralty(st.config)) giftTax(ctx, c, due.clause, due.obligor, due.beneficiary, w.qty, w.priceCents, getHost().refPrice(st, w.ticker));
       break;
     }
   }
+  // Edition 3: a handshake's performance is valued when it is performed.
+  bookPerformance(
+    ctx,
+    c,
+    due.clause,
+    w.kind === "pay"
+      ? { kind: "pay", from: due.obligor, to: due.beneficiary, cents: w.cents }
+      : w.kind === "deed"
+        ? { kind: "transfer_deed", from: due.obligor, to: due.beneficiary, square: w.square }
+        : { kind: "transfer_shares", from: due.obligor, to: due.beneficiary, ticker: w.ticker, qty: w.qty, priceCents: w.priceCents },
+  );
   due.status = "performed";
   const rt = c.clauseState[due.clause];
   if (rt && rt.status === "due") rt.status = "done";
@@ -659,6 +700,7 @@ export function onRentCollected(ctx: ModuleContext, sq: number, payer: string, o
           if (c.draft.registered) {
             ctx.transfer(owner, payer, remaining, "contracts:rentWaiver", { ref: c.id, allowNegative: true });
             ctx.emit({ type: "contracts/rentRedirected", square: sq, from: owner, to: payer, cents: remaining, reason: "rent waiver" });
+            bookPerformance(ctx, c, cl.id, { kind: "pay", from: a.owner, to: a.beneficiary, cents: remaining });
             remaining = 0;
           } else addDue(ctx, c, cl, a.owner, a.beneficiary, { kind: "pay", cents: remaining });
         }
@@ -674,6 +716,8 @@ export function onRentCollected(ctx: ModuleContext, sq: number, payer: string, o
         if (c.draft.registered) {
           ctx.transfer(owner, a.beneficiary, amt, "contracts:rentShare", { ref: c.id, allowNegative: true });
           ctx.emit({ type: "contracts/rentRedirected", square: sq, from: owner, to: a.beneficiary, cents: amt, reason: "rent share" });
+          // Edition 3: each rent passed on is valued in the deal's book (a rent share is not a free transfer).
+          bookPerformance(ctx, c, cl.id, { kind: "pay", from: a.owner, to: a.beneficiary, cents: amt });
           remaining -= amt;
         } else addDue(ctx, c, cl, a.owner, a.beneficiary, { kind: "pay", cents: amt });
       }

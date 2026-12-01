@@ -50,7 +50,7 @@ function code(fn: () => unknown): string {
   return "none";
 }
 
-const fresh = () => E.newGame({ seatCount: 3, seed: 77, seats: [{ kind: "human" }, { kind: "human" }, { kind: "human" }] });
+const fresh = () => E.newGame({ seatCount: 3, seed: 77, rulesVersion: 2, seats: [{ kind: "human" }, { kind: "human" }, { kind: "human" }] });
 
 describe("contracts ↔ property / bourse / politics", () => {
   it("rent on a deed under a registered rent share is split by the contracts module when property collects it", () => {

@@ -14,7 +14,7 @@ import { roundHalfEven } from "../../src/math/money";
 import { realEngine } from "./sim";
 
 function fresh(): GameState {
-  return realEngine.newGame(makeConfig({ seed: 5, seatCount: 4 }));
+  return realEngine.newGame(makeConfig({ seed: 5, seatCount: 4, rulesVersion: 2 }));
 }
 
 function motion(spec: MotionSpec): Motion {

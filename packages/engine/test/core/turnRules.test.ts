@@ -225,7 +225,7 @@ function errOf(fn: () => unknown): string {
 }
 
 function humans(n = 4, seed = 11): GameState {
-  return engine.newGame(makeConfig({ seed, seatCount: n, seats: Array.from({ length: n }, (_, i) => ({ kind: "human" as const, name: `P${i}` })) }));
+  return engine.newGame(makeConfig({ seed, seatCount: n, rulesVersion: 2, seats: Array.from({ length: n }, (_, i) => ({ kind: "human" as const, name: `P${i}` })) }));
 }
 
 /** A seeded 4-human game in which s0's first roll lands on an unowned deed (a buy-or-decline is pending). */

@@ -10,14 +10,18 @@ import type { BondId, EntityId, PositionId, SeatId, Ticker } from "../../core/ty
 // ------------------------------------------------------------------ Player actions
 
 export type BoursePlayerAction =
-  /** Buy `qty` shares from the jobber; `borrow` (cents) is an optional margin loan (≤ 50% of the pledged value). */
-  | { type: "bourse/buy"; seat: SeatId; ticker: Ticker; qty: number; borrow?: Cents }
-  | { type: "bourse/sell"; seat: SeatId; ticker: Ticker; qty: number }
+  /**
+   * Buy `qty` shares from the jobber; `borrow` (cents) is an optional margin loan (≤ 50% of the pledged value).
+   * `priceCents` (edition 3, LAN fix 2): the price a share the order slip showed (the mid, to the cent);
+   * the order is refused if the price has moved since.
+   */
+  | { type: "bourse/buy"; seat: SeatId; ticker: Ticker; qty: number; borrow?: Cents; priceCents?: Cents }
+  | { type: "bourse/sell"; seat: SeatId; ticker: Ticker; qty: number; priceCents?: Cents }
   /** Before the first roll: up to ƒ500 of shares at listing prices (GAME_DESIGN §3.2). */
   | { type: "bourse/openingBell"; seat: SeatId; ticker: Ticker; qty: number }
   | { type: "bourse/repayMargin"; seat: SeatId; ticker: Ticker; cents: Cents }
-  | { type: "bourse/short"; seat: SeatId; ticker: Ticker; qty: number }
-  | { type: "bourse/cover"; seat: SeatId; ticker: Ticker; qty: number }
+  | { type: "bourse/short"; seat: SeatId; ticker: Ticker; qty: number; priceCents?: Cents }
+  | { type: "bourse/cover"; seat: SeatId; ticker: Ticker; qty: number; priceCents?: Cents }
   | { type: "bourse/rumour"; seat: SeatId; ticker: Ticker; direction: 1 | -1 }
   | { type: "bourse/report"; seat: SeatId; target: SeatId; ticker: Ticker }
   | { type: "bourse/buyBond"; seat: SeatId; bond: BondId; units: number }
@@ -32,7 +36,10 @@ export type BoursePlayerAction =
   | { type: "bourse/setPayout"; seat: SeatId; ticker: Ticker; payoutBp: number }
   | { type: "bourse/poisonPill"; seat: SeatId; ticker: Ticker }
   | { type: "bourse/injunction"; seat: SeatId; offer: string }
-  | { type: "bourse/inviteWhiteKnight"; seat: SeatId; offer: string };
+  | { type: "bourse/inviteWhiteKnight"; seat: SeatId; offer: string }
+  /** Edition 3: the Chair borrows from the company (ƒ10 steps) against their own shares, which are locked. */
+  | { type: "bourse/chairLoan"; seat: SeatId; ticker: Ticker; cents: Cents }
+  | { type: "bourse/repayChairLoan"; seat: SeatId; ticker: Ticker; cents: Cents };
 
 // ------------------------------------------------------------------ Internal actions (ctx.dispatch only)
 
@@ -48,6 +55,8 @@ export type BourseInternalAction =
   | { type: "bourse/fixedCost"; ticker: Ticker; cents: Cents }
   | { type: "bourse/news"; kind: "scandalStory"; count: number }
   | { type: "bourse/publicWorks"; cents: Cents }
+  /** Edition 3: the ward levy on street rent (property), counted in the ward company's quarterly revenue. */
+  | { type: "bourse/wardLevy"; ticker: Ticker; cents: Cents }
   | { type: "bourse/tariff"; ticker: Ticker; multMilli: number }
   | { type: "bourse/expectedTariff"; ticker: Ticker; multMilli: number | null }
   | { type: "bourse/windfallLevy"; ticker: Ticker; bp: number; quarters: number }
@@ -57,7 +66,12 @@ export type BourseInternalAction =
   | { type: "bourse/drawTip"; seat: SeatId; source: "card" | "harbourmaster" }
   | { type: "bourse/delayOffer"; offer: string }
   | { type: "bourse/liquidate"; seat: SeatId }
-  | { type: "bourse/issueCityBonds"; units: number; quarters: number };
+  | { type: "bourse/issueCityBonds"; units: number; quarters: number }
+  /**
+   * Edition 3, from the receiver (banking): it paid `paidCents` on a Chair's loan (a bourse
+   * position). The receivership settles the claim: the rest is written off and the loan closes.
+   */
+  | { type: "bourse/settleClaim"; position: PositionId; paidCents: Cents; claimCents: Cents };
 
 export type BourseAction = BoursePlayerAction | BourseInternalAction;
 
@@ -68,6 +82,7 @@ export const BOURSE_INTERNAL_ACTIONS = [
   "bourse/fixedCost",
   "bourse/news",
   "bourse/publicWorks",
+  "bourse/wardLevy",
   "bourse/tariff",
   "bourse/expectedTariff",
   "bourse/windfallLevy",
@@ -78,6 +93,7 @@ export const BOURSE_INTERNAL_ACTIONS = [
   "bourse/delayOffer",
   "bourse/liquidate",
   "bourse/issueCityBonds",
+  "bourse/settleClaim",
 ] as const;
 
 // ------------------------------------------------------------------ Events
@@ -129,7 +145,14 @@ export type BourseEvent =
   | { type: "bourse/payoutSet"; ticker: Ticker; payoutBp: number }
   | { type: "bourse/municipalised"; ticker: Ticker; priceCents: Cents }
   | { type: "bourse/control"; seat: SeatId; ticker: Ticker; pctBp: number }
-  | { type: "bourse/policy"; ticker: Ticker; what: string; value: number };
+  | { type: "bourse/policy"; ticker: Ticker; what: string; value: number }
+  /** Edition 3: the Chair's loan (creditor the company). `locked` = the Chair's shares now locked. */
+  | { type: "bourse/chairLoan"; seat: SeatId; ticker: Ticker; position: PositionId; cents: Cents; owed: Cents; locked: number }
+  | { type: "bourse/chairLoanRepaid"; seat: SeatId; ticker: Ticker; cents: Cents; owed: Cents }
+  /** The loan was called: cash paid, locked shares taken and cancelled at the price, what is still owed. */
+  | { type: "bourse/chairLoanCalled"; seat: SeatId; ticker: Ticker; cashPaid: Cents; sharesCancelled: number; sharesValue: Cents; owed: Cents }
+  /** Edition 3: a Chair's loan closed by the seat's receivership or bankruptcy; `writtenOff` is what the company lost. */
+  | { type: "bourse/chairLoanSettled"; seat: SeatId; ticker: Ticker; paid: Cents; writtenOff: Cents };
 
 /**
  * Orders any seat may place on another seat's turn (GAME_DESIGN §3.7): shares, bonds,

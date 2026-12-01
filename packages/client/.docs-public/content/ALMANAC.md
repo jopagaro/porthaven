@@ -15,8 +15,8 @@
 >    no debts.
 > 2. **Nothing is locked.** The Bourse, loans, bonds, contracts and the Council are
 >    all open from your first turn.
-> 3. **There is no time limit.** The game is played to the last magnate standing,
->    unless someone wins outright as **Mayor** or **Monopolist** (if those are on).
+> 3. **There is no time limit.** There are two ways to win: become **Mayor of
+>    Porthaven**, or be the last solvent magnate.
 > 4. **Backgrounds are for solo games only.** With friends at the table, every
 >    player is identical.
 
@@ -36,7 +36,7 @@
 | X. The City Council | `council` | councillors, motions, votes, the Mayor, mood, reputation and scandal |
 | XI. Utilities | `utilities` | franchises, usage, upkeep, outages, rate cases |
 | XII. Events and Conditions | `events` | cards, conditions, the Gaol, strikes, crime, insurance, disasters |
-| XIII. Winning | `winning` | last magnate standing, instant victories, bankruptcy, comebacks |
+| XIII. Winning | `winning` | Mayor of Porthaven, last magnate standing, bankruptcy, comebacks |
 | Appendix. Glossary | `glossary` | the terms of the trade |
 
 ---
@@ -64,8 +64,8 @@ of it as you like.
   **4%**.
 - **Table rules** are chosen at the Charter Office before the first roll: the
   mortgage rule (Chapter VI), whether the Harbourmaster and bribery are in play
-  ("Clean City" removes both), and which instant victories are on (Chapter XIII).
-  The comeback rule (Chapter XIII) has no lever at the Charter Office in this
+  ("Clean City" removes both). The two ways to win have no lever: both are always
+  in force (Chapter XIII). The comeback rule (Chapter XIII) has no lever at the Charter Office in this
   version, so it is off.
 
 <a id="htp-solo"></a>
@@ -428,8 +428,7 @@ multiplies the rent.
 
 - You need **all** the ward's streets, and **none may be mortgaged**, to build.
 - An empty Lot in a chartered ward pays **double rent**.
-- A charter is also the key to floating your ward on the Bourse (Chapter VII) and
-  counts towards the Monopolist victory (Chapter XIII).
+- A charter is also the key to floating your ward on the Bourse (Chapter VII).
 
 <a id="build-ladder"></a>
 ### The development ladder
@@ -1423,11 +1422,20 @@ majority of votes cast carries, with a **quorum of 7**. The Mayor breaks ties.
 <a id="council-mayor"></a>
 ### The Mayor
 
-The Council elects a Mayor from its own number in the first quarter and every four
-quarters after. The Mayor breaks ties, has **one veto a year** (overturned by 9 of
-13), and can grant **pardons** from the Gaol. A **Reformer** Mayor makes scandal fade
-faster and police raids succeed more often; a **Machine** Mayor brings the Machine
-councillors into line.
+The Mayor breaks ties, has **one veto a year** (overturned by 9 of 13), and can grant
+**pardons** from the Gaol. A **Reformer** Mayor makes scandal fade faster and police
+raids succeed more often; a **Machine** Mayor brings the Machine councillors into
+line. On a Motion of No Confidence he has no casting vote and no veto.
+
+Until a magnate wins the office, the Mayor is a councillor. The Council elects one
+of its own number at the start of the game, at every fourth quarter-end and when the
+chair falls vacant. **Magnates first stand at the Q8 election**, and a magnate
+elected Mayor wins the game (Chapter XIII).
+
+A councillor's **election score** for you is his disposition, with your share of
+his ward counted as it stood at the start of the quarter, plus **+5** if the Gazette
+has endorsed you (at-large councillors only) and **+5** if you hosted him at the
+Crown Club this quarter.
 
 <a id="council-elections"></a>
 ### Elections
@@ -1446,6 +1454,13 @@ foreclosures and Gouging landlords lower it; public works, tax cuts, booms and
 holidays raise it. Low mood makes anti-landlord motions likelier to pass. Below 35,
 Populists gain at the polls. **Below 20, there is a riot.** Above 75, incumbents are
 safe and bills pass more easily.
+
+At each quarter-end mood comes **a twentieth of the way back to 60**, rounded. Hard
+times sour it further: **−2** a quarter in a Recovery, **−3** in a Contraction and
+**−6** in a Bust; a Boom lifts it **+1**. The city reads these from the credit
+spreads in every quoted yield (×1.2, ×1.3, ×1.6 and ×0.9; Chapter V), never from the
+phase itself. The Gazette's mood ledger folds them, with the pull back to 60, into
+one line: "the city's temper".
 
 <a id="council-bribery"></a>
 ### Bribery
@@ -1759,34 +1774,53 @@ question is whether one strike in three is worth it.
 <a id="winning"></a>
 ## Chapter XIII. Winning
 
-**There is no time limit.** A game of Lien & Ledger is played until **one magnate is
-left solvent**, unless someone wins outright first. A game may run across several
-sittings; it saves every turn.
+**There is no time limit.** There are exactly two ways to win, and both are always
+in force: **become Mayor of Porthaven**, or **be the last solvent magnate**. Nothing
+else ends the game: there is no Monopolist, no richest-wins ending and no final
+bell. A game may run across several sittings; it saves every turn.
+
+<a id="win-mayor"></a>
+### Mayor of Porthaven
+
+- **When the Council elects:** at every fourth quarter-end (Q4, Q8, Q12 …), after a
+  passed **Motion of No Confidence**, and if the chair falls vacant.
+- **Magnates first stand at the Q8 election.** The Q4 election is the Council's own:
+  the councillors elect one of themselves, and no magnate is on the ballot. So is an
+  election to a vacant chair before quarter 8.
+- **Who stands, from Q8:** every solvent magnate with **Reputation 20 or more** at the
+  start of the quarter who is not under indictment. It is automatic, and the Gaol
+  does not stop you standing.
+- **How each councillor votes:** for the magnate he favours most, if that is **+10
+  or more**; otherwise for the Council's own candidate. A councillor tied exactly
+  between two magnates votes for the Council's candidate.
+- **The city's mood moves that bar:** +15 above mood 75, +10 from 35 to 75, +5 below
+  35, and 0 below 20.
+- **Ward councillors count the ward as it stood** at the start of an election
+  quarter: deeds that change hands during it do not move their votes.
+- **Seven votes win the office, and the game.**
+- **Acclamation:** seven councillors at +30 or better towards you at two
+  quarter-ends running also make you Mayor.
+- **A Motion of No Confidence** brings an election at that quarter-end. A magnate
+  with **three councillors at +20** or better towards him may table it, for **ƒ150**:
+  not before quarter 8, not in a fourth quarter, one on the agenda at a time, and
+  none for two quarters after any No Confidence vote. A tie fails, and the Gazette
+  may not slant it.
 
 <a id="win-last"></a>
 ### Last magnate standing
 
-Always on. When every other magnate is bankrupt, the survivor wins. Net worth decides
-the standings among the fallen and for the Final Report, but it never ends the game
-on its own.
+When every other magnate is bankrupt, the survivor wins. Net worth decides the
+standings among the fallen and for the Final Report, but it never ends the game on
+its own.
 
-<a id="win-instant"></a>
-### Instant victories (optional)
+<a id="win-older"></a>
+### Games begun under older rules
 
-Chosen at the Charter Office. Each is checked **when every quarter has been
-settled**: hold it then, and the game ends there.
-
-<a id="win-mayor"></a>
-- **Mayor of Porthaven.** Hold **7 of the 13 councillors** at a disposition of **+30
-  or better** towards you, at two quarter-ends in a row.
-
-<a id="win-monopolist"></a>
-- **Monopolist.** Hold, all at once, **3 Ward Charters**, **a utility franchise**,
-  and **more than half the shares of 2 listed companies**.
-
-<a id="win-secret"></a>
-- **Secret objectives.** *Not in this version.* Hidden agenda cards ("Own every tram
-  line", "Pass three Infrastructure Bills") are not dealt, and cannot win a game.
+A game saved before the Mayoralty edition keeps the terms it was chartered under:
+the last magnate standing, plus whichever instant victories its table switched on
+(Mayor by seven councillors at +30 for two quarter-ends running; Monopolist by three
+Ward Charters, a utility franchise and more than half the shares of two listed
+companies).
 
 <a id="win-bankrupt"></a>
 ### Bankruptcy
@@ -1810,20 +1844,14 @@ off. The **Councillor** and **Barrister** comebacks (a council seat, or counsel 
 hire) are *not in this version*.
 
 <a id="win-example"></a>
-#### Worked example: the Monopolist's checklist
+#### Worked example: the election at the close of Q8
 
-Mrs. Vell holds the Docks, Old Market and Canal charters (3), the Telephone Exchange
-(a utility), and 260 shares of HSL. She needs one more company. She owns 230 shares
-of FSI. Buying 21 more gives her 251 of 500, a majority. If she still holds all of it
-when the quarter has been settled, the game ends there. Knowing this, you can:
-
-- buy FSI yourself so the shares she needs cost her dearly,
-- table a **Rent Control** motion on one of her wards to squeeze her cash,
-- or tempt her into a deal that hands you one of her charters' streets.
-
-> **Mr. Pemberton:** The game ends when the last rival falls or when someone takes
-> the whole city at once. Watch the ones who are close to the second; they rarely
-> announce it.
+The city's mood stands at 58, so the bar is **+10**. Mrs. Vell and you both stand.
+Seven councillors favour Mrs. Vell most, each at +10 or better. Three favour you most,
+at +12, +18 and +25. Two favour nobody by +10 or more, and one is tied exactly
+between you at +15. Those three vote for the Council's candidate. The count is Vell
+7, you 3, the Council's candidate 3: Mrs. Vell is Mayor of Porthaven, and the game
+ends there.
 
 ---
 
@@ -1888,10 +1916,9 @@ when the quarter has been settled, the game ends there. Knowing this, you can:
 | **Margin call** | A demand for cash when your margin equity falls below 30%. |
 | **Market impact** | How far your own order moves the price as it fills. |
 | **Market Tip** | A private hint about a company or rates. 70% true. |
-| **Mayor** | The councillor elected to break ties, veto and pardon. Also an instant victory. |
+| **Mayor** | The office the Council fills at every fourth quarter-end. Magnates first stand at Q8; the magnate elected to it wins the game. |
 | **MBP** | The Merchant Bank of Porthaven: lender, broker, and a listed company. |
 | **Ministry Memo** | A policy card: rates, audits, subsidies, requisitions. |
-| **Monopolist** | An instant victory: 3 charters, a utility and control of 2 companies. |
 | **Mood** | The city's temper, 0 to 100. Sways council votes and elections. |
 | **Mortgage** | A loan of half a deed's list price, secured on the deed. |
 | **Motion** | A proposal put to the Council. |

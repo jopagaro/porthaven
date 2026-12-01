@@ -8,7 +8,7 @@
  *
  * Exports the Book's chapter module (./chapter.ts): createMarketChapter(ctx, host) draws Chapter III's four spreads
  * into the Book shell's two page sections. The Book (src/screens/book) should mount it for its "market" chapter (pages
- * market/order/bonds/margin; see ChapterHost in ./chapter.ts); this folder does not touch the Book. ./harness.ts shows
+ * market/order/boardroom/bonds/margin; see ChapterHost in ./chapter.ts); this folder does not touch the Book. ./harness.ts shows
  * the wiring with the Book's own binding.
  *
  * Both work on other players' turns: the Bourse's lines are off-turn lines in the engine (it greys the rest).

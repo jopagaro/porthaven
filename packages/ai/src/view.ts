@@ -12,7 +12,9 @@ import {
   assessedValue,
   charterHolder,
   currentRating,
+  mayoralty,
   printedRent,
+  rentCeilingCents,
   refPriceCents,
   tramFee,
   type DevLevel,
@@ -101,6 +103,8 @@ export function rentOf(state: Readonly<GameState>, sq: number, owner: SeatId, re
     const level = opts.level ?? lot.level;
     let r = printedRent(sq, level, chartered) * lviOf(state, sq) * rentMult;
     if (lot.mortgaged && opts.level === undefined) r *= 0.5;
+    // Edition 3: no rent above the deed's printed value at its level (street price + its buildings).
+    if (mayoralty(state.config)) r = Math.min(r, rentCeilingCents(state, sq) + (level - lot.level) * s.buildCost);
     return r;
   }
   if (s.kind === "tram") {
@@ -158,7 +162,12 @@ export function landTaxBpOf(state: Readonly<GameState>): number {
   return p?.landTaxBp ?? 100;
 }
 
-export function buildView(engine: Engine, state: Readonly<GameState>, seat: SeatId, brain: Brain): SeatView {
+/**
+ * `vstate` is the table as the seat may see it (mask.ts); the other seats' net worth is read from
+ * it (without their undiscovered Harbourmaster loans or private handshakes; under edition 3 their
+ * cash only as its band).
+ */
+export function buildView(engine: Engine, state: Readonly<GameState>, seat: SeatId, brain: Brain, vstate: Readonly<GameState> = state): SeatView {
   const pers = brain.personality;
   const active = state.seats.filter((s) => s.status === "active");
   const n = active.length;
@@ -167,7 +176,8 @@ export function buildView(engine: Engine, state: Readonly<GameState>, seat: Seat
   const cash = seatCash(state, seat);
   const g = state as GameState;
   const netWorthBySeat: Partial<Record<SeatId, number>> = {};
-  for (const s of active) netWorthBySeat[s.id] = engine.netWorth(g, s.id);
+  const others = vstate as GameState;
+  for (const s of active) netWorthBySeat[s.id] = engine.netWorth(s.id === seat ? g : others, s.id);
   const netWorth = netWorthBySeat[seat] ?? engine.netWorth(g, seat);
   const baseBp = state.modules.macro?.baseBp ?? 400;
   const debts = seatDebts(state, seat, baseBp);

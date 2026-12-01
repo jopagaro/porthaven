@@ -7,6 +7,7 @@ import { proRata, type Cents } from "../../math/money";
 import { wardOfSquare } from "../../core/board";
 import { isEngineError } from "../../core/errors";
 import type { ModuleContext } from "../../core/module";
+import { mayoralty } from "../../core/edition";
 import {
   addLotBuildSpend,
   redeemBonds,
@@ -28,6 +29,7 @@ import {
   RESCUE_REPUTATION,
 } from "./constants";
 import { rerate } from "./credit";
+import { dropTableSeat } from "./table";
 import { sellHmDebt } from "./harbourmaster";
 import { MBP, closeLoan, collateralLots, marginSell, payLoan } from "./loans";
 import { reputationOf } from "./readers";
@@ -335,7 +337,7 @@ function receivershipItems(state: GameState, seat: SeatId): AuctionItem[] {
 
 const RANK_OF: Record<Position["seniority"], 1 | 2 | 3 | 4 | 5> = { secured: 1, tax: 2, judgment: 3, unsecured: 4, subordinated: 5 };
 
-function assembleClaims(state: GameState, seat: SeatId): Claim[] {
+export function assembleClaims(state: GameState, seat: SeatId): Claim[] {
   const claims: Claim[] = [];
   for (const id of Object.keys(state.positions).sort()) {
     const p = state.positions[id]!;
@@ -350,7 +352,8 @@ function assembleClaims(state: GameState, seat: SeatId): Claim[] {
         const held = state.shares.holdings[seat]?.[t.ticker] ?? 0;
         if (held > 0) collateral.push({ item: `shares:${t.ticker}`, numerator: Math.min(t.qty, held), denominator: held });
       }
-      const rank = t.loan === "harbourmaster" ? 5 : collateral.length > 0 ? 1 : RANK_OF[p.seniority];
+      // Edition 3 (MULTIPLAYER_ECONOMY rule 13): the Harbourmaster is paid first after the secured lenders.
+      const rank = t.loan === "harbourmaster" ? (mayoralty(state.config) ? 2 : 5) : collateral.length > 0 ? 1 : RANK_OF[p.seniority];
       claims.push({ id: p.id, rank, amount, creditor: p.creditor, position: p, bond: null, collateral });
     } else if (p.principal > 0) {
       const collateral: Claim["collateral"] = [];
@@ -387,6 +390,11 @@ export function enterReceivership(ctx: ModuleContext, seat: SeatId): void {
   // A seat in receivership can no longer bid: seal an empty bid for it in every other open
   // auction still waiting on it, so none of them waits forever (rivals-balance report, 2026-11-27).
   releaseBidder(ctx, seat);
+  if (mayoralty(state.config)) {
+    dropTableSeat(ctx, seat);
+    // §4 hole 4: gifts the seat made below 75% of value in this and the last quarter come back to the estate.
+    tryDispatch(ctx, { type: "contracts/unwindGifts", seat });
+  }
   markDefault(state, seat);
   addCondition(ctx, seat, "inReceivership", null);
   // Margin collateral first, so MBP is paid from its own collateral (secured, §12.1 rank 1)
@@ -422,6 +430,8 @@ function notifyOwners(ctx: ModuleContext, claims: readonly Claim[], paid: Map<st
       if (cents > 0) tryDispatch(ctx, { type: "property/applyPositionPayment", position: p.id, cents });
     } else if (p.module === "bourse") {
       if (p.kind === "bondClaim") tryDispatch(ctx, { type: "bourse/settleClaim", position: p.id });
+      // Edition 3: a Chair's loan takes what the receiver paid it and closes (the rest is written off).
+      else if (p.kind === "chairLoan" && mayoralty(ctx.state.config)) tryDispatch(ctx, { type: "bourse/settleClaim", position: p.id, paidCents: cents, claimCents: c.amount });
     } else {
       tryDispatch(ctx, { type: `${p.module}/settleClaim`, position: p.id, paidCents: cents, claimCents: c.amount });
     }
@@ -434,6 +444,7 @@ function settleReceivership(ctx: ModuleContext, a: Auction): void {
   const b = bk(state);
   if (!b.receiverships[seat]) return;
   b.receiverships[seat]!.auction = null;
+  if (mayoralty(state.config)) recallEscrowedFees(ctx, seat);
   const claims = assembleClaims(state, seat);
   const totalClaims = claims.reduce((x, c) => x + c.amount, 0);
 
@@ -464,8 +475,14 @@ function settleReceivership(ctx: ModuleContext, a: Auction): void {
     ctx.emit({ type: "banking/distribution", seat, claim: c.id, rank: 1, claimCents: c.amount, paid: pay });
   }
   // 2–5. Negative cash (unpaid taxes, fines, rent) absorbs the estate first; then each class pro rata.
-  for (const rank of [2, 3, 4, 5] as const) {
-    const cls = claims.filter((c) => (rank === 4 ? c.rank === 4 || (c.rank === 1 && unpaid.get(c.id)! > 0) : c.rank === rank));
+  // Edition 3 (rule 13): the Harbourmaster is a class of his own, after the secured lenders and before tax.
+  const e3 = mayoralty(state.config);
+  const isHm = (c: Claim) => c.position !== null && c.position.module === "banking" && T(c.position).loan === "harbourmaster";
+  const classes: Array<{ rank: 2 | 3 | 4 | 5; hm: boolean | null }> = e3
+    ? [{ rank: 2, hm: true }, { rank: 2, hm: false }, { rank: 3, hm: null }, { rank: 4, hm: null }, { rank: 5, hm: null }]
+    : [{ rank: 2, hm: null }, { rank: 3, hm: null }, { rank: 4, hm: null }, { rank: 5, hm: null }];
+  for (const { rank, hm } of classes) {
+    const cls = claims.filter((c) => (rank === 4 ? c.rank === 4 || (c.rank === 1 && unpaid.get(c.id)! > 0) : c.rank === rank && (hm === null || isHm(c) === hm)));
     const amounts = cls.map((c) => unpaid.get(c.id)!);
     const available = Math.max(0, state.ledger.cash[seat] ?? 0);
     const pays = allocateProRata(available, amounts);
@@ -492,11 +509,30 @@ function settleReceivership(ctx: ModuleContext, a: Auction): void {
     ctx.emit({ type: "banking/receivershipEnded", seat, solvent: true });
     return;
   }
-  bankrupt(ctx, seat);
+  // What the estate fell short by: the claims left unpaid and any cash still below zero.
+  bankrupt(ctx, seat, remaining + Math.max(0, -(state.ledger.cash[seat] ?? 0)));
+}
+
+/**
+ * Edition 3: landing fees the seat could not pay are held in ESCROW against its negative cash
+ * (property's "unpaidRent" positions). The receiver takes them back into the estate, and each
+ * landlord's claim then ranks with the unsecured creditors.
+ */
+function recallEscrowedFees(ctx: ModuleContext, seat: SeatId): void {
+  const state = ctx.state;
+  for (const id of Object.keys(state.positions).sort()) {
+    const p = state.positions[id]!;
+    if (p.status !== "open" || p.module !== "property" || p.debtor !== seat) continue;
+    const t = p.terms as Record<string, unknown>;
+    const held = typeof t["escrowCents"] === "number" ? (t["escrowCents"] as number) : 0;
+    if (held <= 0) continue;
+    ctx.transfer("ESCROW", seat, held, "banking:receiverRecall", { ref: p.id });
+    t["escrowCents"] = 0;
+  }
 }
 
 /** Write off what is left, then remove the seat (or Clerk's Restart under the comeback rule). */
-export function bankrupt(ctx: ModuleContext, seat: SeatId): void {
+export function bankrupt(ctx: ModuleContext, seat: SeatId, shortfall?: Cents): void {
   const state = ctx.state;
   const b = bk(state);
   let writtenOff = 0;
@@ -544,7 +580,7 @@ export function bankrupt(ctx: ModuleContext, seat: SeatId): void {
   }
   ctx.emit({ type: "banking/bankrupt", seat, writtenOff });
   ctx.emit({ type: "banking/receivershipEnded", seat, solvent: false });
-  ctx.declareBankrupt(seat);
+  ctx.declareBankrupt(seat, shortfall);
 }
 
 // ---------------------------------------------------------------- White-knight rescue (§15.2)

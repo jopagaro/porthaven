@@ -66,7 +66,22 @@ export type PropertyEvent =
       distribution: Array<{ to: EntityId; cents: Cents; ref: string | null }>;
       mortgageDeficiency: Cents;
     }
-  | { type: "property/rentPaid"; payer: SeatId; owner: EntityId; square: number; cents: Cents; kind: "rent" | "tram" | "utility" }
+  | {
+      type: "property/rentPaid";
+      payer: SeatId;
+      owner: EntityId;
+      square: number;
+      cents: Cents;
+      kind: "rent" | "tram" | "utility";
+      /** Edition 3: the ward levy taken from what was paid, and the company it went to. */
+      levyCents?: Cents;
+      levyTo?: string;
+      /** Edition 3: the part the tenant could not pay, held as an unpaid claim (position `unpaidPosition`). */
+      unpaidCents?: Cents;
+      unpaidPosition?: string;
+    }
+  /** Edition 3: an unpaid landing fee is settled once the tenant's cash is back above zero. */
+  | { type: "property/unpaidRentSettled"; position: string; payer: EntityId; owner: EntityId; square: number; cents: Cents; levyCents: Cents }
   | { type: "property/rentWaived"; payer: SeatId; owner: EntityId; square: number; why: string }
   | { type: "property/constructionStarted"; owner: EntityId; square: number; level: DevLevel; cost: Cents }
   | { type: "property/constructionCompleted"; owner: EntityId | null; square: number; level: DevLevel }

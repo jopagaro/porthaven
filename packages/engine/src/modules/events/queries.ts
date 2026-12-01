@@ -9,6 +9,7 @@
  */
 import { square } from "../../core/board";
 import { roundHalfEven } from "../../math/money";
+import { mayoralty } from "../../core/edition";
 import type { GameState, ModuleName, SeatId } from "../../core/types";
 import {
   CELEBRATED_DISPOSITION,
@@ -48,9 +49,14 @@ export function seatEvents(state: R, seat: SeatId): SeatEvents | null {
   return eventsState(state).seats?.[seat] ?? null;
 }
 
-/** Absolute round number: (quarter − 1) × roundsPerQuarter + round. */
+/**
+ * Absolute round number: (quarter − 1) × roundsPerQuarter + round. Edition 3 changes
+ * roundsPerQuarter between quarters, so it counts the rounds actually played (clock.roundsBefore).
+ */
 export function absRound(state: R): number {
-  return (state.clock.quarter - 1) * state.clock.roundsPerQuarter + state.clock.round;
+  const c = state.clock;
+  if (mayoralty(state.config)) return (c.roundsBefore ?? (c.quarter - 1) * c.roundsPerQuarter) + c.round;
+  return (c.quarter - 1) * c.roundsPerQuarter + c.round;
 }
 
 // ------------------------------------------------------------------ Conditions

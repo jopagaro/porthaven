@@ -14,7 +14,8 @@
  */
 import { moneySupply } from "../../core/ledger";
 import { defineModule, type ModuleContext } from "../../core/module";
-import type { DeepReadonly, GameState } from "../../core/types";
+import type { DeepReadonly, GameConfig, GameState } from "../../core/types";
+import { mayoralty } from "../../core/edition";
 import { nextInt } from "../../math/rng";
 import type { Bp } from "../../math/money";
 import type { MacroAction } from "./actions";
@@ -50,11 +51,13 @@ import {
   type Rating,
 } from "./params";
 import type { MacroState, MoneySupplyEntry } from "./state";
+import { openingPoint, phaseLabel, type OpeningPoint } from "./opening";
 import { roundHalfEven } from "../../math/money";
 
 export * from "./params";
 export * from "./cycle";
 export * from "./belief";
+export * from "./opening";
 export type { MacroState, MacroHistoryEntry, MoneySupplyEntry } from "./state";
 export type { MacroAction, MacroEvent } from "./actions";
 
@@ -63,6 +66,15 @@ export const MACRO_STREAM = "macro";
 
 export const START_POINT: CyclePoint = { phase: START_PHASE, ageInPhase: START_AGE, baseBp: START_BASE_BP };
 
+/**
+ * Where this game's cycle started: the announced opening point (edition 3) or START_POINT.
+ * The market's public belief is filtered from it, since the opening phase is public.
+ */
+export function startPointOf(m: MacroView): CyclePoint {
+  const o = (m as { opening?: { phase: MacroPhase; baseBp: Bp } }).opening;
+  return o ? { phase: o.phase, ageInPhase: START_AGE, baseBp: o.baseBp } : START_POINT;
+}
+
 // ------------------------------------------------------------------ Pricing helpers (pure on MacroState)
 
 type MacroView = DeepReadonly<MacroState> | MacroState;
@@ -70,7 +82,7 @@ type MacroView = DeepReadonly<MacroState> | MacroState;
 /** The market's exact E[b_{t+k}] (k = 1..16, real bp) from the public record. */
 export function marketExpectedPath(m: MacroView, horizon = CURVE_HORIZON): number[] {
   const truth: CyclePoint = { phase: m.phase, ageInPhase: m.ageInPhase, baseBp: m.baseBp };
-  const belief = publicBelief(START_POINT, m.observations as MacroState["observations"], truth);
+  const belief = publicBelief(startPointOf(m), m.observations as MacroState["observations"], truth);
   return expectedBasePath(belief, horizon);
 }
 
@@ -96,12 +108,14 @@ function corporateIndexFrom(m: MacroView): Bp {
   return m.curveBp[CORPORATE_INDEX_QUARTERS - 1]! + cycleSpreadBp(CORPORATE_INDEX_RATING, m.phase)! + LIQUIDITY_PREMIUM_BP.corporate;
 }
 
-function initialMacroState(): MacroState {
+function initialMacroState(config?: Pick<GameConfig, "rulesVersion" | "seed">): MacroState {
+  const announced = config !== undefined && mayoralty(config);
+  const o: OpeningPoint = config ? openingPoint(config) : { phase: START_PHASE, ageInPhase: START_AGE, baseBp: START_BASE_BP };
   const m: MacroState = {
-    phase: START_PHASE,
-    ageInPhase: START_AGE,
-    baseBp: START_BASE_BP,
-    baseRateBp: START_BASE_BP,
+    phase: o.phase,
+    ageInPhase: o.ageInPhase,
+    baseBp: o.baseBp,
+    baseRateBp: o.baseBp,
     creditSpreadMultMilli: 0,
     tradeFactorMilli: 0,
     advanceModBp: 0,
@@ -109,11 +123,13 @@ function initialMacroState(): MacroState {
     expectedPathBp: [],
     curveBp: [],
     corporateIndexBp: 0,
-    minutes: minutesText(START_BASE_BP, 0, START_PHASE, 0),
+    minutes: announced ? openingMinutes(o) : minutesText(START_BASE_BP, 0, START_PHASE, 0),
     observations: [],
-    history: [{ quarter: 1, phase: START_PHASE, baseBp: START_BASE_BP, moveBp: 0, cause: "start" }],
+    history: [{ quarter: 1, phase: o.phase, baseBp: o.baseBp, moveBp: 0, cause: "start" }],
     moneySupply: [],
   };
+  // Edition 3: the opening phase is announced, so it is public (the market's belief starts from it).
+  if (announced) m.opening = { phase: o.phase, baseBp: o.baseBp };
   reprice(m);
   return m;
 }
@@ -214,6 +230,11 @@ export function minutesText(toBp: Bp, moveBp: Bp, tonePhase: MacroPhase, surpris
   return `${decision}${surprise} ${TONE[tonePhase]}`;
 }
 
+/** Edition 3: the Exchequer's opening statement announces the phase the cycle opens in. */
+export function openingMinutes(o: Pick<OpeningPoint, "phase" | "baseBp">): string {
+  return `The Exchequer's opening statement: the economy stands in ${phaseLabel(o.phase)}. Bank Rate set at ${formatRate(o.baseBp)}. ${TONE[o.phase]}`;
+}
+
 /** 70% of minutes reflect the true phase; 30% a neighbouring one (signals are noisy). */
 const MINUTES_TRUE_TONE_IN_10 = 7;
 
@@ -301,8 +322,13 @@ export const macroModule = defineModule({
   name: "macro",
   internalActions: ["macro/shiftBase", "macro/adjustAdvance", "macro/scheduleSurprise"],
 
-  initState(): MacroState {
-    return initialMacroState();
+  initState(config): MacroState {
+    return initialMacroState(config);
+  },
+
+  onGameStart(state, ctx) {
+    const o = state.modules.macro.opening;
+    if (o) ctx.emit({ type: "macro/openingPhase", phase: o.phase, baseBp: o.baseBp, text: state.modules.macro.minutes });
   },
 
   handle(state, action: MacroAction, ctx) {

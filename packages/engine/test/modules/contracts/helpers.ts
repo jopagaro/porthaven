@@ -90,7 +90,7 @@ export const E = contractsEngine();
 /** Seed 3: no token lands on the Court square (30) in the first four quarters with two seats. */
 export function fresh(seats = 2, seed = 3): GameState {
   resetContractsHost();
-  return E.newGame({ seatCount: seats, seed });
+  return E.newGame({ seatCount: seats, seed, rulesVersion: 2 }); // these tests were written for edition 2
 }
 
 /** Mutate a fresh (not yet frozen) state: give a seat cash from the Exchequer. */

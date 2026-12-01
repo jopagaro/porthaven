@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { auditFine } from "../../../src/modules/politics/reputation";
+import { auditBase, auditFine } from "../../../src/modules/politics/reputation";
 import { disposition } from "../../../src/modules/politics/council";
 import { aiAcceptanceMult, isNotorious, isPillar, reputationOf, reputationSpreadBp, scandalOf, scandalVisible, underInvestigation } from "../../../src/modules/politics";
-import type { GameState, SeatId } from "../../../src/index";
-import { act, game, toDesk, toNextQuarter, withCtx } from "./helpers";
+import { listedCompanies, LISTED_COMPANIES, makeConfig, type GameState, type SeatId } from "../../../src/index";
+import { act, game, pEngine, toDesk, toNextQuarter, withCtx } from "./helpers";
+import { game3 } from "./mayoralty-helpers";
 
 const dispatch = (s: GameState, a: Record<string, unknown>) => withCtx(s, (d, ctx) => ctx.dispatch(a as never));
 
@@ -199,5 +200,20 @@ describe("Under Investigation, pardons, flags", () => {
     const s = toDesk(game(), "s0");
     expect(() => withCtx(s, () => undefined)).not.toThrow();
     expect(() => act(s, { type: "politics/requestPardon", seat: "s0" })).toThrow("POLITICS_NOT_IN_GAOL");
+  });
+});
+
+describe("the audit base values shares at the edition's own listings (review #14)", () => {
+  it("edition 3: 100-share town companies at their listing price; edition 2 unchanged", () => {
+    const s3 = game3({ seed: 3 });
+    const s2 = pEngine.newGame(makeConfig({ seatCount: 4, seed: 3, rulesVersion: 2 }));
+    for (const s of [s3, s2]) {
+      const base = auditBase(s, "s1");
+      s.shares.holdings.s1 = { ...(s.shares.holdings.s1 ?? {}), PTC: (s.shares.holdings.s1?.PTC ?? 0) + 10 };
+      const ptc = listedCompanies(s.config).find((c) => c.ticker === "PTC")!;
+      expect(auditBase(s, "s1") - base).toBe(10 * ptc.listingPrice);
+    }
+    expect(listedCompanies(s3.config).find((c) => c.ticker === "PTC")!.listingPrice).not.toBe(LISTED_COMPANIES.find((c) => c.ticker === "PTC")!.listingPrice);
+    expect(listedCompanies(s2.config)).toBe(LISTED_COMPANIES);
   });
 });

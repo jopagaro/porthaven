@@ -6,6 +6,7 @@ import type { Cents } from "../math/money";
 import { fail } from "./errors";
 import type { BackgroundId, GameConfig, InstantVictory, RuleToggles, SeatConfig, SeatId, Ticker } from "./types";
 import { INSTANT_VICTORIES, SEAT_IDS } from "./types";
+import { mayoralty } from "./edition";
 
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 8;
@@ -40,6 +41,27 @@ export const LISTED_COMPANIES: readonly ListedCompany[] = [
   { ticker: "CHR", name: "Crown Heights Realty", shares: 500, listingPrice: 8000 },
 ];
 
+/**
+ * Edition 3 (docs/MULTIPLAYER_ECONOMY.md §2 rule 6): town-sized companies of 100 shares, each worth
+ * about 1.5 developed wards (today's company × 0.07, so a share lists at today's price × 0.35). The
+ * prices are those at Expansion; the bourse re-prices the cyclical listings for the opening phase.
+ */
+export const LISTED_COMPANIES_E3: readonly ListedCompany[] = LISTED_COMPANIES.map((c) => ({
+  ...c,
+  shares: 100,
+  listingPrice: Math.round(c.listingPrice * 0.35),
+}));
+
+/** The companies listed at the start of a game under `config`'s edition. */
+export function listedCompanies(config: Pick<GameConfig, "rulesVersion">): readonly ListedCompany[] {
+  return mayoralty(config) ? LISTED_COMPANIES_E3 : LISTED_COMPANIES;
+}
+
+/** Edition 3's "Full Exchange" setting (on unless the host switched it off); always on before edition 3. */
+export function fullExchangeOn(config: Pick<GameConfig, "rulesVersion" | "rules">): boolean {
+  return !mayoralty(config) || config.rules.fullExchange !== false;
+}
+
 const DEFAULT_INKS = ["#8b1e1e", "#1e3a8b", "#1e6b3a", "#7a5a12", "#5a1e7a", "#1e6b6b", "#7a3a1e", "#3a3a3a"];
 
 export const DEFAULT_RULES: RuleToggles = {
@@ -58,6 +80,8 @@ export interface ConfigInput {
   instantVictories?: InstantVictory[];
   rules?: Partial<RuleToggles>;
   seed?: number | string;
+  /** The rules edition (core/edition.ts); absent means the current edition. Carried into the config only when given. */
+  rulesVersion?: number;
 }
 
 /** True when more than one human is seated: no backgrounds, perks or vices (§16.3). */
@@ -100,6 +124,7 @@ export function makeConfig(input: ConfigInput = {}): GameConfig {
     instantVictories: INSTANT_VICTORIES.filter((v) => wanted.includes(v)),
     rules: { ...DEFAULT_RULES, ...(input.rules ?? {}) },
     seed,
+    ...(input.rulesVersion !== undefined ? { rulesVersion: input.rulesVersion } : {}),
   };
 }
 

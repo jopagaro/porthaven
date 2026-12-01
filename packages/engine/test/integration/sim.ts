@@ -110,7 +110,7 @@ const isCore = (a: Action) => a.type.startsWith("core/");
 export function playGame(engine: Engine, config: ConfigInput, opts: SimOptions = {}): SimResult {
   const { maxExtraPerTurn = 3, pExtra = 0.35, checkEveryAction = true, budget = 40_000, maxQuarters = 16 } = opts;
   const rnd = botRng((config.seed as number) ^ 0x5bd1e995);
-  let s = engine.newGame(makeConfig(config));
+  let s = engine.newGame(makeConfig({ rulesVersion: 2, ...config })); // edition 2 unless the config names another
   const actions: Action[] = [];
   const docketErrors: SimResult["docketErrors"] = [];
   let extraThisTurn = 0;

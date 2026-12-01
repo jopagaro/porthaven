@@ -27,6 +27,11 @@ import {
 } from "./dsl";
 import { optionFairValueCents } from "./loans";
 import { COND_BROKEN_FINGERS, COND_IN_GAOL, COND_UNDER_INVESTIGATION, getHost, signingBar } from "./host";
+import { mayoralty } from "../../core/edition";
+import { isMultiplayer } from "../../core/config";
+import { owedNow } from "../banking/common";
+import { USURY_CAP_BP } from "../banking/constants";
+import { wholeDealTax } from "./edition3";
 
 type Rd = Readonly<GameState>;
 
@@ -240,6 +245,17 @@ function shapeAction(a: unknown, path: string, out: string[]): void {
       if (!isTicker(a["ticker"])) out.push(`${path}.ticker must be a ticker`);
       if (!isInt(a["qty"], 1, MAX_QTY)) out.push(`${path}.qty must be a positive integer`);
       return;
+    case "transfer_note":
+      keysExactly(a, ["kind", "from", "to", "position", "priceCents"], path, out);
+      seat("from"), seat("to"), cents("priceCents", 0);
+      if (!isStr(a["position"], 32) || !(a["position"] as string)) out.push(`${path}.position must be a position id`);
+      return;
+    case "transfer_bonds":
+      keysExactly(a, ["kind", "from", "to", "bond", "units", "priceCents"], path, out);
+      seat("from"), seat("to"), cents("priceCents", 0);
+      if (!isStr(a["bond"], 32) || !(a["bond"] as string)) out.push(`${path}.bond must be a bond id`);
+      if (!isInt(a["units"], 1, MAX_QTY)) out.push(`${path}.units must be a positive integer`);
+      return;
     case "rent_share":
       keysExactly(a, ["kind", "owner", "beneficiary", "square", "bp"], path, out);
       seat("owner"), seat("beneficiary"), sq("square");
@@ -404,6 +420,10 @@ export function clauseValue(state: Rd, a: ClauseAction): Cents {
       return host.assessedValue(state, a.square);
     case "transfer_shares":
       return Math.max(a.priceCents, isListed(state as GameState, a.ticker) ? host.refPrice(state, a.ticker) : 0) * a.qty;
+    case "transfer_note":
+      return Math.max(a.priceCents, noteValue(state, a.position));
+    case "transfer_bonds":
+      return Math.max(a.priceCents, state.bonds.issues[a.bond]?.faceCents ?? 0) * a.units;
     case "option":
       return a.strikeCents * a.qty + a.premiumCents;
     case "loan":
@@ -501,12 +521,27 @@ export function draftIssues(state: Rd, d: ContractDraft, proposer: SeatId, atSig
   }
   if (d.expiryQuarter !== null && (d.expiryQuarter < q || d.expiryQuarter > L)) out.push(`expiryQuarter must be between Q${q} and Q${L}`);
 
+  // Edition 3 (MULTIPLAYER_ECONOMY §2 rules 11–13, §4 hole 5).
+  const e3 = mayoralty(state.config);
+  for (const c of d.clauses) {
+    const a = c.action;
+    if (!e3 && (a.kind === "transfer_note" || a.kind === "transfer_bonds")) out.push(`clause ${c.id}: selling notes and bonds at the Notary is a rule of the third edition`);
+    if (!e3) continue;
+    if (a.kind === "loan" && a.rateBp > USURY_CAP_BP) out.push(`clause ${c.id}: no player charges more than 6% a quarter (24.00% a year)`);
+    if (a.kind === "loan" && a.schedule !== "annuity") out.push(`clause ${c.id}: every loan is repaid in equal quarterly instalments (annuity)`);
+    if (isMultiplayer(state.config.seats)) {
+      if (a.kind === "rent_waiver") out.push(`clause ${c.id}: rent waivers between players are not allowed at a multiplayer table`);
+      if (a.kind === "restrict" && a.what === "no_bid") out.push(`clause ${c.id}: no-bid clauses between players are not allowed at a multiplayer table`);
+    }
+  }
+
   // Handshakes: no escrow, no enforcement.
   if (!d.registered) {
     if (d.collateral.length) out.push("handshake deals cannot escrow collateral (register the contract instead)");
     for (const c of d.clauses) {
       if (c.action.kind === "gentleman") out.push(`clause ${c.id}: gentleman's clauses are allowed only in registered contracts`);
       if (c.action.kind === "loan" || c.action.kind === "option") out.push(`clause ${c.id}: loans and options must be registered`);
+      if (c.action.kind === "transfer_note" || c.action.kind === "transfer_bonds") out.push(`clause ${c.id}: notes and bonds change hands only under a registered contract`);
       if (c.penalty) out.push(`clause ${c.id}: penalties are enforced only in registered contracts`);
     }
   }
@@ -556,6 +591,21 @@ export function draftIssues(state: Rd, d: ContractDraft, proposer: SeatId, atSig
         if (a.from === a.to) out.push(`${at}: transfer to the same party`);
         tickers.add(a.ticker);
         break;
+      case "transfer_note": {
+        if (a.from === a.to) out.push(`${at}: transfer to the same party`);
+        const p = state.positions[a.position];
+        if (!p || p.module !== "banking" || p.status !== "open" || (p.terms as { loan?: string }).loan === "mbpRefi") out.push(`${at}: ${a.position} is not an open note`);
+        else if (p.debtor === a.to) out.push(`${at}: ${a.to} owes ${a.position}: repay it instead`);
+        else if (p.creditor !== a.from && t.kind === "immediately") out.push(`${at}: ${a.from} does not hold ${a.position}`);
+        break;
+      }
+      case "transfer_bonds": {
+        if (a.from === a.to) out.push(`${at}: transfer to the same party`);
+        const b = state.bonds.issues[a.bond];
+        if (!b || b.status !== "active") out.push(`${at}: ${a.bond} is not an active bond`);
+        else if (b.issuer === a.to) out.push(`${at}: ${a.to} issued ${a.bond}`);
+        break;
+      }
       case "rent_share":
       case "rent_waiver":
         if (a.owner === a.beneficiary) out.push(`${at}: owner and beneficiary are the same`);
@@ -674,6 +724,9 @@ function performabilityIssues(state: Rd, d: ContractDraft, proposer: SeatId, con
   const need = (k: Record<string, number>, key: string, n: number) => (k[key] = (k[key] ?? 0) + n);
 
   need(cash, proposer, registrationFee(state, d, proposer));
+  // Edition 3: the whole-deal gift tax is paid at signing.
+  const tax = wholeDealTax(state, d);
+  for (const p of Object.keys(tax)) need(cash, p, tax[p]!);
   d.collateral.forEach((p, i) => {
     const a = p.asset;
     if (a.kind === "cash") need(cash, p.party, a.cents);
@@ -702,12 +755,15 @@ function performabilityIssues(state: Rd, d: ContractDraft, proposer: SeatId, con
       need(shares, `${a.from}|${a.ticker}`, a.qty);
       if (c.trigger.kind === "immediately") {
         need(cash, a.to, a.priceCents * a.qty);
-        // The anti-gift tax (§5.3) is part of performing it: count it too.
+        // The anti-gift tax (§5.3) is part of performing it: count it too (edition 3 taxes the whole deal instead).
         const g = giftTaxDue(isListed(state as GameState, a.ticker) ? getHost().refPrice(state, a.ticker) : 0, a.qty, a.priceCents);
-        if (g.cents > 0) need(cash, g.payer === "to" ? a.to : a.from, g.cents);
+        if (g.cents > 0 && !mayoralty(state.config)) need(cash, g.payer === "to" ? a.to : a.from, g.cents);
       }
     }
+    if (a.kind === "transfer_bonds") need(bonds, `${a.from}|${a.bond}`, a.units);
     if (c.trigger.kind !== "immediately") continue;
+    if (a.kind === "transfer_note") need(cash, a.to, a.priceCents);
+    if (a.kind === "transfer_bonds") need(cash, a.to, a.priceCents * a.units);
     if (a.kind === "pay") need(cash, a.from, a.cents);
     if (a.kind === "loan") need(cash, a.lender, a.principalCents);
     if (a.kind === "option") need(cash, a.holder, a.premiumCents);
@@ -755,6 +811,13 @@ export function reviewDraft(state: Rd, d: ContractDraft): string[] {
       out.push(`${p} gives ƒ${(owed / 100).toFixed(2)} and receives nothing the engine can see.`);
   }
   return out;
+}
+
+/** What a note is worth to its holder: everything the debtor owes on it now. */
+export function noteValue(state: Rd, position: string): Cents {
+  const p = state.positions[position];
+  if (!p || p.status !== "open") return 0;
+  return p.module === "banking" ? owedNow(state, p) : p.principal;
 }
 
 export function assetCheck(state: Rd, party: SeatId, a: AssetRef): string | null {

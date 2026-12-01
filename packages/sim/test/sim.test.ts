@@ -66,11 +66,23 @@ describe("no time limit", () => {
 
   it("a finished game ends only for a rule reason", () => {
     const [job] = crnSchedule({ experiment: "leverage", policies: LEVERAGE_POLICY_IDS, seats: 4, blocks: 1, seedBase: 77, difficulty: "master" });
-    const { outcome: o } = runJob(job!);
+    // edition 2, where the last solvent magnate is the only win without instant victories (edition 3 adds the Mayor)
+    const { outcome: o } = runJob({ ...job!, rulesVersion: 2 });
     if (!o.unfinished) {
       expect(o.winner).not.toBeNull();
       expect(o.reason).toBe("last solvent magnate");
       expect(o.seats.filter((s) => !s.bankrupt)).toHaveLength(1);
     } else expect(o.winner).toBeNull();
+  }, 120_000);
+  it("a finished edition-3 game ends only for a rule reason: the last solvent magnate or the Mayor", () => {
+    const [job] = crnSchedule({ experiment: "leverage", policies: LEVERAGE_POLICY_IDS, seats: 4, blocks: 1, seedBase: 77, difficulty: "master" });
+    const { outcome: o } = runJob({ ...job!, rulesVersion: 3 });
+    expect(o.error).toBeNull();
+    if (o.unfinished) expect(o.winner).toBeNull();
+    else {
+      expect(o.winner).not.toBeNull();
+      if (o.reason === "last solvent magnate") expect(o.seats.filter((s) => !s.bankrupt)).toHaveLength(1);
+      else expect(o.reason).toMatch(/^Mayor of Porthaven: elected \d+–\d+ /);
+    }
   }, 120_000);
 });

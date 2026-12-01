@@ -6,7 +6,7 @@ import type { ConfigInput } from "../../../src/core/config";
 export const pEngine: Engine = createEngine([politicsModule]);
 
 export function game(input: ConfigInput = {}): GameState {
-  return pEngine.newGame(makeConfig({ seatCount: 4, seed: 7, ...input }));
+  return pEngine.newGame(makeConfig({ seatCount: 4, seed: 7, rulesVersion: 2, ...input })); // edition 2 unless a test names another
 }
 
 /** Roll / end turn for the active seat until stop() (or the budget runs out). */

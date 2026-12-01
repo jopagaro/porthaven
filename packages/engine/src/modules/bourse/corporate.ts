@@ -66,7 +66,9 @@ import {
   shortPos,
   shortQty,
 } from "./ops";
-import { cover, sell } from "./trading";
+import { assertFullExchange, cover, sell } from "./trading";
+import { e3, ipoShares, poisonPillShares } from "./edition3";
+import { callChairLoansOf } from "./chair";
 import { bondLiabilities, dealerTotal, faceOutstanding, issueBonds } from "./bonds";
 import type { CompanyState, TenderOffer } from "./state";
 import { bourseNetWorth } from "./networth";
@@ -163,6 +165,7 @@ export function ipoEligibility(state: Readonly<GameState>, seat: SeatId, ward: n
 const SUBSCRIPTION: Record<Rating, number> = { AAA: 1.15, AA: 1.1, A: 1.05, BBB: 1.0, BB: 0.85, B: 0.7, CCC: 0.5, D: 0.2 };
 
 export function ipo(state: GameState, ctx: ModuleContext, seat: SeatId, ward: number, ticker: Ticker, floatBp: number): void {
+  assertFullExchange(state, ctx, "Floating a ward company");
   assertOwnDesk(state, ctx, seat);
   const chk = ipoEligibility(state, seat, ward);
   if (!chk.ok) ctx.fail("BOURSE_IPO_INELIGIBLE", chk.reason);
@@ -171,9 +174,10 @@ export function ipo(state: GameState, ctx: ModuleContext, seat: SeatId, ward: nu
   if (!Number.isInteger(floatBp) || floatBp < IPO_MIN_FLOAT_BP || floatBp > IPO_MAX_FLOAT_BP)
     ctx.fail("INVALID_ARGUMENT", "float must be 20%–100% of the shares");
   const V = ipoValuation(state, ward);
-  let price = Math.floor(V / IPO_SHARES);
+  const N = e3(state) ? ipoShares(state) : IPO_SHARES;
+  let price = Math.floor(V / N);
   if (price < 1) ctx.fail("BOURSE_IPO_INELIGIBLE", "the ward is worth too little to list");
-  const floatShares = Math.floor((IPO_SHARES * floatBp) / 10000);
+  const floatShares = Math.floor((N * floatBp) / 10000);
   // Book-building: investors subscribe according to the founder's rating.
   const rng = ctx.rng("bourse");
   const demand = SUBSCRIPTION[ratingOf(state, seat)] * (0.7 + 0.6 * nextFloat(rng));
@@ -186,13 +190,13 @@ export function ipo(state: GameState, ctx: ModuleContext, seat: SeatId, ward: nu
   }
   const gross = sold * price;
   const fee = IPO_FILING_FEE + roundHalfEven(gross * IPO_UNDERWRITING);
-  listCompany(state, ticker, IPO_SHARES, seat);
+  listCompany(state, ticker, N, seat);
   const name = `${WARDS[ward - 1]!.name} Holdings`;
   const c = newCompany(ticker, name, "ipo", price, ctx.rng("market"));
   c.ward = ward;
   c.founder = seat;
-  const pe = peCyclical(macroView(state).baseBp, macroView(state).phase);
-  const e = roundHalfEven((price * IPO_SHARES) / (4 * pe));
+  const pe = peCyclical(macroView(state).baseBp, macroView(state).phase, e3(state));
+  const e = roundHalfEven((price * N) / (4 * pe));
   c.earningsHist = [e, e, e, e];
   const b = bourseOf(state);
   b.companies[ticker] = c;
@@ -269,6 +273,8 @@ export function tenderOffer(state: GameState, ctx: ModuleContext, seat: SeatId, 
     tenders: {},
     injunctionUsed: false,
     whiteKnightInvited: false,
+    // Edition 3 (M1 rule 10): the public's reference is the market price when the offer was made.
+    ...(e3(state) ? { refAtOfferCents: Math.max(1, roundHalfEven(refCents(mustCompany(state, ticker)))) } : {}),
   };
   ctx.emit({ type: "bourse/tenderOffer", offer: id, bidder: seat, ticker, priceCents, qty });
 }
@@ -340,7 +346,9 @@ export function closeOffer(state: GameState, ctx: ModuleContext, o: TenderOffer)
     if (q > 0) sellers.push({ entity: s.id, qty: q });
   }
   // The public tenders progressively as the premium over fair value grows (reservations 1.0–1.2× fair).
-  const pubFrac = Math.max(0, Math.min(1, (o.priceCents / fair - 1) / 0.2));
+  // Edition 3: over the market price at the offer, which every holder saw (all of it at a 20% premium).
+  const pubRef = e3(state) && o.refAtOfferCents !== undefined && o.refAtOfferCents > 0 ? o.refAtOfferCents : fair;
+  const pubFrac = Math.max(0, Math.min(1, (o.priceCents / pubRef - 1) / 0.2));
   const pubFree = Math.max(0, sharesOf(state, "ECONOMY", t) - lentShares(state, t));
   const pubQ = Math.floor(pubFree * pubFrac);
   if (pubQ > 0) sellers.push({ entity: "ECONOMY", qty: pubQ });
@@ -385,6 +393,7 @@ export function squeezeOutOpen(state: Readonly<GameState>, last: { quarter?: num
 }
 
 export function squeezeOut(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker): void {
+  assertFullExchange(state, ctx, "The squeeze-out");
   assertOwnDesk(state, ctx, seat);
   assertTradable(state, ctx, ticker);
   const last = bourseOf(state).lastOfferPrice[ticker];
@@ -423,6 +432,7 @@ export function squeezeOut(state: GameState, ctx: ModuleContext, seat: SeatId, t
 }
 
 export function poisonPill(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker): void {
+  assertFullExchange(state, ctx, "The poison pill");
   assertOwnDesk(state, ctx, seat);
   const c = mustCompany(state, ticker);
   const o = activeOffer(state, ticker);
@@ -430,7 +440,8 @@ export function poisonPill(state: GameState, ctx: ModuleContext, seat: SeatId, t
   if (defenderOf(state, ticker, o.bidder) !== seat) ctx.fail("ILLEGAL_ACTION", "only the controlling holder may swallow the pill");
   if (c.pillUsed) ctx.fail("ILLEGAL_ACTION", "the poison pill has already been used");
   const holders = shareholders(state, ticker).filter((h) => h.entity !== o.bidder);
-  const alloc = allocate(POISON_PILL_SHARES, holders.map((h) => h.qty));
+  const pill = e3(state) ? poisonPillShares(state) : POISON_PILL_SHARES;
+  const alloc = allocate(pill, holders.map((h) => h.qty));
   const n0 = outstanding(state, ticker);
   holders.forEach((h, i) => {
     if (alloc[i]! > 0) issueShares(state, ticker, h.entity, alloc[i]!);
@@ -442,10 +453,11 @@ export function poisonPill(state: GameState, ctx: ModuleContext, seat: SeatId, t
   setRefCents(c, refCents(c) * dil);
   c.quarterOpenE4 = Math.max(1, roundHalfEven(c.quarterOpenE4 * dil));
   c.pillUsed = true;
-  ctx.emit({ type: "bourse/poisonPill", ticker, shares: POISON_PILL_SHARES });
+  ctx.emit({ type: "bourse/poisonPill", ticker, shares: pill });
 }
 
 export function injunction(state: GameState, ctx: ModuleContext, seat: SeatId, offer: string): void {
+  assertFullExchange(state, ctx, "An injunction against a bid");
   assertOwnDesk(state, ctx, seat);
   const o = mustOffer(state, ctx, offer);
   if (defenderOf(state, o.ticker, o.bidder) !== seat) ctx.fail("ILLEGAL_ACTION", "only the controlling holder may seek an injunction");
@@ -457,6 +469,7 @@ export function injunction(state: GameState, ctx: ModuleContext, seat: SeatId, o
 }
 
 export function inviteWhiteKnight(state: GameState, ctx: ModuleContext, seat: SeatId, offer: string): void {
+  assertFullExchange(state, ctx, "Inviting a white knight");
   assertOwnDesk(state, ctx, seat);
   const o = mustOffer(state, ctx, offer);
   if (defenderOf(state, o.ticker, o.bidder) !== seat) ctx.fail("ILLEGAL_ACTION", "only the controlling holder may invite a white knight");
@@ -555,6 +568,7 @@ export function bondIssueCheck(state: Readonly<GameState>, seat: SeatId, issuer:
 }
 
 export function issueBond(state: GameState, ctx: ModuleContext, seat: SeatId, units: number, n: number, issuerTicker?: Ticker): void {
+  assertFullExchange(state, ctx, issuerTicker ? "Issuing corporate bonds" : "Issuing your own bonds");
   assertOwnDesk(state, ctx, seat);
   assertPositiveInt(ctx, units, "units");
   assertPositiveInt(ctx, n, "quarters");
@@ -598,6 +612,8 @@ export function sellBond(state: GameState, ctx: ModuleContext, seat: SeatId, bon
 
 /** Sell every share and bond a seat holds, cover its shorts and repay its margin loans (for the receiver). */
 export function liquidateSeat(state: GameState, ctx: ModuleContext, seat: SeatId): void {
+  // Edition 3: a Chair's loan is paid from its locked shares first (the company's pledge).
+  if (e3(state)) callChairLoansOf(state, ctx, seat);
   for (const p of Object.values(state.positions))
     if (p.module === "bourse" && p.kind === "short" && p.status === "open" && p.debtor === seat)
       cover(state, ctx, seat, String(p.terms.ticker), shortQty(p), "buyIn");

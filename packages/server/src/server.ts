@@ -57,6 +57,11 @@ export interface ServerOptions {
    * Default "/index.html?join={code}" (the title page's Friends screen will read it).
    */
   joinPath?: string;
+  /**
+   * The rules edition new rooms are dealt under (GameConfig.rulesVersion). Default: the current edition. Loaded saves
+   * always keep their own. For tests of an older edition's table.
+   */
+  rulesVersion?: number;
   log?: (msg: string) => void;
 }
 
@@ -144,6 +149,7 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
     ...(opts.takeoverMs !== undefined ? { takeoverMs: opts.takeoverMs } : {}),
     ...(opts.idleMs !== undefined ? { idleMs: opts.idleMs } : {}),
     ...(opts.playWhenEmpty !== undefined ? { playWhenEmpty: opts.playWhenEmpty } : {}),
+    ...(opts.rulesVersion !== undefined ? { rulesVersion: opts.rulesVersion } : {}),
     onAutosave: (room, save) => {
       const p = writeSave(room, save, "-auto");
       if (p) log(`[${room.code}] autosaved ${p}`);

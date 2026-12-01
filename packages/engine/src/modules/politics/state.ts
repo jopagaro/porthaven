@@ -49,7 +49,15 @@ export type MotionSpec =
   | { kind: "capitalGains" }
   | { kind: "censure"; councillor: string }
   | { kind: "liquorLicense"; ward: WardId }
-  | { kind: "publicHoliday" };
+  | { kind: "publicHoliday" }
+  /** Edition 3 (the Mayoralty): a player with 3 councillors at +20 calls a snap election of a Mayor. */
+  | { kind: "noConfidence" }
+  /**
+   * Edition 3 (§4.2): tabled by the council after a disaster or riot. The city pays half the
+   * uninsured rebuild of the levels lost in `quarter` (`cents` in all) and recovers it from every
+   * landowner by assessed value, half at each of the next two quarter-ends.
+   */
+  | { kind: "reliefBill"; quarter: number; wards: WardId[]; cents: Cents };
 
 export type MotionKind = MotionSpec["kind"];
 export type Stance = -1 | 0 | 1;
@@ -79,6 +87,13 @@ export interface Motion {
   /** PGZ editorial slant (±1 ⇒ moodTerm ±2) and who wrote it. */
   editorial: Stance;
   editorialBy: SeatId | null;
+  /**
+   * Edition 3 (§4.2): tabled by the council in answer to a crisis. Heard with the event motions;
+   * any player may adopt it (become its sponsor) for the filing fee. Absent otherwise.
+   */
+  auto?: CrisisKind;
+  /** Edition 3: an Investigation's second vote names its first (so a conviction is tied to its own case). Absent otherwise. */
+  parent?: string;
 }
 
 export type Vote = "yes" | "no" | "abstain" | "absent";
@@ -333,4 +348,226 @@ export interface PoliticsState {
   mayorFaction: Trait | null;
   /** City-wide crime change per quarter from the Police Budget (−policeLevel). */
   policeBudgetCrimeDelta: number;
+
+  /**
+   * Edition 3 only (docs/MAYORALTY.md §2): the race for the Mayor's chair. Absent in games
+   * started under editions 1–2, so their saves and hashes are unchanged. (The key is not
+   * `mayor`: that already holds the council's Mayor.)
+   */
+  race?: MayoraltyState;
+}
+
+/** What the quarter's Mayor vote reads "as at the start of the quarter" (§2.2). */
+export interface QuarterStartSnapshot {
+  quarter: number;
+  /** Reputation of each active seat (who stands at this quarter's election). */
+  reputation: Partial<Record<SeatId, number>>;
+  /** Assessed value (list price + build spend) each active seat holds in each ward, index ward − 1. */
+  wardValue: Array<Partial<Record<SeatId, number>>>;
+  /** The ward's whole assessed value, index ward − 1. */
+  wardTotal: number[];
+  /** The Gazette's (PGZ) chair at the quarter's start, or null (for the endorsement lever). */
+  pgzChair: SeatId | null;
+}
+
+export type MayorElectionKind = "regular" | "snap" | "vacancy" | "acclamation";
+/**
+ * elected: a player reached the 7 votes (or was acclaimed); kept: no player won, the council's
+ * candidate holds the chair.
+ */
+export type MayorElectionResult = "elected" | "kept";
+/** A councillor's vote at a Mayor election: a seat, or the council's candidate. */
+export type MayorBallot = SeatId | "council";
+
+export interface MayorElectionRecord {
+  kind: MayorElectionKind;
+  result: MayorElectionResult;
+  quarter: number;
+  year: number;
+  quarterOfYear: number;
+  winner: SeatId | null;
+  /** The council's own candidate (a councillor id), or null. */
+  councilCandidate: string | null;
+  /** Votes cast for each standing seat. */
+  votes: Partial<Record<SeatId, number>>;
+  councilVotes: number;
+  /** Votes needed: 7 at every election. */
+  need: number;
+  /** The vote bar at the election's mood. */
+  bar: number;
+  mood: number;
+  /** Each sitting councillor's vote. */
+  ballot: Record<string, MayorBallot>;
+}
+
+export interface MayoraltyState {
+  /** A player elected (or acclaimed) Mayor at this quarter-end: he wins the game. */
+  playerMayor: SeatId | null;
+  playerMayorReason: string;
+  /** A Motion of No Confidence passed at this quarter's sitting: a snap election follows. */
+  snapDue: boolean;
+  /** No Motion of No Confidence may be tabled while clock.quarter < ncLockUntil. */
+  ncLockUntil: number;
+  snapshot: QuarterStartSnapshot | null;
+  /** The ƒ200 cap: lobbying + donations + Mayoral backing this quarter, cents, by `${councillor}|${seat}`. */
+  spendQuarter: number;
+  spend: Record<string, number>;
+  /** Ward Charter nominations for the coming council elections, by councillor id. */
+  nominees: Record<string, { seat: SeatId; traits: Trait[] }>;
+  /** The Gazette's endorsement at this quarter's election (+5 with the at-large councillors). */
+  endorse: { seat: SeatId; quarter: number } | null;
+  /** The Crown Club: +5 election score from one at-large councillor this quarter. */
+  club: { councillor: string; seat: SeatId; quarter: number } | null;
+  /** The last Mayor elections, newest last. */
+  elections: MayorElectionRecord[];
+  /** The chairs' levers (§2.7, §4.3). Created on first use. */
+  levers?: LeversState;
+  /** The telephone (§2.8). SECRET: a server strips it from every view, the actor's included. */
+  dark?: DarkState;
+  /** Calls the Gazette has printed (PUBLIC), the last 40, newest last. Created on first exposure. */
+  exposed?: DarkExposure[];
+  /** Crises and the council's answers (§4.1–4.2). Created on first use. */
+  crises?: CrisesState;
+}
+
+// ------------------------------------------------------------------ Edition 3: the chairs' levers
+
+/** The lever a company's chair may pull once a quarter (§2.7 as changed by §4.3). */
+export type LeverKind =
+  | "endorse" //      PGZ: the chair endorses himself at this quarter's election
+  | "slant" //        PGZ: ±2 on one motion (the editorial)
+  | "story" //        PGZ: a rival with public scandal, Reputation −5
+  | "deferUpkeep" //  PWW, GLC: 30% chance of an outage in one ward
+  | "freeFares" //    PTC: no fares this quarter
+  | "lockOut" //      FSI, HSL: 50% chance the men strike
+  | "settleStrike" // FSI, HSL: end the tenants' strike in the company's ward for ƒ100
+  | "underwrite" //   MBP: +2 from Machine and Developer councillors on an Infrastructure Bill
+  | "crownClub"; //   CHR: one at-large councillor +5 at this quarter's election
+
+export interface LeverRecord {
+  ticker: string;
+  lever: LeverKind;
+  seat: SeatId;
+  quarter: number;
+  /** The motion, rival, ward or councillor it was pulled on. */
+  target: string | number | null;
+  /** What came of it, when it is rolled: "struck" / "not struck", "outage" / "no outage". */
+  outcome: string | null;
+}
+
+export interface LeversState {
+  /** The quarter each company's lever was last pulled, by ticker. */
+  used: Record<string, number>;
+  /** The last levers pulled, newest last (public). */
+  log: LeverRecord[];
+  /** The quarter of the last Gazette story on each rival. */
+  story: Partial<Record<SeatId, number>>;
+  /** Deferred upkeep, rolled at this quarter-end's utilities step. */
+  deferred: Partial<Record<UtilityId, { ward: WardId; quarter: number; seat: SeatId }>>;
+  /** One ward's rent −30% during this (quarter, round) after a deferred-upkeep outage. */
+  wardOutage: { ward: WardId; quarter: number; round: number } | null;
+  /** The quarter PTC carried passengers free. */
+  freeFares: number | null;
+  /** The quarter each locked-out company's men struck (it earns nothing that quarter). */
+  struck: Record<string, number>;
+  /** Infrastructure Bills underwritten by MBP's chair, motion id → chair. */
+  underwrite: Record<string, SeatId>;
+  /** MBP's 2% underwriting fees, cents, by the quarter the bill passed (earned the next quarter). */
+  fees: Record<string, Cents>;
+}
+
+// ------------------------------------------------------------------ Edition 3: the telephone
+
+export type DarkTool = "strike" | "arson" | "police";
+
+export interface DarkAct {
+  id: number;
+  tool: DarkTool;
+  seat: SeatId;
+  quarter: number;
+  cents: Cents;
+  /** The ward stirred, the lot burnt, or null (police). */
+  target: number | null;
+  /** The owner of the lot to be burnt. */
+  victim: SeatId | null;
+  /** Rolled at the call; told to nobody (the caller included) until the quarter-end Gazette. */
+  exposed: boolean;
+  /** Printed (or passed over) by this quarter-end's Gazette. */
+  revealed: boolean;
+  /** Arson: "pending" until the victim's close of business, then "burnt", "guarded" or "moot". */
+  fire: "pending" | "burnt" | "guarded" | "moot" | null;
+  /** Arson exposed and upheld at the second Investigation vote: the Gaol was ordered. */
+  gaoled: boolean;
+}
+
+/** A call the quarter-end Gazette printed (public: the caller, the tool, the target, the quarter). */
+export interface DarkExposure {
+  seat: SeatId;
+  tool: DarkTool;
+  target: number | null;
+  /** The quarter of the call (and of the Gazette that printed it). */
+  quarter: number;
+  /** The Investigation it tabled or found pending, or null. */
+  motion: string | null;
+}
+
+export interface DarkState {
+  seq: number;
+  /** Every call, newest last (the last 120). */
+  acts: DarkAct[];
+  /** The quarter each `${seat}|${tool}` was last used. */
+  used: Record<string, number>;
+  /** The quarter each ward was stirred (+40 points on its strike chance at that quarter-end). */
+  stirred: Record<string, number>;
+  /** The quarter each victim's lot was last fired (one hired fire per victim a quarter). */
+  fires: Partial<Record<SeatId, number>>;
+  /** The police chief's shield: the first Investigation vote against the payer this quarter fails. */
+  shields: Partial<Record<SeatId, { quarter: number; used: boolean; void: boolean }>>;
+  /** Investigation motions the shield cannot stop (tabled on an exposure). */
+  noShield: string[];
+}
+
+// ------------------------------------------------------------------ Edition 3: crises
+
+export type CrisisKind = "strike" | "disaster" | "crimeWave" | "outage" | "investigation" | "exposure";
+
+/** A level lost to fire, flood, riot or explosion (for the Relief Bill). */
+export interface LossRecord {
+  quarter: number;
+  square: number;
+  ward: WardId;
+  owner: SeatId;
+  levels: number;
+  cause: string;
+  /** Insurance paid for it (the Relief Bill pays only what no insurance did). */
+  insured: boolean;
+}
+
+export interface ReliefRecord {
+  quarter: number;
+  /** Half the uninsured rebuild, by owner, cents. */
+  payout: Partial<Record<SeatId, Cents>>;
+  paid: boolean;
+}
+
+export interface ReliefLevy {
+  /** The Relief Bill's quarter of damage. */
+  quarter: number;
+  /** Cents still to recover. */
+  remaining: Cents;
+  /** Quarter-ends still to come (2, then 1). */
+  instalments: number;
+  /** The first quarter whose quarter-end collects. */
+  fromQuarter: number;
+}
+
+export interface CrisesState {
+  /** Levels lost to disasters and riots this quarter and last. */
+  losses: LossRecord[];
+  relief: Record<string, ReliefRecord>;
+  levies: ReliefLevy[];
+  /** Wards in a crime wave (crime 8 or more; ends below 6), ward → quarter declared. */
+  waves: Record<string, number>;
+  /** Crises whose deadline has passed and whose motion was tabled (or found moot), by key. */
+  answered: Record<string, number>;
 }

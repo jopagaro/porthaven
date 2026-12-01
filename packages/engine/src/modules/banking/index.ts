@@ -47,6 +47,8 @@ import type { BankingState, CreditFile, LoanKind } from "./state";
 import { assessedValue, bankingNetWorthContribution } from "./valuation";
 import { roundHalfEven } from "../../math/money";
 import { bankingRefusal, mortgageOn } from "./validate";
+import { mayoralty } from "../../core/edition";
+import { askTable, bidLoan, dropTableSeat, settleRequestsOf, withdrawRequest } from "./table";
 
 function initialCreditFile(config: GameConfig, i: number): CreditFile {
   return {
@@ -193,6 +195,15 @@ function handle(state: GameState, action: BankingAction, ctx: ModuleContext): vo
     case "banking/withdrawRescue":
       bk(state).rescueOffers = bk(state).rescueOffers.filter((o) => o.id !== action.offer);
       return;
+    case "banking/askTable":
+      askTable(ctx, action.seat, action.cents, action.quarters, action.pledge ?? []);
+      return;
+    case "banking/bidLoan":
+      bidLoan(ctx, action.seat, action.request, action.rateBp);
+      return;
+    case "banking/withdrawRequest":
+      withdrawRequest(ctx, action.seat, action.request);
+      return;
     case "banking/audit":
       audit(ctx, action.seat);
       return;
@@ -315,6 +326,7 @@ export const bankingModule = defineModule({
     h.turns += 1;
     if (h.smugglingOfferTurn !== null && h.smugglingOfferTurn < state.turn.turnNumber) h.smugglingOfferTurn = null;
     statementsFor(ctx, seat);
+    if (mayoralty(state.config)) settleRequestsOf(ctx, seat);
     if (h.inHidingTurns > 0) ctx.forfeitRoll(seat);
   },
   onLand(state, seat, sq, ctx) {
@@ -340,7 +352,10 @@ export const bankingModule = defineModule({
     }
   },
   onQuarterEnd: quarterEnd,
-  onSeatBankrupt: (_state, seat, ctx) => releaseBidder(ctx, seat),
+  onSeatBankrupt: (state, seat, ctx) => {
+    releaseBidder(ctx, seat);
+    if (mayoralty(state.config)) dropTableSeat(ctx, seat);
+  },
   netWorthContribution: bankingNetWorthContribution,
   availableActions: bankingAvailableActions,
   docketLines: (state, seat) => bankingDocket(state, seat).map((e) => ({ ...e, hint: e.hint ?? e.effect })),
@@ -374,6 +389,8 @@ export { assessedValue, shareLiquidationValue, shareMarketValue, creditBalanceSh
 export { applyPaymentOrder, owedTotal, PAYMENT_ORDER, marginRatioBp, maintenanceBp, pledgedShares, nextInstalment, scheduleFor, type Owed } from "./loans";
 export { hasBrokenFingers, inHiding, personaNonGrata, hmVanished, hmLoanOf, reportChancePct } from "./harbourmaster";
 export { allocateProRata, inShortfall, rescueTargets } from "./insolvency";
+export { bidCeilingBp, deedPledged, pledgeValue, requestOf, tableRequest, tableRequests } from "./table";
+export { rescueTakenValue } from "./validate";
 export { bankingDocket, type BankingDocketEntry } from "./docket";
 export { bankingRefusal, type Refusal } from "./validate";
 export { owedNow, bankingPositions, T as loanTerms } from "./common";

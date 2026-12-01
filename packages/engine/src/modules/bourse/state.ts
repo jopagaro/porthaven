@@ -84,6 +84,8 @@ export interface TenderOffer {
   tenders: Partial<Record<SeatId, number>>;
   injunctionUsed: boolean;
   whiteKnightInvited: boolean;
+  /** Edition 3: P_ref when the offer was made (the public tenders in step with the premium over it). */
+  refAtOfferCents?: Cents;
 }
 
 export interface BondMeta {
@@ -162,6 +164,8 @@ export interface QuarterCounters {
   publicWorks: Cents;
   scandalStories: number;
   bigMovers: number;
+  /** Edition 3: the ward levy received this quarter, by ticker (absent before edition 3). */
+  levy?: Record<Ticker, Cents>;
 }
 
 export interface BourseState {

@@ -9,9 +9,10 @@
 import type { Cents } from "../../math/money";
 import { DEMOLITION_REFUND_BP, UTILITIES, UTILITY_PRICE, WARDS, square as boardSquare, type UtilityId } from "../../core/board";
 import { LISTED_COMPANIES, seatIndex } from "../../core/config";
-import { defineModule, type ModuleContext, type QuarterStep, type VictoryResult } from "../../core/module";
-import { addLotBuildSpend, getPosition, sharesOf, setLotUnderConstruction } from "../../core/tables";
-import type { DevLevel, EntityId, GameConfig, GameState, SeatId } from "../../core/types";
+import { mayoralty } from "../../core/edition";
+import { defineModule, type CloseOfBusinessStep, type ModuleContext, type QuarterStep, type VictoryResult } from "../../core/module";
+import { addLotBuildSpend, closePosition, getPosition, openPosition, sharesOf, setLotUnderConstruction } from "../../core/tables";
+import type { DevLevel, EntityId, GameConfig, GameState, Position, SeatId } from "../../core/types";
 import { MONEY_CREATING_SECTORS } from "../../core/types";
 import { PROPERTY_ANSWER_ACTIONS, type PropertyAction } from "./actions";
 import { englishBid, englishPass, getAuction, openEnglish, openSealed, pruneBankruptBidders, sealedBid } from "./auctions";
@@ -25,6 +26,7 @@ import {
   constructionAt,
   effectiveLevel,
   inAuction,
+  isSeatId,
   mulDivHalfEven,
   ownable,
   positionClaim,
@@ -37,6 +39,7 @@ import {
   utilityHolder,
   utilityLandingFee,
   utilityOfSquare,
+  wardLevyOf,
   wardState,
 } from "./calc";
 import { LVI_START } from "./constants";
@@ -183,9 +186,89 @@ function landOnSquare(state: GameState, seat: SeatId, sq: number, ctx: ModuleCon
     return;
   }
   const reason = kind === "rent" ? "property:rent" : kind === "tram" ? "property:tramFee" : "property:utilityFee";
+  if (mayoralty(state.config)) return collectLanding(state, ctx, seat, owner, sq, kind, quote.cents, reason);
   ctx.transfer(seat, owner, quote.cents, reason, { allowNegative: true, ref: String(sq) });
   ctx.emit({ type: "property/rentPaid", payer: seat, owner, square: sq, cents: quote.cents, kind });
   reportRent(ctx, sq, seat, owner, quote.cents);
+}
+
+/**
+ * Edition 3 (MULTIPLAYER_ECONOMY §2 rules 2–3): the landlord collects only what the tenant can pay
+ * now, less the ward levy on street rent. The rest is moved into ESCROW (the tenant goes below
+ * zero and must raise it, as before) and recorded as an unpaid claim of the landlord: it is paid
+ * out when the tenant's cash is back at zero or above, and otherwise ranks with the unsecured
+ * creditors in the bankruptcy. The landlord never holds money the tenant did not have.
+ */
+function collectLanding(state: GameState, ctx: ModuleContext, seat: SeatId, owner: EntityId, sq: number, kind: "rent" | "tram" | "utility", fee: Cents, reason: string): void {
+  const paid = Math.min(fee, Math.max(0, state.ledger.cash[seat] ?? 0));
+  const unpaid = fee - paid;
+  const levy = kind === "rent" ? wardLevyOf(state, sq, paid) : null;
+  const levyCents = levy?.cents ?? 0;
+  if (paid - levyCents > 0) ctx.transfer(seat, owner, paid - levyCents, reason, { ref: String(sq) });
+  if (levy && levyCents > 0) payWardLevy(ctx, seat, sq, levy.ticker, levyCents);
+  let position: string | null = null;
+  if (unpaid > 0) {
+    ctx.transfer(seat, "ESCROW", unpaid, "property:unpaidRent", { allowNegative: true, ref: String(sq) });
+    position = openPosition(state, {
+      kind: UNPAID_RENT,
+      module: "property",
+      creditor: owner,
+      debtor: seat,
+      principal: unpaid,
+      collateral: null,
+      seniority: "unsecured",
+      terms: { square: sq, rentKind: kind, escrowCents: unpaid },
+    });
+  }
+  ctx.emit({
+    type: "property/rentPaid",
+    payer: seat,
+    owner,
+    square: sq,
+    cents: fee,
+    kind,
+    ...(levy && levyCents > 0 ? { levyCents, levyTo: levy.ticker } : {}),
+    ...(position ? { unpaidCents: unpaid, unpaidPosition: position } : {}),
+  });
+  if (paid - levyCents > 0) reportRent(ctx, sq, seat, owner, paid - levyCents);
+}
+
+/** The levy leaves the tenant for the city's economy and is counted in the ward company's revenue. */
+function payWardLevy(ctx: ModuleContext, from: EntityId, sq: number, ticker: string, cents: Cents): void {
+  ctx.transfer(from, "ECONOMY", cents, "property:wardLevy", { ref: String(sq) });
+  if (ctx.hasModule("bourse")) ctx.dispatch({ type: "bourse/wardLevy", ticker, cents });
+}
+
+/** Position kind of an edition-3 unpaid landing fee. */
+export const UNPAID_RENT = "unpaidRent";
+
+function escrowOf(p: Position): Cents {
+  const e = (p.terms as Record<string, unknown>)["escrowCents"];
+  return typeof e === "number" ? e : 0;
+}
+
+function inReceivershipNow(state: Readonly<GameState>, seat: EntityId): boolean {
+  const b = (state.modules as unknown as Record<string, { receiverships?: Record<string, unknown> } | undefined>)["banking"];
+  return !!b?.receiverships?.[seat];
+}
+
+/** Pay out every unpaid landing fee whose tenant is back at zero or above (not while a receiver holds the estate). */
+function settleUnpaidRent(state: GameState, ctx: ModuleContext): void {
+  for (const p of propertyPositions(state, UNPAID_RENT)) {
+    const held = escrowOf(p);
+    if (held <= 0 || (state.ledger.cash[p.debtor] ?? 0) < 0 || inReceivershipNow(state, p.debtor)) continue;
+    const t = p.terms as Record<string, unknown>;
+    const sq = Number(t["square"]);
+    const levy = t["rentKind"] === "rent" && isSeatId(p.creditor) ? wardLevyOf(state, sq, held) : null;
+    const levyCents = levy?.cents ?? 0;
+    if (held - levyCents > 0) ctx.transfer("ESCROW", p.creditor, held - levyCents, "property:unpaidRentSettled", { ref: p.id });
+    if (levy && levyCents > 0) payWardLevy(ctx, "ESCROW", sq, levy.ticker, levyCents);
+    t["escrowCents"] = 0;
+    p.principal = 0;
+    closePosition(state, p.id);
+    ctx.emit({ type: "property/unpaidRentSettled", position: p.id, payer: p.debtor, owner: p.creditor, square: sq, cents: held, levyCents });
+    if (isSeatId(p.creditor) && held - levyCents > 0) reportRent(ctx, sq, p.debtor, p.creditor, held - levyCents);
+  }
 }
 
 // ------------------------------------------------------------------ Turn hooks
@@ -408,6 +491,15 @@ function handleAction(state: GameState, action: PropertyAction, ctx: ModuleConte
       const pos = getPosition(state, action.position);
       if (pos.module !== "property" || pos.status !== "open") ctx.fail("ILLEGAL_ACTION", `${action.position} is not an open property position`);
       const c = assertInt(ctx, action.cents, "cents", 0, Number.MAX_SAFE_INTEGER);
+      // Edition 3: unpaid street rent the receiver pays the landlord owes the ward levy, as if paid on landing.
+      if (pos.kind === UNPAID_RENT && c > 0 && isSeatId(pos.creditor) && (pos.terms as Record<string, unknown>)["rentKind"] === "rent") {
+        const sq = Number((pos.terms as Record<string, unknown>)["square"]);
+        const levy = wardLevyOf(state, sq, Math.min(c, pos.principal));
+        if (levy && levy.cents > 0) {
+          ctx.transfer(pos.creditor, "ECONOMY", levy.cents, "property:wardLevy", { ref: String(sq), allowNegative: true });
+          if (ctx.hasModule("bourse")) ctx.dispatch({ type: "bourse/wardLevy", ticker: levy.ticker, cents: levy.cents });
+        }
+      }
       reducePosition(state, pos, c);
       return;
     }
@@ -435,7 +527,8 @@ export function propertyNetWorth(state: Readonly<GameState>, entity: EntityId): 
   for (const pos of propertyPositions(state)) {
     const claim = positionClaim(state, pos);
     if (pos.creditor === entity) nw += claim;
-    if (pos.debtor === entity) nw -= claim;
+    // An unpaid landing fee still held in escrow is already out of the tenant's cash.
+    if (pos.debtor === entity) nw -= pos.kind === UNPAID_RENT ? claim - escrowOf(pos) : claim;
   }
   return nw;
 }
@@ -457,6 +550,8 @@ export function isMonopolist(state: Readonly<GameState>, seat: SeatId): boolean 
 
 function victoryCheck(state: Readonly<GameState>): VictoryResult | null {
   if (!state.config.instantVictories.includes("monopolist")) return null;
+  // Edition 3 (the Mayoralty): there is no Monopolist victory, whatever the config lists.
+  if (mayoralty(state.config)) return null;
   for (const s of state.seats) if (s.status === "active" && isMonopolist(state, s.id)) return { winner: s.id, reason: "Monopolist: three Ward Charters, a utility and two controlling stakes" };
   return null;
 }
@@ -478,7 +573,25 @@ function onLand(state: GameState, seat: SeatId, sq: number, ctx: ModuleContext):
 function onTurnStart(state: GameState, seat: SeatId, ctx: ModuleContext): void {
   syncInbox(state, ctx);
   startTurn(state, seat, ctx);
+  if (mayoralty(state.config)) settleUnpaidRent(state, ctx);
   syncMirrors(state);
+}
+
+function onCloseOfBusiness(state: GameState, _seat: SeatId, step: CloseOfBusinessStep, ctx: ModuleContext): void {
+  if (step !== "shortfall" || !mayoralty(state.config)) return;
+  settleUnpaidRent(state, ctx);
+}
+
+/** A bankrupt tenant's unpaid fees are lost (the receiver has paid what the estate could); a bankrupt landlord's pass to the city. */
+function unpaidRentOnBankruptcy(state: GameState, seat: SeatId, ctx: ModuleContext): void {
+  for (const p of propertyPositions(state, UNPAID_RENT)) {
+    if (p.debtor === seat) {
+      const held = escrowOf(p);
+      if (held > 0) ctx.transfer("ESCROW", "EXCHEQUER", held, "property:unpaidRentRecall", { ref: p.id });
+      (p.terms as Record<string, unknown>)["escrowCents"] = 0;
+      closePosition(state, p.id, "defaulted");
+    } else if (p.creditor === seat) p.creditor = "EXCHEQUER";
+  }
 }
 
 function onQuarterEnd(state: GameState, step: QuarterStep, ctx: ModuleContext): void {
@@ -503,7 +616,9 @@ export const propertyModule = defineModule({
   onLand,
   onTurnStart,
   onQuarterEnd,
-  onSeatBankrupt: (state, _seat, ctx) => {
+  onCloseOfBusiness,
+  onSeatBankrupt: (state, seat, ctx) => {
+    if (mayoralty(state.config)) unpaidRentOnBankruptcy(state as GameState, seat, ctx);
     pruneBankruptBidders(state as GameState, ctx);
     syncMirrors(state as GameState);
   },

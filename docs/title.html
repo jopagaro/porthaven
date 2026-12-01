@@ -451,7 +451,7 @@ input{font:inherit}
 .vplaque p{margin:5px 0 0; font-family:var(--f-fell); font-style:italic; font-size:19px; line-height:1.3; color:var(--ink-soft)}
 .vplaque .force{font-family:var(--f-type); font-size:14px; letter-spacing:.14em; line-height:1.35; text-align:center; color:var(--green); border:2px solid var(--green); padding:5px 12px 4px; border-radius:3px; transform:rotate(-3deg); opacity:.85;
   -webkit-mask-image:radial-gradient(circle at 30% 40%, #000 55%, rgba(0,0,0,.6) 62%, #000 78%); mask-image:radial-gradient(circle at 30% 40%, #000 55%, rgba(0,0,0,.6) 62%, #000 78%)}
-.bank{display:grid; grid-template-columns:2fr 4fr}
+.bank{display:grid; grid-template-columns:2fr 5fr}
 .bank .grp{display:flex; flex-direction:column; gap:12px; padding:0 0 0 20px; min-width:0}
 .bank .grp:first-child{padding:0 20px 0 0; border-right:3px double rgba(107,74,43,.45)}
 .bank .cap{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-family:var(--f-type); font-size:14px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft); border-bottom:1px solid rgba(107,74,43,.35); padding-bottom:5px}
@@ -2093,14 +2093,15 @@ const RIVALS=[
 const DIFF=["Clerk","Broker","Magnate","Tycoon"];
 // No game length: the charter runs to the last magnate standing (GAME_DESIGN 16.1, 16.2).
 const START_CASH=2000;
-const WINS=[{id:"mayor",n:"Mayor of Porthaven",on:"Wins at once",off:"Not in play",d:"Hold 7 of the 13 council seats at +30 or better for two quarters running and the game ends at once."},
-  {id:"monopolist",n:"Monopolist",on:"Wins at once",off:"Not in play",d:"Hold three Ward Charters, a utility and a majority stake in two listed companies, and the game ends at once."}];
+// Rules edition 3 (docs/MAYORALTY.md §2.1): exactly two wins, always in force, with no lever for either.
+const WIN_LINE="Win: become Mayor of Porthaven, or be the last solvent magnate.";
 const RULES=[{id:"harbour",n:"The Harbourmaster",on:"Loan shark open",off:"Harbour closed",d:"A loan shark on the quays who lends to anyone, and pays for side jobs on the docks."},
   {id:"bribery",n:"Bribery",on:"Envelopes allowed",off:"Clean hands only",d:"Envelopes win councillors faster than favours, until the Gazette finds out."},
   {id:"mortgage",n:"Mortgage Rule",on:"Classic: no rent",off:"Modern: half rent",d:"Classic: a mortgaged street collects no rent. Modern: it still collects half. Either way it cannot be built on, and you redeem it by repaying the principal plus interest."},
-  {id:"clean",n:"Clean City",on:"Preset on",off:"Preset off",d:"No loan shark, no envelopes and no vices. A gentler city for a first game."}];
+  {id:"clean",n:"Clean City",on:"Preset on",off:"Preset off",d:"No loan shark, no envelopes and no vices. A gentler city for a first game."},
+  {id:"fullExchange",n:"Full Exchange",on:"Every instrument",off:"Plain trading",d:"Short selling, margin, the opening bell, rumours, the Bourse Commission, bonds of your own and your companies, new issues, and the takeover defences. Off, the Bourse buys and sells shares and city bonds, and nothing more."}];
 const CH={step:0,name:"",ink:0,bg:1,perks:new Set(),vices:new Set(),seats:6,rivals:[0,1,2,3,4,5,6],diff:[1,1,2,1,1,2,1],friends:[false,false,false,false,false,false,false],
-  wins:{mayor:true,monopolist:true},rules:{harbour:true,bribery:true,mortgage:true,clean:false},seed:String(10000+Math.floor(Math.random()*89999))};
+  rules:{harbour:true,bribery:true,mortgage:true,clean:false,fullExchange:true},seed:String(10000+Math.floor(Math.random()*89999))};
 const spent=()=>BGS[CH.bg].c+[...CH.perks].reduce((a,id)=>a+PERKS.find(p=>p.id===id).c,0);
 const pool=()=>10+[...CH.vices].reduce((a,id)=>a+VICES.find(v=>v.id===id).c,0);
 // Chair k (k = 0..6) is the seat to your left numbered k+2. Solo means every occupied chair holds an AI rival.
@@ -2110,8 +2111,7 @@ const isSolo=()=>friendCount()===0;
 // Everyone opens with the same purse; only a solo Background or perk adds to it (GAME_DESIGN 5, 16.3).
 function purse(){if(!isSolo())return START_CASH;return START_CASH+(BGS[CH.bg].id==="old"?1000:0)+(CH.perks.has("florins")?250:0);}
 const fmtF=n=>"ƒ"+n.toLocaleString("en-GB");
-function winsOn(){return WINS.filter(w=>CH.wins[w.id]);}
-function victoryLine(){const w=winsOn();return w.length?"Last standing · "+w.map(x=>x.id==="mayor"?"Mayor":"Monopolist").join(", "):"Last standing only";}
+function victoryLine(){return "Mayor, or last solvent";}
 function rivalInks(){const out=[];let k=0;for(let i=1;i<CH.seats;i++){while(k===CH.ink)k++;out.push(INKS[k%8]);k++;}return out;}
 
 /* ---------- 6. screens ---------- */
@@ -2211,7 +2211,7 @@ function ring(){const v=$("#roomCode").value;sfx.clunk();if(v.length<4){$("#join
 const ALM_POCKET=[
   {k:"Chapter I",t:"How to Play",s:"The shape of a turn",c:"#a3271f",h:`<div class="kicker">Chapter I</div><h3>How to Play</h3>
    <p>You are a magnate newly chartered in the Free City of Porthaven. Forty squares run round the Ring Boulevard. You roll, you move, you buy the streets you land on, and you charge rent to everyone who lands on yours.</p>
-   <h4>The four rules everyone asks about first</h4><ol><li><b>Everyone starts with ƒ2,000 in cash and nothing else.</b> No deeds, no shares, no debts.</li><li><b>Nothing is locked.</b> The Bourse, loans, bonds, contracts and the Council are all open from your first turn.</li><li><b>There is no time limit.</b> The game is played to the last magnate standing, unless someone wins outright as <b>Mayor</b> or <b>Monopolist</b> (if those are on).</li><li><b>Backgrounds are for solo games only.</b> With friends at the table, every player is identical.</li></ol>
+   <h4>The four rules everyone asks about first</h4><ol><li><b>Everyone starts with ƒ2,000 in cash and nothing else.</b> No deeds, no shares, no debts.</li><li><b>Nothing is locked.</b> The Bourse, loans, bonds, contracts and the Council are all open from your first turn.</li><li><b>There is no time limit.</b> There are two ways to win: become <b>Mayor of Porthaven</b>, or be the last solvent magnate.</li><li><b>Backgrounds are for solo games only.</b> With friends at the table, every player is identical.</li></ol>
    <h4>The shape of a turn</h4><ol><li><b>Morning Post.</b> Letters, offers, statements and summonses arrive in your Post.</li><li><b>The Desk.</b> Buy or sell shares, borrow, mortgage, build and sign contracts, in any order, as often as you like.</li><li><b>Roll.</b> Two dice. Doubles roll again; three doubles in a row sends you to the Debtors' Gaol.</li><li><b>Resolve.</b> Buy the square, send it to auction, pay rent, draw a card or pay a tax.</li><li><b>Close of Business.</b> Contracts fire and conditions tick down. At the end of each quarter the Council sits and the Gazette prints.</li></ol>
    <div class="memo"><b>Mr. Pemberton:</b> There is always one obvious next step: the brass button at the bottom of the screen. Only brass is pressable. Paper is for reading.</div>`},
   {k:"Chapter II",t:"The Board and Wards",s:"Forty squares, eight wards",c:"#2f4f3a",h:`<div class="kicker">Chapter II</div><h3>The Board and Wards</h3>
@@ -2225,10 +2225,10 @@ const ALM_POCKET=[
    <h4>Mortgages</h4><ul><li>Mortgage any deed at the Merchant Bank for <b>half its list price</b>, at once.</li><li>Interest is <b>base + 2% a year</b>. You pay interest only.</li><li><b>Redeem</b> it any time by repaying the principal plus interest to date.</li><li>A mortgaged deed cannot be built on, and earns <b>no rent (Classic)</b> or <b>half rent (Modern)</b>, as the table chose at the Charter Office.</li></ul>
    <h4>The Harbourmaster</h4><p>When the bank says no, he says yes: instantly, without looking at your rating, at <b>25% a quarter</b>. He is in play unless the table chose Clean City or switched him off at the Charter Office.</p>
    <div class="memo"><b>Mr. Pemberton:</b> A lien is a claim on your property until a debt is paid. It is the first word in the title for a reason.</div>`},
-  {k:"Chapter XIII",t:"Winning",s:"Last magnate standing",c:"#9a7a2c",h:`<div class="kicker">Chapter XIII</div><h3>Winning</h3>
-   <p><b>There is no time limit.</b> A game is played until one magnate is left solvent, unless someone wins outright first.</p>
-   <h4>Last magnate standing</h4><p>Always on. When every other magnate is bankrupt, the survivor wins. Net worth decides the standings among the fallen, but it never ends the game on its own.</p>
-   <h4>Instant victories (optional)</h4><ul><li><b>Mayor of Porthaven.</b> Hold 7 of the 13 councillors at +30 or better towards you, at two quarter-ends in a row.</li><li><b>Monopolist.</b> Hold, all at once, 3 Ward Charters, a utility franchise, and more than half the shares of 2 listed companies.</li></ul>`},
+  {k:"Chapter XIII",t:"Winning",s:"Mayor, or last standing",c:"#9a7a2c",h:`<div class="kicker">Chapter XIII</div><h3>Winning</h3>
+   <p><b>There is no time limit.</b> There are two ways to win, both always in force: <b>become Mayor of Porthaven</b>, or <b>be the last solvent magnate</b>. Nothing else ends the game.</p>
+   <h4>Mayor of Porthaven</h4><ul><li><b>When the Council elects:</b> at every fourth quarter-end (Q4, Q8, Q12 …), after a passed Motion of No Confidence, and when the chair falls vacant.</li><li><b>Magnates first stand at the Q8 election.</b> The Q4 election is the Council's own: the councillors elect one of themselves, and no magnate is on the ballot.</li><li><b>Who stands, from Q8:</b> every solvent magnate with Reputation 20 or more, not under indictment. It is automatic; the Gaol does not stop you.</li><li><b>How a councillor votes:</b> for the magnate he favours most, if that is +10 or more (the bar moves with the city's mood); otherwise for the Council's own candidate.</li><li><b>Seven votes</b> win the office, and the game. Seven councillors at +30 at two quarter-ends running also make you Mayor, by acclamation.</li><li><b>A Motion of No Confidence</b> brings an election at that quarter-end. Three councillors at +20 towards you let you table it, for ƒ150: not before quarter 8 and not in a fourth quarter.</li></ul>
+   <h4>Last magnate standing</h4><p>When every other magnate is bankrupt, the survivor wins. Net worth decides the standings among the fallen, but it never ends the game on its own.</p>`},
   {k:"Appendix",t:"Glossary",s:"Terms of the trade",c:"#6b4a2b",h:`<div class="kicker">Appendix</div><h3>Glossary</h3>
    <dl><dt>Base rate</dt><dd>The Exchequer's interest rate. Every loan in the city is priced from it.</dd><dt>Gazette</dt><dd>The public newspaper, and three squares on the board. Its news moves markets.</dd><dt>Lien</dt><dd>A legal claim on your property until a debt is paid.</dd><dt>LVI</dt><dd>Land Value Index. How much a ward's land is worth this quarter.</dd><dt>Ministry Memo</dt><dd>A policy card: rate changes, audits, subsidies and requisitions.</dd><dt>Stipend</dt><dd>The florins the Customs House pays you each time you pass it.</dd><dt>Ward Charter</dt><dd>Holding every street in one ward.</dd></dl>`}];
 let ALM=ALM_POCKET, ALM_FULL=false;
@@ -2352,12 +2352,11 @@ function form1(){return formShell(1,"The Rivals","Other holders of a charter, wi
   <div><div class="sec-l" style="margin-bottom:6px"><b>1.</b> Seats at the table</div><div style="display:flex;align-items:flex-end"><div class="seatcol"><div class="chairs" role="radiogroup" aria-label="Seats at the table" data-group="seat" id="chairs"></div><div class="kinds" id="kinds" role="group" aria-label="Who sits in each chair"></div></div><div class="seatnote" id="seatNote" aria-live="polite"></div></div></div>
   <div><div class="sec-l" style="margin-bottom:26px"><b>2.</b> Dossiers <span style="text-transform:none;letter-spacing:.04em">· set each rival's difficulty on the dial, or seat a friend</span></div><div class="dossiers" id="dossiers"></div></div>`);}
 function form2(){return formShell(2,"The Charter","Terms under which the city grants your charter.",`
-  <div><div class="sec-l" style="margin-bottom:10px"><b>1.</b> Condition of victory</div>
-    <div class="vplaque" id="lastStanding">${laurelSVG()}<div><b>To the last magnate standing</b><p>No clock and no final bell. The charter runs until every rival sits in the Debtors' Gaol, unless an instant victory below is won first.</p></div><span class="force">ALWAYS<br>IN FORCE</span></div></div>
+  <div><div class="sec-l" style="margin-bottom:10px"><b>1.</b> Conditions of victory</div>
+    <div class="vplaque" id="lastStanding">${laurelSVG()}<div><b>Two ways to win</b><p>${WIN_LINE} No clock and no final bell.</p></div><span class="force">ALWAYS<br>IN FORCE</span></div></div>
   <div><div class="sec-l" style="margin-bottom:10px"><b>2.</b> Levers of the charter</div>
-    <div class="bank">
-      <div class="grp"><div class="cap">Instant victories <span>optional</span></div><div class="levers" style="--n:2">${WINS.map(w=>leverBtn(w,CH.wins[w.id])).join("")}</div></div>
-      <div class="grp"><div class="cap">Rules of the house <span>switch any off</span></div><div class="levers" style="--n:4">${RULES.map(r=>leverBtn(r,CH.rules[r.id])).join("")}</div></div>
+    <div class="bank" style="grid-template-columns:1fr">
+      <div class="grp" style="padding:0;border-right:0"><div class="cap">Rules of the house <span>switch any off</span></div><div class="levers" style="--n:${RULES.length}">${RULES.map(r=>leverBtn(r,CH.rules[r.id])).join("")}</div></div>
     </div>
     <div class="lnote" id="leverNote" aria-live="polite" style="margin-top:14px"></div></div>
   <div class="seedrow"><label class="sec-l" for="seedInput"><b>3.</b> Survey seed</label><input id="seedInput" maxlength="8" autocomplete="off" spellcheck="false" value="${esc(CH.seed)}" inputmode="numeric"><button type="button" class="brass sm" id="seedRoll">Reroll ⚄</button><span class="muted">The same seed lays out the same city, the same cards and the same weather.</span></div>`);}
@@ -2365,7 +2364,7 @@ function leverBtn(x,on){return `<button type="button" class="lever" role="switch
 function mountForm(i,how){const f=el("div",{class:"paper form",id:"form"+i,role:"form","aria-label":"Form "+ROMN[i]});f.innerHTML=[form0,form1,form2][i]();
   if(how)f.classList.add(how);$("#forms").appendChild(f);wireForm(i,f);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{f.classList.remove("pre","filed");sfx.slide();}));
-  later(()=>{const first=i===0?$("#nameInput"):i===1?$("#chairs .chair.sel")||$("#chairs .chair:not(.you)"):$("#lever-mayor");if(first&&UI.screen==="charter")first.focus({preventScroll:true});},reduced?30:320);
+  later(()=>{const first=i===0?$("#nameInput"):i===1?$("#chairs .chair.sel")||$("#chairs .chair:not(.you)"):$("#lever-harbour");if(first&&UI.screen==="charter")first.focus({preventScroll:true});},reduced?30:320);
   return f;}
 function radioGroup(f,sel,onPick){const bs=$$(sel,f);bs.forEach((b,i)=>b.addEventListener("click",e=>{e.stopPropagation();onPick(i,b);bs.forEach(x=>x.setAttribute("aria-checked",String(x===b)));}));
   bs.forEach((b,i)=>b.tabIndex=b.getAttribute("aria-checked")==="true"?0:-1);
@@ -2383,11 +2382,10 @@ function wireForm(i,f){
     paintInk();if(isSolo())paintBudget();}
   if(i===1){paintSeats();}
   if(i===2){noteLever.last=null;
-    WINS.forEach(w=>$("#lever-"+w.id,f).addEventListener("click",e=>{e.stopPropagation();CH.wins[w.id]=!CH.wins[w.id];sfx.lever();$("#warn2").textContent="";paintLevers();noteLever(w);renderSummary();}));
     RULES.forEach(r=>$("#lever-"+r.id,f).addEventListener("click",e=>{e.stopPropagation();const b=e.currentTarget;if(b.getAttribute("aria-disabled")==="true"){sfx.deny();$("#warn2").textContent="The Clean City preset holds this lever off.";noteLever(r);return;}
       CH.rules[r.id]=!CH.rules[r.id];if(r.id==="clean"&&CH.rules.clean){CH.rules.harbour=false;CH.rules.bribery=false;CH.vices.clear();}sfx.lever();$("#warn2").textContent="";paintLevers();noteLever(r);renderSummary();}));
-    [...WINS,...RULES].forEach(x=>{const b=$("#lever-"+x.id,f);b.addEventListener("focus",()=>noteLever(x));b.addEventListener("pointerenter",()=>noteLever(x));});
-    $(".bank",f).addEventListener("pointerleave",()=>{const a=document.activeElement,x=a&&a.closest&&a.closest(".lever")?[...WINS,...RULES].find(y=>"lever-"+y.id===a.id):null;noteLever(x||noteLever.last||WINS[0]);});
+    RULES.forEach(x=>{const b=$("#lever-"+x.id,f);b.addEventListener("focus",()=>noteLever(x));b.addEventListener("pointerenter",()=>noteLever(x));});
+    $(".bank",f).addEventListener("pointerleave",()=>{const a=document.activeElement,x=a&&a.closest&&a.closest(".lever")?RULES.find(y=>"lever-"+y.id===a.id):null;noteLever(x||noteLever.last||RULES[0]);});
     paintLevers();
     const si=$("#seedInput",f);si.addEventListener("input",()=>{si.value=si.value.replace(/\D/g,"").slice(0,8);CH.seed=si.value;sfx.tick(1);renderSummary();});
     si.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();stampForm(2);}});
@@ -2437,10 +2435,9 @@ function paintDossiers(){const inks=rivalInks(),d=$("#dossiers"),nf=friendCount(
     dl.addEventListener("keydown",e=>{if(["ArrowRight","ArrowUp"].includes(e.key)){e.preventDefault();e.stopPropagation();set(Math.min(3,CH.diff[k]+1));}else if(["ArrowLeft","ArrowDown"].includes(e.key)){e.preventDefault();e.stopPropagation();set(Math.max(0,CH.diff[k]-1));}});
     const sw=$("#swap-"+k);if(sw)sw.addEventListener("click",e=>{e.stopPropagation();const used=new Set(CH.rivals.slice(0,CH.seats-1));const free=[0,1,2,3,4,5,6].filter(x=>!used.has(x));if(!free.length)return;
       const cur=CH.rivals[k],nx=free[0];const j=CH.rivals.indexOf(nx);CH.rivals[j]=cur;CH.rivals[k]=nx;sfx.slide();paintDossiers();renderSummary();$("#swap-"+k).focus();});}}
-function paintLevers(){WINS.forEach(w=>{const b=$("#lever-"+w.id);if(!b)return;const on=CH.wins[w.id];b.setAttribute("aria-checked",String(on));b.querySelector(".st").textContent=on?w.on:w.off;});
-  RULES.forEach(r=>{const b=$("#lever-"+r.id);if(!b)return;const on=CH.rules[r.id];b.setAttribute("aria-checked",String(on));
+function paintLevers(){RULES.forEach(r=>{const b=$("#lever-"+r.id);if(!b)return;const on=CH.rules[r.id];b.setAttribute("aria-checked",String(on));
   const held=CH.rules.clean&&(r.id==="harbour"||r.id==="bribery");b.querySelector(".st").textContent=held?"Held by Clean City":on?r.on:r.off;if(held)b.setAttribute("aria-disabled","true");else b.removeAttribute("aria-disabled");});
-  noteLever(noteLever.last||WINS[0]);}
+  noteLever(noteLever.last||RULES[0]);}
 function noteLever(x){const n=$("#leverNote");if(!n||!x)return;noteLever.last=x;const held=CH.rules.clean&&(x.id==="harbour"||x.id==="bribery");
   n.innerHTML=`<b>${x.n}</b><span>${x.d}${held?" The Clean City preset holds it off.":""}</span>`;}
 function renderSummary(){const ink=INKS[CH.ink],bg=BGS[CH.bg],sp=spent(),pl=pool(),solo=isSolo();
@@ -2493,7 +2490,6 @@ function gazetteHTML(cont){const d=new Date(),R=rng(+CH.seed||41937),ink=INKS[CH
     ["CHEAP MONEY, BUSY QUAYS: 4% RATE HOLDS INTO THE NEW YEAR","With the base rate held at four per cent, the Merchant Bank reports brisk lending. The Foundry is hiring, and rents in the Docks are firm."]];
   const ol=outlooks[Math.floor(R()*outlooks.length)];
   const rivals=cont?[]:CH.rivals.slice(0,CH.seats-1).map((r,k)=>CH.friends[k]?{n:"A friend",line:`Chair ${ROMN[k+1]}, in person.`}:RIVALS[r]);
-  const wins=winsOn().map(w=>w.id==="mayor"?"Mayor":"Monopolist");
   const rules=cont?[]:[CH.rules.clean?"The Clean City ordinance is in force: no loan shark, no envelopes.":(CH.rules.harbour?"The Harbourmaster is lending on the quays again.":"The Harbourmaster's office is shuttered by order."),
     !CH.rules.clean&&CH.rules.bribery?"Councillors deny that envelopes change hands.":"The Council pledges clean hands this term.",
     CH.rules.mortgage?"The Merchant Bank lends on Classic mortgage terms: no rent from a mortgaged street.":"The Merchant Bank lends on Modern mortgage terms: a mortgaged street still earns half rent."];
@@ -2515,7 +2511,7 @@ function gazetteHTML(cont){const d=new Date(),R=rng(+CH.seed||41937),ink=INKS[CH
      <h5 style="margin-top:10px">Bourse Opening Prices</h5><table>${ticks.map(([t,n,p,up])=>`<tr><td>${t} · ${n}</td><td>${p} ${up?"▲":"▼"}</td></tr>`).join("")}</table></div>
     <div class="gz-col">${rivals.length?`<h5>Also Holding Charters</h5><ul>${rivals.slice(0,rivals.length>5?4:5).map(r=>`<li><b>${r.n}</b>: ${r.line.split(".")[0]}.</li>`).join("")}${rivals.length>5?`<li>and ${NUMW[rivals.length-4]} more besides.</li>`:""}</ul>`:`<h5>In Brief</h5><ul><li>Tram fares unchanged.</li><li>The Foundry hires sixty hands.</li><li>Fog warnings for the Roads.</li></ul>`}
      <h5>Council Notices</h5><p>${rules.length?rules.join(" "):"The Council sits at the close of the quarter."}</p>
-     <h5>The Terms</h5><p>${cont?"As before.":`To the last magnate standing${wins.length?`, or the first ${wins.join(" or ")}`:""}. No clock, no final bell. All open with ${fmtF(START_CASH)}${solo&&cash!==START_CASH?" before backgrounds":" and a clean ledger"}. Seed ${esc(CH.seed)}.`}</p></div>
+     <h5>The Terms</h5><p>${cont?"As before.":`To the first Mayor of Porthaven, or the last magnate standing. No clock, no final bell. All open with ${fmtF(START_CASH)}${solo&&cash!==START_CASH?" before backgrounds":" and a clean ledger"}. Seed ${esc(CH.seed)}.`}</p></div>
    </div>`;}
 function toGazette(cont){UI.cont=cont;$("#logo").classList.add("gone");glide(camFor("gazette"),1600);show("gazette");$("#dim").className="on";
   const gz=$("#gazette");gz.innerHTML=gazetteHTML(cont);gz.className="paper";void gz.offsetWidth;gz.classList.add(reduced?"fade":"spin");sfx.whoosh();audioMood("gazette");later(()=>sfx.press(),380);
@@ -2534,7 +2530,8 @@ function charterTerms(){const solo=isSolo();
   return {mode:solo?"solo":"friends",startCash:purse(),seats:CH.seats,host:solo||!CH.host?null:{room:CH.host.code.replace("·","")||null},mortgageRule:CH.rules.mortgage?"classic":"modern",
     chairs:CH.rivals.slice(0,CH.seats-1).map((r,k)=>CH.friends[k]?{chair:k+2,kind:"friend"}:{chair:k+2,kind:"ai",rival:RIVALS[r].n,difficulty:DIFF[CH.diff[k]]}),
     bg:solo?BGS[CH.bg].id:null,perks:solo?[...CH.perks]:[],vices:solo?[...CH.vices]:[],
-    victory:{lastStanding:true,mayor:!!CH.wins.mayor,monopolist:!!CH.wins.monopolist}};}
+    // edition 3: the Mayor win is always on and there is no Monopolist (the engine decides; this only states it)
+    victory:{lastStanding:true,mayor:true,monopolist:false}};}
 function startContinue(){boardOut();later(()=>toGazette(true),160);}
 function gazetteBack(){audioMood("menu");if(UI.cont){$("#gzBar").classList.remove("on");$("#gazette").className="paper";$("#dim").className="";$("#logo").classList.remove("gone");toMenu("continue");return;}
   $("#gzBar").classList.remove("on");$("#gazette").className="paper";show("charter");$("#dim").className="on";goBackTo(2);}

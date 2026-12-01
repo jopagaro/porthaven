@@ -50,6 +50,7 @@ import {
   MODERN_MORTGAGE_RENT_FACTOR,
   MUTUAL_AID_PREMIUM,
   POLICE_PAYOFF_BREAK_IN_BP,
+  POLICE_CRIME_FLOOR,
   RENT_GUARANTEE_PAYOUT_BP,
   RENT_GUARANTEE_PREMIUM_BP,
   RENT_POLICY_MULT,
@@ -79,6 +80,7 @@ import {
   policeBudgetCrimeDelta,
   publicMood,
   shareRefCents,
+  stirredStrikeBp,
   towersInWard,
   towersOwnedBy,
   undeclaredFlows,
@@ -88,6 +90,7 @@ import {
 import { deliver, present, tryDispatch } from "./bridge";
 import { absRound, collectsRent as collectsRentQ, effectiveRentPolicy, findPolicy, isWardOnStrike, modifierActive, strikeActive, wardsOnStrike } from "./queries";
 import { inAuction, streetRent } from "../property/calc";
+import { mayoralty } from "../../core/edition";
 import type {
   Condition,
   ConditionKind,
@@ -418,7 +421,7 @@ export function tickQuarterConditions(st: GameState, ctx: ModuleContext): void {
   }
 }
 
-export function grievingPublic(st: GameState, ctx: ModuleContext, source: string): void {
+export function grievingPublic(st: GameState, ctx: ModuleContext, source: string, lowerMood = true): void {
   const e = ev(st);
   const c = e.cityConditions.find((x) => x.kind === "grievingPublic");
   if (c) {
@@ -435,7 +438,7 @@ export function grievingPublic(st: GameState, ctx: ModuleContext, source: string
     });
     ctx.emit({ type: "events/cityCondition", kind: "grievingPublic", active: true });
   }
-  moodShift(st, ctx, GRIEVING_PUBLIC_MOOD, source);
+  if (lowerMood) moodShift(st, ctx, GRIEVING_PUBLIC_MOOD, source);
   headline(st, "A grieving public mourns the dead.");
 }
 
@@ -724,6 +727,9 @@ export function damageBuilding(
   let insured = false;
   if (isSeat(st, owner)) insured = fireClaim(st, ctx, owner, sq, lost, cause, complained) > 0;
   ctx.emit({ type: "events/buildingDamaged", square: sq, owner, from, to, cause, insured });
+  // Edition 3 (docs/MAYORALTY.md §4.2): disasters and riots are on the record for the Relief Bill.
+  if (mayoralty(st.config) && isSeat(st, owner) && cause !== "arson")
+    tryDispatch(ctx, { type: "politics/reportLoss", square: sq, owner, levels: lost, cause, insured });
   return lost;
 }
 
@@ -761,7 +767,25 @@ export function pruneTimed(st: GameState, ctx: ModuleContext): void {
     if (!strikeActive(st, s)) {
       e.strikes.splice(e.strikes.indexOf(s), 1);
       ctx.emit({ type: "events/strikeEnded", ward: s.ward, reason: "expired" });
+      // Edition 3 (§4.1): a strike that runs to its end is blamed on the ward's charter holder.
+      if (mayoralty(st.config)) tryDispatch(ctx, { type: "politics/strikeRan", ward: s.ward });
     }
+  }
+}
+
+/**
+ * Edition 3 (x-crises F3): a tenants' strike rolled at a quarter-end lasts through the next
+ * quarter's sitting (so the council can answer it) and ends at the next quarter-end's step 10.
+ */
+export function endPastTenantStrikes(st: GameState, ctx: ModuleContext): void {
+  const e = ev(st);
+  const rpq = Math.max(1, st.clock.roundsPerQuarter);
+  const now = absRound(st);
+  for (const s of [...e.strikes]) {
+    if (s.cause !== "tenants" || s.startedRound > now - rpq) continue;
+    e.strikes.splice(e.strikes.indexOf(s), 1);
+    ctx.emit({ type: "events/strikeEnded", ward: s.ward, reason: "expired" });
+    tryDispatch(ctx, { type: "politics/strikeRan", ward: s.ward });
   }
 }
 
@@ -784,8 +808,14 @@ export function updateCrime(st: GameState, ctx: ModuleContext): void {
   for (let w = 1; w <= 8; w++) {
     const towers = towersInWard(st, w);
     const built = Math.max(0, towers - (e.towersAtLastUpdate[w - 1] ?? 0));
-    const d =
-      (blighted.includes(w) ? 1 : 0) + bust + (hm.includes(w) ? 1 : 0) - built - (gentrified.includes(w) ? 1 : 0) + police;
+    const rest = (blighted.includes(w) ? 1 : 0) + bust + (hm.includes(w) ? 1 : 0) - built - (gentrified.includes(w) ? 1 : 0);
+    let d = rest + police;
+    // Edition 3 (docs/MAYORALTY.md §6 row 3): the Police Budget cannot take a ward below crime 2.
+    if (police < 0 && mayoralty(st.config)) {
+      const c = e.crime[w - 1] ?? 0;
+      const floor = Math.min(c + rest, POLICE_CRIME_FLOOR);
+      if (c + d < floor) d = floor - c;
+    }
     adjustCrime(st, w, d);
     e.towersAtLastUpdate[w - 1] = towers;
   }
@@ -824,7 +854,9 @@ export function burdenMillis(st: Readonly<GameState>, ward: number): number {
 export function strikeChanceBp(st: Readonly<GameState>, ward: number): number {
   const base = roundHalfEven(Math.max(0, burdenMillis(st, ward) - STRIKE_BURDEN_THRESHOLD) * STRIKE_SLOPE_BP_PER_MILLI);
   const outage = st.modules.events.outageWards.includes(ward) ? STRIKE_OUTAGE_BP : 0;
-  return Math.min(10000, base + outage);
+  // Edition 3: a rival's stirring (politics' telephone) adds 40 points at this quarter-end.
+  const stirred = mayoralty(st.config) ? stirredStrikeBp(st, ward) : 0;
+  return Math.min(10000, base + outage + stirred);
 }
 
 export function wardNeverStrikes(st: Readonly<GameState>, ward: number): boolean {
@@ -858,7 +890,10 @@ export function rollStrikes(st: GameState, ctx: ModuleContext): void {
     if (charterOwner(st, w) === null || isWardOnStrike(st, w) || wardNeverStrikes(st, w)) continue;
     const bp = strikeChanceBp(st, w);
     if (bp <= 0) continue;
-    if (chance(ctx, bp)) startStrike(st, ctx, w, nextInt(stream(ctx), 1, 2), "tenants");
+    if (!chance(ctx, bp)) continue;
+    const rounds = nextInt(stream(ctx), 1, 2);
+    // Edition 3 (x-crises F3): open through the next quarter's sitting; ended at the next quarter-end.
+    startStrike(st, ctx, w, mayoralty(st.config) ? Math.max(1, st.clock.roundsPerQuarter) + 1 : rounds, "tenants");
   }
 }
 
@@ -911,10 +946,12 @@ export function triggerDisaster(st: GameState, ctx: ModuleContext, kind: Disaste
       wards = [...FLOOD_WARDS];
       ctx.emit({ type: "events/disaster", kind, wards });
       headline(st, "The Great Flood: the Canal bursts its banks.");
+      // Edition 3 (docs/MAYORALTY.md §6 row 4): every lot may flood; Fire & Casualty pays 80% of the loss.
+      const e3 = mayoralty(st.config);
       for (const sq of developedStreets(st, wards)) {
         const owner = st.lots[sq]!.owner;
         const insured = isSeat(st, owner) && findPolicy(st, owner, "fire", sq) !== null;
-        if (!insured && chance(ctx, FLOOD_LOSS_BP)) damageBuilding(st, ctx, sq, 1, "flood");
+        if ((e3 || !insured) && chance(ctx, FLOOD_LOSS_BP)) damageBuilding(st, ctx, sq, 1, "flood");
       }
       addModifier(st, ctx, { kind: "rentMult", wards: [...wards], value: FLOOD_RENT_MULT_BP, policy: null, ...roundsWindow(st, 1), untilQuarter: null, source: src });
       break;
@@ -966,7 +1003,8 @@ export function triggerDisaster(st: GameState, ctx: ModuleContext, kind: Disaste
           damageBuilding(st, ctx, sq!, 1, "riot");
         }
       }
-      grievingPublic(st, ctx, src);
+      // Edition 3 (§4.1): a riot no longer feeds itself: Grieving Public without its mood −5.
+      grievingPublic(st, ctx, src, !mayoralty(st.config));
       const hurt = randomActiveSeat(st, ctx);
       if (hurt) sendToInfirmary(st, ctx, hurt, "riot");
       break;

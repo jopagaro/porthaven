@@ -9,7 +9,7 @@
 import { STREAMS, createRng } from "../math/rng";
 import type { Cents } from "../math/money";
 import { deepClone } from "./clone";
-import { LISTED_COMPANIES, makeConfig, roundsPerQuarter, seatIdOf, startingCash, validateConfig, type ConfigInput } from "./config";
+import { listedCompanies, makeConfig, roundsPerQuarter, seatIdOf, startingCash, validateConfig, type ConfigInput } from "./config";
 import { fail } from "./errors";
 import { assertInvariants } from "./invariants";
 import { journalEvent, openAccount, post } from "./ledger";
@@ -108,7 +108,7 @@ export function createEngine(modules: ModuleList = MODULES): Engine {
     // Accounts: seats, sectors, listed companies (all shares start with the public).
     for (const s of state.seats) openAccount(state, s.id);
     for (const id of SECTOR_IDS) openAccount(state, id);
-    for (const c of LISTED_COMPANIES) listCompany(state, c.ticker, c.shares, "ECONOMY");
+    for (const c of listedCompanies(config)) listCompany(state, c.ticker, c.shares, "ECONOMY");
 
     // Module state.
     const rngFactory = (name: string) => getStream(state, name);

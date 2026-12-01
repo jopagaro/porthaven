@@ -3,7 +3,7 @@
  */
 import { fineMultiplierBp as eventsFineMultiplierBp } from "../events/queries";
 import { roundHalfEven, type Cents } from "../../math/money";
-import { LISTED_COMPANIES } from "../../core/config";
+import { listedCompanies } from "../../core/config";
 import { square, wardOfSquare } from "../../core/board";
 import type { ModuleContext } from "../../core/module";
 import type { GameState, SeatId } from "../../core/types";
@@ -104,7 +104,8 @@ export function auditBase(state: Readonly<GameState>, seat: SeatId): Cents {
     if (lot.mortgaged) v -= s.mortgageValue;
   }
   const book = state.shares.holdings[seat] ?? {};
-  for (const c of LISTED_COMPANIES) v += (book[c.ticker] ?? 0) * c.listingPrice;
+  // The edition's own listings (edition 3: 100-share town companies at their own listing price).
+  for (const c of listedCompanies(state.config)) v += (book[c.ticker] ?? 0) * c.listingPrice;
   return v;
 }
 
@@ -116,8 +117,9 @@ export function auditBase(state: Readonly<GameState>, seat: SeatId): Cents {
  * liquidation-basis net worth (ctx.netWorth) when the caller has it; otherwise
  * auditBase's approximation is used.
  */
-/** The current rules edition (see GameConfig.rulesVersion). */
-export const CURRENT_RULES_VERSION = 2;
+/** The current rules edition (see GameConfig.rulesVersion and core/edition.ts). */
+export { CURRENT_EDITION as CURRENT_RULES_VERSION } from "../../core/edition";
+import { CURRENT_EDITION as CURRENT_RULES_VERSION } from "../../core/edition";
 
 export function auditFine(state: Readonly<GameState>, seat: SeatId, netWorth?: Cents, netWorthFloor = false): Cents {
   const sp = state.modules.politics.seats[seat];

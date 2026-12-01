@@ -14,6 +14,7 @@ import {
   COMPULSORY_PURCHASE_BP,
   FILING_FEE,
   FILING_FEE_INFRASTRUCTURE,
+  FILING_FEE_NO_CONFIDENCE,
   FILING_FEE_RATE_CASE,
   FRANCHISE_EXTENSION_BP,
   FRANCHISE_TERM_QUARTERS,
@@ -29,6 +30,7 @@ import {
   MOOD_PUBLIC_HOLIDAY,
   MUNICIPAL_MAX_BP,
   MUNICIPAL_MIN_BP,
+  NO_CONFIDENCE_LOCK_QUARTERS,
   POLITICS_STREAM,
   PROJECTS,
   RATE_CASE_MAX_RISE_BP,
@@ -44,7 +46,13 @@ import {
   WINDFALL_MIN_BP,
   WINDFALL_QUARTERS,
 } from "./constants";
-import { castVotes, councillorById, disposition, mayorOf, newCouncillor, newChallenger, pPassBp, randomName, randomTraits, stanceOf } from "./council";
+import { affectedParty, castVotes, councillorById, disposition, mayorOf, newCouncillor, newChallenger, pPassBp, randomName, randomTraits, stanceOf } from "./council";
+import { mayoralty } from "../../core/edition";
+import { noConfidenceTableProblem, race } from "./mayoralty";
+import { chairOf, underwritePassed } from "./levers";
+import { convicted, shieldStops } from "./dark";
+import { adoptedCredit, reliefPassed, reliefProblem, reliefRefused } from "./crises";
+import { OPERATOR_UTILITY } from "./constants";
 import { addReputation, addScandal, audit } from "./reputation";
 import type { Motion, MotionResult, MotionSpec } from "./state";
 import {
@@ -76,6 +84,7 @@ function isWard(w: unknown): w is WardId {
 export function filingFee(spec: RO<MotionSpec>): Cents {
   if (spec.kind === "infrastructure") return FILING_FEE_INFRASTRUCTURE;
   if (spec.kind === "rateCase") return FILING_FEE_RATE_CASE;
+  if (spec.kind === "noConfidence") return FILING_FEE_NO_CONFIDENCE;
   return FILING_FEE;
 }
 
@@ -121,7 +130,9 @@ export function specProblem(state: S, spec: RO<MotionSpec>, sponsor: SeatId | nu
       if (!p.utilities[u].built) return bad("POLITICS_MOOT", "not built");
       if (!Number.isInteger(spec.changeBp) || spec.changeBp === 0 || spec.changeBp > RATE_CASE_MAX_RISE_BP || spec.changeBp < -RATE_CUT_MAX_BP)
         return bad("INVALID_ARGUMENT", "a rate case may propose up to +30% (or any cut)");
-      if (sponsor !== null && franchiseHolder(state, u) !== sponsor) return bad("ILLEGAL_ACTION", "only the franchise holder may petition");
+      // Edition 3 (§2.7): the operating company's chair may petition as well as the franchise holder.
+      if (sponsor !== null && franchiseHolder(state, u) !== sponsor && !(mayoralty(state.config) && operatorChair(state, u) === sponsor))
+        return bad("ILLEGAL_ACTION", "only the franchise holder (or the operating company's chair) may petition");
       if (rateFrozen(state, u) && spec.changeBp > 0) return bad("POLITICS_FROZEN", "rates are frozen");
       // A tender winner promised a maximum tariff for the term (§10.4): it may not petition past it.
       const cap = p.utilities[u].promisedCapBp ?? null;
@@ -217,6 +228,13 @@ export function specProblem(state: S, spec: RO<MotionSpec>, sponsor: SeatId | nu
     }
     case "publicHoliday":
       return null;
+    case "noConfidence":
+      if (!mayoralty(state.config)) return bad("INVALID_ARGUMENT", "unknown motion kind noConfidence");
+      if (mayorOf(state) === null) return bad("POLITICS_MOOT", "there is no sitting Mayor");
+      return null;
+    case "reliefBill":
+      if (!mayoralty(state.config)) return bad("INVALID_ARGUMENT", "unknown motion kind reliefBill");
+      return reliefProblem(state, spec);
     default:
       return bad("INVALID_ARGUMENT", `unknown motion kind ${(spec as { kind: string }).kind}`);
   }
@@ -225,12 +243,16 @@ export function specProblem(state: S, spec: RO<MotionSpec>, sponsor: SeatId | nu
 /** May `seat` table `spec` now (one per quarter, Reputation ≥ 20, fee ≤ bid ≤ cash)? */
 export function tableProblem(state: S, seat: SeatId, spec: RO<MotionSpec>, bidCents: Cents | undefined): Problem | null {
   const sp = seatPolR(state, seat);
-  if (spec && (spec.kind === "inflationAward" || spec.kind === "franchiseRenewal" || (spec.kind === "investigation" && spec.stage === 2)))
+  if (spec && (spec.kind === "inflationAward" || spec.kind === "franchiseRenewal" || spec.kind === "reliefBill" || (spec.kind === "investigation" && spec.stage === 2)))
     return bad("ILLEGAL_ACTION", "that motion is tabled automatically");
   if (sp.reputation < MIN_REPUTATION_TO_TABLE) return bad("POLITICS_NOTORIOUS", "Reputation below 20: you cannot table motions");
   if (sp.frozen) return bad("POLITICS_FROZEN", "your council influence is frozen");
   if (sp.noTabling) return bad("POLITICS_NO_TABLING", "you cannot table motions this turn");
   if (sp.lastTabledQuarter === state.clock.quarter) return bad("POLITICS_LIMIT", "one motion per quarter");
+  if (spec && spec.kind === "noConfidence" && mayoralty(state.config)) {
+    const nc = specProblem(state, spec, seat) ?? noConfidenceTableProblem(state, seat);
+    if (nc) return nc;
+  }
   const sProblem = specProblem(state, spec, seat);
   if (sProblem) return sProblem;
   if (pendingOf(state, (m) => canonicalJson(m.spec) === canonicalJson(spec))) return bad("POLITICS_DUPLICATE", "that motion is already on the agenda");
@@ -351,6 +373,8 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
         p.utilities.power.built = true;
         openTender(state, ctx, "power", null, "Power Station built");
       }
+      // Edition 3 (§4.3): MBP's underwriting fee and its chair's credit.
+      if (mayoralty(state.config)) underwritePassed(state, ctx, m);
       ctx.emit({ type: "politics/projectBuilt", project: spec.project, ward: spec.ward, spendCents: info.spend });
       return;
     }
@@ -379,7 +403,8 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
       if (spec.stage === 1) {
         sp.investigatedUntil = q + 1 + INVESTIGATION_MAX_QUARTERS;
         ctx.emit({ type: "politics/investigationOpened", seat: spec.target });
-        addMotion(state, ctx, { kind: "investigation", target: spec.target, stage: 2 }, null, 0);
+        const second = addMotion(state, ctx, { kind: "investigation", target: spec.target, stage: 2 }, null, 0);
+        if (mayoralty(state.config)) second.parent = m.id;
       } else {
         sp.investigatedUntil = 0;
         // Scandal first: if the +10 crosses 75, that threshold's audit is this audit
@@ -388,6 +413,8 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
         addScandal(state, ctx, spec.target, INVESTIGATION_SCANDAL, "council investigation");
         if (!(before < 75 && seatPol(state, spec.target).scandal >= 75)) audit(state, ctx, spec.target, "council investigation");
         ctx.emit({ type: "politics/investigationClosed", seat: spec.target, cleared: false });
+        // Edition 3 (§2.8): an exposed arsonist upheld at the second vote goes to the Gaol.
+        if (mayoralty(state.config)) convicted(state, ctx, spec.target, m);
       }
       return;
     }
@@ -417,6 +444,13 @@ export function applyEffects(state: GameState, ctx: ModuleContext, m: Motion): v
       p.publicHoliday = { quarter: q + 1, round: 1 };
       moodChange(state, ctx, MOOD_PUBLIC_HOLIDAY, "Public Holiday");
       return;
+    case "noConfidence":
+      // The council elects a Mayor at this quarter-end; seven votes are needed (§2.4).
+      race(state).snapDue = true;
+      return;
+    case "reliefBill":
+      reliefPassed(state, ctx, spec);
+      return;
   }
 }
 
@@ -432,6 +466,7 @@ function applyFailure(state: GameState, ctx: ModuleContext, m: Motion): void {
     addReputation(state, ctx, spec.target, REPUTATION_CLEARED, "cleared by the council");
     ctx.emit({ type: "politics/investigationClosed", seat: spec.target, cleared: true });
   }
+  if (spec.kind === "reliefBill") reliefRefused(state, ctx);
 }
 
 // ------------------------------------------------------------------ The sitting
@@ -442,12 +477,23 @@ export function agendaOrder(state: S): { heard: RO<Motion>[]; carried: RO<Motion
   const turn = state.turn.turnNumber;
   const published = p.agenda.filter((m) => m.tabledTurn < turn);
   const unpublished = p.agenda.filter((m) => m.tabledTurn >= turn);
-  const events = published.filter((m) => m.sponsor === null).sort((a, b) => a.seq - b.seq);
+  // Edition 3 (§4.2): the council's automatic motions are heard with the event motions, adopted or not.
+  const isEvent = (m: RO<Motion>) => m.sponsor === null || (mayoralty(state.config) && !!m.auto);
+  const events = published.filter(isEvent).sort((a, b) => a.seq - b.seq);
   const mayor = mayorOf(state);
   const favour = (m: RO<Motion>) => (mayor && m.sponsor ? disposition(state, mayor, m.sponsor) : 0);
   const players = published
-    .filter((m) => m.sponsor !== null)
+    .filter((m) => !isEvent(m))
     .sort((a, b) => b.bidCents - a.bidCents || favour(b) - favour(a) || a.seq - b.seq);
+  if (mayoralty(state.config)) {
+    // A Motion of No Confidence is heard first among players' motions, outside the cap of five.
+    const nc = players.filter((m) => m.spec.kind === "noConfidence");
+    const rest = players.filter((m) => m.spec.kind !== "noConfidence");
+    return {
+      heard: [...events, ...nc, ...rest.slice(0, AGENDA_PLAYER_CAP)],
+      carried: [...rest.slice(AGENDA_PLAYER_CAP), ...unpublished],
+    };
+  }
   return {
     heard: [...events, ...players.slice(0, AGENDA_PLAYER_CAP)],
     carried: [...players.slice(AGENDA_PLAYER_CAP), ...unpublished],
@@ -469,12 +515,24 @@ export function holdSitting(state: GameState, ctx: ModuleContext): void {
       record(state, ctx, m, null, `dropped: ${problem.msg}`, 0);
       continue;
     }
+    const ed3 = mayoralty(state.config);
+    // Edition 3 (§2.8): the police chief's shield drops the first Investigation vote against the payer.
+    // The public record gives no cause: "the evidence went missing" would tell of his secret payoff.
+    if (ed3 && shieldStops(state, ctx, m)) {
+      record(state, ctx, m, null, SHIELD_DROPPED, 0);
+      continue;
+    }
     const prob = pPassBp(state, m);
     const out = castVotes(state, m, ctx.rng(POLITICS_STREAM));
+    // No Confidence: none may be tabled for 2 quarters after any vote on one (§2.4).
+    if (ed3 && m.spec.kind === "noConfidence") race(state).ncLockUntil = state.clock.quarter + 1 + NO_CONFIDENCE_LOCK_QUARTERS;
+    const affected = ed3 ? affectedParty(state, m.spec) : null;
     // Antagonism (§9.2): councillors resent seats that took the other side of their vote.
+    // Edition 3 (§2.6): only a declared stance (sponsoring declares for it), never the party a motion is about.
     for (const s of state.seats) {
       const st = stanceOf(state, m, s.id);
       if (st === 0) continue;
+      if (ed3 && ((affected && affected.seat === s.id) || (m.stances[s.id] === undefined && m.sponsor !== s.id))) continue;
       for (const c of p.councillors) {
         const v = out.votes[c.id];
         if ((v === "yes" && st < 0) || (v === "no" && st > 0)) {
@@ -496,9 +554,13 @@ export function holdSitting(state: GameState, ctx: ModuleContext): void {
       if (m.sponsor) seatPol(state, m.sponsor).motionsPassed += 1;
       ctx.emit({ type: "politics/motionCarried", motion: m.id, reason: out.decision.reason });
       applyEffects(state, ctx, m);
+      if (ed3) adoptedCredit(state, m);
     } else applyFailure(state, ctx, m);
   }
 }
+
+/** Edition 3: the record of an Investigation vote the Chief's shield stopped (it names no cause). */
+export const SHIELD_DROPPED = "dropped: not put to the vote";
 
 function record(state: GameState, ctx: ModuleContext, m: Motion, out: ReturnType<typeof castVotes> | null, reason: string, pBp: number): void {
   const p = pol(state);
@@ -535,4 +597,10 @@ export function capitalGainsRate(state: S): number {
 
 export function holderOfUtility(state: S, u: Parameters<typeof payingHolder>[1]): string | null {
   return payingHolder(state, u);
+}
+
+/** Edition 3: the chair of a regulated utility's operating company (PWW, GLC), or null. */
+export function operatorChair(state: S, u: string): SeatId | null {
+  const t = Object.keys(OPERATOR_UTILITY).find((k) => OPERATOR_UTILITY[k] === u);
+  return t ? chairOf(state, t) : null;
 }

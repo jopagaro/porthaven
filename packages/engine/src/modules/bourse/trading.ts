@@ -50,7 +50,34 @@ import {
   shortPos,
   shortQty,
   tripBook,
+  chairLockedShares,
 } from "./ops";
+import { FULL_EXCHANGE_OFF, e3, fullExchange, fullExchangeReason, openingBellCap } from "./edition3";
+
+// ------------------------------------------------------------------ Edition 3: own-turn orders at the price shown
+
+/** Edition 3 (M1 rule 8): orders for shares a seat places on its own turn only (the core turn rule reads this). */
+export const E3_OWN_TURN_ORDERS: readonly string[] = ["bourse/buy", "bourse/sell", "bourse/short", "bourse/cover"];
+
+/**
+ * Edition 3 (LAN fix 2): an order that carries the price its slip showed (the mid, to the cent) is
+ * refused if the price has moved, with the new price in the reason. No-op before edition 3.
+ * (Own-turn trading is the core turn rule: `bourseModule.offTurnNarrowed`.)
+ */
+export function assertOrderTerms(state: Readonly<GameState>, ctx: ModuleContext, ticker: unknown, priceCents: unknown): void {
+  if (!e3(state)) return;
+  if (priceCents === undefined || priceCents === null) return;
+  if (typeof priceCents !== "number" || !Number.isSafeInteger(priceCents) || priceCents <= 0) ctx.fail("INVALID_ARGUMENT", "priceCents must be a positive integer");
+  if (typeof ticker !== "string" || !bourseOf(state).companies[ticker]) return;
+  const now = roundHalfEven(midCents(mustCompany(state, ticker)));
+  if (now !== priceCents)
+    ctx.fail("BOURSE_PRICE_MOVED", `The price of ${ticker} has moved: ƒ${(now / 100).toFixed(2)} a share now, against ƒ${(priceCents / 100).toFixed(2)} on your slip`);
+}
+
+/** Refuse a Full Exchange action when the host has the Full Exchange off (edition 3). */
+export function assertFullExchange(state: Readonly<GameState>, ctx: ModuleContext, what: string): void {
+  if (!fullExchange(state)) ctx.fail(FULL_EXCHANGE_OFF, fullExchangeReason(what));
+}
 
 function emitTrade(
   state: GameState,
@@ -101,6 +128,7 @@ export function buy(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: 
   assertTradable(state, ctx, ticker);
   assertPositiveInt(ctx, qty, "qty");
   if (!Number.isSafeInteger(borrow) || borrow < 0) ctx.fail("INVALID_ARGUMENT", "borrow must be a non-negative integer of cents");
+  if (borrow > 0) assertFullExchange(state, ctx, "Buying on margin");
   if (borrow > 0 && politicsMarginBan(state, seat)) ctx.fail("BOURSE_MARGIN_SUSPENDED", "margin is suspended while your scandal is 75 or more");
   const avail = sharesOf(state, "ECONOMY", ticker);
   if (avail < qty) ctx.fail("INSUFFICIENT_HOLDINGS", `the jobber has only ${avail} ${ticker} to sell`);
@@ -221,6 +249,9 @@ export function sell(
     const tied = contractsEncumbered(state, seat, ticker);
     if (held - bankPledge - tied < qty) ctx.fail("INSUFFICIENT_HOLDINGS", `${tied} of your ${held} ${ticker} are pledged or liened under a contract or court case`);
     if (contractsForbidSale(state, seat, ticker)) ctx.fail("BOURSE_CONTRACT_RESTRICTED", `a registered contract or court injunction forbids selling ${ticker}`);
+    const locked = chairLockedShares(state, seat, ticker);
+    if (locked > 0 && held - bankPledge - tied - locked < qty)
+      ctx.fail("INSUFFICIENT_HOLDINGS", `${locked} of your ${held} ${ticker} are locked under your Chair's loan from ${ticker}`);
   }
   const floor = kind === "sell" && onFloor(state, seat);
   const fill = trade(state, ctx, seat, ticker, -qty, floor);
@@ -307,6 +338,7 @@ export function openingBellPrice(state: Readonly<GameState>, ticker: Ticker): Ce
 }
 
 export function openingBell(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker, qty: number): void {
+  assertFullExchange(state, ctx, "The opening bell");
   assertTradable(state, ctx, ticker);
   assertPositiveInt(ctx, qty, "qty");
   if (!openingBellOpen(state, seat)) ctx.fail("WRONG_PHASE", "the opening bell has rung: only before your first roll");
@@ -314,7 +346,8 @@ export function openingBell(state: GameState, ctx: ModuleContext, seat: SeatId, 
   const cost = price * qty;
   const b = bourseOf(state);
   const spent = b.openingBell[seat] ?? 0;
-  if (spent + cost > OPENING_BELL_CAP) ctx.fail("BOURSE_OPENING_CAP", `the opening bell allows ƒ500 per seat (ƒ${(OPENING_BELL_CAP - spent) / 100} left)`);
+  const cap = e3(state) ? openingBellCap(state) : OPENING_BELL_CAP;
+  if (spent + cost > cap) ctx.fail("BOURSE_OPENING_CAP", `the opening bell allows ƒ${cap / 100} per seat (ƒ${(cap - spent) / 100} left)`);
   if (sharesOf(state, "ECONOMY", ticker) < qty) ctx.fail("INSUFFICIENT_HOLDINGS", `not enough ${ticker} for sale`);
   ctx.transfer(seat, "ECONOMY", cost, "bourse:openingBell", { ref: ticker });
   transferShares(state, "ECONOMY", seat, ticker, qty);
@@ -330,6 +363,7 @@ function requiredCollateral(state: Readonly<GameState>, ticker: Ticker, qty: num
 }
 
 export function short(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker, qty: number): void {
+  assertFullExchange(state, ctx, "Short selling");
   assertMarketOpen(state, ctx);
   assertTradable(state, ctx, ticker);
   assertPositiveInt(ctx, qty, "qty");
@@ -638,6 +672,7 @@ export function runMarginStep(state: GameState, ctx: ModuleContext, active: Seat
 // ------------------------------------------------------------------ Rumours and reports (§8.12)
 
 export function rumour(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker, direction: 1 | -1): void {
+  assertFullExchange(state, ctx, "Planting a rumour");
   assertMarketOpen(state, ctx);
   assertTradable(state, ctx, ticker);
   if (direction !== 1 && direction !== -1) ctx.fail("INVALID_ARGUMENT", "direction must be 1 or -1");
@@ -658,6 +693,7 @@ export function rumour(state: GameState, ctx: ModuleContext, seat: SeatId, ticke
 }
 
 export function report(state: GameState, ctx: ModuleContext, seat: SeatId, target: SeatId, ticker: Ticker): void {
+  assertFullExchange(state, ctx, "Reporting to the Bourse Commission");
   assertMarketOpen(state, ctx);
   assertTradable(state, ctx, ticker);
   if (target === seat) ctx.fail("INVALID_ARGUMENT", "you cannot report yourself");

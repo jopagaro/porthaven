@@ -57,7 +57,9 @@ export type ContractsAction =
   /** Events / property: an Audit of `party` (§4.2); the contracts part checks handshake flows. */
   | { type: "contracts/audit"; party: SeatId }
   /** Banking's receiver paid `paidCents` toward contracts position `position` (insolvency waterfall, §15). */
-  | { type: "contracts/settleClaim"; position: string; paidCents: Cents; claimCents: Cents };
+  | { type: "contracts/settleClaim"; position: string; paidCents: Cents; claimCents: Cents }
+  /** Banking's receiver (edition 3): reverse the gifts `seat` made by deal in this and the last quarter. */
+  | { type: "contracts/unwindGifts"; seat: SeatId };
 
 export const INTERNAL_ACTIONS = [
   "contracts/rentCollected",
@@ -66,6 +68,7 @@ export const INTERNAL_ACTIONS = [
   "contracts/voteCast",
   "contracts/audit",
   "contracts/settleClaim",
+  "contracts/unwindGifts",
 ] as const;
 
 export type ContractsEvent =
@@ -91,6 +94,9 @@ export type ContractsEvent =
   | { type: "contracts/foreclosed"; contract: string; clause: string; position: string; recoveredCents: Cents; deficiencyCents: Cents }
   | { type: "contracts/optionSettled"; contract: string; clause: string; exercised: boolean; refPrice: Cents; payoffCents: Cents; note: string }
   | { type: "contracts/giftTax"; contract: string; clause: string; payer: SeatId; cents: Cents; marketCents: Cents; priceCents: Cents }
+  /** Edition 3: the other side's later performance closed the gap; part of the gift tax comes back. */
+  | { type: "contracts/giftTaxRefunded"; contract: string; clause: string; payer: SeatId; cents: Cents; marketCents: Cents; priceCents: Cents }
+  | { type: "contracts/giftReversed"; contract: string; from: SeatId; to: SeatId; cents: Cents }
   | { type: "contracts/reputation"; seat: SeatId; delta: number; reason: string }
   | { type: "contracts/scandal"; seat: SeatId; delta: number; reason: string }
   | { type: "contracts/rentRedirected"; square: number; from: EntityId; to: EntityId; cents: Cents; reason: string }

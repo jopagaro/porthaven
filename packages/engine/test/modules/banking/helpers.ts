@@ -40,6 +40,7 @@ export function fresh(opts: { seats?: number; seed?: number; comeback?: boolean;
     seatCount: n,
     seed: opts.seed ?? 7,
     rules: { comeback: opts.comeback ?? false, harbourmaster: opts.harbourmaster ?? true },
+    rulesVersion: 2, // these tests were written for edition 2
   });
 }
 

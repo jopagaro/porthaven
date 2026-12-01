@@ -25,7 +25,7 @@ import { newGame } from "./helpers";
 
 describe("lots", () => {
   it("start unowned; only ownable squares can be owned; only streets developed", () => {
-    const s = newGame({ seatCount: 2, seed: 1 });
+    const s = newGame({ seatCount: 2, seed: 1, rulesVersion: 2 });
     expect(s.lots).toHaveLength(40);
     expect(s.lots.every((l) => l.owner === null && l.level === 0 && !l.mortgaged)).toBe(true);
     setLotOwner(s, 1, "s0");
@@ -41,7 +41,7 @@ describe("lots", () => {
 
 describe("share registry (invariant S)", () => {
   it("the 8 listed companies start with 500 shares held by the public", () => {
-    const s = newGame({ seatCount: 2, seed: 1 });
+    const s = newGame({ seatCount: 2, seed: 1, rulesVersion: 2 });
     for (const t of ["PTC", "PWW", "GLC", "FSI", "HSL", "MBP", "PGZ", "CHR"]) {
       expect(s.shares.outstanding[t]).toBe(500);
       expect(sharesOf(s, "ECONOMY", t)).toBe(500);
@@ -59,7 +59,7 @@ describe("share registry (invariant S)", () => {
     });
     fc.assert(
       fc.property(fc.array(op, { maxLength: 80 }), (ops) => {
-        const s = newGame({ seatCount: 3, seed: 1 });
+        const s = newGame({ seatCount: 3, seed: 1, rulesVersion: 2 });
         listCompany(s, "NEWCO", 100, "s0");
         for (const o of ops) {
           try {
@@ -78,7 +78,7 @@ describe("share registry (invariant S)", () => {
   });
 
   it("refuses to oversell without allowShort", () => {
-    const s = newGame({ seatCount: 2, seed: 1 });
+    const s = newGame({ seatCount: 2, seed: 1, rulesVersion: 2 });
     expect(() => transferShares(s, "s0", "s1", "PTC", 1)).toThrow(/INSUFFICIENT_HOLDINGS/);
     transferShares(s, "ECONOMY", "s0", "PTC", 10);
     expect(sharesOf(s, "s0", "PTC")).toBe(10);
@@ -87,7 +87,7 @@ describe("share registry (invariant S)", () => {
 
 describe("bond registry (invariant B) and positions", () => {
   it("issues, trades and redeems bonds", () => {
-    const s = newGame({ seatCount: 2, seed: 1 });
+    const s = newGame({ seatCount: 2, seed: 1, rulesVersion: 2 });
     const id = createBondIssue(s, { issuer: "EXCHEQUER", couponBp: 600, maturityQuarter: 9, units: 100, to: "ECONOMY", module: "banking" });
     expect(id).toBe("B1");
     transferBonds(s, "ECONOMY", "s0", id, 40);
@@ -98,7 +98,7 @@ describe("bond registry (invariant B) and positions", () => {
   });
 
   it("positions are one object seen from both sides", () => {
-    const s = newGame({ seatCount: 2, seed: 1 });
+    const s = newGame({ seatCount: 2, seed: 1, rulesVersion: 2 });
     const id = openPosition(s, { kind: "loan", module: "banking", creditor: "MBP", debtor: "s0", principal: 50_000, collateral: { kind: "lot", square: 1 } });
     expect(positionsOf(s, "MBP", "creditor")[0]).toBe(positionsOf(s, "s0", "debtor")[0]);
     expect(s.positions[id]!.seniority).toBe("secured");

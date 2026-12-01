@@ -62,6 +62,10 @@ export class Game {
       apply: (batch) => this.bus.emit("view", { view: batch.view, batch }),
       consumed: (seq) => opts.source.consumed?.(seq),
       onPace: (pace, skipping) => this.bus.emit("pace", { pace, skipping }),
+      // catching up is for a room, where the table plays on without this window. A solo game's rivals are worked out in
+      // the page's own engine ahead of what it shows, so a queue is always waiting: counting it as "behind" put most
+      // rivals' tokens straight on their squares. Here every rival's turn plays at the chosen pace (Space still skips).
+      ...(opts.source.kind === "local" ? { catchUpAt: 0, maxBehindMs: 0 } : {}),
       // a hidden tab's timers crawl (a background tab, a phone's locked screen): the rivals' turns play instantly
       // there, so the window is current the moment it is looked at again
       hidden: () => typeof document !== "undefined" && document.visibilityState === "hidden",

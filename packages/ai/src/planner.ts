@@ -32,11 +32,18 @@ import {
   refPriceCents,
   termLoanQuote,
   disposition,
+  mayoralty,
+  quote,
+  tableRequests,
+  wholeDealTax,
+  bidCeilingBp,
+  bidFloorBp,
   type Action,
   type ContractDraft,
   type DocketItem,
   type Engine,
   type GameState,
+  type Motion,
   type MotionSpec,
   type PendingDecision,
   type RngState,
@@ -45,8 +52,11 @@ import {
 import { chance, decisionRng } from "./rng";
 import type { Brain, Candidate, Decision, Personality, RivalId, SeatMemo, Weights } from "./types";
 import { RIVALS } from "./personalities";
-import { auctionLimit, buildOptionValue, charterRentGain, deedValue, equitySigma, incomePerQuarter, motionSelfImpact, motionValue, stockView, type StockView } from "./valuation";
+import { auctionLimit, buildOptionValue, charterRentGain, deedValue, equitySigma, incomePerQuarter, landlordShare, motionSelfImpact, motionValue, stockView, type StockView } from "./valuation";
 import { buildView, lviOf, ratingRank, rentOf, wardProgress, type Debt, type SeatView } from "./view";
+import { seatState } from "./mask";
+import { politics3, passWith, pointValueCents, stanceCost } from "./politics3";
+import { temperOf } from "./personalities";
 
 /** Code-unit string order: unlike localeCompare it cannot vary with the host's locale or ICU build. */
 function cmpStr(a: string, b: string): number {
@@ -56,6 +66,8 @@ function cmpStr(a: string, b: string): number {
 export interface Ctx {
   engine: Engine;
   state: Readonly<GameState>;
+  /** The table as this seat may see it (mask.ts): every political reading and every rival's books come from here. */
+  vstate: Readonly<GameState>;
   seat: SeatId;
   brain: Brain;
   p: Personality;
@@ -369,7 +381,7 @@ function buildInvestments(ctx: Ctx): Invest[] {
     const after = rentOf(state, sq, seat, v.rentMult, { level: (lot.level + 1) as 1, chartered: true });
     const H = Math.max(0, v.horizon - 0.25);
     const lvi = lviOf(state, sq);
-    const nw = (after - before) * v.landingRate * H + cost * (lvi - 1) - ((cost * lvi * v.landTaxBp) / 10000) * H;
+    const nw = (after - before) * v.landingRate * H * landlordShare(state, sq) + cost * (lvi - 1) - ((cost * lvi * v.landTaxBp) / 10000) * H;
     const value = p.buildAppetite * (w.netWorth * nw + w.charter * 0.05 * cost);
     out.push({ action: d.action, cost, value, reason: `build on ${s.name}: rent ${fl(before)} → ${fl(after)}`, ward: s.ward });
   }
@@ -391,10 +403,16 @@ function stockInvestments(ctx: Ctx): { buys: Invest[]; sells: Candidate[] } {
   const buys: Invest[] = [];
   const sells: Candidate[] = [];
   const { state, view: v, w, p, seat } = ctx;
-  if (p.stocks === "none" || !ctx.active) return { buys, sells };
+  if (!ctx.active) return { buys, sells };
+  const ed3 = mayoralty(state.config);
+  // Edition 3: shares held toward a chair (by temper) are kept, whatever the stock view says.
+  const kept = ed3 ? new Set(temperOf(p).chairs.filter((t) => (state.shares.holdings[seat]?.[t] ?? 0) >= 20)) : new Set<string>();
+  if (p.stocks === "none") return { buys, sells };
   const sigma = equitySigma(v);
   const H = v.horizon;
-  const capLeft = (p.equityCapBp / 10000) * Math.max(0, v.netWorth) - v.equity;
+  let keptEquity = 0;
+  for (const t of kept) keptEquity += (state.shares.holdings[seat]?.[t] ?? 0) * refPriceCents(state, t);
+  const capLeft = (p.equityCapBp / 10000) * Math.max(0, v.netWorth) - (v.equity - keptEquity);
   const bust = pIn(v.belief, ["contraction", "bust"]);
   const er = (sv: StockView): number => {
     switch (p.stocks) {
@@ -447,11 +465,20 @@ function stockInvestments(ctx: Ctx): { buys: Invest[]; sells: Candidate[] } {
       const r = er(sv);
       if (r < threshold) continue;
       const unit = (d.cost ?? sv.ref * a.qty) / a.qty;
-      const roundTrip = 2 * Math.max(0, unit / sv.ref - 1);
       const budget = Math.min(capLeft, v.freeCash * 0.6);
-      const qty = Math.max(1, Math.min(60, Math.floor(budget / (unit * 1.05))));
-      if (qty * unit > v.cash) continue;
-      const cost = qty * unit;
+      let qty = Math.max(1, Math.min(60, Math.floor(budget / (unit * 1.05))));
+      let cost = qty * unit;
+      let roundTrip = 2 * Math.max(0, unit / sv.ref - 1);
+      if (ed3) {
+        // 100-share companies with linear impact (ƒ order ÷ ƒ10,000) and a 1% commission: orders of
+        // at most ƒ400, priced exactly, and the way out costs as much again. No more than the market holds.
+        const float = (state.shares.holdings as Record<string, Record<string, number> | undefined>)["ECONOMY"]?.[a.ticker] ?? 0;
+        qty = Math.min(qty, Math.floor(40000 / Math.max(1, sv.ref)), float);
+        if (qty < 1) continue;
+        cost = -quote(state, a.ticker, qty, { onFloor: false, absorb: true, seat }).cashDelta;
+        roundTrip = 2 * Math.max(0, cost / (qty * sv.ref) - 1);
+      }
+      if (cost > v.cash) continue;
       const value = w.netWorth * cost * (r - roundTrip - 0.0004 * qty) - w.risk * cost * sigma * Math.sqrt(Math.min(H, 4)) * 0.5;
       if (value <= 0) continue;
       const act = { type: "bourse/buy", seat, ticker: a.ticker, qty } as Action;
@@ -459,15 +486,17 @@ function stockInvestments(ctx: Ctx): { buys: Invest[]; sells: Candidate[] } {
     }
   }
   // Sells: the view turned, or the book is over its cap.
-  const over = v.equity - (p.equityCapBp / 10000) * Math.max(0, v.netWorth) * 1.25;
+  const over = v.equity - keptEquity - (p.equityCapBp / 10000) * Math.max(0, v.netWorth) * 1.25;
   const seen = new Set<string>();
-  for (const d of items(ctx, "bourse/sell")) {
+  const sellLines = items(ctx, "bourse/sell");
+  for (const d of sellLines) {
     const a = d.action as { ticker: string; qty: number };
     if (seen.has(a.ticker)) continue;
     seen.add(a.ticker);
     const sv = view(a.ticker);
-    if (!sv) continue;
-    const held = (state.shares.holdings[seat]?.[a.ticker] ?? 0);
+    if (!sv || kept.has(a.ticker)) continue;
+    // The most the Docket lets it sell (shares pledged or locked are not for sale).
+    const held = Math.max(...sellLines.filter((x) => (x.action as { ticker: string }).ticker === a.ticker).map((x) => (x.action as { qty: number }).qty));
     const r = er(sv);
     const exit = p.stocks === "momentum" ? sv.momentum < -0.03 : r < -0.05;
     if (!exit && over <= 0) continue;
@@ -645,19 +674,36 @@ function respondPending(ctx: Ctx, pend: PendingDecision): Candidate[] {
 
 function politics(ctx: Ctx): Candidate[] {
   const out: Candidate[] = [];
-  const { state, view: v, w, p, seat } = ctx;
-  const pol = state.modules.politics as { agenda?: Array<{ id: string; spec: MotionSpec; sponsor: string | null; stances: Partial<Record<string, number>> }> } | undefined;
+  const { state, vstate, view: v, w, p, seat } = ctx;
+  const pol = vstate.modules.politics as { agenda?: Motion[] } | undefined;
   if (!pol?.agenda) return out;
+  const ed3 = mayoralty(state.config);
   const blockW = w.blockLeader / Math.max(0.1, w.netWorth);
-  // Stances on every motion before the council (free, so take a side whenever it matters).
+  // Stances, priced: a declared stance moves the odds, and costs −10 with every councillor who votes
+  // the other way. Take a side only when the odds it buys are worth more than the favour it costs.
+  const T = temperOf(p);
+  // Edition 3: in a quarter that ends in a Mayor vote, resentment lands at the sitting just before
+  // the vote reads its scores, so a point of favour is worth several times more.
+  const ballotSoon = ed3 && (state.clock.quarterOfYear === 4 || pol.agenda.some((m) => m.spec.kind === "noConfidence"));
+  const pointCents = ed3 ? pointValueCents(T, false) * (ballotSoon ? 5 : 1) : 300 + 500 * w.influence;
   const stanceItems = items(ctx, "politics/stance");
   for (const m of pol.agenda) {
-    const val = (m.sponsor === seat ? 5000 : 0) + motionValue(state, v, m.spec, blockW);
-    const want = Math.abs(val) < 1000 ? 0 : val > 0 ? 1 : -1;
-    const cur = m.stances[seat] ?? 0;
-    if (want === cur) continue;
-    const it = stanceItems.find((d) => (d.action as { motion: string; stance: number }).motion === m.id && (d.action as { stance: number }).stance === want);
-    if (it) out.push(cand(it.action, 200 + Math.abs(val) * 0.05, "politics", `${want > 0 ? "support" : want < 0 ? "oppose" : "neutral on"} ${m.spec.kind}`));
+    if (ed3 && m.spec.kind === "noConfidence") continue; // the political core decides these
+    const val = motionValue(vstate, v, m.spec, blockW);
+    const affected = ed3 && m.spec.kind === "investigation" && m.spec.target === seat;
+    const cur = m.stances[seat] ?? (m.sponsor === seat ? 1 : 0);
+    let best: Candidate | null = null;
+    const p0 = passWith(vstate, m, seat, cur);
+    const c0 = m.stances[seat] === undefined && !(m.sponsor === seat) ? 0 : stanceCost(vstate, m, seat, cur, pointCents, affected);
+    for (const want of [1, -1, 0] as const) {
+      if (want === cur) continue;
+      const it = stanceItems.find((d) => (d.action as { motion: string; stance: number }).motion === m.id && (d.action as { stance: number }).stance === want);
+      if (!it) continue;
+      const gain = (passWith(vstate, m, seat, want) - p0) * val;
+      const net = gain - (stanceCost(vstate, m, seat, want, pointCents, affected) - c0);
+      if (net > 300 && (!best || net > best.score)) best = cand(it.action, net, "politics", `${want > 0 ? "support" : want < 0 ? "oppose" : "neutral on"} ${m.spec.kind}: odds worth ${fl(gain)}`);
+    }
+    if (best) out.push(best);
   }
   // Every magnate, whatever its politics, asks for a variance on a ward it holds outright
   // once the ward is built up to its zoning cap (the late-game route to Blocks and Towers).
@@ -672,15 +718,19 @@ function politics(ctx: Ctx): Candidate[] {
     }
     if (ask) out.push(ask);
   }
-  if (p.politics === "none" || p.politics === "self" || !ctx.active) return out;
-  // Lobby the swing councillors on motions that matter.
-  if (v.freeCash > 10000) {
+  if (!ctx.active) return out;
+  // Edition 3: the political core (the office, the chairs, the telephone, crises), every temper.
+  if (ed3) out.push(...politics3(ctx));
+  if (p.politics === "none" || p.politics === "self") return out;
+  // Lobby the swing councillors on motions that matter (editions 1–2; edition 3 spends through the core).
+  const councillors = polR(vstate).councillors;
+  if (!ed3 && v.freeCash > 10000) {
     const lobbies = items(ctx, "politics/lobby");
-    const councillors = polR(state).councillors;
     for (const m of pol.agenda) {
-      const val = motionValue(state, v, m.spec, blockW) + (m.sponsor === seat ? 5000 : 0);
+      const val = motionValue(vstate, v, m.spec, blockW) + (m.sponsor === seat ? 5000 : 0);
       if (Math.abs(val) < 5000) continue;
-      const views = councillorViews(state, m as never);
+      // The seat's own view: other seats' secret bribes are not in it.
+      const views = councillorViews(vstate, m as never);
       const swing = views.filter((x) => !x.vacant && !x.forced && Math.abs(x.mu) < 3).sort((a, b) => Math.abs(a.mu) - Math.abs(b.mu) || cmpStr(a.id, b.id));
       for (const sv of swing) {
         const c = councillors.find((x) => x.id === sv.id);
@@ -691,9 +741,10 @@ function politics(ctx: Ctx): Candidate[] {
         break;
       }
     }
-    // Kingmaker: keep the at-large councillors warm.
+    // Kingmaker: keep the at-large councillors warm, the friendliest who is not yet won first
+    // (the money buys most where it carries a councillor to +30).
     if (p.politics === "kingmaker" && pol.agenda.length === 0) {
-      const target = councillors.filter((c) => !c.vacant && (c.lobby[seat] ?? 0) < p.lobbyCapCents / 2).sort((a, b) => disposition(state, a as never, seat) - disposition(state, b as never, seat) || cmpStr(a.id, b.id))[0];
+      const target = cultivateTarget(vstate, seat, p.lobbyCapCents);
       const it = target && lobbies.find((d) => (d.action as { councillor: string }).councillor === target.id);
       if (it) out.push(cand(it.action, w.influence * 6000 - (it.cost ?? 5000), "politics", `cultivate ${target!.name}`));
     }
@@ -708,9 +759,16 @@ function politics(ctx: Ctx): Candidate[] {
       p.politics === "utility" ? spec.kind === "rateCase" || spec.kind === "franchiseExtension" :
       p.politics === "kingmaker" ? ["rentControl", "compulsoryPurchase", "investigation", "windfallLevy", "rateCut", "zoningVariance", "landTax"].includes(spec.kind) : false;
     if (!fit) continue;
+    // Edition 3: Investigations are the core's (into a rival close to the office).
+    if (ed3 && spec.kind === "investigation") continue;
     if (p.politics === "utility" && spec.kind === "rateCase" && (spec.changeBp > 1000 && v.quarter % 4 !== 1)) continue;
-    const val = motionValue(state, v, spec, p.politics === "kingmaker" ? blockW * 1.5 : blockW);
-    const score = w.influence * 0.45 * val - (d.cost ?? 10000);
+    const val = motionValue(vstate, v, spec, p.politics === "kingmaker" ? blockW * 1.5 : blockW);
+    let score = w.influence * 0.45 * val - (d.cost ?? 10000);
+    if (ed3 && score > MIN_SCORE) {
+      // Sponsoring declares for it: the favour that costs.
+      const probe = { id: "probe", spec, sponsor: seat, bidCents: d.cost ?? 0, tabledQuarter: state.clock.quarter, tabledTurn: state.turn.turnNumber, seq: 0, stances: {}, bribes: [], editorial: 0, editorialBy: null } as unknown as Motion;
+      score -= stanceCost(vstate, probe, seat, 1, pointCents, false);
+    }
     if (score > MIN_SCORE && (!best || score > best.score)) best = cand(d.action, score, "politics", `table ${spec.kind}`);
   }
   if (best && v.freeCash > (ctx.docket.find((d) => d.action === best!.action)?.cost ?? 0)) out.push(best);
@@ -719,6 +777,20 @@ function politics(ctx: Ctx): Candidate[] {
   }
   if (p.politics === "kingmaker") for (const d of items(ctx, "politics/requestPardon")) out.push(cand(d.action, 5000, "politics", "ask the Mayor for a pardon"));
   return out;
+}
+
+/**
+ * The kingmaker's next councillor to cultivate (editions 1–2): the friendliest one not yet won
+ * (disposition under +30) whose lobbying is under half the cap. It used to sort ascending and pour
+ * money into the least friendly councillor first (docs/MAYORALTY.md §6, bug 8).
+ */
+export function cultivateTarget(vstate: Readonly<GameState>, seat: SeatId, lobbyCapCents: number): { id: string; name: string } | null {
+  const rows = polR(vstate)
+    .councillors.filter((c) => !c.vacant && (c.lobby[seat] ?? 0) < lobbyCapCents / 2)
+    .map((c) => ({ c, d: disposition(vstate, c as never, seat) }))
+    .filter((x) => x.d < 30)
+    .sort((a, b) => b.d - a.d || cmpStr(a.c.id, b.c.id));
+  return rows[0]?.c ?? null;
 }
 
 // ------------------------------------------------------------------ Contracts and court
@@ -737,7 +809,7 @@ export function draftValue(ctx: Ctx, draft: ContractDraft, proposer: SeatId): nu
       case "transfer_deed":
         if (a.from === seat) {
           if (!p.sellsDeeds) return -Infinity;
-          val -= deedLoss(ctx, a.square, a.to, cashOf(state, a.to) + cashTo(draft, a.to));
+          val -= deedLoss(ctx, a.square, a.to, cashOf(ctx.vstate, a.to) + cashTo(draft, a.to));
         }
         if (a.to === seat) val += deedGain(ctx, a.square, v.cash + cashTo(draft, seat));
         break;
@@ -768,6 +840,8 @@ export function draftValue(ctx: Ctx, draft: ContractDraft, proposer: SeatId): nu
         return -Infinity;
     }
   }
+  // Edition 3: the whole deal is valued on both sides; a party favoured by more than 25% pays half the gap.
+  if (mayoralty(state.config)) val -= wholeDealTax(state, draft)[seat] ?? 0;
   // An AI will not sign an unsecured contract with a seat rated below BB (GAME_DESIGN §6.3).
   const r = state.modules.banking?.credit?.[proposer]?.rating;
   if (r && ratingRank(r as never) > ratingRank("BB") && draft.collateral.length === 0) return -Infinity;
@@ -846,7 +920,7 @@ function sellerLoss(ctx: Ctx, sq: number, seller: SeatId, buyerCash: number): nu
   const pid = state.config.seats[state.seats.findIndex((x) => x.id === seller)]?.personality;
   const rival = pid ? RIVALS[pid as RivalId] : undefined;
   const p = rival ?? { ...ctx.p, deedPremium: 1, weights: { ...ctx.w, netWorth: 1, charter: 1, blockLeader: 0.3 } };
-  const sv: SeatView = { ...v, seat: seller, netWorth: v.netWorthBySeat[seller] ?? 0, cash: cashOf(state, seller) };
+  const sv: SeatView = { ...v, seat: seller, netWorth: v.netWorthBySeat[seller] ?? 0, cash: cashOf(ctx.vstate, seller) };
   return deedLoss({ ...ctx, seat: seller, p, w: p.weights, view: sv }, sq, ctx.seat, buyerCash);
 }
 
@@ -871,6 +945,9 @@ function deedDeals(ctx: Ctx): Candidate[] {
     const seller = lot.owner as SeatId;
     if (!state.seats.some((x) => x.id === seller && x.status === "active")) continue;
     if (lot.mortgaged || lot.underConstruction || lot.level > 0 || tried(sq)) continue;
+    // A Notorious party (Reputation under 20) needs 100% collateral on a registered contract: no plain sale.
+    const repOf = (x: SeatId) => (ctx.vstate.modules.politics as { seats?: Record<string, { reputation: number }> } | undefined)?.seats?.[x]?.reputation ?? 50;
+    if (repOf(seat) < 20 || repOf(seller) < 20) continue;
     const assessed = assessedValue(state, sq);
     // The customary premium on the assessed value; raised below to what the seller loses.
     const base = roundUp(assessed * (1.5 + 0.3 * w.charter), 1000);
@@ -885,9 +962,12 @@ function deedDeals(ctx: Ctx): Candidate[] {
       if (g !== undefined && gl && !gl.mortgaged && !gl.underConstruction && gl.level === 0 && p.sellsDeeds) give = g;
     }
     let price = Math.max(base, roundUp(sellerLoss(ctx, sq, seller, v.cash - base) * 1.05, 1000));
+    // Edition 3: a price beyond the ±25% band costs the seller half the gap at signing, so it must
+    // clear his loss after that tax: p − (p − A)/2 ≥ need, i.e. p ≥ 2·need − A.
+    if (mayoralty(state.config) && price * 3 > assessed * 4) price = roundUp(Math.max(price, 2 * price - assessed), 1000);
     if (give !== null) price = Math.max(0, roundUp(assessed - assessedValue(state, give), 1000));
     const worth = deedGain(ctx, sq, v.cash - price);
-    const loss = give !== null ? deedLoss(ctx, give, seller, cashOf(state, seller) + price) : 0;
+    const loss = give !== null ? deedLoss(ctx, give, seller, cashOf(ctx.vstate, seller) + price) : 0;
     const score = worth - price - loss - 1500;
     if (score <= MIN_SCORE) continue;
     if (price > v.cash - v.buffer * 0.5) {
@@ -931,7 +1011,7 @@ function contracts(ctx: Ctx): Candidate[] {
     if (!open) {
       const targets = state.seats
         .filter((s) => s.id !== seat && s.status === "active")
-        .map((s) => ({ id: s.id, cash: state.ledger.cash[s.id] ?? 0, rating: (state.modules.banking?.credit?.[s.id]?.rating ?? "BBB") as string }))
+        .map((s) => ({ id: s.id, cash: ctx.vstate.ledger.cash[s.id] ?? 0, rating: (state.modules.banking?.credit?.[s.id]?.rating ?? "BBB") as string }))
         .filter((t) => t.cash < 40000 && (p.lender === "tricky" || ratingRank(t.rating as never) <= ratingRank("BB")))
         .sort((a, b) => a.cash - b.cash || cmpStr(a.id, b.id));
       const t = targets[0];
@@ -955,7 +1035,7 @@ function contracts(ctx: Ctx): Candidate[] {
               {
                 id: "loan",
                 trigger: { kind: "immediately" },
-                action: { kind: "loan", lender: seat, borrower: t.id as SeatId, principalCents: principal, rateBp: rate, termQuarters: term, schedule: tricky ? "bullet" : "annuity", collateral: tricky ? [0] : [] },
+                action: { kind: "loan", lender: seat, borrower: t.id as SeatId, principalCents: principal, rateBp: rate, termQuarters: term, schedule: tricky && !mayoralty(state.config) ? "bullet" : "annuity", collateral: tricky ? [0] : [] },
                 penalty: tricky ? { kind: "forfeit", collateral: [0] } : null,
                 repeat: false,
                 governing: null,
@@ -974,6 +1054,41 @@ function contracts(ctx: Ctx): Candidate[] {
         }
       }
     }
+  }
+  return out;
+}
+
+/**
+ * Edition 3, "Ask the table": bid a sealed annual rate on another seat's request. The seat sees
+ * only its own bid (mask.ts). It bids its hurdle (Bank Rate + a premium for the asker's rating,
+ * less for a good pledge, plus its own lending premium), within the floor and the ceiling the
+ * rules set, when it can spare the sum.
+ */
+const RATING_PREMIUM_BP: Record<string, number> = { AAA: 150, AA: 200, A: 250, BBB: 350, BB: 500, B: 700, CCC: 1000, D: 2000 };
+function tableBids(ctx: Ctx): Candidate[] {
+  const out: Candidate[] = [];
+  const { state, vstate, seat, view: v, p, w } = ctx;
+  if (!ctx.active || !mayoralty(state.config)) return out;
+  const lends = p.lender !== "none" || targetLeverage(p, v) <= 0.3;
+  if (!lends) return out;
+  for (const r of tableRequests(vstate)) {
+    if (r.seat === seat || r.bids.some((b) => b.seat === seat)) continue;
+    if (v.cash - r.cents < v.buffer + 10000) continue;
+    const rating = (state.modules.banking?.credit?.[r.seat]?.rating ?? "BBB") as string;
+    let pledged = 0;
+    for (const sq of r.pledge) pledged += assessedValue(state, sq);
+    const secured = pledged >= 1.2 * r.cents ? -150 : pledged >= 0.8 * r.cents ? -75 : 0;
+    const hurdle = v.baseBp + (RATING_PREMIUM_BP[rating] ?? 500) + secured + p.lenderPremiumBp + Math.round(200 * w.risk);
+    const floor = bidFloorBp(state);
+    const ceiling = bidCeilingBp(state, r);
+    const rateBp = Math.ceil(Math.max(floor, hurdle) / 25) * 25;
+    if (rateBp > ceiling) continue;
+    const a = { type: "banking/bidLoan", seat, request: r.id, rateBp } as Action;
+    if (!usable(ctx, a)) continue;
+    // Interest over the term above what the cash would earn idle (nothing), less the risk it carries.
+    const lossBp = (RATING_PREMIUM_BP[rating] ?? 500) * (pledged >= r.cents ? 0.3 : 1);
+    const ev = ((r.cents * (rateBp - lossBp)) / 10000) * (r.quarters / 4) * 0.5;
+    if (ev > MIN_SCORE) out.push(cand(a, w.netWorth * ev, "contracts", `bid ${(rateBp / 100).toFixed(2)}% to lend ${r.seat} ${fl(r.cents)} over ${r.quarters} quarters`));
   }
   return out;
 }
@@ -1068,15 +1183,17 @@ function pick(ctx: Ctx, cands: Candidate[]): Candidate {
 }
 
 export function makeCtx(engine: Engine, state: Readonly<GameState>, seat: SeatId, brain: Brain, memo: SeatMemo): Ctx {
+  const vstate = seatState(state, seat);
   return {
     engine,
     state,
+    vstate,
     seat,
     brain,
     p: brain.personality,
     w: brain.personality.weights,
     memo,
-    view: buildView(engine, state, seat, brain),
+    view: buildView(engine, state, seat, brain, vstate),
     docket: engine.docket(state as GameState, seat),
     rng: decisionRng(state, seat, memo),
     active: state.turn.active === seat && (state.turn.phase === "desk" || state.turn.phase === "resolve"),
@@ -1125,6 +1242,7 @@ export function decide(engine: Engine, state: Readonly<GameState>, seat: SeatId,
     opt.push(...fundInvestments(ctx, [...buildInvestments(ctx), ...buys, ...bondInvestments(ctx)]));
     opt.push(...politics(ctx));
     opt.push(...contracts(ctx));
+    opt.push(...tableBids(ctx));
     opt.push(...deedDeals(ctx));
     opt.push(...court(ctx));
     opt.push(...misc(ctx));

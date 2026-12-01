@@ -8,6 +8,7 @@ import { normCdf, detExp } from "../../math/det";
 import { nextInt, nextNormal, type RngState } from "../../math/rng";
 import { WARDS, square, type WardId } from "../../core/board";
 import type { GameState, SeatId } from "../../core/types";
+import { mayoralty } from "../../core/edition";
 import {
   BIAS,
   BRIBE_CENTS_PER_POINT,
@@ -21,6 +22,7 @@ import {
   LANDOWNER_BACKING_MIN,
   LANDOWNER_BACKING_POINTS,
   MOOD_INCUMBENT_ABOVE,
+  NO_CONFIDENCE_MOOD_CENTRE,
   NOISE_SD,
   OLD_MONEY_INFLUENCE_BP,
   QUORUM,
@@ -37,6 +39,7 @@ import {
 } from "./constants";
 import type { Challenger, Councillor, Motion, MotionSpec, Stance, Trait, Vote } from "./state";
 import { backgroundOf, clamp, florinsOf, franchiseHolder, polR, seatActive, seatPolR, type RO } from "./util";
+import { underwriteMu } from "./levers";
 
 type S = Readonly<GameState>;
 type C = RO<Councillor>;
@@ -96,13 +99,16 @@ export function moneyInfluence(state: S, c: C, seat: SeatId): number {
   return v;
 }
 
-/** disposition(c, p) ∈ [−50, +50] (GAME_DESIGN §9.2). */
-export function disposition(state: S, c: C, seat: SeatId): number {
+/**
+ * disposition(c, p) ∈ [−50, +50] (GAME_DESIGN §9.2). `wardShare` replaces the seat's share of
+ * the councillor's ward (the Mayor vote reads it as at the start of the quarter, edition 3).
+ */
+export function disposition(state: S, c: C, seat: SeatId, wardShare?: number): number {
   if (c.vacant) return 0;
   const q = state.clock.quarter;
   const sp = seatPolR(state, seat);
   let d = 0;
-  if (c.ward !== null) d += 40 * wardValueShare(state, seat, c.ward);
+  if (c.ward !== null) d += 40 * (wardShare ?? wardValueShare(state, seat, c.ward));
   d += moneyInfluence(state, c, seat);
   d += (sp.reputation - 50) / 10;
   d += (c.bonus[seat] ?? 0) / 1000;
@@ -131,6 +137,9 @@ export function biasRow(state: S, spec: RO<MotionSpec>): BiasRow {
       return spec.direction > 0 ? "policeUp" : "policeDown";
     case "franchiseExtension":
       return "infrastructure";
+    case "reliefBill":
+      // Edition 3 (§4.2): voted like a land-tax rise, so it is anti-landlord and mood enters it.
+      return "landTaxUp";
     default:
       return spec.kind;
   }
@@ -172,6 +181,8 @@ export function moodTerm(state: S, m: M): number {
   if (isAntiLandlord(state, m.spec)) t += base;
   else if (isRateRise(state, m.spec)) t -= base;
   if (p.mood > MOOD_INCUMBENT_ABOVE && isTaxOrBill(m.spec)) t += 1;
+  // No Confidence (edition 3): an unhappy city leans toward it; above 75 the city defends its Mayor.
+  if (m.spec.kind === "noConfidence") t += (NO_CONFIDENCE_MOOD_CENTRE - p.mood) / 10 - (p.mood > MOOD_INCUMBENT_ABOVE ? 1 : 0);
   t += m.editorial * EDITORIAL_MOOD_POINTS;
   return t;
 }
@@ -248,6 +259,8 @@ function baseMu(state: S, c: C, m: M): number {
       if (st !== 0) mu += (st * disposition(state, c, s.id)) / 20;
     }
     mu += bribePoints(c, m);
+    // Edition 3 (§4.3): an Infrastructure Bill MBP's chair underwrote (race.levers exists only in edition 3).
+    mu += underwriteMu(state, c, m);
   }
   if (m.sponsor) mu -= seatPolR(state, m.sponsor).scandal / 10;
   if ((state.clock.quarter < polR(state).grievingUntil || eventsGrievingPublic(state)) && hasTrait(c, "populist") && isAntiLandlord(state, m.spec))
@@ -285,7 +298,9 @@ export interface CouncillorView {
 }
 
 export function councillorViews(state: S, m: M): CouncillorView[] {
-  const ms = mayorStance(state, m);
+  // Edition 3 (§2.4): on No Confidence the Machine is not whipped to the Mayor's stance; its trait lean
+  // (Machine −3) already counts, and the Mayor votes his own leaning.
+  const ms = m.spec.kind === "noConfidence" && mayoralty(state.config) ? 0 : mayorStance(state, m);
   const mayor = mayorOf(state);
   const machineMayor = mayor !== null && hasTrait(mayor, "machine");
   return polR(state).councillors.map((c) => {
@@ -323,6 +338,8 @@ export function decide(state: S, m: M, yes: number, no: number, ms: Stance, lean
   if (yes + no < QUORUM) return { passed: false, vetoed: false, reason: `no quorum (${yes + no} votes cast)` };
   let passed = yes > no;
   let reason = passed ? `carried ${yes}–${no}` : `lost ${yes}–${no}`;
+  // No Confidence (edition 3): a tie fails, and the Mayor has no casting vote and no veto.
+  if (m.spec.kind === "noConfidence") return { passed, vetoed: false, reason: yes === no ? `tied ${yes}–${no}, lost` : reason };
   if (yes === no) {
     passed = ms > 0;
     reason = passed ? `tied ${yes}–${no}, carried on the Mayor's casting vote` : `tied ${yes}–${no}, lost on the Mayor's casting vote`;
@@ -450,9 +467,10 @@ export function sumBook(book: Readonly<Partial<Record<SeatId, number>>>): number
   return s;
 }
 
-export function topDonor(book: Readonly<Partial<Record<SeatId, number>>>, order: readonly SeatId[]): SeatId | null {
+/** The seat that gave most to one side of a race (ties: earlier seat), counting only gifts of `min` cents or more. */
+export function topDonor(book: Readonly<Partial<Record<SeatId, number>>>, order: readonly SeatId[], min = 1): SeatId | null {
   let best: SeatId | null = null;
-  let bestV = 0;
+  let bestV = min - 1;
   for (const s of order) {
     const v = book[s] ?? 0;
     if (v > bestV) (best = s), (bestV = v);
@@ -501,7 +519,11 @@ export function mayorAlignment(state: S, c: C, k: C): number {
   let shared = 0;
   for (const t of c.traits) if (k.traits.includes(t)) shared++;
   let friends = 0;
-  for (const s of state.seats) friends += (disposition(state, c, s.id) * disposition(state, k, s.id)) / 250;
+  const live = mayoralty(state.config); // edition 3: a bankrupt seat has no friends on the council
+  for (const s of state.seats) {
+    if (live && s.status !== "active") continue;
+    friends += (disposition(state, c, s.id) * disposition(state, k, s.id)) / 250;
+  }
   return 3 * shared + friends + Math.sqrt(florinsOf(k.backing) / 10);
 }
 

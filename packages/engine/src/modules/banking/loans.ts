@@ -42,7 +42,10 @@ import {
   MARGIN_RESTORE_BP,
   MISSED_REPUTATION_HIT,
   UNSECURED_RECEIVERSHIP_MISSES,
+  E3_UNSECURED_RECEIVERSHIP_MISSES,
 } from "./constants";
+import { mayoralty } from "../../core/edition";
+import { forfeitPledge } from "./table";
 
 /** The Harbourmaster's ledger entity (as harbourmaster.ts's HM; not imported, to avoid a cycle). */
 const HM_ENTITY = "HARBOURMASTER";
@@ -268,6 +271,21 @@ export function maintenanceBp(state: Readonly<GameState>): number {
 export function pledgedShares(state: Readonly<GameState>, seat: EntityId, ticker: string): number {
   let n = 0;
   for (const p of bankingPositions(state, { debtor: seat, loan: "marginLoan" })) if (T(p).ticker === ticker) n += T(p).qty;
+  return n;
+}
+
+/**
+ * Shares a seat may not pledge for margin: those already pledged, and in edition 3 those locked as
+ * security for a Chair's loan from the company (a bourse "chairLoan" position).
+ */
+export function lockedShares(state: Readonly<GameState>, seat: EntityId, ticker: string): number {
+  let n = pledgedShares(state, seat, ticker);
+  if (!mayoralty(state.config)) return n;
+  for (const id of Object.keys(state.positions)) {
+    const p = state.positions[id]!;
+    if (p.status !== "open" || p.module !== "bourse" || p.kind !== "chairLoan" || p.debtor !== seat) continue;
+    if (p.collateral?.kind === "shares" && p.collateral.ticker === ticker) n += p.collateral.qty;
+  }
   return n;
 }
 
@@ -607,14 +625,18 @@ export function serviceLoan(ctx: ModuleContext, p: Position): void {
   }
   if (t.missedConsecutive < 2 || bk(state).receiverships[p.debtor]) return; // the receiver deals with secured claims
   // Two consecutive misses on a secured loan: automatic foreclosure (ECONOMY_MATH §5.3, §12.2).
-  if (isSecuredByLots(state, p) && t.foreclosure === null) startForeclosure(ctx, p);
+  // Edition 3: a note won at the table hands its pledge to the lender instead (MULTIPLAYER_ECONOMY rule 12).
+  if (isSecuredByLots(state, p) && t.foreclosure === null) {
+    if (t.tableNote && mayoralty(state.config)) forfeitPledge(ctx, p);
+    else startForeclosure(ctx, p);
+  }
   else if (t.loan === "marginLoan" && t.qty > 0) {
     // share-secured: the pledged shares are sold and the proceeds applied (the rest falls due)
     const qty = Math.min(t.qty, Math.max(0, state.shares.holdings[p.debtor]?.[t.ticker ?? ""] ?? 0));
     const ticker = t.ticker!;
     const proceeds = marginSell(ctx, p, t.qty, "banking:marginForeclosure");
     ctx.emit({ type: "banking/marginLiquidated", seat: p.debtor as SeatId, position: p.id, ticker, qty, proceeds });
-  } else if (t.missedConsecutive >= UNSECURED_RECEIVERSHIP_MISSES && isSeat(p.debtor)) {
+  } else if (t.missedConsecutive >= (mayoralty(state.config) ? E3_UNSECURED_RECEIVERSHIP_MISSES : UNSECURED_RECEIVERSHIP_MISSES) && isSeat(p.debtor)) {
     // An unsecured debt left unpaid three quarter-ends running: the creditors call in the Receiver (§15.1).
     ctx.emit({ type: "banking/unpaidDebtReceivership", seat: p.debtor, position: p.id, missed: t.missedConsecutive });
     enterReceivership(ctx, p.debtor);

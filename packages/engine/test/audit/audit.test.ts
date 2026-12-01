@@ -8,7 +8,7 @@ import { checkInvariants, deepClone, makeConfig, openPosition, post, setLotOwner
 import { realEngine as E } from "../integration/sim";
 
 function fresh(seats = 2, seed = 3): GameState {
-  return E.newGame(makeConfig({ seed, seatCount: seats }));
+  return E.newGame(makeConfig({ seed, seatCount: seats, rulesVersion: 2 }));
 }
 function give(s: GameState, seat: SeatId, cents: number): void {
   post(s, { from: "EXCHEQUER", to: seat, cents }, "test:give");
@@ -208,7 +208,7 @@ describe("audit: a pending decision names only seats that can still answer it", 
     const unknownKinds = new Set<string>();
     let checked = 0;
     for (let seed = 101; seed <= 108; seed++) {
-      let s = E.newGame(makeConfig({ seed, seatCount: 4 }));
+      let s = E.newGame(makeConfig({ seed, seatCount: 4, rulesVersion: 2 }));
       let r = (seed * 2654435761) >>> 0;
       const rnd = () => ((r = (Math.imul(r ^ (r >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
       for (let i = 0; i < 4000 && s.status === "playing" && s.clock.quarter <= 4; i++) {

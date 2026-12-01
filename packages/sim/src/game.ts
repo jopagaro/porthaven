@@ -27,6 +27,8 @@ export interface GameSpec {
   seats: SeatSpec[];
   /** Optional instant victories to switch on (GAME_DESIGN §16.2). Default: none. */
   instantVictories?: Array<"mayor" | "monopolist">;
+  /** Rules edition (GameConfig.rulesVersion). Default: the current edition. */
+  rulesVersion?: number;
   /**
    * Harness safety cap, not a game rule (the game has no time limit): stop once the
    * clock passes this quarter and report the game as "unfinished". Default 40.
@@ -127,6 +129,7 @@ export function playGame(spec: GameSpec): GameOutcome {
     seed: spec.seed,
     seatCount: n,
     ...(spec.instantVictories ? { instantVictories: spec.instantVictories } : {}),
+    ...(spec.rulesVersion !== undefined ? { rulesVersion: spec.rulesVersion } : {}),
     // Pure traders sit as "human" seats driven by their AI brain, so the engine's own §3.4
     // auction bidder (which bids for "ai" seats) never wins them a deed.
     seats: spec.seats.map((s, i) =>

@@ -6,15 +6,17 @@
  * and the bond market (city, corporate and player issues).
  */
 import { detLn } from "../../math/det";
-import { LISTED_COMPANIES } from "../../core/config";
+import { listedCompanies } from "../../core/config";
+import { mayoralty } from "../../core/edition";
+import { openingPoint } from "../macro/opening";
 import { SQUARE_BOURSE, TRAM_SQUARES } from "../../core/board";
 import { defineModule, type RngFactory } from "../../core/module";
 import type { GameConfig, GameState, SeatId, Ticker } from "../../core/types";
 import { roundHalfEven } from "../../math/money";
 import { BOURSE_INTERNAL_ACTIONS, BOURSE_OFF_TURN_ACTIONS, type BourseAction } from "./actions";
 import type { BourseState } from "./state";
-import { COMPANY_PARAMS, COMPANY_STARTING_CASH, LOG } from "./params";
-import { calibratedEarnings } from "./company";
+import { COMPANY_PARAMS, LOG } from "./params";
+import { calibratedEarnings, peCyclical } from "./company";
 import { addCrowdTotal, bourseOf, mustCompany, shiftRefLog, tradingRestriction } from "./market";
 import { totalBuildSpend } from "./readers";
 import { ensureCitySeries, issueBonds } from "./bonds";
@@ -35,7 +37,9 @@ import {
   tenderOffer,
   withdrawTender,
 } from "./corporate";
-import { buy, cover, markShorts, openingBell, repayMargin, report, rumour, runMarginStep, sell, short } from "./trading";
+import { E3_OWN_TURN_ORDERS, assertOrderTerms, buy, cover, markShorts, openingBell, repayMargin, report, rumour, runMarginStep, sell, short } from "./trading";
+import { chairLoan, repayChairLoan, settleChairClaim } from "./chair";
+import { companyStartingCash, e3 } from "./edition3";
 import { debtService, drawTip, earningsAndDividends, gazette, stockPrices, syncExternal, tickAll } from "./quarter";
 import { eventsDrawsTips, tryDispatch } from "./integration";
 import { maintenanceBp } from "./ops";
@@ -44,14 +48,24 @@ import { availableBourseActions, bourseDocket } from "./docket";
 
 const ln1p = (bp: number) => detLn(1 + bp / 10000);
 
+/**
+ * Edition 3 (M1 rule 5): the cyclical listings are priced for the announced opening phase, so the
+ * board opens at fair value: × P/E(opening) ÷ P/E(Expansion at 4%). Utilities list as printed.
+ */
+export function openingListingCents(config: GameConfig, ticker: Ticker, printed: number): number {
+  if (!mayoralty(config) || COMPANY_PARAMS[ticker]?.model === "utility") return printed;
+  const o = openingPoint(config);
+  const k = peCyclical(o.baseBp, o.phase, true) / peCyclical(400, "expansion", true);
+  return Math.max(1, roundHalfEven(printed * k));
+}
+
 function initState(config: GameConfig, rng: RngFactory): BourseState {
-  void config;
   const market = rng("market");
   const companies: BourseState["companies"] = {};
   const order: Ticker[] = [];
-  for (const lc of LISTED_COMPANIES) {
+  for (const lc of listedCompanies(config)) {
     const prm = COMPANY_PARAMS[lc.ticker];
-    companies[lc.ticker] = newCompany(lc.ticker, lc.name, prm?.model ?? "cyclical", lc.listingPrice, market);
+    companies[lc.ticker] = newCompany(lc.ticker, lc.name, prm?.model ?? "cyclical", openingListingCents(config, lc.ticker, lc.listingPrice), market);
     order.push(lc.ticker);
   }
   return {
@@ -89,11 +103,13 @@ export const bourseModule = defineModule({
   initState,
   internalActions: BOURSE_INTERNAL_ACTIONS,
   offTurnActions: BOURSE_OFF_TURN_ACTIONS,
+  // Edition 3 (M1 rule 8): shares are bought, sold, shorted and covered on your own turn only.
+  offTurnNarrowed: (state, type) => e3(state) && E3_OWN_TURN_ORDERS.includes(type),
 
   onGameStart(state, ctx) {
     const b = bourseOf(state);
     for (const t of b.order) {
-      ctx.transfer("ECONOMY", t, COMPANY_STARTING_CASH, "bourse:paidInCapital");
+      ctx.transfer("ECONOMY", t, companyStartingCash(state), "bourse:paidInCapital");
       const e = calibratedEarnings(state, t);
       b.companies[t]!.earningsHist = [e, e, e, e];
       b.companies[t]!.cashSnapshot = state.ledger.cash[t] ?? 0;
@@ -107,10 +123,18 @@ export const bourseModule = defineModule({
     // Conditions (GAME_DESIGN §8.1, §15.1): a seat in Receivership or In Hiding places no
     // orders; it may still pay down a margin loan (a payment).
     const actor = (action as { seat?: unknown }).seat;
-    if (typeof actor === "string" && action.type !== "bourse/repayMargin" && !(BOURSE_INTERNAL_ACTIONS as readonly string[]).includes(action.type)) {
+    if (
+      typeof actor === "string" &&
+      action.type !== "bourse/repayMargin" &&
+      action.type !== "bourse/repayChairLoan" &&
+      !(BOURSE_INTERNAL_ACTIONS as readonly string[]).includes(action.type)
+    ) {
       const why = tradingRestriction(state, actor as SeatId);
       if (why) ctx.fail("BOURSE_RESTRICTED", why);
     }
+    // Edition 3: an order at the price its slip showed (own-turn trading is the turn rule, below).
+    if (action.type === "bourse/buy" || action.type === "bourse/sell" || action.type === "bourse/short" || action.type === "bourse/cover")
+      assertOrderTerms(state, ctx, action.ticker, action.priceCents);
     switch (action.type) {
       // ---------------------------------------------------------------- player
       case "bourse/buy":
@@ -156,6 +180,10 @@ export const bourseModule = defineModule({
         return injunction(state, ctx, action.seat, action.offer);
       case "bourse/inviteWhiteKnight":
         return inviteWhiteKnight(state, ctx, action.seat, action.offer);
+      case "bourse/chairLoan":
+        return chairLoan(state, ctx, action.seat, action.ticker, action.cents);
+      case "bourse/repayChairLoan":
+        return repayChairLoan(state, ctx, action.seat, action.ticker, action.cents);
 
       // ---------------------------------------------------------------- internal (other modules)
       case "bourse/shock": {
@@ -191,6 +219,12 @@ export const bourseModule = defineModule({
       case "bourse/publicWorks":
         b.counters.publicWorks += inBp(ctx, action.cents, 0, 1_000_000_000, "cents");
         return;
+      case "bourse/wardLevy": {
+        mustCompany(state, action.ticker);
+        const levy = (b.counters.levy ??= {});
+        levy[action.ticker] = (levy[action.ticker] ?? 0) + inBp(ctx, action.cents, 0, 1_000_000_000, "cents");
+        return;
+      }
       case "bourse/tariff": {
         const c = mustCompany(state, action.ticker);
         const m = inBp(ctx, action.multMilli, 1, 100000, "multMilli");
@@ -237,6 +271,8 @@ export const bourseModule = defineModule({
       }
       case "bourse/liquidate":
         return liquidateSeat(state, ctx, action.seat);
+      case "bourse/settleClaim":
+        return settleChairClaim(state, ctx, action.position, action.paidCents);
       case "bourse/issueCityBonds":
         issueBonds(state, ctx, "EXCHEQUER", inBp(ctx, action.quarters, 4, 16, "quarters"), inBp(ctx, action.units, 1, 1_000_000, "units"));
         return;
@@ -298,7 +334,10 @@ export { fairValueCents, peCyclical, peUtility, quarterPnl, trailingEps } from "
 export { riskFreeCurve, riskFreeYield, issuerYield, expectedRatePath, nextBaseRate } from "./rates";
 export { bondFair, dealerUnitPrice, dealerTotal, issueTerms, bondAssets, bondLiabilities } from "./bonds";
 export { marginRatio, forcedSaleSize } from "./trading";
-export { controllerOf, lendable, maintenanceBp } from "./ops";
+export { controllerOf, lendable, maintenanceBp, chairLockedShares } from "./ops";
+export { chairLoanOf, chairLoanRoom, chairLocked, chairLoansOutstanding, chairCarryDue } from "./chair";
+export * from "./edition3";
+export { companySpareCash, netCashPerShare } from "./company";
 export { ipoValuation, ipoEligibility, minOfferPrice, sharesToControl, bondIssueCheck, approxLiquidationNetWorth } from "./corporate";
 export { bourseDocket, type BourseDocketItem } from "./docket";
 export { bourseNetWorth } from "./networth";

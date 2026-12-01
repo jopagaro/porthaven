@@ -379,3 +379,35 @@
 .hc .news__box div{align-items:baseline}
 .hc .news__box div > span:last-child{white-space:nowrap}
 .hc .stance--ed{margin-top:6px; gap:8px}
+
+/* ---------- the Mayoralty (pp. 53–54, rules edition 3) ---------- */
+.hc .sum-ix--six .ll-index li > *{padding-top:4px; padding-bottom:4px}
+.hc .sum-ix--six .ll-index li > * > b{font-size:21px}
+.hc .mf-at{margin:-4px 0 6px; font-size:17px}
+.hc .mf-lead li{padding:4px 0}
+.hc .mf-lead li > :last-child{text-align:right; max-width:62%; white-space:normal}
+.hc .mf-scroll{flex:1 1 auto}
+.hc .mf-t{width:100%; font-size:16px}
+.hc .mf-t td{padding:4px 6px; vertical-align:middle}
+.hc .mf-t td b{display:block; font-family:var(--f-body); font-weight:400; font-size:17px; color:var(--ink)}
+.hc .mf-t td small{display:block; font-size:14px; color:var(--ink-faint)}
+.hc .mf-t td.n{font-family:var(--f-type); font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap}
+.hc .mf-t .seat{min-width:30px; height:22px; font-size:14px}
+.hc .mf-tag{display:inline-block; margin-left:6px; padding:1px 5px 0; border:1.2px solid currentColor; border-radius:2px; font-family:var(--f-type); font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-soft); vertical-align:2px}
+.hc .mf-foot{margin-top:6px}
+.hc .mf-nc{margin-top:10px}
+.hc .mo__fx--nc{white-space:normal; font-size:16px; line-height:1.35}
+.hc .mb-list{margin:0; padding:0; list-style:none}
+.hc .mb-list .mb-row{display:flex; align-items:baseline; gap:8px; padding:6px 0; font-size:18px}
+.hc .mb-list .mb-row .mb-who{flex:none}
+.hc .mb-list .mb-row .mb-v{text-align:right; max-width:60%; font-size:16px; color:var(--ink-soft)}
+.hc .mb-list .mb-row .ll-btn{flex:none; margin-left:8px}
+.hc .mb-list .mb-row.is-off .mb-who{color:var(--ink-soft)}
+.hc .mb-list .mb-row--council .mb-who{font-family:var(--f-display); font-size:19px}
+.hc .mb-terms{margin-top:14px}
+.hc .mb-club{margin-top:12px}
+.hc .mb-club .lbl{margin-bottom:6px}
+.hc .mb-club__keys{display:flex; flex-wrap:wrap; gap:8px}
+.hc--hall-mayor .ll-preview{margin-top:auto}
+.hc-sheet--nominee .hn-traits{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px}
+.hc-sheet--nominee .hs-ft{gap:10px}

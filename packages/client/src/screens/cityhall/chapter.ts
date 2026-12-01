@@ -2,7 +2,8 @@
  * Chapter V, City Hall, as a module the Book shell hosts (docs/ui/book-cityhall.html made real).
  *
  * The Book owns the binding, the tabs and the page turn; this module owns six spreads of its own (summary, Council,
- * Utilities and rate cases, Scandal and reputation, Rivals' dossiers, the Gazette archive) and everything that happens
+ * Utilities and rate cases, Scandal and reputation, Rivals' dossiers, the Gazette archive), a seventh under rules
+ * edition 3 (the Mayoralty, pp. 53–54: mayoralty.ts, with the nominee sheet) and everything that happens
  * on them. It renders into the two page sections the Book hands it, listens on them for its own controls (data-h-*
  * attributes, so the Book's own data-go / data-line / data-act handlers never fire on them), and asks the Book to turn
  * a page through the host.
@@ -20,6 +21,7 @@ import { hydrate as bookHydrate } from "../book/binding.js";
 import { factHint, qLabel, readHall, rollCall, type HallFacts } from "./facts";
 import { HALL_FOLIO, HALL_PAGES, hallHTML, hallTabSub, type HallCtx, type HallPage, type HallSel } from "./pages";
 import { TableSheet, type TableFilter } from "./sheet";
+import { NomineeSheet, readMayoralty } from "./mayoralty";
 import "./cityhall.css";
 
 export interface HallHost {
@@ -52,6 +54,8 @@ export interface HallChapter {
   refresh(): void;
   /** The chapter tab's sub line (facts only). */
   tabSub(): string;
+  /** Whether this game offers `page` (the Mayoralty spread only under rules edition 3). */
+  offered(page: string): boolean;
   /** Where Esc / ⌫ / right-click go from `page`: the summary from a detail page, null on the summary. */
   backFrom(page: HallPage): HallPage | null;
   /** Apply an open argument (selection, sheet); returns the page to show. */
@@ -75,6 +79,8 @@ const STAMP: Record<string, { text: string; color: string }> = {
   "politics/setUpkeep": { text: "ORDERED", color: "blue" },
   "politics/tenderBid": { text: "SEALED", color: "red" },
   "politics/requestPardon": { text: "ASKED", color: "blue" },
+  "politics/lever": { text: "ORDERED", color: "blue" },
+  "politics/nominate": { text: "NAMED", color: "blue" },
 };
 
 export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapter {
@@ -123,6 +129,32 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
       await ctx.queue.idle();
       refresh();
       stampOn(line, page === "hall" ? `#mo-${lastMotionId()}` : null);
+      return null;
+    },
+    hydrate: (root) => hydrate(root),
+    sfx,
+  });
+
+  const nominee = new NomineeSheet({
+    desk: ctx.desk,
+    get mount() {
+      return host.panel()?.parentElement ?? ctx.stage;
+    },
+    get parent() {
+      return host.panel();
+    },
+    opener: null,
+    view: () => ctx.view(),
+    check: async (a) => {
+      const r = await ctx.check(a as never);
+      return r && !r.ok ? r.message : null;
+    },
+    act: async (a) => {
+      const r = await ctx.propose(a as never);
+      if (!r.ok) return r.message;
+      await ctx.queue.idle();
+      refresh();
+      stampOn({ action: a, label: "" } as unknown as DocketItem, null);
       return null;
     },
     hydrate: (root) => hydrate(root),
@@ -180,7 +212,7 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
     wired.add(sec);
     sec.addEventListener("ll-commit", (e) => onCommit(e as CustomEvent, sec));
     sec.addEventListener("ll-refuse", (e) => {
-      const ln = (e.target as HTMLElement).closest<HTMLElement>("[data-h-line],[data-h-stance]");
+      const ln = (e.target as HTMLElement).closest<HTMLElement>("[data-h-line],[data-h-stance],[data-h-act][data-tag-why]");
       if (!ln || !last || !inHall(ln)) return;
       const d = lineFor(ln);
       if (d) preview(ln, d);
@@ -234,6 +266,10 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
       } else if (kind === "table") {
         if (a.getAttribute("aria-disabled") === "true") return;
         openSheet(a.dataset.hFilter ?? "all", a);
+      } else if (kind === "nominate") {
+        if (a.getAttribute("aria-disabled") === "true") return;
+        (nominee as unknown as { host: { opener: HTMLElement | null } }).host.opener = a;
+        nominee.open(Number(a.dataset.hWard));
       } else if (kind === "offer") {
         // the deal sheet, over the Book (Chapter IV's composer)
         ctx.open("deals", { to: a.dataset.hR, opener: a, parent: host.panel() });
@@ -318,7 +354,8 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
     const f = facts();
     if (!f) return null;
     defaults(f);
-    return { f, docket: ctx.docket(), lines: [], sel, log };
+    const v = ctx.view();
+    return { f, docket: ctx.docket(), lines: [], sel, log, m: v ? readMayoralty(v, f) : null };
   }
 
   function fill(pgL: HTMLElement, pgR: HTMLElement, p: HallPage) {
@@ -363,6 +400,12 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
     first: "hall",
     folio: HALL_FOLIO,
     owns: (p: string): p is HallPage => (HALL_PAGES as string[]).includes(p),
+    offered: (p: string) => {
+      if (p !== "hall-mayor") return (HALL_PAGES as string[]).includes(p);
+      const v = ctx.view();
+      const f = v ? readHall(v) : null;
+      return !!(v && f && readMayoralty(v, f));
+    },
     fill,
     refresh,
     tabSub: () => {
@@ -390,6 +433,7 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
     dispose() {
       offBatch();
       sheet.close();
+      nominee.close();
     },
   };
   return api;

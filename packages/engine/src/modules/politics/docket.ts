@@ -9,9 +9,14 @@ import { greyByTurn } from "../../core/turnRules";
 import type { Action, GameState, SeatId } from "../../core/types";
 import { formatFlorins, type Cents } from "../../math/money";
 import type { PoliticsPlayerAction } from "./actions";
-import { councillorViews, disposition, pPass, stanceOf } from "./council";
+import { councillorViews, disposition, mayorOf, pPass, stanceOf } from "./council";
+import { mayoralty } from "../../core/edition";
 import { PROJECTS } from "./constants";
-import { filingFee, specProblem } from "./motions";
+import { filingFee, operatorChair, specProblem } from "./motions";
+import { DEFER_OUTAGE_CHANCE, LOCKOUT_STRIKE_CHANCE, DARK_COST, DARK_EXPOSURE, DARK_SCANDAL, EMPLOYER_WARD, FILING_FEE, OPERATOR_UTILITY, PROJECTS as PROJECT_INFO, SCANDAL_VISIBLE, SETTLE_COST, UNDERWRITE_FEE_BP } from "./constants";
+import { chairedLevers } from "./levers";
+import { isWardOnStrike } from "../events/queries";
+import { wardCharterHolder } from "./mayoralty";
 import { inGaol, playerActionProblem } from "./validate";
 import type { InfrastructureProject, MotionSpec } from "./state";
 import { latestTariffBp, payingHolder, upkeepCents, utilityInfo } from "./utilities";
@@ -71,6 +76,12 @@ export function describeMotion(state: S, spec: RO<MotionSpec>): string {
       return `Liquor & Entertainment License: ${wardName(spec.ward)}`;
     case "publicHoliday":
       return "Public Holiday";
+    case "noConfidence": {
+      const m = mayorOf(state);
+      return m ? `Motion of No Confidence in Mayor ${m.name}` : "Motion of No Confidence in the Mayor";
+    }
+    case "reliefBill":
+      return `Relief Bill: ${spec.wards.map(wardName).join(", ")} (${formatFlorins(spec.cents)})`;
   }
 }
 
@@ -91,7 +102,7 @@ function candidateMotions(state: S, seat: SeatId): MotionSpec[] {
   for (const id of UTILITY_IDS) {
     if (!p.utilities[id].built) continue;
     const h = franchiseHolder(state, id);
-    if (h === seat) {
+    if (h === seat || (mayoralty(state.config) && operatorChair(state, id) === seat)) {
       out.push({ kind: "rateCase", utility: id, changeBp: 1000 });
       out.push({ kind: "rateCase", utility: id, changeBp: 3000 });
       out.push({ kind: "franchiseExtension", utility: id });
@@ -112,6 +123,7 @@ function candidateMotions(state: S, seat: SeatId): MotionSpec[] {
   for (const s of state.seats) if (s.id !== seat && s.status === "active") out.push({ kind: "investigation", target: s.id, stage: 1 });
   out.push({ kind: "policeBudget", direction: 1 }, { kind: "policeBudget", direction: -1 }, { kind: "capitalGains" }, { kind: "publicHoliday" });
   for (const c of p.councillors) if (!c.vacant && disposition(state, c, seat) < -10) out.push({ kind: "censure", councillor: c.id });
+  if (mayoralty(state.config)) out.push({ kind: "noConfidence" });
   return out;
 }
 
@@ -146,7 +158,11 @@ function rawPoliticsDocket(state: S, seat: SeatId): PoliticsDocketItem[] {
     const fee = filingFee(spec);
     const sp = specProblem(state, spec, seat);
     if (sp && sp.code === "POLITICS_MOOT") continue;
-    items.push(item(state, seat, { type: "politics/table", seat, motion: spec }, `Table: ${describeMotion(state, spec)}`, `Filing fee ${formatFlorins(fee)}; heard at the next sitting`, fee));
+    const hint =
+      spec.kind === "noConfidence"
+        ? `Filing fee ${formatFlorins(fee)}; heard first at the next sitting; if it carries, the council elects a Mayor at that sitting, 7 votes to win`
+        : `Filing fee ${formatFlorins(fee)}; heard at the next sitting`;
+    items.push(item(state, seat, { type: "politics/table", seat, motion: spec }, `Table: ${describeMotion(state, spec)}`, hint, fee));
   }
 
   // Pending motions: stance, bribes, editorial.
@@ -165,7 +181,7 @@ function rawPoliticsDocket(state: S, seat: SeatId): PoliticsDocketItem[] {
         if (v.vacant || v.forced || Math.abs(v.mu) >= 4) continue;
         const c = p.councillors.find((x) => x.id === v.id)!;
         items.push(
-          item(state, seat, { type: "politics/bribe", seat, councillor: c.id, motion: m.id, side: cur > 0 ? 1 : -1, cents: 5000 }, `Bribe ${c.name} (${cur > 0 ? "for" : "against"}: ${name})`, `+1 vote point per ƒ50${c.traits.includes("corrupt") ? " (×2, Corrupt)" : ""}; scandal +${c.traits.includes("reformer") ? 15 : 5}${c.traits.includes("reformer") ? ", 30% chance he reports you" : ""}`, 5000),
+          item(state, seat, { type: "politics/bribe", seat, councillor: c.id, motion: m.id, side: cur > 0 ? 1 : -1, cents: 5000 }, `Bribe ${c.name} (${cur > 0 ? "for" : "against"}: ${name})`, `+1 vote point per ƒ50${c.traits.includes("corrupt") ? " (×2, Corrupt)" : ""}; scandal +${c.traits.includes("reformer") ? 15 : 5}${mayoralty(state.config) ? " per ƒ250 or part" : ""}${c.traits.includes("reformer") ? ", 30% chance he reports you" : ""}`, 5000),
         );
       }
     }
@@ -200,6 +216,7 @@ function rawPoliticsDocket(state: S, seat: SeatId): PoliticsDocketItem[] {
   }
   if (inGaol(state, seat))
     items.push(item(state, seat, { type: "politics/requestPardon", seat }, "Ask the Mayor for a pardon", "Released from the Gaol; Mayor's influence −20, scandal +5, once a year", null));
+  if (mayoralty(state.config)) items.push(...leverLines(state, seat), ...adoptLines(state, seat), ...darkLines(state, seat));
   for (const t of p.tenders) {
     const cur = latestTariffBp(state, t.utility);
     for (const fee of [20000, 50000])
@@ -218,3 +235,95 @@ export function availableActions(state: S, seat: SeatId): DocketItem[] {
       return d;
     });
 }
+
+// ------------------------------------------------------------------ Edition 3: the chairs, the adoptions, the telephone
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const wardName = (w: number) => WARDS[w - 1]?.name ?? `ward ${w}`;
+
+function leverLines(state: S, seat: SeatId): PoliticsDocketItem[] {
+  const p = polR(state);
+  const out: PoliticsDocketItem[] = [];
+  const L = (ticker: string, lever: PoliticsLever, rest: Partial<Extract<PoliticsPlayerAction, { type: "politics/lever" }>>, label: string, hint: string, cost: Cents | null = null) =>
+    out.push(item(state, seat, { type: "politics/lever", seat, ticker, lever, ...rest } as PoliticsPlayerAction, label, hint, cost));
+  for (const t of chairedLevers(state, seat)) {
+    switch (t) {
+      case "PGZ":
+        L(t, "endorse", {}, "The Gazette endorses you for Mayor", "+5 with each of the five at-large councillors at this quarter-end's election; only a chair who held the Gazette when the quarter began; the Gazette's one use this quarter");
+        for (const s of state.seats)
+          if (s.id !== seat && s.status === "active" && p.seats[s.id] && p.seats[s.id]!.scandal >= SCANDAL_VISIBLE)
+            L(t, "story", { target: s.id }, `The Gazette prints a story on ${s.name}`, "His Reputation −5; one story on him every 4 quarters; the Gazette's one use this quarter");
+        break;
+      case "PWW":
+      case "GLC": {
+        const u = OPERATOR_UTILITY[t]!;
+        if (!p.utilities[u].built || p.utilities[u].municipalised) break;
+        for (const w of WARDS)
+          L(t, "deferUpkeep", { ward: w.id }, `Defer ${utilityInfo(u).name} upkeep in ${w.name}`, `Chance of an outage there at the quarter-end: ${pct(DEFER_OUTAGE_CHANCE)}. If it comes: mood −5, rents in ${w.name} −30% for a round, its strike chance +25 points, your Reputation −3`);
+        break;
+      }
+      case "PTC":
+        L(t, "freeFares", {}, "Free fares on the trams this quarter", "PTC takes no fares this quarter; mood +2; Populist councillors +5 toward you");
+        break;
+      case "FSI":
+      case "HSL": {
+        const w = EMPLOYER_WARD[t]!;
+        L(t, "lockOut", {}, `Lock out the men at ${t}`, `Chance they strike: ${pct(LOCKOUT_STRIKE_CHANCE)}; a struck company earns nothing this quarter; mood −3; Developer councillors +3 toward you`);
+        if (isWardOnStrike(state, w))
+          L(t, "settleStrike", {}, `Settle the ${wardName(w)} tenants' strike at ${t}'s cost`, `${formatFlorins(SETTLE_COST)} from ${t}'s cash; the strike ends now; mood +3; Reputation +2; Populist councillors +5 toward you`);
+        break;
+      }
+      case "MBP":
+        for (const m of p.agenda)
+          if (m.spec.kind === "infrastructure")
+            L(t, "underwrite", { motion: m.id }, `MBP underwrites: ${describeMotion(state, m.spec)}`, `+2 with every Machine and Developer councillor on this bill. If it carries: MBP earns ${formatFlorins(Math.round((PROJECT_INFO[m.spec.project].spend * UNDERWRITE_FEE_BP) / 10000))} (2% of the spend) next quarter, and Machine councillors +5 toward you`);
+        break;
+      case "CHR":
+        for (const c of p.councillors)
+          if (!c.vacant && c.ward === null) L(t, "crownClub", { councillor: c.id }, `Host ${c.name} at the Crown Club`, "+5 with him at this quarter-end's election of a Mayor; Crown Heights Realty's one use this quarter");
+        break;
+    }
+  }
+  return out;
+}
+
+function adoptLines(state: S, seat: SeatId): PoliticsDocketItem[] {
+  const out: PoliticsDocketItem[] = [];
+  const credit: Partial<Record<string, string>> = {
+    rentControl: "Populist councillors +5 toward you",
+    reliefBill: "Populist and Machine councillors +5 toward you",
+    policeBudget: "Machine and Corrupt councillors +5 toward you",
+  };
+  for (const m of polR(state).agenda) {
+    if (!m.auto || m.sponsor !== null) continue;
+    const c = credit[m.spec.kind];
+    out.push(item(state, seat, { type: "politics/adopt", seat, motion: m.id }, `Adopt: ${describeMotion(state, m.spec)}`, `Filing fee ${formatFlorins(FILING_FEE)}; you become its sponsor${c ? `; if it carries, ${c}` : ""}`, FILING_FEE));
+  }
+  return out;
+}
+
+function darkLines(state: S, seat: SeatId): PoliticsDocketItem[] {
+  const out: PoliticsDocketItem[] = [];
+  const D = (tool: "strike" | "arson" | "police", target: number | null, label: string, effect: string, then: string) => {
+    const it = item(state, seat, { type: "politics/dark", seat, tool, target }, label, `${effect}. Chance it comes out: ${pct(DARK_EXPOSURE[tool])}; if it does, the Gazette names you at the quarter-end: scandal +${DARK_SCANDAL[tool]}${then}`, DARK_COST[tool]);
+    it.group = "The telephone";
+    out.push(it);
+  };
+  for (const w of WARDS) {
+    const h = wardCharterHolder(state, w.id);
+    if (!h || h === seat || !state.seats.some((s) => s.id === h && s.status === "active")) continue;
+    if (isWardOnStrike(state, w.id)) continue;
+    D("strike", w.id, `The Mission: stir the ${w.name} tenants (${formatFlorins(DARK_COST.strike)})`, `Strike chance in ${w.name} +40 points at this quarter-end`, " and an Investigation");
+  }
+  if (state.config.rules.harbourmaster)
+    for (const w of WARDS)
+      for (const sq of w.streets) {
+        const lot = state.lots[sq]!;
+        if (!lot.owner || lot.owner === seat || lot.level < 1 || !state.seats.some((s) => s.id === lot.owner && s.status === "active")) continue;
+        D("arson", sq, `H.: a fire at ${square(sq).name} (${formatFlorins(DARK_COST.arson)})`, "One level off it at its owner's close of business; his insurance pays if it was in force before this quarter", ", an Investigation, and the Gaol for 2 turns if the second vote upholds it");
+      }
+  D("police", null, `The Chief: pay him off this quarter (${formatFlorins(DARK_COST.police)})`, "Break-ins on your lots halved this quarter; the first Investigation vote against you this quarter fails", " and an Investigation he cannot stop");
+  return out;
+}
+
+type PoliticsLever = Extract<PoliticsPlayerAction, { type: "politics/lever" }>["lever"];

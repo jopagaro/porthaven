@@ -198,8 +198,14 @@ function pavement(s,x0,x1,y0,y1,env){groundPatch(s,x0,y0,x1,y1,env.season==="win
    5. BUILDINGS — the five levels of a street lot, by ward style
    ===================================================================== */
 const STOREY=9;
-function lotSprite(o){ // o:{lv,style,own,seed,season,cond,build,mir}
+/* brick wards build in brick at every level; the others in stucco and dressed stone (no pastel brick office blocks) */
+const BRICK={docks:1,tannery:1,foundry:1};
+/* a street's variant (0-2): its place in its ward, so the two or three streets of a ward never put up the same building
+   side by side. Each builder reads s.v to vary its massing (widths, heights, roofs, crowns), not just its colours. */
+const SPLIT=[[0,1,2,3],[0,1.2,2.1,3],[0,.9,2.1,3]];
+function lotSprite(o){ // o:{lv,style,own,seed,season,cond,build,mir,v}
   const s=new Spr(3,3,178,o.mir),st=STY[o.style],R=rng(o.seed*7+o.lv*131+1),env=o,oc=o.own>=0&&OWN[o.own]?OWN[o.own].c:null,blight=o.cond==="blight";
+  s.v=(o.v??o.seed)%3;
   const yard=env.season==="winter"?C.snow:(env.season==="autumn"?"#8c8a46":"#6e8a42");
   groundPatch(s,0,0,3,3,yard);
   pavement(s,0,3,2.5,3,env);
@@ -223,41 +229,74 @@ function forSale(s,oc,env){const sign=faceL(s,1.0,2.0,2.72);fwin(sign,.15,0,1,10
   if(oc){for(let i=0;i<15;i++){const[a,b]=sign.pt(.04+i/16,8+i*.55);px(s.g,Math.round(a),Math.round(b),1,1,"#a3271f");}flag(s,2.75,.35,0,oc,16);}
   if(env.season==="winter")fline(sign,16,C.snow,0,1);}
 function weeds(s,R,env,n=18){if(env.season==="winter")return;for(let i=0;i<n;i++){const[a,b]=s.p(R()*3,2.3+R()*.4);px(s.g,a,b-1,1,1+Math.floor(R()*2),pick(R,["#5f7f42","#6f8f4a","#4d6b37","#8a8a48"]));}}
-function oldStock(s,o,st,R,oc,env){const k=st.k,wall=weathered(pick(R,st.walls)),shut=weathered(pick(R,["#4f6f5a","#6b4a2b","#5a5a6a","#7a5a3a"]));
-  if(k==="docks"){ // derelict bonded warehouse
-    const b=box(s,.1,.25,2.9,2.35,0,30,wall,{noTop:true});brickTex(b.L,0,30,wall);brickTex(b.R,0,30,wall);
+/* north-light (sawtooth) roof over x0..x1: n teeth of depth d from y0, glazing facing +y; the +x end of every tooth is
+   walled up in the shed's own brick (the gable ends were left open before, so the plinth showed through the roof) */
+function sawtooth(s,x0,x1,y0,n,d,zE,rise,wall,glass,env,R,broken){const rc=roofCol(C.slate,env),fR=faceR(s,0,1,x1);
+  for(let q=0;q<n;q++){const ya=y0+q*d,yb=ya+d;
+    poly(s.g,[s.p(x0,ya,zE),s.p(x1,ya,zE),s.p(x1,yb,zE+rise),s.p(x0,yb,zE+rise)],shade(rc,lit(s,"-y")?ROOF_LIT:ROOF_DARK));
+    poly(s.g,[s.p(x0,yb,zE+rise),s.p(x1,yb,zE+rise),s.p(x1,yb,zE),s.p(x0,yb,zE)],glass);
+    const gf=faceL(s,x0,x1,yb);for(let u=.12;u<x1-x0-.05;u+=.25)fwin(gf,u,zE,1,rise,shade(glass,.72),false);
+    poly(s.g,[s.p(x1,ya,zE),s.p(x1,yb,zE+rise),s.p(x1,yb,zE)],fcol(fR,wall));
+    if(broken)for(let i=0;i<6;i++){const[a,bb]=s.p(x0+.2+R()*(x1-x0-.4),yb,zE+1+R()*(rise-3));px(s.g,a,bb,2,2,"#1d1814");}}}
+function vat(s,x,y,env){cylinder(s,x,y,.26,0,6,"#6b4a2b",env.season==="winter"?C.snow:"#4a3a20");}
+function oldStock(s,o,st,R,oc,env){const k=st.k,v=s.v,wall=weathered(pick(R,st.walls)),shut=weathered(pick(R,["#4f6f5a","#6b4a2b","#5a5a6a","#7a5a3a"]));
+  if(k==="docks"){ // derelict bonded warehouse: gable to the quay (v0 stepped, v2 plain and taller) or its long side (v1)
+    const zT=[30,26,34][v],b=box(s,.1,.25,2.9,2.35,0,zT,wall,{noTop:true});brickTex(b.L,0,zT,wall);brickTex(b.R,0,zT,wall);
     windows(b.L,{cols:5,floors:2,z0:7,fh:11,w:3,h:6,blight:true,R,wall});windows(b.R,{cols:3,floors:2,z0:7,fh:11,w:3,h:6,blight:true,R,wall});
-    fwin(b.L,1.15,0,11,14,"#241e1a",false);fwin(b.L,1.2,0,3,14,"#5a4030",false);peel(b.L,2,28,wall,R,22,["#6e6050","#9a8a74"]);
-    roofRidgeY(s,.1,2.9,.25,2.35,30,13,C.slate,env,"step",wall);roofHoles(s,.1,2.9,.25,2.35,30,13,R,4);
-    const[a,bb]=s.p(1.5,2.35,40);px(s.g,a,bb,1,1,"#3a2a1e");px(s.g,a-1,bb+1,3,1,"#3a2a1e");}
-  else if(k==="tannery"){ // the old tannery shed with its vats
-    const b=box(s,.15,.9,2.85,2.35,0,17,wall,{noTop:true});brickTex(b.L,0,17,wall);windows(b.L,{cols:5,floors:1,z0:5,fh:10,w:3,h:6,blight:true,R,wall});fwin(b.L,2.2,0,8,11,"#241e1a",false);
-    roofRidgeX(s,.15,2.85,.9,2.35,17,10,"#8a4a2a",env,"tri",wall);roofHoles(s,.15,2.85,.9,2.35,17,0,R,0);
-    [[.5,.45],[1.2,.45],[1.9,.45]].forEach(([x,y])=>{cylinder(s,x,y,.26,0,6,"#6b4a2b",env.season==="winter"?C.snow:"#4a3a20");});
-    chimney(s,2.4,1.2,24,10,"#6e3a2c",{season:"summer"});s.smoke.length=0;}
-  else if(k==="foundry"){ // shut workshop with broken north lights
-    const b=box(s,.1,.4,2.9,2.4,0,20,wall,{noTop:true});brickTex(b.L,0,20,wall);brickTex(b.R,0,20,wall);windows(b.L,{cols:6,floors:1,z0:5,fh:10,w:3,h:9,blight:true,R,wall});
-    for(let q=0;q<3;q++){const y0=.4+q*.67,rc=roofCol(C.slate,env);poly(s.g,[s.p(.1,y0,20),s.p(2.9,y0,20),s.p(2.9,y0+.67,29),s.p(.1,y0+.67,29)],shade(rc,ROOF_DARK));
-      poly(s.g,[s.p(.1,y0+.67,29),s.p(2.9,y0+.67,29),s.p(2.9,y0+.67,20),s.p(.1,y0+.67,20)],"#4a5458");for(let i=0;i<6;i++){const[a,bb]=s.p(.3+R()*2.4,y0+.67,21+R()*7);px(s.g,a,bb,2,2,"#1d1814");}}}
-  else if(k==="market"||k==="canal"){ // closed shopfronts / faded canal houses
-    for(let i=0;i<3;i++){const w=weathered(pick(R,st.walls)),zE=k==="canal"?32:28;const b=box(s,i,.85,i+1,2.5,0,zE,w,{noTop:true});
+    fwin(b.L,1.15,0,11,14,"#241e1a",false);fwin(b.L,1.2,0,3,14,"#5a4030",false);peel(b.L,2,zT-2,wall,R,22,["#6e6050","#9a8a74"]);
+    if(v===1){roofRidgeX(s,.1,2.9,.25,2.35,zT,12,C.slate,env,"tri",wall);
+      box(s,1.22,2.05,1.78,2.35,zT-3,zT+7,wall,{top:roofCol(C.slate,env)});fwin(faceL(s,1.22,1.78,2.35),.12,zT-3,5,8,"#241e1a",false);
+      const[a,bb]=s.p(1.5,2.35,zT+5);px(s.g,a,bb,1,1,"#3a2a1e");px(s.g,a-1,bb+1,3,1,"#3a2a1e");}
+    else{roofRidgeY(s,.1,2.9,.25,2.35,zT,13,C.slate,env,v===2?"tri":"step",wall);roofHoles(s,.1,2.9,.25,2.35,zT,13,R,4);
+      const[a,bb]=s.p(1.5,2.35,zT+10);px(s.g,a,bb,1,1,"#3a2a1e");px(s.g,a-1,bb+1,3,1,"#3a2a1e");}}
+  else if(k==="tannery"){ // the old tannery: a long shed with its vats behind (v0), a louvred drying loft (v1), a gabled shed with its vats beside it (v2)
+    if(v===0){const b=box(s,.15,.9,2.85,2.35,0,17,wall,{noTop:true});brickTex(b.L,0,17,wall);windows(b.L,{cols:5,floors:1,z0:5,fh:10,w:3,h:6,blight:true,R,wall});fwin(b.L,2.2,0,8,11,"#241e1a",false);
+      roofRidgeX(s,.15,2.85,.9,2.35,17,10,"#8a4a2a",env,"tri",wall);
+      [[.5,.45],[1.2,.45],[1.9,.45]].forEach(([x,y])=>vat(s,x,y,env));
+      chimney(s,2.4,1.2,24,10,"#6e3a2c",{season:"summer"});s.smoke.length=0;}
+    else if(v===1){[[.45,1.0],[.45,1.75]].forEach(([x,y])=>vat(s,x,y,env));const b=box(s,.95,.45,2.85,1.8,0,26,wall,{noTop:true});brickTex(b.L,0,13,wall);brickTex(b.R,0,13,wall);
+      windows(b.L,{cols:3,floors:1,z0:4,fh:10,w:3,h:6,blight:true,R,wall});fwin(b.L,1.35,0,7,10,"#241e1a",false);
+      [b.L,b.R].forEach(f=>{fline(f,13,shade(wall,.7));fpoly(f,[[.06,14],[f.len-.06,14],[f.len-.06,25],[.06,25]],fcol(f,"#7a6448"));for(let z=15;z<25;z+=2)fline(f,z,fcol(f,"#4e3e2c"),.06,f.len-.06);});
+      roofRidgeY(s,.95,2.85,.45,1.8,26,10,"#8a4a2a",env,"tri",wall);
+      vat(s,1.25,2.15,env);}
+    else{const b=box(s,.15,.5,1.95,2.35,0,18,wall,{noTop:true});brickTex(b.L,0,18,wall);brickTex(b.R,0,18,wall);
+      windows(b.R,{cols:3,floors:1,z0:5,fh:10,w:3,h:6,blight:true,R,wall});fwin(b.L,.6,0,9,12,"#241e1a",false);
+      roofRidgeY(s,.15,1.95,.5,2.35,18,11,"#8a4a2a",env,"tri",wall);roofHoles(s,.15,1.95,.5,2.35,18,11,R,2);
+      chimney(s,.5,.9,24,8,"#6e3a2c",{season:"summer"});s.smoke.length=0;
+      [[2.45,.65],[2.45,1.35],[2.45,2.05]].forEach(([x,y])=>vat(s,x,y,env));}}
+  else if(k==="foundry"){ // shut workshops: north lights (v0), a short north-light shed under its cold stack (v1), a gabled smithy (v2)
+    if(v===2){const b=box(s,.2,.4,2.8,2.4,0,22,wall,{noTop:true});brickTex(b.L,0,22,wall);brickTex(b.R,0,22,wall);
+      windows(b.R,{cols:4,floors:1,z0:6,fh:10,w:3,h:9,blight:true,R,wall});fwin(b.L,.45,0,24,16,"#241e1a",false);fwin(b.L,.55,0,8,15,"#5a4030",false);
+      roofRidgeY(s,.2,2.8,.4,2.4,22,12,C.slate,env,"tri",wall);roofHoles(s,.2,2.8,.4,2.4,22,12,R,3);}
+    else{const y0=v===1?.95:.4,n=v===1?2:3,d=(2.4-y0)/n;
+      if(v===1){cylinder(s,2.35,.45,.24,0,64,"#6e4a3c",null);cylinder(s,2.35,.45,.27,60,64,"#2b2a26",null);}
+      const b=box(s,.1,y0,2.9,2.4,0,20,wall,{noTop:true});brickTex(b.L,0,20,wall);brickTex(b.R,0,20,wall);windows(b.L,{cols:6,floors:1,z0:5,fh:10,w:3,h:9,blight:true,R,wall});
+      sawtooth(s,.1,2.9,y0,n,d,20,9,wall,"#4a5458",env,R,true);}}
+  else if(k==="market"||k==="canal"){ // closed shopfronts / faded canal houses, three to a lot, never the same three twice
+    const X=SPLIT[v],dz=[[0,4,0],[4,0,-2],[-2,0,4]][v];
+    for(let i=0;i<3;i++){const w=weathered(pick(R,st.walls)),zE=(k==="canal"?32:28)+dz[i],x0=X[i],x1=X[i+1];const b=box(s,x0,.85,x1,2.5,0,zE,w,{noTop:true});
       windows(b.L,{cols:2,floors:2,z0:STOREY+2,fh:STOREY,w:3,h:5,R,wall:w,shut,shutP:.7,blight:R()<.3});fwin(b.L,.08,0,12,8,"#5a4a3a",false);fline(b.L,4,"#7a6248",.08,.83);
       if(i===2)windows(b.R,{cols:2,floors:3,z0:2,fh:STOREY,w:3,h:5,u0:.1,u1:1.5,R,wall:w,shut,shutP:.8});
-      peel(b.L,1,zE,w,R,14);roofRidgeY(s,i,i+1,.85,2.5,zE,11,st.roof,env,st.gable,w);if(i===1)roofHoles(s,i,i+1,.85,2.5,zE,11,R,1);
-      if(k==="canal"){const[a,bb]=s.p(i+.5,2.5,zE+8);px(s.g,a,bb,1,1,"#3a2a1e");px(s.g,a,bb+1,1,4,"#2b2a26");}}}
-  else if(k==="embassy"||k==="univ"){ // faded townhouse / old lodging house
-    const zT=40,b=box(s,.1,.5,2.9,2.4,0,zT,wall,{noTop:true});
-    windows(b.L,{cols:6,floors:4,z0:3,fh:STOREY,w:3,h:6,R,wall,shut,shutP:.65});windows(b.R,{cols:4,floors:4,z0:3,fh:STOREY,w:3,h:6,R,wall,shut,shutP:.65});
+      peel(b.L,1,zE,w,R,14);roofRidgeY(s,x0,x1,.85,2.5,zE,11,st.roof,env,st.gable,w);if(i===1)roofHoles(s,x0,x1,.85,2.5,zE,11,R,1);
+      if(k==="canal"){const[a,bb]=s.p((x0+x1)/2,2.5,zE+8);px(s.g,a,bb,1,1,"#3a2a1e");px(s.g,a,bb+1,1,4,"#2b2a26");}}}
+  else if(k==="embassy"||k==="univ"){ // faded townhouse / old lodging house: four storeys, a long low three (v1) or a tall five (v2)
+    const zT=[40,31,49][v],fl=Math.floor((zT-9)/STOREY)+1,b=box(s,.1,.5,2.9,2.4,0,zT,wall,{noTop:true});
+    windows(b.L,{cols:6,floors:fl,z0:3,fh:STOREY,w:3,h:6,R,wall,shut,shutP:.65});windows(b.R,{cols:4,floors:fl,z0:3,fh:STOREY,w:3,h:6,R,wall,shut,shutP:.65});
     peel(b.L,0,zT,wall,R,30);for(let i=0;i<3;i++){let u=.2+R()*2.4,z=zT-2;for(let j=0;j<10;j++){fwin(b.L,u,z,1,1,shade(wall,.62),false);u+=(R()-.5)/16;z-=1;}}
     if(k==="univ"){ivy(b.L,0,zT*.8,R,90);ivy(b.R,0,zT*.6,R,50);}
     const rc=roofCol(st.roof,env),ii=.3;poly(s.g,[s.p(.05,2.45,zT),s.p(2.95,2.45,zT),s.p(2.95-ii,2.45-ii,zT+10),s.p(.05+ii,2.45-ii,zT+10)],shade(rc,lit(s,"+y")?ROOF_LIT:ROOF_DARK));
     poly(s.g,[s.p(2.95,2.45,zT),s.p(2.95,.45,zT),s.p(2.95-ii,.45+ii,zT+10),s.p(2.95-ii,2.45-ii,zT+10)],shade(rc,lit(s,"+x")?ROOF_LIT:ROOF_DARK));flatTop(s,.05+ii,.45+ii,2.95-ii,2.45-ii,zT+10,shade(rc,1.1));
-    for(let q=0;q<3;q++)fwin(faceL(s,0,3,2.3),.4+q*.85,zT+2,3,5,R()<.5?"#3a3530":C.glass,false);chimney(s,.5,.8,zT+10,6,shade(wall,.8),{season:env.season});}
-  else { // Crown Heights: the overgrown villa
-    const b=box(s,.5,.6,2.5,2.2,0,22,wall,{noTop:true});windows(b.L,{cols:4,floors:2,z0:3,fh:10,w:3,h:6,R,wall,shut,shutP:.8});windows(b.R,{cols:3,floors:2,z0:3,fh:10,w:3,h:6,R,wall,shut,shutP:.8});
-    ivy(b.L,0,22,R,80);ivy(b.R,0,18,R,40);peel(b.L,0,22,wall,R,16);
-    const rc=roofCol(C.terra,env),zE=22,zR=32;poly(s.g,[s.p(.4,.5,zE),s.p(2.6,.5,zE),s.p(1.8,1.4,zR),s.p(1.2,1.4,zR)],shade(rc,ROOF_DARK));poly(s.g,[s.p(.4,2.3,zE),s.p(2.6,2.3,zE),s.p(1.8,1.4,zR),s.p(1.2,1.4,zR)],shade(rc,ROOF_LIT));poly(s.g,[s.p(2.6,.5,zE),s.p(2.6,2.3,zE),s.p(1.8,1.4,zR)],shade(rc,.88));
-    roofHoles(s,.4,2.6,.6,2.2,zE,6,R,2);[[.25,.3],[2.75,.4],[.3,2.4]].forEach(([x,y],q)=>treeInto(s,x,y,env,R));
+    for(let q=0;q<3;q++)fwin(faceL(s,0,3,2.3),.4+q*.85,zT+2,3,5,R()<.5?"#3a3530":C.glass,false);chimney(s,v===1?2.3:.5,.8,zT+10,6,shade(wall,.8),{season:env.season});}
+  else { // Crown Heights: the overgrown villa, hipped (v0) or gabled and set back (v1); the trees behind it are planted first
+    const back=v===1?[[.3,.3],[1.4,.25]]:[[.25,.3],[2.75,.4]];back.forEach(([x,y])=>treeInto(s,x,y,env,R));
+    const rc=roofCol(C.terra,env);
+    if(v===1){const b=box(s,.35,.8,2.65,2.15,0,22,wall,{noTop:true});windows(b.L,{cols:5,floors:2,z0:3,fh:10,w:3,h:6,R,wall,shut,shutP:.8});windows(b.R,{cols:2,floors:2,z0:3,fh:10,w:3,h:6,R,wall,shut,shutP:.8});
+      ivy(b.L,0,22,R,80);ivy(b.R,0,22,R,30);peel(b.L,0,22,wall,R,16);roofRidgeX(s,.35,2.65,.8,2.15,22,10,C.terra,env,"tri",wall);}
+    else{const b=box(s,.5,.6,2.5,2.2,0,22,wall,{noTop:true});windows(b.L,{cols:4,floors:2,z0:3,fh:10,w:3,h:6,R,wall,shut,shutP:.8});windows(b.R,{cols:3,floors:2,z0:3,fh:10,w:3,h:6,R,wall,shut,shutP:.8});
+      ivy(b.L,0,22,R,80);ivy(b.R,0,18,R,40);peel(b.L,0,22,wall,R,16);
+      const zE=22,zR=32;poly(s.g,[s.p(.4,.5,zE),s.p(2.6,.5,zE),s.p(1.8,1.4,zR),s.p(1.2,1.4,zR)],shade(rc,ROOF_DARK));poly(s.g,[s.p(.4,2.3,zE),s.p(2.6,2.3,zE),s.p(1.8,1.4,zR),s.p(1.2,1.4,zR)],shade(rc,lit(s,"+y")?ROOF_LIT:ROOF_DARK));poly(s.g,[s.p(2.6,.5,zE),s.p(2.6,2.3,zE),s.p(1.8,1.4,zR)],shade(rc,lit(s,"+x")?ROOF_LIT:ROOF_DARK));
+      roofHoles(s,.4,2.6,.6,2.2,zE,6,R,2);}
+    treeInto(s,.3,2.4,env,R);
     for(let i=0;i<12;i++){box(s,.05+i*.24,2.38,.2+i*.24,2.5,0,4+Math.floor(R()*3),"#4d6b37",{top:env.season==="winter"?C.snow:"#5f7f42"});}}
   weeds(s,R,env);forSale(s,oc,env);}
 function emptyLot(s,o,R,oc,env){
@@ -271,68 +310,101 @@ function emptyLot(s,o,R,oc,env){
   if(env.season==="winter")fline(sign,15,C.snow,0,1);
   if(oc)flag(s,2.7,.4,0,oc,16);
   if(o.cond==="blight"){box(s,.5,.6,.9,1,0,3,"#8a6a52");box(s,1.1,.5,1.4,.8,0,2,"#7a7a6a");}}
-function terrace(s,st,R,oc,env,blight){
-  for(let i=0;i<3;i++){const x0=i*1,x1=i+1,y0=.85,y1=2.5,zE=(R()<.5?27:24)+(st.k==="canal"?3:0),wall=pick(R,st.walls);
+/* hipped roof, ridge along x (no gable end: the street sees slopes on both visible sides) */
+function hipRoofX(s,x0,x1,y0,y1,zE,rise,col,env){const ym=(y0+y1)/2,d=(y1-y0)/2,zR=zE+rise,ov=.07,rc=roofCol(col,env);
+  poly(s.g,[s.p(x0-ov,y0-ov,zE-1),s.p(x1+ov,y0-ov,zE-1),s.p(x1-d,ym,zR),s.p(x0+d,ym,zR)],shade(rc,lit(s,"-y")?ROOF_LIT:ROOF_DARK));
+  poly(s.g,[s.p(x0+d,ym,zR),s.p(x1-d,ym,zR),s.p(x1+ov,y1+ov,zE-1),s.p(x0-ov,y1+ov,zE-1)],shade(rc,lit(s,"+y")?ROOF_LIT:ROOF_DARK));
+  poly(s.g,[s.p(x1+ov,y0-ov,zE-1),s.p(x1+ov,y1+ov,zE-1),s.p(x1-d,ym,zR)],shade(rc,lit(s,"+x")?ROOF_LIT:ROOF_DARK));
+  if(env.season==="winter")fline(faceL(s,x0-ov,x1+ov,y1+ov),zE-1,shade(col,.8));}
+/* a pedimented centre bay standing up from the street face above the eaves (cross-gable / frontispiece) */
+function frontGable(s,f,u0,u1,z0,h,rise,wall,roof,env){const um=(u0+u1)/2,rc=roofCol(roof,env);
+  fpoly(f,[[u0-1/16,z0],[u0-1/16,z0+h],[um,z0+h+rise+1],[u1+1/16,z0+h],[u1+1/16,z0]],shade(rc,lit(s,f.n)?ROOF_LIT:ROOF_DARK));
+  fpoly(f,[[u0,z0],[u0,z0+h],[um,z0+h+rise],[u1,z0+h],[u1,z0]],fcol(f,wall));
+  fwin(f,um-2/16,z0+Math.max(1,h-1),3,5,C.glass,true);}
+function terrace(s,st,R,oc,env,blight){const v=s.v,X=SPLIT[v],HT=[[24,27,24],[27,24,33],[33,27,24]][v];
+  for(let i=0;i<3;i++){const x0=X[i],x1=X[i+1],y0=.85,y1=2.5,zE=HT[i]+(st.k==="canal"?3:0),fl=zE>=32?3:2,wall=pick(R,st.walls);
+    let gab=st.gable==="none"?"tri":st.gable;if(v===1&&i===1&&gab!=="tri")gab="tri";
     const b=box(s,x0,y0,x1,y1,0,zE,wall,{noTop:true});
-    if(st.k==="docks"||st.k==="tannery"||st.k==="foundry")brickTex(b.L,0,zE,wall);
-    windows(b.L,{cols:2,floors:2,z0:STOREY+2,fh:STOREY,w:3,h:5,blight,R,wall,shutter:st.k==="crown"||st.k==="market"?shade(wall,.7):null});
+    if(BRICK[st.k])brickTex(b.L,0,zE,wall);
+    windows(b.L,{cols:2,floors:fl,z0:STOREY+2,fh:STOREY,w:3,h:5,blight,R,wall,shutter:st.k==="crown"||st.k==="market"?shade(wall,.7):null});
     fwin(b.L,.18,0,4,8,oc&&i===1?oc:C.door,false);fwin(b.L,.62,2,3,5,C.glass,true);
-    if(i===2)windows(b.R,{cols:2,floors:3,z0:2,fh:STOREY,w:3,h:5,u0:.1,u1:1.5,blight,R,wall});
+    if(i===2)windows(b.R,{cols:2,floors:fl+1,z0:2,fh:STOREY,w:3,h:5,u0:.1,u1:1.5,blight,R,wall});
     fline(b.L,STOREY,shade(wall,1.15));
-    roofRidgeY(s,x0,x1,y0,y1,zE,11,st.roof,env,st.gable==="none"?"tri":st.gable,wall);
-    chimney(s,x0+.62,y0+.25,zE+5,6,shade(wall,.8),env);
-    if(oc&&i===1)flag(s,x0+.5,y1,zE+14,oc,9);}}
-function tenement(s,st,R,oc,env,blight,wall){
+    roofRidgeY(s,x0,x1,y0,y1,zE,11,st.roof,env,gab,wall);
+    chimney(s,x0+.62*(x1-x0),y0+.25,zE+5,6,shade(wall,.8),env);
+    /* the owner's flag stands on the middle house's gable, foot on the apex */
+    if(oc&&i===1)flag(s,(x0+x1)/2,y1,zE+(gab==="tri"?11:14),oc,9);}}
+function tenement(s,st,R,oc,env,blight,wall){const v=s.v;
   const bays=st.k==="market"||st.k==="canal"||st.k==="univ"||st.k==="tannery";
   const laundry=(Y,z)=>{const f=faceL(s,.15,2.85,Y);const n=Math.round(f.len*16);for(let i=0;i<n;i++){const[a,b]=f.pt(i/16,z);const sag=Math.round(Math.sin(Math.PI*i/n)*3);px(s.g,Math.round(a),Math.floor(b+sag+.5),1,1,"#2b2a26");if(i%4===2&&env.season!=="winter")px(s.g,Math.round(a),Math.floor(b+sag+1.5),2,3,pick(R,["#efe6cf","#a3271f","#2a3f6b","#e3cc7e","#ffffff"]));}};
-  if(bays){for(let i=0;i<3;i++){const w=pick(R,st.walls),zE=45+(i===1?4:0);const b=box(s,i,.5,i+1,2.5,0,zE,w,{noTop:true});
+  if(bays){const X=SPLIT[v],HZ=[[45,49,45],[49,45,42],[42,45,49]][v];let top=0;
+    for(let i=0;i<3;i++){const w=pick(R,st.walls),zE=HZ[i],x0=X[i],x1=X[i+1];const b=box(s,x0,.5,x1,2.5,0,zE,w,{noTop:true});
+      if(st.k==="tannery")brickTex(b.L,0,zE,w);
       windows(b.L,{cols:2,floors:4,z0:STOREY+2,fh:STOREY,w:3,h:5,blight,R,wall:w});
       if(i===2)windows(b.R,{cols:3,floors:5,z0:2,fh:STOREY,w:3,h:5,u0:.1,u1:1.9,blight,R,wall:w});
       fwin(b.L,.1,0,13,7,"#3a3530",false);fwin(b.L,.18,1,4,5,"#5f7376",true);fwin(b.L,.55,1,4,5,"#5f7376",true);
-      if(oc)awning(s,b.L,.05,.95,8,oc);
-      roofRidgeY(s,i,i+1,.5,2.5,zE,12,st.roof,env,st.gable,w);chimney(s,i+.6,.8,zE+5,6,shade(w,.8),env);}
+      if(oc)awning(s,b.L,.05,x1-x0-.05,8,oc);
+      roofRidgeY(s,x0,x1,.5,2.5,zE,12,st.roof,env,st.gable,w);chimney(s,x0+.6*(x1-x0),.8,zE+5,6,shade(w,.8),env);
+      if(zE>HZ[top])top=i;}
     if(st.k==="market"||st.k==="tannery")laundry(2.62,26);
-    if(oc)flag(s,1.5,1.5,61,oc,10);return;}
+    if(oc)flag(s,(X[top]+X[top+1])/2,1.5,HZ[top]+12,oc,10);return;}
   const zE=45,b=box(s,.05,.6,2.95,2.5,0,zE,wall,{noTop:true});
-  if(st.k!=="embassy"&&st.k!=="crown"&&st.k!=="univ")brickTex(b.L,0,zE,wall),brickTex(b.R,0,zE,wall);
+  if(BRICK[st.k])brickTex(b.L,0,zE,wall),brickTex(b.R,0,zE,wall);
   windows(b.L,{cols:6,floors:4,z0:STOREY+2,fh:STOREY,w:3,h:5,blight,R,wall,shutter:st.k==="crown"?"#6b7a3c":null});
   windows(b.R,{cols:4,floors:5,z0:2,fh:STOREY,w:3,h:5,blight,R,wall});
   fwin(b.L,.05,0,44,7,"#3a3530",false);for(let k=0;k<4;k++)fwin(b.L,.15+k*.7,1,7,5,"#5f7376",true);
   if(oc)awning(s,b.L,0,2.9,8,oc);
   if(st.k==="docks"||st.k==="foundry")laundry(2.64,30);
   fline(b.L,STOREY,shade(wall,1.15));fline(b.L,zE-1,shade(wall,.75));
-  roofRidgeX(s,.05,2.95,.6,2.5,zE,13,st.roof,env,st.gable==="none"?"tri":st.gable,wall);
-  // dormers on the street-side slope
-  for(let k=0;k<3;k++){const x=.45+k*.9;box(s,x,1.9,x+.32,2.05,zE+2,zE+8,shade(wall,1.05),{top:roofCol(st.roof,env)});fwin(faceL(s,x,x+.32,2.05),.08,zE+3,3,4,C.glass,true);}
-  chimney(s,.3,1.0,zE+8,7,shade(wall,.8),env);chimney(s,2.5,1.0,zE+8,7,shade(wall,.8),env);
-  if(oc)flag(s,1.5,1.5,zE+13,oc,10);}
-function block(s,st,R,oc,env,blight,wall){
-  const stone=st.k==="embassy"||st.k==="univ"||st.k==="crown"||st.k==="market",zT=63,col=stone?st.stone:wall;
+  const dormer=x=>{box(s,x,1.9,x+.32,2.05,zE+2,zE+8,shade(wall,1.05),{top:roofCol(st.roof,env)});fwin(faceL(s,x,x+.32,2.05),.08,zE+3,3,4,C.glass,true);};
+  if(v===2){ // hipped, two dormers and one central stack
+    hipRoofX(s,.05,2.95,.6,2.5,zE,13,st.roof,env);[.8,1.85].forEach(dormer);chimney(s,1.42,1.0,zE+8,7,shade(wall,.8),env);}
+  else{roofRidgeX(s,.05,2.95,.6,2.5,zE,13,st.roof,env,st.gable==="none"?"tri":st.gable,wall);
+    if(v===1){[.3,2.33].forEach(dormer);frontGable(s,faceL(s,.05,2.95,2.5),1.0,1.9,zE-1,4,9,wall,st.roof,env);}
+    else for(let k=0;k<3;k++)dormer(.45+k*.9);
+    chimney(s,.3,1.0,zE+8,7,shade(wall,.8),env);chimney(s,2.5,1.0,zE+8,7,shade(wall,.8),env);}
+  if(oc)flag(s,1.5,1.55,zE+13,oc,10);}
+function block(s,st,R,oc,env,blight,wall){const v=s.v;
+  /* stucco or dressed stone outside the brick wards: Canal District blocks are pale stucco under a mansard, not pastel brick */
+  const stone=!BRICK[st.k],zT=[63,54,72][v],col=stone?(st.k==="canal"?mix(wall,"#efe6cf",.35):st.stone):wall;
+  const flL=Math.floor((zT-16)/STOREY)+1,flR=Math.floor((zT-7)/STOREY)+1;
   const b=box(s,.05,.3,2.95,2.5,0,zT,col,{noTop:true});
   if(!stone){brickTex(b.L,0,zT,col);brickTex(b.R,0,zT,col);}
-  windows(b.L,{cols:7,floors:6,z0:STOREY+2,fh:STOREY,w:3,h:5,blight,R,wall:col});
-  windows(b.R,{cols:5,floors:7,z0:2,fh:STOREY,w:3,h:5,blight,R,wall:col});
-  for(let f=1;f<7;f++)fline(b.L,f*STOREY,shade(col,1.12));
+  windows(b.L,{cols:7,floors:flL,z0:STOREY+2,fh:STOREY,w:3,h:5,blight,R,wall:col});
+  windows(b.R,{cols:5,floors:flR,z0:2,fh:STOREY,w:3,h:5,blight,R,wall:col});
+  for(let z=STOREY;z<zT-4;z+=STOREY)fline(b.L,z,shade(col,1.12));
   fwin(b.L,.04,0,45,8,"#3a3530",false);for(let k=0;k<5;k++)fwin(b.L,.14+k*.56,1,6,6,"#5f7376",true);
   awning(s,b.L,0,2.9,9,oc||shade(col,.6));
   // cornice
   box(s,0,.25,3,2.55,zT,zT+3,shade(col,.92),{noTop:true});
   if(stone){ // mansard roof with dormers
-    const rc=roofCol(st.roof,env),i=.3;
+    const rc=roofCol(st.roof,env),i=.3,hasDome=st.k==="univ"||st.k==="embassy";
     poly(s.g,[s.p(0,2.55,zT+3),s.p(3,2.55,zT+3),s.p(3-i,2.55-i,zT+13),s.p(i,2.55-i,zT+13)],shade(rc,lit(s,"+y")?ROOF_LIT:ROOF_DARK));
     poly(s.g,[s.p(3,2.55,zT+3),s.p(3,.25,zT+3),s.p(3-i,.25+i,zT+13),s.p(3-i,2.55-i,zT+13)],shade(rc,lit(s,"+x")?ROOF_LIT:ROOF_DARK));
     flatTop(s,i,.25+i,3-i,2.55-i,zT+13,shade(rc,1.15));
-    for(let k=0;k<4;k++)fwin(faceL(s,0,3,2.4),.3+k*.7,zT+5,3,5,C.glass,true);
-    if(st.k==="univ"||st.k==="embassy"){cylinder(s,2.62,2.25,.32,10,zT+6,col,null);dome(s,2.62,2.25,.32,zT+6,9,st.k==="univ"?C.copper:st.roof);}
+    for(let k=0;k<4;k++){if(v===1&&(k===1||k===2))continue;fwin(faceL(s,0,3,2.4),.3+k*.7,zT+5,3,5,C.glass,true);}
+    if(v===1)frontGable(s,faceL(s,0,3,2.55),1.05,1.95,zT+3,8,8,col,st.roof,env);
+    else if(v===0&&hasDome){cylinder(s,2.62,2.25,.32,10,zT+6,col,null);dome(s,2.62,2.25,.32,zT+6,9,st.k==="univ"?C.copper:st.roof);}
+    else if(v===2){const bv=box(s,1.2,.95,1.8,1.55,zT+13,zT+21,col,{noTop:true});fwin(bv.L,.2,zT+15,3,4,C.glass,true);fwin(bv.R,.2,zT+15,3,4,C.glass,true);pyramid(s,1.5,1.25,.34,zT+21,zT+29,rc);}
+    if(oc)flag(s,.45,.7,zT+13,oc,12);
   } else {
-    flatTop(s,0,.25,3,2.55,zT+3,env.season==="winter"?C.snow:"#6a6258");
-    // roof sign in owner ink or water tank
-    if(oc){const f=faceL(s,.6,2.4,1.2);fwin(f,.1,zT+5,1,9,"#2b2a26",false);fwin(f,1.6,zT+5,1,9,"#2b2a26",false);fwin(f,0,zT+9,30,7,oc,false);fline(f,zT+12,C.cream,.2,1.6);}
-    else{box(s,.4,.5,.8,.9,zT+3,zT+9,"#6b4a2b");cylinder(s,.6,.7,.28,zT+9,zT+17,"#6b4a2b");}
-  }
-  if(oc)flag(s,.4,.5,zT+13,oc,12);}
-function tower(s,st,R,oc,env,blight){
-  const col=st.tower,tiers=[[.1,2.9,.15,2.55,0,58],[.45,2.55,.45,2.25,58,102],[.85,2.15,.8,1.9,102,126],[1.15,1.85,1.05,1.65,126,138]];
+    const rz=v===2?zT+12:zT+3,deck=env.season==="winter"?C.snow:"#6a6258";
+    flatTop(s,0,.25,3,2.55,zT+3,deck);
+    if(v===2){ // a set-back attic storey
+      const a=box(s,.35,.55,2.65,2.25,zT+3,zT+12,shade(col,1.04),{top:deck});
+      windows(a.L,{cols:6,floors:1,z0:zT+5,fh:9,w:2,h:4,R,wall:col});windows(a.R,{cols:4,floors:1,z0:zT+5,fh:9,w:2,h:4,R,wall:col});}
+    if(v===1)box(s,2.1,.45,2.6,.95,zT+3,zT+10,shade(col,.9),{top:deck});
+    // roof sign in owner ink, its posts standing on the roof, or the water tank
+    if(oc){const f=faceL(s,.6,2.4,1.2);fwin(f,.1,rz,1,9,"#2b2a26",false);fwin(f,1.6,rz,1,9,"#2b2a26",false);fwin(f,0,rz+4,30,7,oc,false);fline(f,rz+7,C.cream,.2,1.6);
+      flag(s,v===2?.5:.3,v===2?.7:.45,rz,oc,12);}
+    else{box(s,.5,.65,.9,1.05,rz,rz+6,"#6b4a2b");cylinder(s,.7,.85,.28,rz+6,rz+14,"#6b4a2b");}
+  }}
+function tower(s,st,R,oc,env,blight){const v=s.v;
+  /* three crowns so a ward's towers never match: the spire (v0), a stepped crown with a lantern and mast (v1), a drum and dome (v2) */
+  const col=[st.tower,mix(st.tower,BRICK[st.k]?st.walls[0]:st.stone,.3),mix(st.tower,"#f4efe2",.25)][v];
+  const tiers=[[[.1,2.9,.15,2.55,0,58],[.45,2.55,.45,2.25,58,102],[.85,2.15,.8,1.9,102,126],[1.15,1.85,1.05,1.65,126,138]],
+    [[.1,2.9,.15,2.55,0,66],[.35,2.65,.35,2.35,66,104],[.7,2.3,.65,2.05,104,128],[1.0,2.0,.9,1.8,128,140]],
+    [[.1,2.9,.15,2.55,0,50],[.35,2.65,.35,2.35,50,98],[.75,2.25,.7,2.0,98,124]]][v];
   tiers.forEach(([x0,x1,y0,y1,z0,z1],ti)=>{
     const b=box(s,x0,y0,x1,y1,z0,z1,col,{top:env.season==="winter"?C.snow:shade(col,1.12)});
     // vertical piers & glazing strips (Art Deco)
@@ -341,11 +413,19 @@ function tower(s,st,R,oc,env,blight){
       fwin(f,u+2/16,z0+1,1,z1-z0-3,shade(fcol(f,col),1.12),false);}});
     fline(b.L,z1-1,shade(col,.75));fline(b.R,z1-1,shade(col,.75));});
   const fL=faceL(s,.1,2.9,2.55);fwin(fL,.06,0,44,9,"#2b2a26",false);fwin(fL,1.1,0,12,9,"#c9a54a",false);fwin(fL,1.2,1,9,7,"#5f7376",true);
-  // spire & beacon
-  pyramid(s,1.5,1.35,.18,138,166,"#9a8f76");const[bx,by]=s.p(1.5,1.35,167);px(s.g,bx-1,by-1,2,2,"#7a2c22");s.beacons.push([bx,by,"#ff5a4a"]);
-  // deco fins on crown
-  const fc=faceL(s,1.15,1.85,1.65);for(let k=0;k<3;k++)fwin(fc,.12+k*.22,126,1,16,shade(col,1.18),false);
-  if(oc){fwin(fL,.25,14,4,30,oc,false);fwin(fL,2.4,14,4,30,oc,false);flag(s,1.5,1.35,138,oc,10);}}
+  const top=tiers[tiers.length-1],zTop=top[5];const fx=top[1]-.1,fy=top[2]+.1;
+  if(v===0){ // spire & beacon, deco fins on the crown
+    pyramid(s,1.5,1.35,.18,138,166,"#9a8f76");const[bx,by]=s.p(1.5,1.35,167);px(s.g,bx-1,by-1,2,2,"#7a2c22");s.beacons.push([bx,by,"#ff5a4a"]);
+    const fc=faceL(s,1.15,1.85,1.65);for(let k=0;k<3;k++)fwin(fc,.12+k*.22,126,1,16,shade(col,1.18),false);}
+  else if(v===1){ // glazed lantern, cap and mast with its aviation lamp
+    const ln=box(s,1.3,1.15,1.7,1.55,zTop,zTop+10,col,{noTop:true});[ln.L,ln.R].forEach(f=>{fwin(f,.06,zTop+2,2,6,C.glass,true);fwin(f,.25,zTop+2,2,6,C.glass,true);});
+    box(s,1.25,1.1,1.75,1.6,zTop+10,zTop+12,shade(col,.85),{top:env.season==="winter"?C.snow:shade(col,.95)});
+    const[mx,my]=s.p(1.5,1.35,zTop+12);px(s.g,mx,my-16,1,16,"#2b2a26");px(s.g,mx-2,my-10,5,1,"#2b2a26");px(s.g,mx-1,my-17,2,2,"#7a2c22");s.beacons.push([mx,my-16,"#ff5a4a"]);}
+  else{ // drum and dome with a finial
+    const dc=st.k==="embassy"?C.slate:C.copper;cylinder(s,1.5,1.35,.42,zTop,zTop+10,col,null);fline(faceL(s,1.08,1.92,1.35),zTop+9,shade(col,.8),.1,.74);
+    dome(s,1.5,1.35,.46,zTop+10,14,env.season==="winter"?C.snow:dc);const[dx,dy]=s.p(1.5,1.35,zTop+24);px(s.g,dx,dy-5,1,6,C.brass);px(s.g,dx-1,dy-3,3,1,C.brass);s.beacons.push([dx,dy-5,"#ff5a4a"]);}
+  /* the owner's banners down the street front, and the flag on a corner of the crown (it used to hang across the spire) */
+  if(oc){fwin(fL,.25,14,4,30,oc,false);fwin(fL,2.4,14,4,30,oc,false);flag(s,fx,fy,zTop,oc,10);}}
 function scaffold(s,lv,env){const H=[0,40,60,76,140][Math.min(4,lv)],g=s.g;
   const L=faceL(s,-.05,3.05,2.58),Rf=faceR(s,.1,2.58,3.05);
   [L,Rf].forEach(f=>{for(let u=0;u<=f.len;u+=.34)fwin(f,u,0,1,H,"#a8884e",false);for(let z=8;z<H;z+=8)fline(f,z,"#7a6038");});
@@ -398,13 +478,33 @@ function L_townhall(env){const s=new Spr(4,4,150,false),c="#9a5b42";groundPatch(
   const bel=box(s,tx0+.1,ty0+.1,tx1-.1,ty1-.1,100,116,C.cream,{noTop:true});fwin(bel.L,.25,104,6,9,"#2b2a26",false);fwin(bel.R,.25,104,6,9,"#2b2a26",false);
   clockFace(t.L,.34,84);clockFace(t.R,.34,84);
   pyramid(s,(tx0+tx1)/2,(ty0+ty1)/2,.46,116,150,C.copper);flag(s,(tx0+tx1)/2,(ty0+ty1)/2,150,"#a3271f",10);return s.finish();}
-function L_cathedral(env){const s=new Spr(4,4,140,false),c="#c9bea4";groundPatch(s,0,0,4,4,env.season==="winter"?C.snow:"#6e8a42");
-  const nave=box(s,1.1,1.2,3.8,2.5,0,32,c,{noTop:true});for(let k=0;k<6;k++){fwin(nave.L,.2+k*.43,8,2,14,C.glass,true);box(s,1.25+k*.43,2.5,1.38+k*.43,2.66,0,22,shade(c,.95),{});}
-  roofRidgeX(s,1.1,3.8,1.2,2.5,32,18,C.slate,env,"tri",c);
-  const t=box(s,.2,1.0,1.2,2.7,0,78,c,{noTop:true});fwin(t.L,.3,10,10,14,"#2b2a26",false);fwin(t.L,.36,12,8,10,"#7a5aa8",true);
-  for(let z=36;z<74;z+=13){fwin(t.L,.25,z,2,8,C.glass,true);fwin(t.L,.65,z,2,8,C.glass,true);fwin(t.R,.6,z,2,8,C.glass,true);}
-  box(s,.15,.95,1.25,2.75,78,82,shade(c,.9),{noTop:true});pyramid(s,.7,1.85,.5,82,138,C.slate);
-  const[a,b]=s.p(.7,1.85,139);px(s.g,a,b-5,1,5,C.brass);px(s.g,a-1,b-4,3,1,C.brass);return s.finish();}
+function L_cathedral(env){const s=new Spr(4,4,140,false),c="#d8cfb8",W=env.season==="winter";groundPatch(s,0,0,4,4,W?C.snow:"#6e8a42");
+  /* St. Aldric's: a square west tower standing on the ground, its spire seated inside a parapet with corner pinnacles
+     (the old tower was a deep open-topped slab with the spire floating in it), then the nave, transept and chancel */
+  const tx0=.25,tx1=1.25,ty0=1.35,ty1=2.35,zT=74;
+  const t=box(s,tx0,ty0,tx1,ty1,0,zT,c,{top:shade(c,.86)});
+  [t.L,t.R].forEach(f=>{fline(f,24,shade(fcol(f,c),.82));fline(f,48,shade(fcol(f,c),.82));
+    fwin(f,.36,54,2,12,"#2b2a26",false);fwin(f,.56,54,2,12,"#2b2a26",false);for(let z=56;z<66;z+=3)fline(f,z,shade(fcol(f,c),.7),.36,.68);});
+  fwin(t.L,.38,0,6,14,"#3a2a1e",false);fwin(t.L,.42,15,4,2,shade(c,.8),false);
+  fwin(t.L,.33,27,8,11,"#2b2a26",false);fwin(t.L,.37,28,6,9,"#7a5aa8",true);fwin(t.R,.44,30,3,10,C.glass,true);
+  clockFace(t.L,.34,40);
+  box(s,tx0-.05,ty0-.05,tx1+.05,ty1+.05,zT,zT+3,shade(c,.9),{top:W?C.snow:shade(c,.8)});
+  const pin=(x,y)=>pyramid(s,x,y,.07,zT+3,zT+12,shade(c,.95));
+  pin(tx0+.02,ty0+.02);pin(tx1-.02,ty0+.02);
+  pyramid(s,(tx0+tx1)/2,(ty0+ty1)/2,.4,zT+3,zT+58,C.slate);
+  pin(tx0+.02,ty1-.02);pin(tx1-.02,ty1-.02);
+  const[a,b]=s.p((tx0+tx1)/2,(ty0+ty1)/2,zT+58);px(s.g,a,b-6,1,6,C.brass);px(s.g,a-1,b-4,3,1,C.brass);
+  // nave (west of the crossing), buttressed along the south side
+  const nave=box(s,tx1,1.3,2.75,2.4,0,30,c,{noTop:true});for(let k=0;k<3;k++)fwin(nave.L,.16+k*.5,8,2,14,C.glass,true);
+  [1.45,1.95,2.45].forEach(x=>{box(s,x,2.4,x+.1,2.55,0,14,shade(c,.95),{top:shade(c,.8)});});
+  roofRidgeX(s,tx1,2.75,1.3,2.4,30,16,C.slate,env,"tri",c);
+  // transept, its gable and rose window to the south
+  const tr=box(s,2.75,.85,3.35,2.85,0,30,c,{noTop:true});fwin(tr.L,.14,8,6,14,"#2b2a26",false);fwin(tr.L,.18,9,4,12,"#7a5aa8",true);fwin(tr.R,.5,8,2,14,C.glass,true);
+  roofRidgeY(s,2.75,3.35,.85,2.85,30,14,C.slate,env,"tri",c);
+  // lower chancel to the east
+  const ch=box(s,3.35,1.4,3.85,2.3,0,24,c,{noTop:true});fwin(ch.L,.2,7,2,12,C.glass,true);fwin(ch.R,.38,7,2,12,C.glass,true);
+  roofRidgeX(s,3.35,3.85,1.4,2.3,24,12,C.slate,env,"tri",c);
+  return s.finish();}
 function L_library(env){const s=new Spr(3,3,92,false),c="#d6c39a";groundPatch(s,0,0,3,3,"#c2b59a");
   const b=box(s,.2,.3,2.8,2.6,0,30,c,{noTop:true});columns(b.L,.15,2.45,2,28,c,8);windows(b.R,{cols:5,floors:2,z0:6,fh:11,w:2,h:7,R:Math.random,wall:c});
   box(s,.15,.25,2.85,2.65,30,33,shade(c,.9),{top:env.season==="winter"?C.snow:"#9a8f76"});
@@ -423,29 +523,70 @@ function L_ministry(env,mir){const s=new Spr(3,3,80,mir),c="#e4dcc6";groundPatch
   flag(s,1.5,2.0,43,"#a3271f",18);const[a,bb]=s.p(1.5,2.0,43);px(s.g,a+3,bb-16,2,2,C.brass);return s.finish();}
 function L_assessor(env,mir){const s=new Spr(3,3,60,mir),c="#c4b89c";groundPatch(s,0,0,3,3,"#bdb29a");pavement(s,0,3,2.5,3,env);
   const b=box(s,.4,.8,2.6,2.5,0,24,c,{noTop:true});windows(b.L,{cols:4,floors:2,z0:3,fh:10,w:3,h:6,R:Math.random,wall:c});windows(b.R,{cols:3,floors:2,z0:3,fh:10,w:3,h:6,R:Math.random,wall:c});
-  roofRidgeX(s,.4,2.6,.8,2.5,24,10,C.slate,env,"tri",c);clockFace(b.L,1.0,26);return s.finish();}
+  roofRidgeX(s,.4,2.6,.8,2.5,24,10,C.slate,env,"tri",c);frontGable(s,b.L,.75,1.45,23,3,8,c,C.slate,env);clockFace(b.L,.94,25);return s.finish();}
 function L_levy(env,mir){const s=new Spr(3,3,70,mir),c="#ecd5a8";groundPatch(s,0,0,3,3,"#bdb29a");pavement(s,0,3,2.5,3,env);
   const b=box(s,.1,.6,2.9,2.5,0,36,c,{noTop:true});windows(b.L,{cols:6,floors:2,z0:13,fh:10,w:3,h:6,R:Math.random,wall:c});windows(b.R,{cols:4,floors:3,z0:3,fh:10,w:3,h:6,R:Math.random,wall:c});
   for(let k=0;k<4;k++){fwin(b.L,.18+k*.68,0,8,9,"#3a3530",false);fwin(b.L,.24+k*.68,1,6,6,"#f2d27a",true);}awning(s,b.L,0,2.8,10,C.brass);
   roofRidgeX(s,.1,2.9,.6,2.5,36,10,C.terra,env,"none",c);return s.finish();}
-function L_tram(env,mir,depot){const s=new Spr(3,3,60,mir),c="#9a5b42";groundPatch(s,0,0,3,3,"#bdb29a");pavement(s,0,3,2.5,3,env);
-  if(depot){const b=box(s,.1,.3,2.9,2.4,0,30,c,{noTop:true});brickTex(b.L,0,30,c);brickTex(b.R,0,30,c);
-    for(let k=0;k<3;k++){fwin(b.L,.25+k*.9,0,10,18,"#2b2a26",false);fwin(b.L,.3+k*.9,18,8,2,"#2b2a26",false);fwin(b.L,.35+k*.9,0,6,6,"#7f2e24",false);}
-    roofRidgeX(s,.1,2.9,.3,2.4,30,11,C.slate,env,"tri",c);fwin(b.L,.9,24,16,4,C.brass,false);}
-  else{box(s,.3,1.2,1.4,2.2,0,24,"#7e4634",{top:env.season==="winter"?C.snow:C.slate});
-    const cf=faceL(s,1.6,2.9,2.3);fwin(cf,.05,0,1,16,"#2b2a26",false);fwin(cf,1.2,0,1,16,"#2b2a26",false);
-    box(s,1.5,1.9,2.95,2.4,15,17,"#2f4f3a",{top:env.season==="winter"?C.snow:"#3f6a4e"});
-    const sg=faceL(s,.2,1.0,2.6);fwin(sg,.4,0,1,20,"#2b2a26",false);fwin(sg,.2,18,8,6,C.brass,false);fwin(sg,.28,19,5,4,"#2b2a26",false);}
+/* the tram lines' four stops. 5 is the Harbour line's car depot; 15, 25 and 35 are stations, each in its line's colour:
+   a stone platform along the track, a canopy on iron posts, a booking hall behind, and the overhead-wire masts */
+const TRAM_LINE={5:"#7f2e24",15:"#2f4f3a",25:"#2a4f6b",35:"#6b2a3a"};
+function wireMast(s,x,y,h){const[a,b]=s.p(x,y);px(s.g,a,b-h,1,h,"#2b2a26");px(s.g,a-1,b-2,3,2,"#2b2a26");
+  for(let i=0;i<8;i++)px(s.g,a-i,b-h+2+Math.floor(i/2),1,1,"#2b2a26");px(s.g,a-8,b-h+6,1,2,"#5a5048");}
+function tramTrack(s,y0,y1,x0,x1,col){for(const y of[y0,y1]){const f=faceL(s,x0,x1,y);fline(f,0,col);}
+  for(let x=x0+.06;x<x1;x+=.19){const[a,b]=s.p(x,y0),[c2,d]=s.p(x,y1);const n=Math.max(1,Math.round(Math.abs(c2-a)));for(let i=0;i<=n;i++)px(s.g,Math.round(a+(c2-a)*i/n),Math.round(b+(d-b)*i/n)+1,1,1,"#6b5a44");}}
+function L_tram(env,mir,sq){const s=new Spr(3,3,64,mir),W=env.season==="winter",lc=TRAM_LINE[sq]||"#2f4f3a";groundPatch(s,0,0,3,3,"#bdb29a");pavement(s,0,3,2.5,3,env);
+  const rail=W?"#9aa0a4":"#4a4038";
+  if(sq===5){ // the car depot: three road doors with their tracks out to the Ring, a lantern on the ridge, the line's board
+    const c="#9a5b42",b=box(s,.1,.3,2.9,2.3,0,30,c,{noTop:true});brickTex(b.L,0,30,c);brickTex(b.R,0,30,c);
+    for(let k=0;k<3;k++){fwin(b.L,.25+k*.9,0,10,18,"#2b2a26",false);fwin(b.L,.3+k*.9,18,8,2,"#2b2a26",false);fwin(b.L,.35+k*.9,0,6,6,lc,false);}
+    windows(b.R,{cols:4,floors:1,z0:12,fh:10,w:3,h:8,R:rng(5),wall:c});
+    roofRidgeX(s,.1,2.9,.3,2.3,30,11,C.slate,env,"tri",c);
+    box(s,.5,1.15,2.5,1.45,38,46,"#8a8270",{top:W?C.snow:C.slate});fwin(faceL(s,.5,2.5,1.45),.1,41,28,3,C.glassHi,false);
+    fwin(b.L,.9,23,16,5,C.brass,false);fline(b.L,25,"#2b2a26",1.0,1.8);
+    for(let k=0;k<3;k++){const x=.25+k*.9+.17;for(const dx of[0,.24]){const[a1,b1]=s.p(x+dx,2.3),[a2,b2]=s.p(x+dx,3);const n=Math.round(Math.abs(a2-a1));for(let i=0;i<=n;i++)px(s.g,Math.round(a1+(a2-a1)*i/n),Math.round(b1+(b2-b1)*i/n),1,1,rail);}}
+    wireMast(s,.7,2.88,30);wireMast(s,2.3,2.88,30);return s.finish();}
+  const v=sq===15?0:sq===25?1:2,stone="#cfc4a8";
+  // booking hall at the back: brick and hipped slate (Market line), stucco with a clock (Canal line), stone with a stepped gable (Heights line)
+  const hc=["#8a5a48","#e6d8b4","#c9b48a"][v],hall=box(s,.25,.35,2.05,1.45,0,v===2?24:20,hc,{noTop:true});const zH=v===2?24:20;
+  if(v===0){brickTex(hall.L,0,zH,hc);brickTex(hall.R,0,zH,hc);}
+  windows(hall.L,{cols:4,floors:1,z0:5,fh:10,w:3,h:8,R:rng(sq),wall:hc,skip:(f,c2)=>c2===1});fwin(hall.L,.58,0,5,12,lc,false);fwin(hall.L,.62,1,3,10,"#2b2a26",false);
+  windows(hall.R,{cols:2,floors:1,z0:5,fh:10,w:3,h:8,R:rng(sq+1),wall:hc});
+  if(v===0)hipRoofX(s,.25,2.05,.35,1.45,zH,10,C.slate,env);
+  else if(v===1){hipRoofX(s,.25,2.05,.35,1.45,zH,9,"#4f7a5a",env);const f=faceL(s,.25,2.05,1.45);clockFace(f,.78,zH-7);}
+  else roofRidgeY(s,.25,2.05,.35,1.45,zH,12,"#5d4038",env,"step",hc);
+  chimney(s,1.7,.7,zH+4,6,shade(hc,.8),env);
+  // the platform, a bench, the canopy on its iron posts with the line's valance and name board
+  box(s,.1,1.75,2.9,2.38,0,3,stone,{top:W?C.snow:shade(stone,1.08)});fline(faceL(s,.1,2.9,2.38),2,"#efe6cf");
+  box(s,1.3,1.85,1.75,1.95,3,6,"#6b4a2b",{top:"#8a6a4a"});
+  const postX=[.35,1.05,1.75,2.55];postX.forEach(x=>{const[a,b]=s.p(x,2.2,3);px(s.g,a,b-14,1,14,"#2b2a26");});
+  const cz=17,cp=W?C.snow:(v===0?"#8aa0a4":shade(lc,1.25));
+  poly(s.g,[s.p(.15,1.65,cz+3),s.p(2.85,1.65,cz+3),s.p(2.85,2.4,cz),s.p(.15,2.4,cz)],cp);
+  if(v===0)for(let x=.3;x<2.85;x+=.3){const[a1,b1]=s.p(x,1.65,cz+3),[a2,b2]=s.p(x,2.4,cz);const n=Math.round(Math.abs(b2-b1)+Math.abs(a2-a1));for(let i=0;i<=n;i+=1)px(s.g,Math.round(a1+(a2-a1)*i/n),Math.round(b1+(b2-b1)*i/n),1,1,"#5f7376");}
+  const val=faceL(s,.15,2.85,2.4);fwin(val,0,cz-2,Math.round(2.7*16),2,lc,false);for(let u=0;u<2.7;u+=.125)fwin(val,u,cz-3,1,1,lc,false);
+  fwin(val,.95,cz,13,3,C.cream,false);fline(val,cz+1,"#2b2a26",1.0,1.65);
+  // the track along the platform edge and the wire masts at the kerb
+  tramTrack(s,2.5,2.66,0,3,rail);
+  wireMast(s,.7,2.9,30);wireMast(s,2.3,2.9,30);s.smoke.length=0;
   return s.finish();}
 function L_waterworks(env,mir){const s=new Spr(3,3,90,mir),c="#9a5b42";groundPatch(s,0,0,3,3,env.season==="winter"?C.snow:"#6e8a42");
-  const b=box(s,.2,1.2,2.8,2.6,0,22,c,{noTop:true});brickTex(b.L,0,22,c);windows(b.L,{cols:5,floors:1,z0:6,fh:10,w:3,h:9,R:Math.random,wall:c});
-  roofRidgeX(s,.2,2.8,1.2,2.6,22,9,C.slate,env,"tri",c);
+  /* the water tower stands behind the pump house: drawn first, so its legs no longer cross the pump house roof */
   const g=s.g;[[.5,.3],[1.3,.3],[.5,1.0],[1.3,1.0]].forEach(([x,y])=>{const[a,bb]=s.p(x,y);px(g,a,bb-52,2,52,"#5a4a3a");});
-  cylinder(s,.9,.65,.62,52,74,"#6b5a4a",null);cylinder(s,.9,.65,.62,52,53,"#4a3a2a",null);pyramid(s,.9,.65,.5,74,86,"#4a5560");return s.finish();}
+  cylinder(s,.9,.65,.62,52,74,"#6b5a4a",null);cylinder(s,.9,.65,.62,52,53,"#4a3a2a",null);pyramid(s,.9,.65,.5,74,86,"#4a5560");
+  const b=box(s,.2,1.2,2.8,2.6,0,22,c,{noTop:true});brickTex(b.L,0,22,c);windows(b.L,{cols:5,floors:1,z0:6,fh:10,w:3,h:9,R:Math.random,wall:c});
+  roofRidgeX(s,.2,2.8,1.2,2.6,22,9,C.slate,env,"tri",c);return s.finish();}
 function L_gas(env,mir){const s=new Spr(3,3,70,mir),c="#7a8a80";groundPatch(s,0,0,3,3,"#8a8272");
+  /* a column-guided gasholder: the guide columns stand on a ring round the tank, the back row behind it and the front row
+     in front, tied by girders at two heights (before, every column was drawn across the tank) */
+  const[sx,sy]=s.p(1.4,1.3),g=s.g,rr=1.05*22.6+4,rb=rr/2,H=54,col="#3d464e",N=10;
+  const ring=(z,back,colr)=>{for(let x=-Math.floor(rr);x<=Math.floor(rr);x++){const q=Math.sqrt(Math.max(0,1-(x/rr)**2))*rb;px(g,sx+x,Math.round(sy+(back?-q:q)-z),1,1,colr);}};
+  const cols=[];for(let k=0;k<N;k++){const a=(k+.5)/N*Math.PI*2;cols.push([Math.round(Math.cos(a)*rr),Math.sin(a)*rb]);}
+  cols.forEach(([dx,dy])=>{if(dy<0)px(g,sx+dx,Math.round(sy+dy-H),2,H,shade(col,.8));});
+  ring(H,true,shade(col,.8));ring(30,true,shade(col,.8));
   cylinder(s,1.4,1.3,1.05,0,38,c,shade(c,1.12));
-  const[sx,sy]=s.p(1.4,1.3);for(let k=-3;k<=3;k++){const xx=sx+Math.round(k*7.6);px(s.g,xx,sy-52,2,52+Math.round(Math.abs(Math.sqrt(Math.max(0,1-(k/3.3)**2)))*11),"#3d464e");}
-  px(s.g,sx-24,sy-52,49,2,"#3d464e");px(s.g,sx-24,sy-30,49,1,"#3d464e");
+  const[tx,ty]=s.p(1.4,1.3,38);dome(s,1.4,1.3,.5,38,4,shade(c,1.05));
+  cols.forEach(([dx,dy])=>{if(dy>=0)px(g,sx+dx,Math.round(sy+dy-H),2,Math.round(H),col);});
+  ring(H,false,col);ring(30,false,col);
   box(s,2.3,2.1,2.9,2.8,0,14,"#9a5b42",{top:env.season==="winter"?C.snow:C.slate});return s.finish();}
 function L_phone(env,mir){const s=new Spr(3,3,92,mir),c="#8a5a48";groundPatch(s,0,0,3,3,"#bdb29a");pavement(s,0,3,2.5,3,env);
   const b=box(s,.2,.6,2.8,2.5,0,38,c,{noTop:true});brickTex(b.L,0,38,c);brickTex(b.R,0,38,c);windows(b.L,{cols:6,floors:3,z0:6,fh:10,w:3,h:6,R:Math.random,wall:c});windows(b.R,{cols:4,floors:3,z0:6,fh:10,w:3,h:6,R:Math.random,wall:c});
@@ -460,18 +601,35 @@ function L_power(env){const s=new Spr(4,4,120,false),c="#7e4634";groundPatch(s,0
   return s.finish();}
 function L_factory(env,seed){const s=new Spr(3,3,96,false),c="#6e4a3c";const R=rng(seed);groundPatch(s,0,0,3,3,"#7d7a6e");
   const b=box(s,.1,.2,2.9,2.6,0,20,c,{noTop:true});brickTex(b.L,0,20,c);brickTex(b.R,0,20,c);windows(b.L,{cols:6,floors:1,z0:5,fh:10,w:3,h:9,R,wall:c});
-  for(let k=0;k<4;k++){const y0=.2+k*.6;const rc=roofCol(C.slate,env);
-    poly(s.g,[s.p(.1,y0,20),s.p(2.9,y0,20),s.p(2.9,y0+.6,30),s.p(.1,y0+.6,30)],shade(rc,ROOF_DARK));
-    poly(s.g,[s.p(.1,y0+.6,30),s.p(2.9,y0+.6,30),s.p(2.9,y0+.6,20),s.p(.1,y0+.6,20)],"#8aa0a4");}
+  sawtooth(s,.1,2.9,.2,4,.6,20,10,c,"#7d959e",env,R,false);
   cylinder(s,2.3,.6,.26,20,92,"#7e4634",null);cylinder(s,2.3,.6,.29,88,92,"#2b2a26",null);const[a,bb]=s.p(2.3,.6,92);s.smoke.push([a,bb,1]);return s.finish();}
-function L_villa(env,seed){const s=new Spr(2,2,50,false),R=rng(seed),c=pick(R,STY[7].walls);
-  groundPatch(s,0,0,2,2,env.season==="winter"?C.snow:"#6a8a44");
-  const b=box(s,.3,.3,1.7,1.5,0,18,c,{noTop:true});windows(b.L,{cols:3,floors:2,z0:2,fh:9,w:3,h:5,R,wall:c,shutter:"#4f6f3a"});windows(b.R,{cols:2,floors:2,z0:2,fh:9,w:3,h:5,R,wall:c,shutter:"#4f6f3a"});
-  const rc=roofCol(C.terra,env),zE=18,zR=27;
-  poly(s.g,[s.p(.2,.2,zE),s.p(1.8,.2,zE),s.p(1.2,.9,zR),s.p(.8,.9,zR)],shade(rc,ROOF_DARK));
-  poly(s.g,[s.p(.2,1.6,zE),s.p(1.8,1.6,zE),s.p(1.2,.9,zR),s.p(.8,.9,zR)],shade(rc,ROOF_LIT));
-  poly(s.g,[s.p(1.8,.2,zE),s.p(1.8,1.6,zE),s.p(1.2,.9,zR)],shade(rc,.9));
-  const f=faceL(s,0,2,1.95);for(let u=0;u<2;u+=1/16)fwin(f,u,0,1,3,"#d8cdb0",false);
+/* hinterland houses: hipped villas, gabled cottages, L-shaped farmhouses and gable-fronted houses, standing straight on the
+   ground (no tile of their own) with chimneys and porches; walls and roofs from the ward they overlook */
+function L_villa(env,seed,ward){const s=new Spr(2,2,54,false),R=rng(seed),W=env.season==="winter",st=STY[ward??7];
+  const c=pick(R,st.walls),roof=pick(R,ward===5?["#5d4038",C.slate,"#7a4a34"]:[C.terra,C.terra,"#7a4a34"]),t=Math.floor(R()*4),sh=pick(R,["#4f6f3a","#2f4f3a","#6b4a2b","#55606a"]);
+  if(R()<.6)treeInto(s,.2,.25,env,R);
+  if(t===0){ // hipped two-storey villa with a porch
+    const b=box(s,.35,.4,1.65,1.45,0,18,c,{noTop:true});windows(b.L,{cols:3,floors:2,z0:2,fh:9,w:3,h:5,R,wall:c,shutter:sh});windows(b.R,{cols:2,floors:2,z0:2,fh:9,w:3,h:5,R,wall:c,shutter:sh});
+    hipRoofX(s,.35,1.65,.4,1.45,18,9,roof,env);chimney(s,1.25,.75,22,6,shade(c,.8),env);
+    box(s,.85,1.45,1.15,1.65,0,9,c,{top:roofCol(roof,env)});fwin(faceL(s,.85,1.15,1.65),.08,0,3,7,C.door,false);}
+  else if(t===1){ // gabled cottage, a dormer on the front slope
+    const b=box(s,.3,.6,1.7,1.4,0,12,c,{noTop:true});windows(b.L,{cols:3,floors:1,z0:3,fh:9,w:3,h:5,R,wall:c,shutter:sh,skip:(f,k)=>k===1});fwin(b.L,.62,0,4,8,C.door,false);
+    windows(b.R,{cols:1,floors:1,z0:3,fh:9,w:3,h:5,R,wall:c});
+    roofRidgeX(s,.3,1.7,.6,1.4,12,11,roof,env,"tri",c);
+    box(s,.85,1.12,1.15,1.25,13,19,c,{top:roofCol(roof,env)});fwin(faceL(s,.85,1.15,1.25),.08,14,3,4,C.glass,true);
+    chimney(s,.45,.95,18,7,shade(c,.8),env);}
+  else if(t===2){ // L-shaped farmhouse: the long house and a gabled wing to the front
+    const b=box(s,.25,.4,1.75,1.15,0,15,c,{noTop:true});windows(b.L,{cols:4,floors:1,z0:4,fh:9,w:3,h:5,R,wall:c,shutter:sh,skip:(f,k)=>k===3});
+    windows(b.R,{cols:1,floors:2,z0:2,fh:8,w:3,h:4,R,wall:c});
+    roofRidgeX(s,.25,1.75,.4,1.15,15,10,roof,env,"tri",c);chimney(s,.55,.65,20,6,shade(c,.8),env);
+    const w=box(s,1.15,1.15,1.75,1.7,0,13,c,{noTop:true});fwin(w.L,.2,0,4,8,C.door,false);fwin(w.R,.2,4,3,5,C.glass,true);
+    roofRidgeY(s,1.15,1.75,1.15,1.7,13,9,roof,env,"tri",c);}
+  else{ // gable-fronted two-storey house with a bay window
+    const b=box(s,.55,.35,1.45,1.5,0,19,c,{noTop:true});windows(b.L,{cols:2,floors:1,z0:11,fh:9,w:3,h:5,R,wall:c,shutter:sh});
+    windows(b.R,{cols:3,floors:2,z0:2,fh:9,w:3,h:5,R,wall:c});fwin(b.L,.62,0,4,8,C.door,false);
+    box(s,.62,1.5,.95,1.62,0,8,c,{top:roofCol(roof,env)});fwin(faceL(s,.62,.95,1.62),.06,2,4,5,C.glass,true);
+    roofRidgeY(s,.55,1.45,.35,1.5,19,11,roof,env,"tri",c);chimney(s,.75,.55,26,5,shade(c,.8),env);}
+  s.smoke.length=0; /* no new chimney smoke in the hinterland: idle stays cheap */
   return s.finish();}
 function L_stall(env,seed){const s=new Spr(1,1,24,false),R=rng(seed),col=pick(R,["#a3271f","#2a3f6b","#2f4f3a","#c9a54a","#7a3c4a"]);
   box(s,.15,.2,.85,.8,0,6,"#8a6a4a",{top:pick(R,["#d9a43c","#a8482a","#6f8f4a","#e6dcc0"])});
@@ -500,13 +658,19 @@ function L_bridge(env,axis){const s=new Spr(axis==="x"?2:1,axis==="x"?1:2,20,fal
   else{box(s,0,0,1,2,-6,3,c,{top:"#a39a86"});const f=faceR(s,0,2,1);fpoly(f,[[.55,-6],[1.45,-6],[1.45,-3],[1.3,0],[1,1],[.7,0],[.55,-3]],"#1f3440");
     box(s,0,0,.12,2,3,7,c,{});box(s,.88,0,1,2,3,7,c,{});}
   return s.finish();}
-function L_windmill(env){const s=new Spr(2,2,70,false),c="#e6dcc0";
+function L_windmill(env){const s=new Spr(2,2,76,false),c="#e6dcc0";
   cylinder(s,1,1,.6,0,34,c,null);cylinder(s,1,1,.42,34,44,shade(c,.95),null);dome(s,1,1,.46,44,10,env.season==="winter"?C.snow:"#5d4038");
-  const f=faceL(s,.6,1.4,1.45);fwin(f,.3,0,4,8,C.door,false);fwin(f,.35,18,3,5,C.glass,true);return s.finish();}
+  const f=faceL(s,.6,1.4,1.45);fwin(f,.3,0,4,8,C.door,false);fwin(f,.35,18,3,5,C.glass,true);
+  /* the four lattice sails on their stock, facing the viewer (drawn once: the sails are still, the mill costs nothing) */
+  const[hx,hy]=s.p(1.22,1.4,46),g=s.g;
+  for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a),qx=-dy,qy=dx;
+    for(let r=0;r<=27;r++)px(g,Math.round(hx+dx*r),Math.round(hy+dy*r),1,1,"#4b3a2a");
+    for(let r=5;r<=26;r++)for(let w=1;w<=5;w++){const x=Math.round(hx+dx*r+qx*w),y=Math.round(hy+dy*r+qy*w);px(g,x,y,1,1,(r%4===0||w===5)?"#6b5a44":"#efe6cf");}}
+  px(g,hx-1,hy-1,3,3,"#2b2a26");return s.finish();}
 function L_barn(env,seed){const s=new Spr(2,2,40,false),R=rng(seed),c=pick(R,["#a8482a","#8a5a3c","#e6d8b4"]);
   groundPatch(s,0,0,2,2,env.season==="winter"?C.snow:"#7d9752");
   const b=box(s,.3,.4,1.7,1.6,0,14,c,{noTop:true});fwin(b.L,.5,0,8,10,"#3a2a1e",false);roofRidgeX(s,.3,1.7,.4,1.6,14,11,"#5d4038",env,"tri",c);return s.finish();}
-function L_house(env,seed,styleIdx,lv,mir){return lotSprite({lv,style:styleIdx,own:-1,seed,season:env.season,cond:"normal",build:false,mir});}
+function L_house(env,seed,styleIdx,lv,mir){return lotSprite({lv,style:styleIdx,own:-1,seed,season:env.season,cond:"normal",build:false,mir,v:seed%3});}
 function L_kiosk(env,mir,i){const s=new Spr(3,3,48,mir),W=env.season==="winter";groundPatch(s,0,0,3,3,W?"#dfe3e0":"#c9bc9f");
   const g=s.g;for(let y=0;y<3;y+=.5)for(let x=0;x<3;x+=.5){const[a,b]=s.p(x,y);px(g,a,b,1,1,W?"#c5ccd2":"#b3a68b");}
   treeInto(s,.55,.6,env,rng(i));treeInto(s,2.45,.55,env,rng(i+1));
@@ -526,9 +690,9 @@ function L_post(env,mir){const s=new Spr(3,3,70,mir),c="#e2d6b6";groundPatch(s,0
   cylinder(s,.5,2.75,.1,0,9,"#a3271f",null);dome(s,.5,2.75,.11,9,2,"#2b2a26");
   box(s,2.05,2.6,2.75,2.95,1,7,"#a3271f",{top:"#7a2c22"});box(s,2.55,2.62,2.75,2.93,7,9,C.glass,{});
   return s.finish();}
-function L_observatory(env){const s=new Spr(2,2,40,false);groundPatch(s,0,0,2,2,env.season==="winter"?C.snow:"#7d9752");
-  box(s,.2,.3,1.8,1.7,0,8,"#d6c9a8",{top:"#c4b89c"});cylinder(s,1,1,.55,8,20,"#e6dcc0",null);dome(s,1,1,.55,20,13,"#b8c0c4");
-  const[a,b]=s.p(1,1,20);px(s.g,a-1,b-13,3,13,"#2b2a26");return s.finish();}
+function L_observatory(env){const s=new Spr(2,2,40,false);
+  box(s,.2,.3,1.8,1.7,0,8,"#d6c9a8",{top:env.season==="winter"?C.snow:"#c4b89c"});cylinder(s,1,1,.55,8,20,"#e6dcc0",null);dome(s,1,1,.55,20,13,"#b8c0c4");
+  const[a,b]=s.p(1,1,20);px(s.g,a-1,b-13,3,13,"#2b2a26");fwin(faceL(s,.2,1.8,1.7),.7,0,4,6,C.door,false);return s.finish();}
 function L_warehouse(env,k){const s=new Spr(2,2,48,false),R=rng(k+50),c=pick(R,["#8a5a48","#7e4634","#9a6a52","#6f5a4c"]);
   const b=box(s,.05,.1,1.95,1.9,0,24,c,{noTop:true});brickTex(b.L,0,24,c);brickTex(b.R,0,24,c);
   fwin(b.L,.6,0,9,12,"#3a2a1e",false);fwin(b.L,.62,14,8,5,"#3a2a1e",false);fwin(b.R,.2,2,3,5,C.glass,true);fwin(b.R,1.2,2,3,5,C.glass,true);
@@ -690,6 +854,7 @@ function landmark(id,x0,y0,w,d,make,info,keepTile){reserve(x0,y0,w,d);if(!keepTi
   LANDMARK_INFO[id]=info;return addStatic({id,kind:"sprite",x0,y0,x1:x0+w,y1:y0+d,make,maxZ:160});}
 // ---- the forty squares
 const lots=[];
+const WARD_RANK={};SQ.forEach(q=>{if(q.ward>=0)WARD_RANK[q.i]=SQ.filter(r=>r.ward===q.ward).indexOf(q);});
 SQ.forEach(q=>{const p=PLOT[q.i],mir=p.o==="x";
   if(q.ward>=0){lots.push(addStatic({id:"sq"+q.i,kind:"lot",sq:q.i,x0:p.x0,y0:p.y0,x1:p.x0+3,y1:p.y0+3,mir,maxZ:180}));return;}
   const nm=q.name;let make;
@@ -701,7 +866,7 @@ SQ.forEach(q=>{const p=PLOT[q.i],mir=p.o==="x";
   else if(nm==="Ministry Memo")make=env=>L_post(env,mir);
   else if(nm==="Assessor's Office")make=env=>L_assessor(env,mir);
   else if(nm==="Luxury Levy")make=env=>L_levy(env,mir);
-  else if(/Tramway/.test(nm))make=env=>L_tram(env,mir,q.i===5);
+  else if(/Tramway/.test(nm))make=env=>L_tram(env,mir,q.i);
   else if(nm==="Waterworks")make=env=>L_waterworks(env,mir);
   else if(nm==="Gas & Light Co.")make=env=>L_gas(env,mir);
   else if(nm==="Telephone Exchange")make=env=>L_phone(env,mir);
@@ -711,7 +876,7 @@ landmark("townhall",28,26,4,4,env=>L_townhall(env),{t:"Town Hall",s:"Seat of the
 landmark("fountain",33,31,2,2,env=>L_fountain(env),{t:"The Grand Plaza",s:"Fountain of the Founders",p:"The heart of the city. Rallies, strikes and election crowds gather here."},true);
 landmark("cathedral",15,34,4,4,env=>L_cathedral(env),{t:"St. Aldric's",s:"Cathedral of Porthaven",p:"A landmark only. It is not on the board, but the bells ring for every Council sitting."});
 landmark("library",43,24,3,3,env=>L_library(env),{t:"Athenaeum Library",s:"University Heights",p:"The university's domed reading room. Lots near it carry a prestige premium on their land value."});
-landmark("observatory",43,3,2,2,env=>L_observatory(env),{t:"Royal Observatory",s:"On the north-east hills",p:"Above University Heights. The astronomers also time the Bourse's opening bell."});
+landmark("observatory",43,3,2,2,env=>L_observatory(env),{t:"Royal Observatory",s:"On the north-east hills",p:"Above University Heights. The astronomers also time the Bourse's opening bell."},true);
 [[14,16],[14,23]].forEach(([x,y],k)=>landmark("factory"+k,x,y,3,3,env=>L_factory(env,40+k),{t:k?"Harrow Ironworks":"Porthaven Foundry",s:"Foundry Quarter industry",p:"Every building raised in the city buys steel from here, so the smoke rises with the building boom."}));
 [[29,34],[30,35],[29,36],[31,36],[36,27],[37,28],[38,35],[37,36],[35,36]].forEach(([x,y],k)=>{reserve(x,y,1,1);addStatic({id:"stall"+k,kind:"sprite",x0:x,y0:y,x1:x+1,y1:y+1,make:env=>L_stall(env,k+3),maxZ:30,info:"stall"});});
 LANDMARK_INFO.stall={t:"Market Stalls",s:"Grand Plaza",p:"Old Market traders spill onto the plaza. Their takings rise and fall with the economic cycle."};
@@ -723,8 +888,8 @@ landmark("lighthouse",44,57,1,1,env=>L_lighthouse(env),{t:"Breakwater Light",s:"
 [[14,48],[16,48],[18,48],[24,48],[26,48],[28,48],[30,48]].forEach(([x,y],k)=>{reserve(x,y,2,2);addStatic({id:"wh"+k,kind:"sprite",x0:x,y0:y,x1:x+2,y1:y+2,make:env=>L_warehouse(env,k),maxZ:50,info:"warehouse"});});
 LANDMARK_INFO.warehouse={t:"Bonded Warehouse",s:"The Docks",p:"Goods wait here for the Customs House to clear them. Fires here are the Gazette's favourite story."};
 // countryside
-landmark("mill0",1,2,2,2,env=>L_windmill(env),{t:"Northgate Mill",s:"The countryside",p:"Grain for the Old Market. The sails turn in any weather."});
-landmark("mill1",23,1,2,2,env=>L_windmill(env),{t:"Sluice Mill",s:"The countryside",p:"Grain for the Old Market. The sails turn in any weather."});
+landmark("mill0",1,2,2,2,env=>L_windmill(env),{t:"Northgate Mill",s:"The countryside",p:"Grain for the Old Market. The sails turn in any weather."},true);
+landmark("mill1",23,1,2,2,env=>L_windmill(env),{t:"Sluice Mill",s:"The countryside",p:"Grain for the Old Market. The sails turn in any weather."},true);
 [[10,1],[18,2],[1,25],[1,34],[2,43]].forEach(([x,y],k)=>{if(free(x,y,2,2))landmark("barn"+k,x,y,2,2,env=>L_barn(env,k),{t:"Farmstead",s:"The countryside",p:"Outside the city's jurisdiction, at least until the Council annexes it."});});
 const powerObj=landmark("power",0,10,4,4,env=>L_power(env),{t:"Municipal Power Station",s:"Built under the Power Station Act",p:"Off the board until the Council passes the Act. Then it becomes a fourth utility franchise."});
 powerObj.onlyPower=true;
@@ -732,8 +897,8 @@ powerObj.onlyPower=true;
 [[9,8.5],[11.2,8.5],[13.4,8.5],[16.5,9.6],[18.6,9.6]].forEach(([x,y],k)=>addStatic({id:"wagon"+k,kind:"prop",pk:"wagon"+(k%3),x0:x,y0:y-.3,x1:x+1.8,y1:y+.3,tx:x,ty:y-.3,maxZ:16,info:"yard"}));
 LANDMARK_INFO.yard={t:"Foundry Rail Yard",s:"Foundry Quarter",p:"Ore in, steel out. Wagon counts here are an early sign of the building cycle."};
 // villas on the Crown Heights cliffs and the University hills
-{const R=rng(77);for(let y=1;y<=47;y+=3)for(let x=55;x<=61;x+=3){if(R()<.8&&free(x,y,2,2)){const xx=x,yy=y;reserve(xx,yy,2,2);addStatic({id:"villa"+x+"_"+y,kind:"sprite",x0:xx,y0:yy,x1:xx+2,y1:yy+2,make:env=>L_villa(env,xx*7+yy),maxZ:50,info:"villa"});}}
- for(let y=1;y<=8;y+=3)for(let x=30;x<=51;x+=3){if(R()<.55&&free(x,y,2,2)){const xx=x,yy=y;reserve(xx,yy,2,2);addStatic({id:"villa"+x+"_"+y,kind:"sprite",x0:xx,y0:yy,x1:xx+2,y1:yy+2,make:env=>L_villa(env,xx*5+yy*3),maxZ:50,info:"villa"});}}}
+{const R=rng(77);for(let y=1;y<=47;y+=3)for(let x=55;x<=61;x+=3){if(R()<.8&&free(x,y,2,2)){const xx=x,yy=y;reserve(xx,yy,2,2);addStatic({id:"villa"+x+"_"+y,kind:"sprite",x0:xx,y0:yy,x1:xx+2,y1:yy+2,make:env=>L_villa(env,xx*7+yy,7),maxZ:60,info:"villa"});}}
+ for(let y=1;y<=8;y+=3)for(let x=30;x<=51;x+=3){if(R()<.55&&free(x,y,2,2)){const xx=x,yy=y;reserve(xx,yy,2,2);addStatic({id:"villa"+x+"_"+y,kind:"sprite",x0:xx,y0:yy,x1:xx+2,y1:yy+2,make:env=>L_villa(env,xx*5+yy*3,5),maxZ:60,info:"villa"});}}}
 LANDMARK_INFO.villa={t:"Hillside Villa",s:"Above the city",p:"Private villas. Not on the board, but their owners vote, and they complain about towers."};
 // old-town housing: greedy 3x3 lots in ward style, leftovers become gardens
 function nearestWardStyle(x,y){let best=0,bd=1e9;for(const o of lots){const d=(o.cx-x)**2+(o.cy-y)**2;if(d<bd){bd=d;best=SQ[o.sq].ward;}}return best;}
@@ -864,7 +1029,7 @@ function envFor(o){const w=o.sq!==undefined&&SQ[o.sq].ward>=0?SQ[o.sq].ward:-1;r
 function spriteFor(o){
   if(o.kind==="lot"){const L=state.lot[o.sq],w=SQ[o.sq].ward,cond=state.ward[w];
     const key=`lot${o.sq}|${L.lv}|${L.own}|${L.build}|${state.season}|${cond}`;let s=spriteCache.get(key);
-    if(!s){s=lotSprite({lv:L.lv,style:w,own:L.own,seed:o.sq*977+13,season:state.season,cond:cond==="blight"||cond==="gentry"?cond:"normal",build:L.build,mir:o.mir});spriteCache.set(key,s);}return s;}
+    if(!s){s=lotSprite({lv:L.lv,style:w,own:L.own,seed:o.sq*977+13,season:state.season,cond:cond==="blight"||cond==="gentry"?cond:"normal",build:L.build,mir:o.mir,v:WARD_RANK[o.sq]});spriteCache.set(key,s);}return s;}
   if(o.kind==="sprite"){const key=o.id+"|"+state.season;let s=spriteCache.get(key);if(!s){s=o.make({season:state.season});spriteCache.set(key,s);}return s;}
   if(o.kind==="tree")return treeSprite(state.season,o.tk,o.tv);
   if(o.kind==="lamp")return lampSpr;
@@ -1809,13 +1974,15 @@ function stHover(i,click){if(i===ST.hov&&!click)return;ST.hov=i;$$(".stag.hov").
 let stCard=null;
 /* the card's buttons are the engine's Docket lines for this ward and lot (greyed lines keep the engine's reason),
    plus the offer slip for a rival's lot (the moments screen) and the way back */
-function stCardHTML(ev,I,lines){const w=evWard(ev),ws=wardStreets(w);
+function stCardHTML(ev,I,lines,CX,PH){const w=evWard(ev),ws=wardStreets(w);
   const minis=ws.map(j=>`<span title="${esc(sqName(j))}">${miniPlinth(WARDS[w].c,ownerOf(j),levelOf(j),{w:50,hl:j===ev.sq})}</span>`).join("");
   const scene=SCENE[ev.type]?SCENE[ev.type](sqName(ev.sq)):"";
   const o=ownerOf(ev.sq),offer=o>=0&&o!==ME&&o<NSEAT&&H.canOffer(o);
-  const btns=lines.map((d,n)=>actHTML({id:"sta-"+n,label:d.label+(d.cost?` · ${fl(d.cost)}`:""),cls:n?"ll-act--sec ll-act--sm":(lines.length>2?"ll-act--sm":""),tag:d.label,d:d.available===false?(d.reason||""):(d.hint||"")}))
+  /* edition 3: CX, the crisis card's answers (each key beside its terms, index.ts builds them); PH, the telephone key */
+  const btns=(CX?[CX.html]:lines.map((d,n)=>actHTML({id:"sta-"+n,label:d.label+(d.cost?` · ${fl(d.cost)}`:""),cls:n?"ll-act--sec ll-act--sm":(lines.length>2?"ll-act--sm":""),tag:d.label,d:d.available===false?(d.reason||""):(d.hint||"")})))
     .concat(offer?[actHTML({id:"sta-offer",label:`Make ${whoName(o)} an offer`,cls:"ll-act--sec ll-act--sm",tag:`An offer for ${sqName(ev.sq)}`,d:`Opens the deal sheet for ${whoName(o)}.`})]:[])
-    .concat([actHTML({id:"sta-back",label:"Back to the city",cls:"ll-act--sec ll-act--sm",key:"Esc"})]);
+    .concat(PH?[actHTML({id:"sta-phone",label:PH.label,cls:"ll-act--sec ll-act--sm",tag:PH.tag,d:PH.d})]:[])
+    .concat([actHTML({id:"sta-back",label:CX?CX.close:"Back to the city",cls:"ll-act--sec ll-act--sm",key:"Esc"})]);
   return`<div class="ek"><span>Ward ${ROMAN[w]} · ${esc(WARDS[w].n)} · ${esc(cap(state.season))}</span><span class="hold">You hold<span id="stCash"></span></span></div><h2 id="stTitle">${esc(I.title)}</h2><p class="scene">${esc(scene)}</p>
     <div class="foryou"><span class="pl">${minis}</span><p>${I.facts.join(" ")}</p></div>
     <div class="preview" id="stPv"></div>
@@ -1828,20 +1995,23 @@ function actHTML(o){const ic=o.icon&&PA.icons[o.icon]?PA.icons[o.icon].replace("
   return`<button type="button" class="ll-act${o.cls?" "+o.cls:""}" id="${o.id}" ${tagAttrs(o)}>${ic}<span class="ll-act__label">${esc(o.label)}</span>${kc}</button>`;}
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 function setPv(html){const p=$("#stPv");if(p)p.innerHTML=html;}
-function showStreetCard(ev){const I=evInfo(ev),lines=H.eventLines(ev)||[];if(stCard&&stCard.parentNode)stCard.parentNode.removeChild(stCard);
+function showStreetCard(ev){const CX=H.crisisCard?H.crisisCard(ev):null,PH=H.phoneFor?H.phoneFor(ev):null;const I=evInfo(ev),lines=CX?CX.lines:(H.eventLines(ev)||[]);if(stCard&&stCard.parentNode)stCard.parentNode.removeChild(stCard);
   stCard=document.createElement("div");stCard.className="card stui"+(ST.focalX>.56?" lft":"");stCard.id="stCard";if(lines.length>1)stCard.classList.add("acts3");stCard.dataset.surface="paper";stCard.setAttribute("data-focal","");stCard.setAttribute("role","group");stCard.setAttribute("aria-labelledby","stTitle");
-  stCard.innerHTML=stCardHTML(ev,I,lines);$("#stCardHost").appendChild(stCard);sfx.paper();$("#stCash").dataset.s="";setOdo($("#stCash"),fl(G.cash[ME]||0));
+  if(CX)stCard.classList.add("has-cx");
+  stCard.innerHTML=stCardHTML(ev,I,lines,CX,PH);$("#stCardHost").appendChild(stCard);sfx.paper();$("#stCash").dataset.s="";setOdo($("#stCash"),fl(G.cash[ME]||0));
   setPv(lines[0]?esc(lines[0].available===false?(lines[0].reason||""):(lines[0].hint||"")):"");
   lines.forEach((d,n)=>{const b=$("#sta-"+n);if(!b)return;PA.build(b);const pv=()=>setPv(esc(d.available===false?(d.reason||""):(d.hint||"")));b.addEventListener("pointerenter",pv);b.addEventListener("focus",pv);
+    if(d.phone){b.addEventListener("ll-commit",()=>H.phone(d.phone,b));return;}
     if(d.available===false){PA.disable(b,d.reason||"Not available now");return;}
     b.addEventListener("ll-commit",async()=>{if(ST.busy||stCard.dataset.running)return;stCard.dataset.running="1";$$("#stCard .cardbtns .ll-act").forEach(x=>PA.disable(x,"One thing at a time: the last decision is still being filed."));
       const r=await H.propose(d.action);
       if(stCard){delete stCard.dataset.running;if(r&&r.ok){impress(stCard,"Filed","green",72,82,-6);sfx.stamp();}else{setPv(esc(r&&r.message||"Refused"));}
         later(()=>{if(UIO.street&&ST.ev===ev&&ST.on)refreshStreet();},reduced?0:700);}});});
   const of=$("#sta-offer");if(of){PA.build(of);of.addEventListener("ll-commit",()=>{const o=ownerOf(ev.sq);H.offer(o,ev.sq,of);});}
+  const ph=$("#sta-phone");if(ph&&PH){PA.build(ph);ph.addEventListener("ll-commit",()=>H.phone(PH.arg,ph));}
   const bk=$("#sta-back");if(bk){PA.build(bk);bk.addEventListener("ll-commit",()=>exitStreet());}
   placeStreetTags();
-  later(()=>{const f=$("#stCard .cardbtns > button:not([aria-disabled=true])")||$("#sta-back");f&&f.focus({preventScroll:true});},reduced?0:420);}
+  later(()=>{const f=$("#stCard .cardbtns button.ll-act:not([aria-disabled=true])")||$("#sta-back");f&&f.focus({preventScroll:true});},reduced?0:420);}
 /* the view moved on while the street was open: the lots, the card and its Docket lines follow it */
 function refreshStreet(){if(!UIO.street||!ST.on||!ST.ev)return;const ev=EVS.find(e=>e.id===ST.ev.id);
   try{PS.setState({lots:ST.lots.map(lotFor),events:EVS.filter(e=>evWard(e)===ST.w).map(e=>({type:e.type,lot:ST.lots.indexOf(e.sq),id:e.id}))});}catch(e){}
@@ -1961,6 +2131,8 @@ return{
   /* for the play-through's diagnostics: the street view's own state */
   streetState(){return{street:UIO.street,busy:ST.busy,busyAt:ST.busyAt||0,wantOut:!!ST.wantOut,on:ST.on,ev:ST.ev&&ST.ev.id,now:performance.now()|0,log:(window.__stLog||[]).slice(-8)};},
   impress,
-  debug:{state,cam,FIT,G,LOTX,get EVS(){return EVS;},boardO,w2s,sqWorld},
+  debug:{state,cam,FIT,G,LOTX,get EVS(){return EVS;},boardO,w2s,sqWorld,
+    /* for an off-screen art audit: the cached vivid layer and its origin, the plots, the world-to-pixel map, the static scene */
+    get layerV(){return layerV;},PAD,PLOT,P,statics},
 };
 }

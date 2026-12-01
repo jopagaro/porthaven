@@ -50,6 +50,12 @@ export interface RoomSettings {
     mortgageRule: "classic" | "modern";
     comeback: boolean;
     secretObjectives: boolean;
+    /**
+     * Rules edition 3: the "Full Exchange" (shorts, margin, the opening bell, rumours, the Bourse Commission and its
+     * insider rule, seat and corporate bonds, IPOs, the takeover defences). On unless the host switches it off
+     * (absent = on); games under editions 1–2 play everything whatever it says.
+     */
+    fullExchange: boolean;
   }>;
   /** uint32 or a string (hashed). Default: drawn by the server. */
   seed?: number | string;
@@ -68,16 +74,25 @@ export interface ClockSettings {
   sealed?: number;
   /** Gentle turn timer: a connected human who keeps the game waiting this long is played by the AI until their next action. Default 0 (off). */
   turn?: number;
+  /**
+   * The clerk's clock: any other answer the game waits on from a seat whose turn it is not (a decision no auction or
+   * sealed-bid clock times). When it runs out the clerk enters the answer that stands for "nothing" (a pass, a
+   * decline, an empty bid), or the AI answers. Default CLERK_CLOCK_MS (2 minutes). Reported in the room's settings
+   * only when the host set it.
+   */
+  clerk?: number;
 }
 
 /** The defaults for a table of about four friends. */
-export const CLOCK_DEFAULTS: Required<ClockSettings> = { auction: 10_000, sealed: 45_000, turn: 0 };
+export const CLOCK_DEFAULTS: Required<Omit<ClockSettings, "clerk">> = { auction: 10_000, sealed: 45_000, turn: 0 };
+/** The clerk's clock, ms, when the host has not set one (MULTIPLAYER_ECONOMY §5 item 7). */
+export const CLERK_CLOCK_MS = 120_000;
 
 /** One running clock, as clients see it. `deadline` is the server's epoch ms; use `RoomClocks.now` to correct for skew. */
 export interface ClockInfo {
-  /** Stable id: `auction:<pendingId>`, `sealed:<pendingId>` or `turn:<seat>`. */
+  /** Stable id: `auction:<pendingId>`, `sealed:<pendingId>`, `clerk:<pendingId>` or `turn:<seat>`. */
   id: string;
-  kind: "auction" | "sealed" | "turn";
+  kind: "auction" | "sealed" | "clerk" | "turn";
   /** The pending decision it times (auction and sealed), else null. */
   pending: string | null;
   /** The engine's auction id for an English or property sealed auction, else null. */

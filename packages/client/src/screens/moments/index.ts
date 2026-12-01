@@ -27,6 +27,9 @@
 import { clockFor } from "../multiplayer/clocks";
 import { BOARD, CHARTER_LOT_MULT, DEV_LEVELS, TRAM_FEES, WARDS, printedRent, type Action, type DocketItem, type GameState, type PendingDecision, type SeatId } from "@lien/engine";
 import { draftIssues, registrationFee } from "@lien/engine/src/modules/contracts/validate";
+import { mayoralty } from "@lien/engine/src/core/edition";
+import { wardLevyOf } from "@lien/engine/src/modules/property/calc";
+import { ceilingAt } from "../book/model";
 import { OFFER_LIFETIME_QUARTERS } from "@lien/engine/src/modules/contracts";
 import type { AnimateContext } from "../../game/bus";
 import { registerScreen, type ScreenContext } from "../../game/screens";
@@ -539,12 +542,33 @@ registerScreen({
       if (s0.kind === "street") {
         const w = WARDS[s0.ward - 1]!;
         band = `<small>Title deed · Square ${sq}</small><b id="moT">${esc(nice(s0.name))}</b><small>Ward ${ROMAN[w.id - 1]} · ${esc(w.name)}</small>`;
+        // edition 3: no landing costs more than the deed's printed value at its level (the engine's ceiling), and a
+        // fifth of each rent goes to the ward's company (the engine's levy)
+        const e3 = mayoralty(st().config);
+        const capAt = (lv: number, r: number) => {
+          if (!e3) return null;
+          const c = ceilingAt(st(), sq, lv);
+          return c > 0 && r > c ? c : null;
+        };
         const rows = DEV_LEVELS.map((L) => {
           const r = printedRent(sq, L.level, false);
-          const sub = L.level === 0 ? `<em>${fl(printedRent(sq, 0, true))} with the ward charter</em>` : "";
-          return `<tr class="${L.level === 0 ? "is-now" : ""}"><td><span class="lv" aria-hidden="true">${[0, 1, 2, 3].map((k) => `<i class="${k < L.level ? "on" : ""}"></i>`).join("")}</span>${esc(L.name)}${sub}</td><td>${fl(r)}</td></tr>`;
+          const cap = capAt(L.level, r);
+          const charter = printedRent(sq, 0, true);
+          const capC = L.level === 0 ? capAt(0, charter) : null;
+          const sub = L.level === 0 ? `<em>${fl(capC ?? charter)} with the ward charter${capC !== null ? ", capped at the deed's value" : ""}</em>` : cap !== null ? `<em>capped at the deed's value</em>` : "";
+          return `<tr class="${L.level === 0 ? "is-now" : ""}"><td><span class="lv" aria-hidden="true">${[0, 1, 2, 3].map((k) => `<i class="${k < L.level ? "on" : ""}"></i>`).join("")}</span>${esc(L.name)}${sub}</td><td>${fl(cap ?? r)}</td></tr>`;
         }).join("");
-        ladder = `<table class="ll-ladder" aria-label="Printed rent ladder"><tbody>${rows}</tbody></table>`;
+        let levy = "";
+        if (e3) {
+          try {
+            const r0 = printedRent(sq, 0, false);
+            const lv = wardLevyOf(st(), sq, r0);
+            if (lv && lv.cents > 0) levy = `<p class="mc-levy">Rent ${fl(r0)}, of it ${fl(lv.cents)} to ${esc(lv.ticker)}: a fifth of every rent here goes to the company that serves the ward.</p>`;
+          } catch {
+            levy = "";
+          }
+        }
+        ladder = `<table class="ll-ladder" aria-label="Printed rent ladder"><tbody>${rows}</tbody></table>${levy}`;
         const mine = w.streets.filter((x) => x !== sq && lots[x]?.owner === me()).length;
         const pls = w.streets
           .map((j) => {

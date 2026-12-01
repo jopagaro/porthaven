@@ -22,10 +22,16 @@ import {
   smugglingOffered,
 } from "./harbourmaster";
 import { rescueResultCash, rescueTargets } from "./insolvency";
-import { marginHeadroom, onMarginWatch, pledgedShares } from "./loans";
+import { lockedShares, marginHeadroom, onMarginWatch } from "./loans";
+import { fullExchangeOn } from "../../core/config";
 import { bourseMunicipal, inGaol } from "./readers";
 import { restrictions as eventsRestrictions } from "../events/queries";
 import { formatFlorins } from "../../math/money";
+import { mayoralty } from "../../core/edition";
+import { askRefusal, bidRefusal, deedPledged, withdrawRefusal } from "./table";
+import { RESCUE_BAND_HI_BP, RESCUE_BAND_LO_BP } from "./constants";
+import { assessedValue } from "./valuation";
+import { refPriceCents } from "./readers";
 
 export interface Refusal {
   code: string;
@@ -116,6 +122,8 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       return null;
     }
     case "banking/marginBorrow": {
+      // Edition 3: margin is played only with the Full Exchange (MULTIPLAYER_ECONOMY §2).
+      if (!fullExchangeOn(state.config)) return r("FULL_EXCHANGE_OFF", "Borrowing on margin is played only with the Full Exchange (the host has it off)");
       const g = mbpGate(state, a.seat);
       if (g) return g;
       if (typeof a.ticker !== "string" || !isListed(state as GameState, a.ticker)) return r("INVALID_ARGUMENT", `${String(a.ticker)} is not listed`);
@@ -124,7 +132,7 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       if (effectiveRating(state, a.seat) === "D") return r("BANKING_RATING", "Rated D: no margin");
       if (onMarginWatch(state, a.seat)) return r("BANKING_MARGIN_WATCH", "Margin Watch: no new margin borrowing until the call is cured");
       const held = state.shares.holdings[a.seat]?.[a.ticker] ?? 0;
-      if (held - pledgedShares(state, a.seat, a.ticker) < a.qty) return r("INSUFFICIENT_HOLDINGS", `Not enough unpledged ${a.ticker} shares`);
+      if (held - lockedShares(state, a.seat, a.ticker) < a.qty) return r("INSUFFICIENT_HOLDINGS", `Not enough unpledged ${a.ticker} shares`);
       const room = marginHeadroom(state, a.seat, a.ticker, a.qty);
       if (a.cents > room) return r("BANKING_OVER_LIMIT", `Margin limit (50% of value) is ${formatFlorins(room)} more`);
       return null;
@@ -171,7 +179,7 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       } else if (asset.kind === "shares") {
         if (typeof asset.ticker !== "string" || !isListed(state as GameState, asset.ticker) || !posInt(asset.qty)) return r("INVALID_ARGUMENT", "bad shares");
         const held = state.shares.holdings[a.seat]?.[asset.ticker] ?? 0;
-        if (held - pledgedShares(state, a.seat, asset.ticker) < asset.qty) return r("INSUFFICIENT_HOLDINGS", `Not enough unpledged ${asset.ticker}`);
+        if (held - lockedShares(state, a.seat, asset.ticker) < asset.qty) return r("INSUFFICIENT_HOLDINGS", `Not enough unpledged ${asset.ticker}`);
       } else return r("INVALID_ARGUMENT", "asset must be a deed or shares");
       if (!payInKindAccepted(state, a.seat, payInKindValue(state, asset))) return r("BANKING_HM_REFUSES", "At 60% of value it doesn't cover the balance");
       return null;
@@ -218,17 +226,23 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
       if (rescueTargets(state).includes(a.seat)) return r("ILLEGAL_ACTION", "You are insolvent yourself");
       if (!Number.isSafeInteger(a.cents) || a.cents < 0) return r("INVALID_ARGUMENT", "cents must be ≥ 0");
       if (cashOf(state, a.seat) < a.cents) return r("INSUFFICIENT_FUNDS", "You cannot fund that rescue");
-      return rescueAssets(state, a.seat, a.target, a.squares ?? [], a.shares ?? [], a.assumeLoans ?? []);
+      return rescueAssets(state, a.seat, a.target, a.squares ?? [], a.shares ?? [], a.assumeLoans ?? []) ?? rescuePrice(state, a.cents, a.squares ?? [], a.shares ?? [], a.assumeLoans ?? []);
     }
     case "banking/acceptRescue": {
       const o = b.rescueOffers.find((x) => x.id === a.offer);
       if (!o || o.target !== a.seat) return r("INVALID_ARGUMENT", "no such offer to you");
       if (cashOf(state, o.rescuer) < o.cents) return r("INSUFFICIENT_FUNDS", "The rescuer can no longer fund it");
-      const e = rescueAssets(state, o.rescuer, o.target, o.squares, o.shares, o.assumeLoans);
+      const e = rescueAssets(state, o.rescuer, o.target, o.squares, o.shares, o.assumeLoans) ?? rescuePrice(state, o.cents, o.squares, o.shares, o.assumeLoans);
       if (e) return e;
       if (rescueResultCash(state, o) < 0) return r("BANKING_RESCUE_SHORT", "The offer does not cover your shortfall");
       return null;
     }
+    case "banking/askTable":
+      return askRefusal(state, a.seat, a.cents, a.quarters, a.pledge ?? []);
+    case "banking/bidLoan":
+      return bidRefusal(state, a.seat, a.request, a.rateBp);
+    case "banking/withdrawRequest":
+      return withdrawRefusal(state, a.seat, a.request);
     case "banking/withdrawRescue": {
       const o = b.rescueOffers.find((x) => x.id === a.offer);
       if (!o || o.rescuer !== a.seat) return r("INVALID_ARGUMENT", "no such offer of yours");
@@ -254,11 +268,66 @@ export function bankingRefusal(state: Readonly<GameState>, a: BankingAction): Re
   }
 }
 
+/** Every open position the deed secures (other than its own deed mortgage, which travels with it) is among `loans`. */
+function securedOnlyBy(state: Readonly<GameState>, sq: number, loans: readonly string[]): boolean {
+  let any = false;
+  for (const id of Object.keys(state.positions)) {
+    const p = state.positions[id]!;
+    if (p.status !== "open" || p.kind === "mortgage") continue;
+    const pl = (p.terms as Record<string, unknown>)["pledged"];
+    const secures = (p.collateral?.kind === "lot" && p.collateral.square === sq) || (Array.isArray(pl) && pl.includes(sq));
+    if (!secures) continue;
+    any = true;
+    if (!loans.includes(p.id)) return false;
+  }
+  // A contract escrow pledge (no position) cannot be assumed in a rescue.
+  return any;
+}
+
 export function mortgageOn(state: Readonly<GameState>, seat: SeatId, sq: number) {
   for (const id of Object.keys(state.positions)) {
     const p = state.positions[id]!;
     if (p.module === "banking" && p.status === "open" && T(p).loan === "mortgage" && p.debtor === seat && p.collateral?.kind === "lot" && p.collateral.square === sq) return p;
   }
+  return null;
+}
+
+/**
+ * Edition 3 (MULTIPLAYER_ECONOMY §4 hole 3): what a rescue takes — deeds at assessed value less the
+ * mortgages that travel with them, shares at the market price, less the loans the rescuer assumes.
+ */
+export function rescueTakenValue(state: Readonly<GameState>, squares: readonly number[], shares: ReadonlyArray<{ ticker: string; qty: number }>, loans: readonly string[]): number {
+  let v = 0;
+  for (const sq of squares) {
+    v += assessedValue(state, sq);
+    for (const id of Object.keys(state.positions)) {
+      const p = state.positions[id]!;
+      if (p.status === "open" && p.kind === "mortgage" && p.collateral?.kind === "lot" && p.collateral.square === sq && !loans.includes(p.id))
+        v -= p.module === "banking" ? owedNow(state, p) : p.principal;
+    }
+  }
+  for (const s of shares) v += refPriceCents(state, s.ticker) * s.qty;
+  for (const id of loans) {
+    const p = state.positions[id];
+    if (p && p.status === "open") v -= p.module === "banking" ? owedNow(state, p) : p.principal;
+  }
+  return Math.max(0, v);
+}
+
+/** Edition 3: the payment must lie within 75–125% of what is taken (a rescue buys assets; it gives nothing away). */
+function rescuePrice(
+  state: Readonly<GameState>,
+  cents: number,
+  squares: readonly number[],
+  shares: ReadonlyArray<{ ticker: string; qty: number }>,
+  loans: readonly string[],
+): Refusal | null {
+  if (!mayoralty(state.config)) return null;
+  const v = rescueTakenValue(state, squares, shares, loans);
+  const lo = Math.ceil((v * RESCUE_BAND_LO_BP) / 10000);
+  const hi = Math.floor((v * RESCUE_BAND_HI_BP) / 10000);
+  if (cents < lo) return r("BANKING_RESCUE_PRICE", `A rescue pays at least 75% of what it takes: ${formatFlorins(lo)} for ${formatFlorins(v)}`);
+  if (cents > hi) return r("BANKING_RESCUE_PRICE", `A rescue pays at most 125% of what it takes: ${formatFlorins(hi)} for ${formatFlorins(v)}`);
   return null;
 }
 
@@ -273,6 +342,9 @@ function rescueAssets(
   if (!Array.isArray(squares) || new Set(squares).size !== squares.length) return r("INVALID_ARGUMENT", "squares must be distinct");
   for (const sq of squares) {
     if (typeof sq !== "number" || !Number.isInteger(sq) || sq < 0 || sq > 39 || state.lots[sq]!.owner !== target) return r("INVALID_ARGUMENT", `${target} does not own square ${String(sq)}`);
+    // Edition 3 (§4 hole 3): a pledged deed moves only with the loan it secures.
+    if (mayoralty(state.config) && deedPledged(state, sq) && !securedOnlyBy(state, sq, loans))
+      return r("BANKING_PLEDGED", `${square(sq).name} is pledged: it moves only with the loan it secures`);
   }
   if (!Array.isArray(shares)) return r("INVALID_ARGUMENT", "shares must be a list");
   const tickers = new Set<string>();
@@ -280,7 +352,7 @@ function rescueAssets(
     if (!s || typeof s.ticker !== "string" || !posInt(s.qty) || tickers.has(s.ticker)) return r("INVALID_ARGUMENT", "bad shares");
     tickers.add(s.ticker);
     const held = state.shares.holdings[target]?.[s.ticker] ?? 0;
-    if (held - pledgedShares(state, target, s.ticker) < s.qty) return r("INSUFFICIENT_HOLDINGS", `${target} lacks ${s.qty} unpledged ${s.ticker}`);
+    if (held - lockedShares(state, target, s.ticker) < s.qty) return r("INSUFFICIENT_HOLDINGS", `${target} lacks ${s.qty} unpledged ${s.ticker}`);
   }
   if (!Array.isArray(loans) || new Set(loans).size !== loans.length) return r("INVALID_ARGUMENT", "loans must be distinct");
   for (const id of loans) {
@@ -294,6 +366,11 @@ function rescueAssets(
       return r("INVALID_ARGUMENT", `${id}: a mortgage is assumed only with its deed`);
     if (t.loan === "marginLoan" && t.qty > 0 && !shares.some((s) => s.ticker === t.ticker && s.qty >= t.qty))
       return r("INVALID_ARGUMENT", `${id}: a margin loan is assumed only with its ${t.qty} pledged ${t.ticker} shares`);
+    // Edition 3 (§4 hole 3): a term loan or table note is assumed only with every pledged deed the target still owns.
+    if (mayoralty(state.config) && t.loan === "termLoan") {
+      const left = (t.pledged ?? []).find((sq) => state.lots[sq]?.owner === target && !squares.includes(sq));
+      if (left !== undefined) return r("BANKING_PLEDGED", `${id}: a loan is assumed only with the deeds pledged to it (${square(left).name})`);
+    }
   }
   return null;
 }

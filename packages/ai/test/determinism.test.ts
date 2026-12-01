@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { MODULES, createEngine, deepClone, makeConfig, stateHash, type GameState, type SeatId } from "@lien/engine";
+import { openingPoint } from "@lien/engine/src/modules/macro";
 import {
   DIFFICULTIES,
   LEVERAGE_POLICY_IDS,
@@ -25,17 +26,18 @@ import {
 
 const engine = createEngine(MODULES);
 
-function rivalsConfig(seed: number, n = 6) {
+/** Rival seats under `rulesVersion` (2, the edition these tests were written for, unless given). */
+function rivalsConfig(seed: number, n = 6, rulesVersion = 2) {
   const ids = Array.from({ length: n }, (_, i) => RIVAL_IDS[(i + seed) % RIVAL_IDS.length]!);
   return {
-    cfg: makeConfig({ seed, seatCount: n, seats: ids.map((id) => ({ kind: "ai" as const, name: RIVALS[id].name, personality: RIVALS[id].configPersonality })) }),
+    cfg: makeConfig({ seed, seatCount: n, rulesVersion, seats: ids.map((id) => ({ kind: "ai" as const, name: RIVALS[id].name, personality: RIVALS[id].configPersonality })) }),
     brains: Object.fromEntries(ids.map((id, i) => [`s${i}`, rivalBrain(id, (["easy", "normal", "hard", "master"] as const)[i % 4])])) as Record<SeatId, Brain>,
   };
 }
 
 /** Play `steps` AI actions and keep a sample of intermediate states. */
-function sampleStates(seed: number, steps: number, every: number): { states: GameState[]; brains: Record<SeatId, Brain> } {
-  const { cfg, brains } = rivalsConfig(seed);
+function sampleStates(seed: number, steps: number, every: number, rulesVersion = 2): { states: GameState[]; brains: Record<SeatId, Brain> } {
+  const { cfg, brains } = rivalsConfig(seed, 6, rulesVersion);
   const driver = createAiDriver(engine, brains);
   let s = engine.newGame(cfg);
   const states: GameState[] = [s];
@@ -147,6 +149,44 @@ describe("the AI never cheats", () => {
   }, 120_000);
 
   it("does not read the pre-drawn market noise (a Speculator's private signal)", () => {
+    for (const s of states.slice(0, 20)) {
+      const t = deepClone(s);
+      for (const c of Object.values(t.modules.bourse.companies)) c.nextNoiseE9 = -c.nextNoiseE9 + 123_456_789;
+      for (const seat of deciders(s)) {
+        const a = decide(engine, s, seat, brains[seat]!, newMemo(s.turn.turnNumber));
+        const b = decide(engine, t, seat, brains[seat]!, newMemo(s.turn.turnNumber));
+        expect(JSON.stringify(b?.action ?? null)).toBe(JSON.stringify(a?.action ?? null));
+      }
+    }
+  }, 120_000);
+});
+
+describe("the AI never cheats (edition 3)", () => {
+  // a seed whose announced opening phase is Expansion, so the swap below has states to work on
+  let seed = 700;
+  while (openingPoint({ seed, rulesVersion: 3 }).phase !== "expansion") seed += 1;
+  const { states, brains } = sampleStates(seed, 700, 20, 3);
+
+  it("does not read the hidden cycle phase (Expansion ↔ Overheating)", () => {
+    expect(states[0]!.config.rulesVersion).toBe(3);
+    let compared = 0;
+    for (const s of states) {
+      const ph = s.modules.macro.phase;
+      if (ph !== "expansion" && ph !== "overheating") continue;
+      const t = deepClone(s);
+      t.modules.macro.phase = ph === "expansion" ? "overheating" : "expansion";
+      t.modules.macro.ageInPhase = s.modules.macro.ageInPhase + 3;
+      for (const seat of deciders(s)) {
+        const a = decide(engine, s, seat, brains[seat]!, newMemo(s.turn.turnNumber));
+        const b = decide(engine, t, seat, brains[seat]!, newMemo(s.turn.turnNumber));
+        expect(JSON.stringify(b?.action ?? null)).toBe(JSON.stringify(a?.action ?? null));
+        compared += 1;
+      }
+    }
+    expect(compared).toBeGreaterThan(5);
+  }, 120_000);
+
+  it("does not read the pre-drawn market noise", () => {
     for (const s of states.slice(0, 20)) {
       const t = deepClone(s);
       for (const c of Object.values(t.modules.bourse.companies)) c.nextNoiseE9 = -c.nextNoiseE9 + 123_456_789;

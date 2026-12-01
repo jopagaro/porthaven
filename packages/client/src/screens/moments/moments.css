@@ -343,3 +343,4 @@ html.ll-rm & .flip.is-turned .flip__back{visibility:hidden}
 #moments .mo-panel .mo-gaol .mc-lead.mo-gaol-rule{font-size:15px}
 #moments .mo-panel .mo-gaol .mo-line b{font-size:18px}
 #moments .mo-gaol-appeals .mo-line{padding:5px 12px}
+.mc-levy{margin:6px 0 0; font-family:var(--f-type); font-size:14px; line-height:1.35; color:var(--ink-soft)}

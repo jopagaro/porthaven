@@ -6,7 +6,7 @@ import type { Action, DocketItem, Engine, GameState, SeatId } from "@lien/engine
 import { answersFor, whoMustAct } from "./act";
 import type { PostItem } from "./post";
 import type { RoomClocks } from "./protocol";
-import { redactState, type PrivacyBook, type RedactedState } from "./redact";
+import { docketState, redactState, sanitiseDocket, type PrivacyBook, type RedactedState } from "./redact";
 
 export interface SeatView {
   room: string;
@@ -50,11 +50,14 @@ export function buildView(args: {
   const needs = whoMustAct(engine, state);
   let docket: DocketItem[] = [];
   if (seat !== null && state.status === "playing") {
+    // Drawn from the state without other seats' secret political inputs, so no line moves with them.
+    const ds = docketState(state, seat);
     try {
-      docket = engine.fullDocket(state, seat);
+      docket = engine.fullDocket(ds, seat);
     } catch {
-      docket = engine.docket(state, seat);
+      docket = engine.docket(ds, seat);
     }
+    docket = sanitiseDocket(docket);
   }
   const answers: Action[] = [];
   if (seat !== null && state.status === "playing") for (const p of state.pending) answers.push(...answersFor(engine, state, p, seat));

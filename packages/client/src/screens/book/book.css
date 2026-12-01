@@ -294,3 +294,6 @@
 #llBook .shelf__pol{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:6px; font-family:var(--f-type); font-size:15px; color:var(--ink-soft)}
 #llBook .shelf__pol > span{margin-right:4px}
 #llBook .shelf__pol .ll-btn{margin:0; padding:2px 8px; font-size:14px}
+/* edition 3: the deed's rent line (the rent held at the deed's value, and the ward levy in it) */
+#llBook .dd-rentline{margin:6px 0 0; font-family:var(--f-type); font-size:16px; color:var(--ink)}
+#llBook .dd-rentline small{display:block; font-size:14px; color:var(--ink-soft)}

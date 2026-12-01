@@ -15,12 +15,16 @@ import { HM_BODYGUARDS, HM_POLICE } from "./constants";
 import { hmCapacity, mortgageSpreadBp, effectiveRating, termCapacity, termLoanQuote, unpledgedDeeds } from "./credit";
 import { hmLoanOf, hmNewRateQBp, reportChancePct } from "./harbourmaster";
 import { rescueTargets } from "./insolvency";
-import { marginHeadroom, nextInstalment, pledgedShares, sharesToRestoreWithImpact } from "./loans";
+import { lockedShares, marginHeadroom, nextInstalment, sharesToRestoreWithImpact } from "./loans";
+import { fullExchangeOn } from "../../core/config";
 import { annuityPaymentExact } from "../../finance/finance";
 import { roundHalfEven } from "../../math/money";
 import { baseRateBp } from "./readers";
 import { assessedValue, shareMarketValue } from "./valuation";
 import { bankingRefusal, propertyModuleLive } from "./validate";
+import { mayoralty } from "../../core/edition";
+import { bidCeilingBp, bidFloorBp, deedPledged, pledgeValue, requestOf, tableRequests } from "./table";
+import { TABLE_MIN_CENTS, TABLE_PLEDGE_MAX_X, TABLE_RATE_STEP_BP, TABLE_STEP_CENTS, TABLE_TERMS } from "./constants";
 
 export interface BankingDocketEntry extends DocketItem {
   action: BankingAction;
@@ -102,6 +106,8 @@ function rawBankingDocket(state: Readonly<GameState>, seat: SeatId): BankingDock
     }
   }
 
+  if (mayoralty(state.config)) out.push(...tableLines(state, seat, cap.capacity));
+
   // ---- Mortgages and redemption (banking's own lines only run without the property module, which then owns deed
   // mortgages: listing them too would put a second, always-greyed "Mortgage X" and a duplicate "Redeem X" beside its)
   const mortRate = baseRateBp(state) + mortgageSpreadBp(state, seat, effectiveRating(state, seat));
@@ -135,8 +141,8 @@ function rawBankingDocket(state: Readonly<GameState>, seat: SeatId): BankingDock
 
   // ---- Margin
   const book = state.shares.holdings[seat] ?? {};
-  for (const ticker of Object.keys(book).sort()) {
-    const qty = (book[ticker] ?? 0) - pledgedShares(state, seat, ticker);
+  for (const ticker of fullExchangeOn(state.config) ? Object.keys(book).sort() : []) {
+    const qty = (book[ticker] ?? 0) - lockedShares(state, seat, ticker);
     if (qty <= 0) continue;
     const room = floorTo(marginHeadroom(state, seat, ticker, qty), 100);
     if (room <= 0) continue;
@@ -161,14 +167,14 @@ function rawBankingDocket(state: Readonly<GameState>, seat: SeatId): BankingDock
       out.push(entry(state, { type: "banking/hmSetRollover", seat, auto: !t.autoRollover }, t.autoRollover ? "Stop rolling the shark loan over" : "Roll the shark loan over when due", "Harbourmaster", t.autoRollover ? "At the due date the whole balance is collected; if you can't pay it, the ladder starts" : "Pay interest only at the due date; the rate rises 5 points"));
       out.push(entry(state, { type: "banking/hmReport", seat }, "Report the Harbourmaster to the police", "Harbourmaster", `${reportChancePct(state, seat)}% chance the debt is erased (scandal +10); failure means Arson, and the police will not listen twice`));
       out.push(entry(state, { type: "banking/hireBodyguards", seat }, "Hire bodyguards this quarter", "Harbourmaster", "Blocks one Visit or Arson", HM_BODYGUARDS));
-      out.push(entry(state, { type: "banking/payPoliceChief", seat }, "Pay off the police chief this quarter", "Harbourmaster", "Escalation every 2 turns; report odds +20%; scandal +3", HM_POLICE));
+      out.push(entry(state, { type: "banking/payPoliceChief", seat }, "Pay off the police chief this quarter", "Harbourmaster", mayoralty(state.config) ? "Escalation every 2 turns; report odds +20%; break-ins on your lots halved; the first Investigation vote against you this quarter fails. Chance it comes out: 15%; if it does, the Gazette names you at the quarter-end: scandal +15 and an Investigation" : "Escalation every 2 turns; report odds +20%; scandal +3", HM_POLICE));
       for (const sq of free) {
         if (state.lots[sq]!.underConstruction) continue;
         const v = assessedValue(state, sq);
         out.push(entry(state, { type: "banking/hmPayInKind", seat, asset: { kind: "lot", square: sq } }, `Settle with the deed to ${square(sq).name}`, "Harbourmaster", `Taken at 60% of ${ƒ(v)}`));
       }
       for (const ticker of Object.keys(book).sort()) {
-        const qty = (book[ticker] ?? 0) - pledgedShares(state, seat, ticker);
+        const qty = (book[ticker] ?? 0) - lockedShares(state, seat, ticker);
         if (qty > 0) out.push(entry(state, { type: "banking/hmPayInKind", seat, asset: { kind: "shares", ticker, qty } }, `Settle with ${qty} ${ticker} shares`, "Harbourmaster", `Taken at 60% of ${ƒ(shareMarketValue(state, ticker, qty))}`));
       }
     }
@@ -231,6 +237,71 @@ function describeItem(it: { kind: string; square?: number; ticker?: string; qty?
   if (it.kind === "shares") return `${it.qty} ${it.ticker}`;
   if (it.kind === "bonds") return `${it.units} × ${it.bond}`;
   return "the Harbourmaster's debt";
+}
+
+/** Edition 3: "Ask the table" — post a request, bid on others', withdraw your own (facts and terms only). */
+function tableLines(state: Readonly<GameState>, seat: SeatId, bankLimit: Cents): BankingDocketEntry[] {
+  const out: BankingDocketEntry[] = [];
+  const mine = requestOf(state, seat);
+  if (mine) {
+    out.push(
+      entry(
+        state,
+        { type: "banking/withdrawRequest", seat, request: mine.id },
+        `Withdraw your request for ${ƒ(mine.cents)}`,
+        "Loans",
+        `${mine.bids.length} sealed bid${mine.bids.length === 1 ? "" : "s"} so far; settled at the start of your next turn`,
+      ),
+    );
+  } else {
+    const free = unpledgedDeeds(state, seat).filter((sq) => !deedPledged(state, sq) && !state.lots[sq]!.underConstruction);
+    const sums = [...new Set([50_000, 100_000, floorTo(bankLimit, TABLE_STEP_CENTS)])].filter((c) => c >= TABLE_MIN_CENTS).sort((a, b) => a - b);
+    for (const cents of sums) {
+      // The smallest set of the seat's free deeds, largest first, that stays within twice the sum.
+      const pledge: number[] = [];
+      let v = 0;
+      for (const sq of [...free].sort((a, b) => assessedValue(state, b) - assessedValue(state, a) || a - b)) {
+        const x = assessedValue(state, sq);
+        if (v >= cents) break;
+        if (v + x <= TABLE_PLEDGE_MAX_X * cents) {
+          pledge.push(sq);
+          v += x;
+        }
+      }
+      for (const quarters of TABLE_TERMS) {
+        out.push(
+          entry(
+            state,
+            { type: "banking/askTable", seat, cents, quarters, pledge },
+            `Ask the table for ${ƒ(cents)} over ${quarters} quarters`,
+            "Loans",
+            `Bids are sealed; the lowest rate wins at the start of your next turn, else MBP lends within its limit (${ƒ(bankLimit)})${pledge.length ? `; pledge ${pledge.map((sq) => square(sq).name).join(", ")} (assessed ${ƒ(v)})` : "; unsecured"}`,
+          ),
+        );
+      }
+    }
+  }
+  for (const r of tableRequests(state)) {
+    if (r.seat === seat) continue;
+    const ceiling = bidCeilingBp(state, r);
+    const asker = state.seats.find((s) => s.id === r.seat)?.name ?? r.seat;
+    const security = r.pledge.length ? `secured on ${r.pledge.map((sq) => square(sq).name).join(", ")} (assessed ${ƒ(pledgeValue(state, r.pledge))})` : "unsecured";
+    const floor = bidFloorBp(state);
+    const rates = [...new Set([ceiling, ceiling - 200, ceiling - 400].map((x) => Math.floor(x / TABLE_RATE_STEP_BP) * TABLE_RATE_STEP_BP).filter((x) => x >= floor))];
+    for (const rateBp of rates) {
+      const pay = roundHalfEven(annuityPaymentExact(r.cents, rateBp, r.quarters));
+      out.push(
+        entry(
+          state,
+          { type: "banking/bidLoan", seat, request: r.id, rateBp },
+          `Bid to lend ${asker} ${ƒ(r.cents)} at ${pct(rateBp)} a year`,
+          "Loans",
+          `${r.quarters} payments of ${ƒ(pay)}; ${security}; the lowest sealed bid wins`,
+        ),
+      );
+    }
+  }
+  return out;
 }
 
 export function bankingAvailableActions(state: Readonly<GameState>, seat: SeatId): DocketItem[] {

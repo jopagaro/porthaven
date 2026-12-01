@@ -17,6 +17,11 @@ import { bodyguardsActive, hmVanished, policePaid } from "@lien/engine/src/modul
 import { HM_RUNG_NAMES } from "@lien/engine/src/modules/banking/constants";
 import type { CreditFile, LoanKind } from "@lien/engine/src/modules/banking/state";
 import { mortgageAccrued, mortgageOn, mortgageRateBp, mortgageTerms, positionClaim } from "@lien/engine/src/modules/property/calc";
+import { bidCeilingBp, bidFloorBp, deedPledged, pledgeValue, tableRequests } from "@lien/engine/src/modules/banking/table";
+import { assessedValue } from "@lien/engine/src/modules/banking/valuation";
+import { TABLE_MIN_CENTS, TABLE_PLEDGE_MAX_X, TABLE_RATE_STEP_BP, TABLE_STEP_CENTS, TABLE_TERMS, USURY_CAP_BP } from "@lien/engine/src/modules/banking/constants";
+import { annuityPaymentExact } from "@lien/engine/src/finance/finance";
+import { mayoralty } from "@lien/engine/src/core/edition";
 import type { SeatView } from "../../source/types";
 import { florins as fl } from "../../game/money";
 
@@ -152,7 +157,124 @@ export interface Contracted {
   terms: string;
 }
 
+/** A request before the table (edition 3: "Ask the table"). The bids are sealed: only your own rate is shown. */
+export interface TableRequestFact {
+  id: string;
+  seat: SeatId;
+  who: string;
+  mine: boolean;
+  cents: number;
+  quarters: number;
+  pledge: Array<{ sq: number; name: string }>;
+  /** Σ assessed value of the pledge (the engine's pledgeValue). */
+  pledgeValue: number;
+  /** How many sealed bids it has (a count the asker sees on the Docket). */
+  bids: number;
+  /** Your own standing bid, a year, bp; null when you have not bid. */
+  myBidBp: number | null;
+  /** The turn it was asked: it is settled at the start of the asker's next turn. */
+  madeTurn: number;
+  /** The least and the most a seat may bid on it now (the engine's bidFloorBp / bidCeilingBp). */
+  floorBp: number;
+  ceilingBp: number;
+}
+
+/** A deed of yours that may be pledged to the table (yours, not mortgaged, not pledged, not under construction). */
+export interface PledgeableDeed {
+  sq: number;
+  name: string;
+  assessed: number;
+}
+
+export interface TableFacts {
+  /** Edition 3 (the table exists). */
+  open: boolean;
+  requests: TableRequestFact[];
+  pledgeable: PledgeableDeed[];
+  minCents: number;
+  stepCents: number;
+  terms: readonly number[];
+  /** A pledge may be worth at most this many times the sum. */
+  pledgeMaxX: number;
+  rateStepBp: number;
+  usuryCapBp: number;
+  /** Notes you hold as the lender (seat-to-seat loans the table made): what each borrower still owes you. */
+  lent: Array<{ id: string; borrower: string; principal: number; rateBp: number; paymentCents: number; periods: number; periodsPaid: number; pledged: string[] }>;
+}
+
+/** The level instalment on a sum at an annual rate over a term (the engine's own annuity, rounded as its notes are). */
+export function instalmentOf(cents: number, rateBp: number, quarters: number): number {
+  try {
+    return Math.round(annuityPaymentExact(cents, rateBp, quarters));
+  } catch {
+    return 0;
+  }
+}
+
+function readTable(st: GameState, me: SeatId): TableFacts {
+  const name = (id: string) => (id === me ? "You" : st.seats.find((s) => s.id === id)?.name ?? id);
+  const base: TableFacts = {
+    open: false,
+    requests: [],
+    pledgeable: [],
+    minCents: TABLE_MIN_CENTS,
+    stepCents: TABLE_STEP_CENTS,
+    terms: TABLE_TERMS,
+    pledgeMaxX: TABLE_PLEDGE_MAX_X,
+    rateStepBp: TABLE_RATE_STEP_BP,
+    usuryCapBp: USURY_CAP_BP,
+    lent: [],
+  };
+  if (!mayoralty(st.config) || !(st.modules as unknown as { banking?: unknown }).banking) return base;
+  base.open = true;
+  try {
+    const floor = bidFloorBp(st);
+    for (const r of tableRequests(st))
+      base.requests.push({
+        id: r.id,
+        seat: r.seat,
+        who: name(r.seat),
+        mine: r.seat === me,
+        cents: r.cents,
+        quarters: r.quarters,
+        pledge: r.pledge.map((sq) => ({ sq, name: BOARD[sq]?.name ?? `Square ${sq}` })),
+        pledgeValue: pledgeValue(st, r.pledge),
+        bids: r.bids.length,
+        myBidBp: r.bids.find((b) => b.seat === me)?.rateBp ?? null,
+        madeTurn: r.madeTurn,
+        floorBp: floor,
+        ceilingBp: bidCeilingBp(st, r),
+      });
+    for (const l of st.lots) {
+      if (l.owner !== me || l.mortgaged || l.underConstruction) continue;
+      const s = BOARD[l.square]!;
+      if (s.kind !== "street" && s.kind !== "tram" && s.kind !== "utility") continue;
+      if (deedPledged(st, l.square)) continue;
+      base.pledgeable.push({ sq: l.square, name: s.name, assessed: assessedValue(st, l.square) });
+    }
+    for (const p of Object.values(st.positions) as Position[]) {
+      if (p.status !== "open" || p.creditor !== me || p.module !== "banking") continue;
+      const t = (p.terms ?? {}) as Record<string, unknown>;
+      if (!t.tableNote || p.principal <= 0) continue;
+      base.lent.push({
+        id: p.id,
+        borrower: name(p.debtor),
+        principal: p.principal,
+        rateBp: Number(t.rateBp ?? 0),
+        paymentCents: Number(t.paymentCents ?? 0),
+        periods: Number(t.periods ?? 0),
+        periodsPaid: Number(t.periodsPaid ?? 0),
+        pledged: (Array.isArray(t.pledged) ? (t.pledged as number[]) : []).map((sq) => BOARD[sq]?.name ?? `Square ${sq}`),
+      });
+    }
+  } catch {
+    /* a partial view: what was read stands */
+  }
+  return base;
+}
+
 export interface MoneyFacts {
+  table: TableFacts;
   me: SeatId;
   st: GameState;
   cash: number;
@@ -227,7 +349,7 @@ function bankingLoan(st: GameState, me: SeatId, p: Position): Loan {
     id: p.id,
     module: p.module,
     kind: t.loan,
-    title: loanTitle(st, me, p, t.loan, t.ticker),
+    title: (p.terms as Record<string, unknown>).tableNote ? `Note to ${lenderName(st, me, p.creditor)}` : loanTitle(st, me, p, t.loan, t.ticker),
     lender: lenderName(st, me, p.creditor),
     principal: p.principal,
     originalPrincipal: t.originalPrincipal || p.principal,
@@ -473,7 +595,7 @@ export function readMoney(view: SeatView): MoneyFacts | null {
     otherClaims.reduce((a, c) => a + c.owed, 0);
   const debts = loans.length + notes.length + deeds.filter((d) => d.mortgaged && d.position).length + (hmLoan ? 1 : 0) + otherClaims.length;
 
-  return { me, st, cash: st.ledger.cash[me] ?? 0, grade, quarter: q, owed, debts, loans, deeds, otherClaims, hm, credit, contracted };
+  return { me, st, cash: st.ledger.cash[me] ?? 0, grade, quarter: q, owed, debts, loans, deeds, otherClaims, hm, credit, contracted, table: readTable(st, me) };
 }
 
 export const wardName = (w: number) => (w ? WARDS[w - 1]?.name ?? "" : "");

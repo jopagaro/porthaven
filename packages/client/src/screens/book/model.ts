@@ -5,7 +5,8 @@
  * the actions and their terms are Docket lines, which the pages show as the engine wrote them.
  */
 import { BOARD, DEV_LEVELS, printedRent, TRAM_FEES, WARDS, type DocketItem, type GameState, type Position, type SeatId } from "@lien/engine";
-import { assessedTotal, assessedValue, charterHolder, chartersSuspended, constructionAt, mortgageOn, positionClaim, zoningCap } from "@lien/engine/src/modules/property/calc";
+import { assessedTotal, assessedValue, charterHolder, chartersSuspended, constructionAt, deedRentLine, mortgageOn, positionClaim, rentCeilingCents, zoningCap } from "@lien/engine/src/modules/property/calc";
+import { mayoralty } from "@lien/engine/src/core/edition";
 import { midPriceCents } from "@lien/engine/src/modules/bourse/market";
 import { casesOf, contractsOf, offersFor } from "@lien/engine/src/modules/contracts/queries";
 import { describeMotion } from "@lien/engine/src/modules/politics/docket";
@@ -33,7 +34,9 @@ export interface Deed {
   claim: number | null;
   principal: number | null;
   /** The printed rent ladder (streets: Lot, Charter, Terrace … Tower; trams: by lines held). */
-  ladder: Array<{ key: string; label: string; cents: number; now: boolean; overCap: boolean }>;
+  ladder: Array<{ key: string; label: string; cents: number; now: boolean; overCap: boolean; capped?: number }>;
+  /** Edition 3: the deed's rent line now (the engine's deedRentLine: the rent, held at the deed's value, and the ward levy in it), or null. */
+  rentLine: { text: string; atCeiling: boolean; levyCents: number; levyTicker: string | null } | null;
   /** Fire & Casualty held on it. */
   insured: boolean;
 }
@@ -120,6 +123,13 @@ function ladderOf(st: GameState, me: SeatId, sq: number, level: number, mortgage
       { key: "charter", label: "Charter", cents: printedRent(sq, 0, true), now: !mortgaged && level === 0 && chartered, overCap: false },
     ];
     for (let l = 1; l <= 4; l++) rows.push({ key: "l" + l, label: levelName(l), cents: printedRent(sq, l as 1 | 2 | 3 | 4, chartered), now: !mortgaged && level === l, overCap: l > cap });
+    // edition 3: no landing costs more than the deed's printed value at its level (the engine's rentCeilingCents)
+    if (mayoralty(st.config))
+      for (const r of rows) {
+        const l = r.key === "lot" || r.key === "charter" ? 0 : Number(r.key.slice(1));
+        const ceiling = ceilingAt(st, sq, l);
+        if (ceiling > 0 && r.cents > ceiling) r.capped = ceiling;
+      }
     return rows;
   }
   if (s.kind === "tram") {
@@ -127,6 +137,26 @@ function ladderOf(st: GameState, me: SeatId, sq: number, level: number, mortgage
     return TRAM_FEES.map((c, i) => ({ key: "t" + i, label: `${i + 1} line${i ? "s" : ""}`, cents: c, now: !mortgaged && lines === i + 1, overCap: false }));
   }
   return [];
+}
+
+/** The engine's rent ceiling for a street as if it stood at `level` (the deed's printed value at that level). */
+export function ceilingAt(st: GameState, sq: number, level: number): number {
+  const lots = st.lots.map((l) => (l.square === sq ? { ...l, level } : l));
+  try {
+    return rentCeilingCents({ ...st, lots } as GameState, sq);
+  } catch {
+    return 0;
+  }
+}
+
+/** The deed's rent line (edition 3), from the engine's deedRentLine, or null. */
+export function rentLineOf(st: GameState, sq: number): Deed["rentLine"] {
+  try {
+    const r = deedRentLine(st, sq);
+    return r ? { text: r.text, atCeiling: r.atCeiling, levyCents: r.levyCents, levyTicker: r.levyTicker } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function readFacts(view: SeatView): BookFacts | null {
@@ -159,6 +189,7 @@ export function readFacts(view: SeatView): BookFacts | null {
       claim: m ? positionClaim(st, m) : null,
       principal: m ? m.principal : null,
       ladder: ladderOf(st, me, l.square, l.level, l.mortgaged, chartered, ward),
+      rentLine: s.kind === "street" ? rentLineOf(st, l.square) : null,
       insured: myPolicies.some((p) => p.kind === "fire" && p.square === l.square),
     });
   }

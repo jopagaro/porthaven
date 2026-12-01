@@ -41,6 +41,7 @@ export function runJob(job: Job): JobResult {
     ...(job.maxQuarters ? { maxQuarters: job.maxQuarters, maxActions: 2_000_000 } : {}),
     ...(job.pressure && job.pressure !== "none" ? { engine: pressureEngine(job.pressure) } : {}),
     ...(traders.length ? { traders } : {}),
+    ...(job.rulesVersion !== undefined ? { rulesVersion: job.rulesVersion } : {}),
   });
   return { job, outcome };
 }

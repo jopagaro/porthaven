@@ -6,7 +6,7 @@
  * Exact integer arithmetic: every multiplier is an integer (millis, bp, cents) and
  * products are evaluated with BigInt, then rounded half-even exactly once.
  */
-import type { Cents } from "../../math/money";
+import { formatFlorins, type Cents } from "../../math/money";
 import {
   BOARD,
   DEV_LEVELS,
@@ -24,6 +24,7 @@ import type { DevLevel, EntityId, GameState, Position, SeatId } from "../../core
 import { currentRating } from "../banking/credit";
 import { CCC_MORTGAGE_EXTRA_BP } from "../banking/constants";
 import { SEAT_IDS } from "../../core/types";
+import { mayoralty } from "../../core/edition";
 import {
   AI_BLOCKS_RIVAL,
   AI_CASH_CAP,
@@ -208,6 +209,18 @@ export function isOutageRound(state: Readonly<GameState>): boolean {
   return politicsRoundFlag(state, "outageRound");
 }
 
+/**
+ * Edition 3 (docs/MAYORALTY.md §4.3): a chair's deferred upkeep caused an outage in one ward: its
+ * rent −30% for a round (politics.race.levers.wardOutage). Absent before edition 3.
+ */
+export function isWardOutageRound(state: Readonly<GameState>, ward: number | null): boolean {
+  const race = readObj(state, "politics")["race"] as Record<string, unknown> | undefined;
+  const lv = race && typeof race === "object" ? (race["levers"] as Record<string, unknown> | undefined) : undefined;
+  const w = lv && typeof lv === "object" ? (lv["wardOutage"] as Record<string, unknown> | null | undefined) : undefined;
+  if (!w || typeof w !== "object" || w["ward"] !== ward) return false;
+  return w["quarter"] === state.clock.quarter && w["round"] === state.clock.round && state.turn.phase !== "quarterEnd";
+}
+
 function politicsUtility(state: Readonly<GameState>, id: UtilityId): Record<string, unknown> | null {
   const u = readObj(state, "politics")["utilities"];
   if (!u || typeof u !== "object") return null;
@@ -370,6 +383,7 @@ function effectMillis(state: Readonly<GameState>, scope: "street" | "trams" | "u
     if (ev !== 10000) out.push(mulDivHalfEven([ev], 10));
     if (isPublicHoliday(state)) out.push(0);
     if (isOutageRound(state)) out.push(OUTAGE_RENT_MILLIS);
+    else if (isWardOutageRound(state, ward)) out.push(OUTAGE_RENT_MILLIS);
   }
   if (scope === "trams" && tramFeesSuspended(state)) out.push(0);
   return out;
@@ -422,8 +436,69 @@ export function streetRent(state: Readonly<GameState>, sq: number): RentQuote {
   effects.forEach((m, i) => (factors[`effect${i + 1}`] = m));
 
   const millis = [cycle, lvi, policy, crime, rentControl, flag, mortgage, ...effects];
-  const cents = toFlorins([s.baseRent, devMult, ...millis], millisDen(millis.length));
+  let cents = toFlorins([s.baseRent, devMult, ...millis], millisDen(millis.length));
+  // Edition 3 (MULTIPLAYER_ECONOMY §2 rule 1): no landing costs more than the deed's printed value at its level.
+  if (mayoralty(state.config)) {
+    const ceiling = rentCeilingCents(state, sq);
+    factors["ceilingCents"] = ceiling;
+    if (cents > ceiling) cents = ceiling;
+  }
   return { cents, factors, waived: cents === 0 ? (mortgage === 0 ? "mortgaged (classic rule)" : "no rent this round") : null };
+}
+
+/**
+ * Edition 3 rent ceiling: the deed's printed value at its level, the street's price plus its
+ * buildings at the printed build cost (no land value, no cycle), so the deed card can print it.
+ */
+export function rentCeilingCents(state: Readonly<GameState>, sq: number): Cents {
+  const s = streetSquare(sq);
+  if (!s) return 0;
+  return s.price + state.lots[sq]!.level * s.buildCost;
+}
+
+/** Edition 3 ward levy (MULTIPLAYER_ECONOMY §2 rule 2): a fifth of every street rent goes to the ward's company. */
+export const WARD_LEVY_BP = 2000;
+/** The company that serves each ward (ward id → ticker). */
+export const WARD_COMPANY: Readonly<Record<number, string>> = { 1: "HSL", 2: "GLC", 3: "PGZ", 4: "FSI", 5: "PWW", 6: "PTC", 7: "MBP", 8: "CHR" };
+
+/**
+ * The levy on `rentCents` of street rent paid on `sq`: the ward's company and its share, or null
+ * (before edition 3, off the streets, or when the Bourse does not list the company).
+ */
+export function wardLevyOf(state: Readonly<GameState>, sq: number, rentCents: Cents): { ticker: string; cents: Cents } | null {
+  if (!mayoralty(state.config) || rentCents <= 0) return null;
+  const s = streetSquare(sq);
+  if (!s) return null;
+  const ticker = WARD_COMPANY[s.ward];
+  const bourse = (state.modules as unknown as Record<string, { companies?: Record<string, unknown> } | undefined>)["bourse"];
+  if (!ticker || !bourse?.companies?.[ticker]) return null;
+  return { ticker, cents: Math.floor((rentCents * WARD_LEVY_BP) / 10000) };
+}
+
+/** Edition 3: the deed's rent line as it stands now (rent, its ceiling, the levy in it), for the deed card. */
+export interface DeedRentLine {
+  rentCents: Cents;
+  /** The deed's printed value at its level: no landing costs more (0 before edition 3). */
+  ceilingCents: Cents;
+  /** True when the rent is held at the ceiling. */
+  atCeiling: boolean;
+  levyCents: Cents;
+  levyTicker: string | null;
+  /** "Rent ƒ120, of it ƒ24 to CHR" — with "(the deed's value at its level)" when held at the ceiling. */
+  text: string;
+}
+
+/** The rent line for street `sq` in edition 3 (null before edition 3 or off the streets). */
+export function deedRentLine(state: Readonly<GameState>, sq: number): DeedRentLine | null {
+  if (!mayoralty(state.config) || !streetSquare(sq)) return null;
+  const q = streetRent(state, sq);
+  const ceilingCents = rentCeilingCents(state, sq);
+  const atCeiling = q.cents > 0 && q.cents === ceilingCents;
+  const levy = wardLevyOf(state, sq, q.cents);
+  const levyCents = levy?.cents ?? 0;
+  const head = `Rent ${formatFlorins(q.cents)}${atCeiling ? " (the deed's value at its level)" : ""}`;
+  const text = levy && levyCents > 0 ? `${head}, of it ${formatFlorins(levyCents)} to ${levy.ticker}` : head;
+  return { rentCents: q.cents, ceilingCents, atCeiling, levyCents, levyTicker: levy?.ticker ?? null, text };
 }
 
 /** Number of tram lines held by `holder`. */

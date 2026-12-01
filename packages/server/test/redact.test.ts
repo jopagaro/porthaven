@@ -5,10 +5,17 @@ import { describe, expect, it } from "vitest";
 import { engine, makeConfig, type GameEvent, type GameState } from "@lien/engine";
 import { cashBandFloor, emptyPrivacyBook, redactCause, redactEvent, redactState, updatePrivacyBook } from "../src/redact";
 import { emptyMailbox, file, markRead, unread } from "../src/post";
+import { PHASES, phaseParams } from "@lien/engine/src/modules/macro/params";
+import { macroView } from "@lien/engine/src/modules/bourse/readers";
+import { tradeFactorMilli } from "@lien/engine/src/modules/banking/readers";
 
 function fresh(): GameState {
   return engine.newGame(makeConfig({ seatCount: 3, seed: 5 }));
 }
+
+/** A deep copy to poke at. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const deepish = (s: GameState): any => JSON.parse(JSON.stringify(s));
 
 /** The Harbourmaster is own-turn (GAME_DESIGN §3.7): put `seat` at its desk for the loan. */
 function onTurnOf(s: GameState, seat: "s1"): GameState {
@@ -119,6 +126,32 @@ describe("redactState", () => {
     expect(redactEvent(journal, "s1", book)).not.toBeNull();
   });
 
+  it("no macro field a seat is sent names the phase (the trade factor is one value per phase); the spread multiplier stays", () => {
+    // The same table in each of the six phases, with every phase-keyed mirror the macro module keeps set to that phase.
+    const views = PHASES.map((phase) => {
+      const s = deepish(fresh());
+      const m = s.modules.macro;
+      m.phase = phase;
+      m.ageInPhase = 2;
+      m.tradeFactorMilli = phaseParams(phase).tradeFactorMilli;
+      for (const h of m.history) h.phase = phase;
+      return (redactState(s as GameState, "s0").state as Any).modules.macro;
+    });
+    for (const v of views) {
+      expect(v.phase).toBeNull();
+      expect(v.ageInPhase).toBeNull();
+      expect(v.tradeFactorMilli).toBeNull();
+      // Readers of the sent state fall back to Expansion's figure, as they do for the phase itself.
+      expect(macroView({ modules: { macro: v } } as unknown as GameState).tradeFactor).toBe(1);
+      expect(tradeFactorMilli({ modules: { macro: v } } as unknown as GameState)).toBe(1000);
+    }
+    // Apart from the public credit-spread multiplier (in every quoted yield; here unchanged, as only the phase moved),
+    // the six views are identical: nothing else in them moves with the phase.
+    for (const v of views) expect(JSON.stringify(v)).toBe(JSON.stringify(views[0]));
+    // And the raw trade factors really are one per phase (what the redaction is for).
+    expect(new Set(PHASES.map((p) => phaseParams(p).tradeFactorMilli)).size).toBe(PHASES.length);
+  });
+
   it("hides the cycle phase from everyone, bribes and low scandal from rivals, sealed bids and AI limits", () => {
     const s = fresh() as Any;
     s.modules.politics.bribeLog = [{ seat: "s1", councillor: "c1", cents: 5000, quarter: 1 }];
@@ -168,6 +201,54 @@ describe("redactState", () => {
     expect((redactState(over, "s0").state as Any).ledger.cash.s1).toBe(73210);
     // the original is untouched
     expect(s.ledger.cash.s1).toBe(73210);
+  });
+
+  it("sends no sector's balance while the game is on (a secret call, bribe or Harbourmaster loan would move it); companies' stay", () => {
+    const s0 = fresh() as Any;
+    // s1 calls the telephone: ƒ150 to the ECONOMY. Everyone's view of the ECONOMY must be the same with or without it.
+    const called = deepish(s0);
+    called.ledger.cash.s1 -= 15_000;
+    called.ledger.cash.ECONOMY += 15_000;
+    called.modules.macro.moneySupply = [{ quarter: 1, supplyCents: 1, changeCents: 0, growthBp: 0, exchequerCents: -5, economyCents: -6, harbourmasterCents: -7 }];
+    for (const viewer of ["s0", "s1", "s2", null] as const) {
+      const cash = (redactState(called, viewer).state as Any).ledger.cash;
+      for (const k of ["ECONOMY", "HARBOURMASTER", "ESCROW", "EXCHEQUER"]) expect(cash[k], `${viewer} ${k}`).toBeNull();
+      expect(cash).toHaveProperty("ECONOMY"); // the account is still listed
+      expect(typeof cash.MBP).toBe("number"); // a listed company's account is public
+      expect(cash.MBP).toBe(s0.ledger.cash.MBP);
+      const ms = (redactState(called, viewer).state as Any).modules.macro.moneySupply[0];
+      expect(ms.supplyCents).toBe(1); // the Gazette's figure stays
+      expect([ms.exchequerCents, ms.economyCents, ms.harbourmasterCents]).toEqual([null, null, null]);
+    }
+    const sectors = (st: GameState) => Object.fromEntries(Object.entries((redactState(st, "s0").state as Any).ledger.cash).filter(([k]) => !/^s\d$/.test(k)));
+    expect(sectors(called)).toEqual(sectors(s0));
+    // The final account at game over shows everything.
+    const over = (redactState({ ...called, status: "over" }, "s0").state as Any);
+    expect(over.ledger.cash.ECONOMY).toBe(called.ledger.cash.ECONOMY);
+    expect(over.modules.macro.moneySupply[0].economyCents).toBe(-6);
+  });
+
+  it("shows a deal's gift only to its giver and receiver, or to those the contract is shown to", () => {
+    const s = fresh() as Any;
+    s.modules.contracts.contracts.C1 = {
+      id: "C1", proposer: "s0", status: "active", visibility: "private",
+      draft: { title: "a quiet word", parties: ["s0", "s1"], clauses: [], collateral: [], registered: false, expiryQuarter: null, governing: "handshake" },
+    };
+    s.modules.contracts.contracts.C2 = {
+      id: "C2", proposer: "s0", status: "active", visibility: "public",
+      draft: { title: "registered", parties: ["s0", "s2"], clauses: [], collateral: [], registered: true, expiryQuarter: null, governing: "registered" },
+    };
+    s.modules.contracts.gifts = [
+      { contract: "C1", from: "s0", to: "s1", cents: 9000, quarter: 1, reversed: false },
+      { contract: "C2", from: "s0", to: "s2", cents: 4000, quarter: 1, reversed: false },
+    ];
+    const book = emptyPrivacyBook();
+    updatePrivacyBook(book, s);
+    const gifts = (viewer: "s0" | "s1" | "s2" | null) => ((redactState(s, viewer, book).state as Any).modules.contracts.gifts as Any[]).map((g) => g.contract);
+    expect(gifts("s0")).toEqual(["C1", "C2"]);
+    expect(gifts("s1")).toEqual(["C1", "C2"]);
+    expect(gifts("s2")).toEqual(["C2"]); // the handshake's gift is not his to see
+    expect(gifts(null)).toEqual(["C2"]);
   });
 
   it("does not name another seat's private action in an event frame's cause", () => {

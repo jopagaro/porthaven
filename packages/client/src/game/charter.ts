@@ -37,8 +37,8 @@ export interface CharterHandoff extends CharterTerms {
   ink?: number;
   /** The survey seed (a number in a string, as the Gazette prints it). */
   seed?: string | number;
-  /** House rules: the Harbourmaster, bribery, Classic mortgages, the Clean City preset. */
-  rules?: { harbour?: boolean; bribery?: boolean; mortgage?: boolean; clean?: boolean };
+  /** House rules: the Harbourmaster, bribery, Classic mortgages, the Clean City preset, the Full Exchange (on unless false). */
+  rules?: { harbour?: boolean; bribery?: boolean; mortgage?: boolean; clean?: boolean; fullExchange?: boolean };
 }
 
 /** title.html's background ids → the engine's. */
@@ -106,6 +106,9 @@ export function configFromCharter(terms: CharterHandoff, opts: CharterOptions = 
     harbourmaster: clean ? false : rules.harbour ?? true,
     bribery: clean ? false : rules.bribery ?? true,
     mortgageRule: terms.mortgageRule === "classic" ? "classic" : "modern",
+    // the Full Exchange is on unless the charter switched it off; only "off" is written, so a game with it on keeps
+    // the config (and the hashes) it always had. Editions 1–2 ignore it.
+    ...(rules.fullExchange === false ? { fullExchange: false } : {}),
   };
   const instantVictories: InstantVictory[] = [];
   if (terms.victory?.mayor) instantVictories.push("mayor");

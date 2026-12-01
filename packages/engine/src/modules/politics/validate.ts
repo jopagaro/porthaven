@@ -10,6 +10,11 @@ import { tableProblem, type Problem } from "./motions";
 import { isUtilityId, payingHolder, propertyUpkeep } from "./utilities";
 import { polR, seatPolR } from "./util";
 import { restrictions as eventsRestrictions } from "../events/queries";
+import { mayoralty } from "../../core/edition";
+import { nominateProblem, spendCapProblem } from "./mayoralty";
+import { leverProblem, leverUsed } from "./levers";
+import { darkProblem } from "./dark";
+import { adoptProblem } from "./crises";
 
 type S = Readonly<GameState>;
 const bad = (code: string, msg: string): Problem => ({ code, msg });
@@ -68,7 +73,7 @@ function conditionProblem(state: S, a: PoliticsPlayerAction): Problem | null {
   if (a.type === "politics/setUpkeep" || a.type === "politics/requestPardon") return null;
   const r = eventsRestrictions(state, a.seat);
   if (r.onlyRescueOffers) return bad("POLITICS_RESTRICTED", "In Receivership: you may only accept rescue offers");
-  const table = a.type === "politics/table" || a.type === "politics/editorial";
+  const table = a.type === "politics/table" || a.type === "politics/editorial" || a.type === "politics/lever" || a.type === "politics/adopt";
   if (table ? !r.canTableMotions && !r.councilInfluenceFrozen : a.type === "politics/tenderBid" ? !r.canBidAtAuction && !r.councilInfluenceFrozen : !r.canLobby && !r.councilInfluenceFrozen)
     return bad("POLITICS_RESTRICTED", r.telephoneOnly ? "By telephone you can only make payments" : "a condition bars this (Broken Fingers)");
   return null;
@@ -81,6 +86,7 @@ export function playerActionProblem(state: S, a: PoliticsPlayerAction): Problem 
   const cond = conditionProblem(state, a);
   if (cond) return cond;
   const p = polR(state);
+  const ed3 = mayoralty(state.config);
   const councillor = (id: unknown) => {
     const c = typeof id === "string" ? councillorById(state, id) : null;
     return c && !c.vacant ? c : null;
@@ -95,9 +101,14 @@ export function playerActionProblem(state: S, a: PoliticsPlayerAction): Problem 
     }
     case "politics/lobby":
     case "politics/donate":
-    case "politics/backMayor":
-      if (!councillor(a.councillor)) return bad("INVALID_ARGUMENT", "no such councillor");
-      return influenceProblem(state, seat) ?? canPay(state, seat, a.cents);
+    case "politics/backMayor": {
+      const c = councillor(a.councillor);
+      if (!c) return bad("INVALID_ARGUMENT", "no such councillor");
+      const p0 = influenceProblem(state, seat) ?? canPay(state, seat, a.cents);
+      if (p0) return p0;
+      // Edition 3 (§2.6): at most ƒ200 to each councillor a quarter, all three together.
+      return ed3 ? spendCapProblem(state, c.id, c.name, seat, a.cents) : null;
+    }
     case "politics/bribe": {
       if (!state.config.rules.bribery) return bad("ILLEGAL_ACTION", "bribery is off in this game");
       if (!councillor(a.councillor)) return bad("INVALID_ARGUMENT", "no such councillor");
@@ -108,11 +119,17 @@ export function playerActionProblem(state: S, a: PoliticsPlayerAction): Problem 
     case "politics/campaign":
       if (!councillor(a.councillor)) return bad("INVALID_ARGUMENT", "no such councillor");
       if (a.side !== "incumbent" && a.side !== "challenger") return bad("INVALID_ARGUMENT", "side must be incumbent or challenger");
+      // Edition 3 (§2.6): one side of a council race only.
+      if (ed3 && ((p.campaign[a.councillor]?.[a.side === "incumbent" ? "challenger" : "incumbent"]?.[seat] ?? 0) > 0))
+        return bad("POLITICS_LIMIT", "you have given to the other side of this race: one side only");
       return influenceProblem(state, seat) ?? canPay(state, seat, a.cents);
     case "politics/editorial": {
       if (!controlsPgz(state, seat)) return bad("POLITICS_NOT_PGZ", "only the controller of the Gazette (PGZ) writes editorials");
       if (p.editorialQuarter === state.clock.quarter) return bad("POLITICS_LIMIT", "one editorial per quarter");
+      // Edition 3 (§2.7): the Gazette's lever and its editorial share the one use a quarter.
+      if (ed3 && leverUsed(state, PGZ_TICKER)) return bad("POLITICS_LIMIT", "the Gazette's lever is already used this quarter");
       if (!p.agenda.some((m) => m.id === a.motion)) return bad("INVALID_ARGUMENT", "no such pending motion");
+      if (p.agenda.find((m) => m.id === a.motion)!.spec.kind === "noConfidence") return bad("ILLEGAL_ACTION", "the Gazette may not slant a Motion of No Confidence");
       if (a.slant !== 1 && a.slant !== -1) return bad("INVALID_ARGUMENT", "slant must be ±1");
       return null;
     }
@@ -133,6 +150,19 @@ export function playerActionProblem(state: S, a: PoliticsPlayerAction): Problem 
       if ((state.ledger.cash[seat] ?? 0) < a.feeCents) return bad("INSUFFICIENT_FUNDS", "not enough cash for the fee");
       return null;
     }
+    case "politics/nominate":
+      if (!ed3) return bad("UNKNOWN_ACTION", "unknown politics action politics/nominate");
+      return nominateProblem(state, seat, a.ward, a.traits) ?? influenceProblem(state, seat);
+    case "politics/lever":
+      if (!ed3) return bad("UNKNOWN_ACTION", "unknown politics action politics/lever");
+      return influenceProblem(state, seat) ?? leverProblem(state, seat, a);
+    case "politics/dark":
+      if (!ed3) return bad("UNKNOWN_ACTION", "unknown politics action politics/dark");
+      if (inGaol(state, seat)) return bad("POLITICS_FROZEN", "no calls from the Gaol");
+      return influenceProblem(state, seat) ?? darkProblem(state, seat, a.tool, a.target);
+    case "politics/adopt":
+      if (!ed3) return bad("UNKNOWN_ACTION", "unknown politics action politics/adopt");
+      return adoptProblem(state, seat, a.motion);
     case "politics/requestPardon": {
       if (!inGaol(state, seat)) return bad("POLITICS_NOT_IN_GAOL", "you are not in the Gaol");
       const why = pardonProblem(state, seat);

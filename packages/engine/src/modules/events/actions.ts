@@ -44,7 +44,11 @@ export type EventsInternalAction =
   | { type: "events/triggerDisaster"; kind: DisasterKind }
   | { type: "events/startStrike"; ward: number; rounds: number; cause: string }
   /** Banking's receiver paid `paidCents` toward an events-owned position (Clerical Error repayment) — §15 waterfall. */
-  | { type: "events/settleClaim"; position: string; paidCents: Cents; claimCents: Cents };
+  | { type: "events/settleClaim"; position: string; paidCents: Cents; claimCents: Cents }
+  /** Edition 3 (politics): a chair settled the ward's tenants' strike. */
+  | { type: "events/endStrike"; ward: number; reason: string }
+  /** Edition 3 (politics): a hired fire takes `levels` off a lot (insurance claimed as for any fire). */
+  | { type: "events/damageBuilding"; square: number; levels: number; cause: LossCause };
 
 /** Every player action type (anything else that is not internal is unknown). */
 export const PLAYER_ACTIONS: readonly EventsPlayerAction["type"][] = [
@@ -80,6 +84,8 @@ export const INTERNAL_ACTIONS: readonly EventsInternalAction["type"][] = [
   "events/triggerDisaster",
   "events/startStrike",
   "events/settleClaim",
+  "events/endStrike",
+  "events/damageBuilding",
 ];
 
 export type EventsEvent =

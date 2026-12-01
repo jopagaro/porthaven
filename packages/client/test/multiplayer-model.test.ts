@@ -95,10 +95,17 @@ describe("terms, codes and links", () => {
     const t = Object.fromEntries(termsLines(LOBBY.settings));
     expect(t["Chairs"]).toBe("4");
     expect(t["Purse"]).toBe("ƒ2,000 each, nothing else");
-    expect(t["Victory"]).toBe("Last standing, or Mayor");
+    // rules edition 3 (the current one): two wins, stated as a fact, whatever instant victories the room lists
+    expect(t["Win"]).toBe("Become Mayor of Porthaven, or be the last solvent magnate.");
+    expect(t["Victory"]).toBeUndefined();
+    expect(JSON.stringify(t)).not.toMatch(/Monopolist/);
     expect(t["House rules"]).toBe("Harbourmaster on · Bribery off");
     expect(t["Clocks"]).toBe("Auction 10 s · Sealed bids 45 s · Turn off");
     expect(JSON.stringify(t)).not.toMatch(/years?|quarters? left|time limit|locked/i);
+    // an older edition's game (a loaded save) shows the instant victories it was dealt
+    const old = Object.fromEntries(termsLines({ ...LOBBY.settings, instantVictories: ["mayor", "monopolist"] }, undefined, 2));
+    expect(old["Victory"]).toBe("Last standing, or Mayor or Monopolist");
+    expect(old["Win"]).toBeUndefined();
   });
 
   it("normalises codes and builds links", () => {

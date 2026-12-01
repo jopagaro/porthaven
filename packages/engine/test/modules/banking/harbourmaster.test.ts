@@ -239,7 +239,7 @@ describe("the escalation ladder (GAME_DESIGN §7.2)", () => {
       },
     });
     const eng = createEngine([bankingModule, auditor]);
-    let s = eng.newGame({ seats: [{ kind: "human" }, { kind: "human" }], seatCount: 2, seed: 3 });
+    let s = eng.newGame({ seats: [{ kind: "human" }, { kind: "human" }], seatCount: 2, seed: 3, rulesVersion: 2 });
     s = eng.apply(s, { type: "banking/hmBorrow", seat: "s0", cents: 50_000 }).state;
     const before = computeCreditScore(s, "s0");
     expect(() => eng.apply(s, { type: "banking/audit", seat: "s0" })).toThrow(/internal/);

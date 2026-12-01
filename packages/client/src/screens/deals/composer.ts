@@ -12,6 +12,10 @@
  */
 import { BOARD, WARDS, type Action, type SeatId } from "@lien/engine";
 import { MAX_CONTRACT_TERM_QUARTERS } from "@lien/engine/src/modules/contracts/validate";
+import { isMultiplayer } from "@lien/engine/src/core/config";
+import { mayoralty } from "@lien/engine/src/core/edition";
+import { annuityPaymentExact } from "@lien/engine/src/finance/finance";
+import { USURY_CAP_BP } from "@lien/engine/src/modules/banking/constants";
 import type { ScreenContext } from "../../game/screens";
 import type { SeatView } from "../../source/types";
 import { CLOSE, por, SWAP, swatch, wardAttr, XSVG } from "./art";
@@ -208,6 +212,12 @@ export function createComposer(ctx: ScreenContext): Composer {
   const num = (key: string, field: string, value: string, label: string, short = false) =>
     `<input class="dl-in${short ? " is-short" : ""}" inputmode="decimal" data-term="${key}" data-f="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;
 
+  /** Edition 3 at a table of several people: rent waivers and no-bid clauses are refused (the engine's rule), so the sheet does not offer them. */
+  const refusedAtTable = (v: SeatView) => {
+    const c = stateOf(v).config;
+    return mayoralty(c) && isMultiplayer(c.seats);
+  };
+
   function termHTML(tm: Term, i: number, v: SeatView): string {
     const t = tableOf(v);
     const key = String(i);
@@ -225,11 +235,22 @@ export function createComposer(ctx: ScreenContext): Composer {
       case "rent_waiver":
         row = `${sel(key, "owner", partyOpts(t, tm.owner), "Owner")} <span>waive${tm.owner === sh!.me ? "" : "s"} the rent ${esc(t.who(other(tm.owner), true))} would pay on</span> ${sel(key, "square", deedOpts(v, tm.owner, tm.square), "Deed")}`;
         break;
-      case "loan":
+      case "loan": {
+        // edition 3: every loan is repaid in equal quarterly instalments, at no more than 6% a quarter (the engine's rule)
+        const e3 = mayoralty(stateOf(v).config);
+        let pay = "";
+        if (e3 && tm.principal > 0 && tm.term > 0) {
+          try {
+            pay = ` <span class="dl-soft">${tm.term} payment${tm.term === 1 ? "" : "s"} of ${esc(fl(Math.round(annuityPaymentExact(tm.principal, tm.rateBp, tm.term))))}, one at each quarter's close; no player charges more than ${(USURY_CAP_BP / 100).toFixed(2)}% a year.</span>`;
+          } catch {
+            pay = "";
+          }
+        }
         row = `${sel(key, "lender", partyOpts(t, tm.lender), "Lender")} <span>lend${tm.lender === sh!.me ? "" : "s"} ${esc(t.who(other(tm.lender), true))}</span> ƒ${num(key, "principal", String(tm.principal / 100), "Principal in florins")}
           <span>at</span> ${num(key, "rateBp", String(tm.rateBp / 100), "Rate, per cent a year", true)}% <span>a year over</span> ${num(key, "term", String(tm.term), "Term in quarters", true)} <span>quarters,</span>
-          ${sel(key, "schedule", ["annuity", "interest_only", "bullet"].map((s) => `<option value="${s}"${s === tm.schedule ? " selected" : ""}>${s.replace("_", "-")}</option>`).join(""), "Schedule")}`;
+          ${e3 ? `<span>in equal quarterly instalments.</span>${pay}` : sel(key, "schedule", ["annuity", "interest_only", "bullet"].map((s) => `<option value="${s}"${s === tm.schedule ? " selected" : ""}>${s.replace("_", "-")}</option>`).join(""), "Schedule")}`;
         break;
+      }
       case "restrict": {
         const target = tm.on === "square" ? `sq:${tm.square}` : tm.on === "ward" ? `w:${tm.ward}` : `t:${tm.ticker}`;
         const tickers = Object.keys(stateOf(v).shares?.outstanding ?? {});
@@ -237,7 +258,7 @@ export function createComposer(ctx: ScreenContext): Composer {
           `<optgroup label="Wards">${WARDS.map((w) => `<option value="w:${w.id}"${target === `w:${w.id}` ? " selected" : ""}>${esc(w.name)}</option>`).join("")}</optgroup>` +
           `<optgroup label="Deeds">${BOARD.filter((b) => "price" in b).map((b) => `<option value="sq:${b.index}"${target === `sq:${b.index}` ? " selected" : ""}>${esc(sqName(b.index))}</option>`).join("")}</optgroup>` +
           (tickers.length ? `<optgroup label="Shares">${tickers.map((x) => `<option value="t:${esc(x)}"${target === `t:${x}` ? " selected" : ""}>${esc(x)}</option>`).join("")}</optgroup>` : "");
-        row = `${sel(key, "party", partyOpts(t, tm.party), "Who is bound")} <span>may not</span> ${sel(key, "what", [["no_build", "build on"], ["no_sell", "sell"], ["no_bid", "bid for"]].map(([a, b]) => `<option value="${a}"${a === tm.what ? " selected" : ""}>${b}</option>`).join(""), "What")} ${sel(key, "target", tOpts, "Where")}`;
+        row = `${sel(key, "party", partyOpts(t, tm.party), "Who is bound")} <span>may not</span> ${sel(key, "what", [["no_build", "build on"], ["no_sell", "sell"], ["no_bid", "bid for"]].filter(([a]) => a !== "no_bid" || !refusedAtTable(v)).map(([a, b]) => `<option value="${a}"${a === tm.what ? " selected" : ""}>${b}</option>`).join(""), "What")} ${sel(key, "target", tOpts, "Where")}`;
         break;
       }
       case "vote_with":
@@ -262,7 +283,7 @@ export function createComposer(ctx: ScreenContext): Composer {
           })
           .join("")}</div>`
       : "";
-    return `<div class="dl-terms"><div class="dl-terms__hd"><span class="ll-eyebrow">Further terms</span>${ADDABLE.map((k) => `<button type="button" class="ll-btn ll-btn--secondary ll-btn--sm" data-addterm="${k}" data-sound="none" data-tip="Add a term" data-tip-d="${esc(TERM_NAME[k])}">${esc(ADD_LABEL[k])}</button>`).join("")}</div>
+    return `<div class="dl-terms"><div class="dl-terms__hd"><span class="ll-eyebrow">Further terms</span>${ADDABLE.filter((k) => k !== "rent_waiver" || !refusedAtTable(v)).map((k) => `<button type="button" class="ll-btn ll-btn--secondary ll-btn--sm" data-addterm="${k}" data-sound="none" data-tip="Add a term" data-tip-d="${esc(TERM_NAME[k])}">${esc(ADD_LABEL[k])}</button>`).join("")}</div>
       ${sh!.terms.length ? `<div class="dl-terms__list ll-scroll">${sh!.terms.map((tm, i) => termHTML(tm, i, v)).join("")}</div>` : `<p class="dl-terms__none">Nothing beyond what changes hands on signing.</p>`}${sec}</div>`;
   }
 

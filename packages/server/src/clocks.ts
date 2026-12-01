@@ -15,9 +15,9 @@
  */
 import type { Action, Engine, GameEvent, GameState, PendingDecision, SeatId } from "@lien/engine";
 import { answersFor } from "./act";
-import { CLOCK_DEFAULTS, type ClockSettings } from "./protocol";
+import { CLERK_CLOCK_MS, CLOCK_DEFAULTS, type ClockSettings } from "./protocol";
 
-export type ClockKind = "auction" | "sealed" | "turn";
+export type ClockKind = "auction" | "sealed" | "clerk" | "turn";
 
 /** Pending kinds timed by the sealed-bid clock. */
 export const SEALED_KINDS: readonly string[] = ["sealedAuction", "tender", "foreclosure", "receivership", "hmDebtSale"];
@@ -29,13 +29,19 @@ function ms(v: unknown, dflt: number): number {
   return Math.min(n, 3_600_000);
 }
 
-/** The room's clock settings with the defaults filled in. */
-export function resolveClocks(c: ClockSettings | undefined): Required<ClockSettings> {
+/** The room's clock settings with the defaults filled in (the clerk's clock only when the host set it: see clerkMs). */
+export function resolveClocks(c: ClockSettings | undefined): Required<Omit<ClockSettings, "clerk">> & Pick<ClockSettings, "clerk"> {
   return {
     auction: ms(c?.auction, CLOCK_DEFAULTS.auction),
     sealed: ms(c?.sealed, CLOCK_DEFAULTS.sealed),
     turn: ms(c?.turn, CLOCK_DEFAULTS.turn),
+    ...(c?.clerk !== undefined ? { clerk: ms(c.clerk, CLERK_CLOCK_MS) } : {}),
   };
+}
+
+/** The clerk's clock in force, ms (0: off). */
+export function clerkMs(c: ClockSettings | undefined): number {
+  return ms(c?.clerk, CLERK_CLOCK_MS);
 }
 
 /** Normalise user-supplied clock settings (keeps only the known keys, as numbers). */
@@ -46,13 +52,18 @@ export function normaliseClocks(c: unknown): ClockSettings | undefined {
   for (const k of ["auction", "sealed", "turn"] as const) {
     if (typeof r[k] === "number" && Number.isFinite(r[k])) out[k] = ms(r[k], CLOCK_DEFAULTS[k]);
   }
+  if (typeof r.clerk === "number" && Number.isFinite(r.clerk)) out.clerk = ms(r.clerk, CLERK_CLOCK_MS);
   return out;
 }
 
-/** Which clock (if any) times a pending decision. */
-export function clockKindOf(p: PendingDecision): "auction" | "sealed" | null {
+/**
+ * Which clock (if any) times a pending decision. With `active` (the seat whose turn it is), a decision no other clock
+ * times that waits on any other seat gets the clerk's clock, so an answer off one's own turn cannot stall the table.
+ */
+export function clockKindOf(p: PendingDecision, active?: SeatId): "auction" | "sealed" | "clerk" | null {
   if (p.module === "property" && p.kind === "englishAuction") return "auction";
   if (SEALED_KINDS.includes(p.kind)) return "sealed";
+  if (active !== undefined && p.seats.some((s) => s !== active)) return "clerk";
   return null;
 }
 

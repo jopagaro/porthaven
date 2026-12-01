@@ -33,7 +33,7 @@ export const bEngine: Engine = createEngine(MODULES.map((m) => (m.name === "bour
 export const fullEngine: Engine = createEngine(MODULES);
 
 export function start(seed = 7, seatCount = 4, engine: Engine = bEngine): GameState {
-  return engine.newGame(makeConfig({ seatCount, seed, seats: Array.from({ length: seatCount }, (_, i) => ({ kind: "human" as const, name: `P${i}` })) }));
+  return engine.newGame(makeConfig({ seatCount, seed, rulesVersion: 2, seats: Array.from({ length: seatCount }, (_, i) => ({ kind: "human" as const, name: `P${i}` })) }));
 }
 
 export function apply(s: GameState, a: Action, engine: Engine = bEngine): GameState {

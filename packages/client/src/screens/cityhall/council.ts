@@ -11,8 +11,11 @@
  */
 import type { GameEvent, GameState, SeatId } from "@lien/engine";
 import { BOARD, WARDS } from "@lien/engine";
-import type { MotionResult, MotionSpec, Stance, Vote } from "@lien/engine/src/modules/politics/state";
+import type { MayorElectionRecord, MotionResult, MotionSpec, Stance, Vote } from "@lien/engine/src/modules/politics/state";
+import { mayoralty } from "@lien/engine/src/core/edition";
+import { mayorBallot } from "@lien/engine/src/modules/politics/index";
 import { florins } from "../../game/money";
+import { instantMotion } from "../../game/motion";
 import type { PanelDesk } from "../../game/kit";
 import { FEMALE, qLabel, readHall, rollCall, stateOf, title, TRAIT_NAME, type CouncillorFact } from "./facts";
 import { esc } from "./pages";
@@ -48,6 +51,46 @@ export interface Sitting {
   quarter: number;
   councillors: CouncillorFact[];
   motions: SittingMotion[];
+  /** Election night (rules edition 3): the Mayor election at this sitting, or null. */
+  election?: ElectionNight | null;
+}
+
+/** One ward race at a fourth quarter's sitting (politics/electionResult). */
+export interface WardRace {
+  councillor: string;
+  seat: string;
+  incumbent: string;
+  won: boolean;
+  newName: string;
+  /** The incumbent's share of the vote, as the engine returned it (%). */
+  sharePct: number;
+  /** The seat that named the winning challenger (Ward Charter), when he took the seat. */
+  namedBy: string | null;
+}
+
+/** Election night (docs/MAYORALTY.md §5.4): the wards, the ballot, the vote, the return. Facts of the event only. */
+export interface ElectionNight {
+  kind: "regular" | "snap" | "vacancy";
+  label: string;
+  wards: WardRace[];
+  candidates: Array<{ seat: SeatId; name: string; ink: string; me: boolean }>;
+  notStanding: Array<{ name: string; reasons: string[] }>;
+  council: { id: string | null; name: string };
+  seatsToWin: number;
+  seats: number;
+  bar: number;
+  mood: number;
+  /** Each sitting councillor's vote, in roll-call order. */
+  ballot: Array<{ councillor: string; name: string; seat: string; vote: string; label: string; ink: string | null }>;
+  tally: Array<{ name: string; ink: string | null; votes: number; me: boolean }>;
+  councilVotes: number;
+  winner: SeatId | null;
+  winnerName: string | null;
+  result: "elected" | "kept";
+  /** The clerk's return, in words. */
+  returnLine: string;
+  /** The thirteen as they sit for the vote (after the ward races). */
+  councillors: CouncillorFact[];
 }
 
 
@@ -114,7 +157,8 @@ export function minuteOf(e: Ev, st: GameState, me: SeatId | null): string | null
 export function sittingFrom(events: GameEvent[], before: SeatView | null, after: SeatView, me: SeatId | null): Sitting | null {
   const evs = events as unknown as Ev[];
   const idx = evs.map((e, i) => (e.type === "politics/vote" ? i : -1)).filter((i) => i >= 0);
-  if (!idx.length) return null;
+  const election = electionFrom(events, before, after, me);
+  if (!idx.length && !election) return null;
   const pre = before ? stateOf(before) : stateOf(after);
   const post = stateOf(after);
   const hall = readHall(before ?? after) ?? readHall(after);
@@ -146,13 +190,98 @@ export function sittingFrom(events: GameEvent[], before: SeatView | null, after:
       vetoed: !!r.vetoed,
       reason: String(r.reason ?? ""),
       declared,
-      minutes: evs.slice(i + 1, end).map((e) => minuteOf(e, post, me)).filter((x): x is string => !!x),
+      minutes: [
+        ...evs.slice(i + 1, end).map((e) => minuteOf(e, post, me)).filter((x): x is string => !!x),
+        ...(r.spec?.kind === "noConfidence" && r.passed && !r.vetoed ? ["The Council elects a Mayor at this sitting: 7 votes of 13 to win."] : []),
+      ],
       partyTo: isPartyTo(pre, me, r.spec, r.sponsor, stances),
     };
   });
   const q = pre.clock.quarter;
-  return { label: `Sitting of Q${pre.clock.quarterOfYear}, Year ${pre.clock.year}`, quarter: q, councillors: hall?.councillors ?? [], motions };
+  return { label: `Sitting of Q${pre.clock.quarterOfYear}, Year ${pre.clock.year}`, quarter: q, councillors: hall?.councillors ?? [], motions, election };
 }
+
+/**
+ * Election night from a batch (rules edition 3): the politics/mayorElection event (not an acclamation), the ward races
+ * before it, and the names of the view after it. Never a score: the event's per-seat scores are not read here.
+ */
+export function electionFrom(events: GameEvent[], before: SeatView | null, after: SeatView, me: SeatId | null): ElectionNight | null {
+  const post = stateOf(after);
+  if (!mayoralty(post.config)) return null;
+  const evs = events as unknown as Ev[];
+  const k = evs.findIndex((e) => e.type === "politics/mayorElection" && (e.election as { kind?: string } | undefined)?.kind !== "acclamation");
+  if (k < 0) return null;
+  const rec = evs[k]!.election as MayorElectionRecord;
+  const pre = before ? stateOf(before) : post;
+  const nm = (id: unknown) => (id === me && me ? "You" : post.seats.find((s) => s.id === id)?.name ?? String(id));
+  const inkOf = (id: unknown) => post.seats.find((s) => s.id === id)?.ink ?? null;
+  type C = { id: string; name: string; ward: number | null; vacant?: boolean };
+  const preC = ((pre.modules.politics?.councillors ?? []) as C[]);
+  const postC = ((post.modules.politics?.councillors ?? []) as C[]);
+  const seatOf = (id: string) => {
+    const c = postC.find((x) => x.id === id) ?? preC.find((x) => x.id === id);
+    return c?.ward ? `Ward ${roman(c.ward)} · ${WARDS[c.ward - 1]?.name ?? ""}` : "At large";
+  };
+  const wards: WardRace[] = [];
+  for (let i = 0; i < k; i++) {
+    const e = evs[i]!;
+    if (e.type !== "politics/electionResult") continue;
+    const id = String(e.councillor);
+    const inc = preC.find((x) => x.id === id)?.name ?? String(e.newCouncillor ?? id);
+    const nomEv = evs.slice(i + 1, k).find((x) => x.type === "politics/nomineeElected" && x.councillor === id);
+    wards.push({ councillor: id, seat: seatOf(id), incumbent: inc, won: !!e.incumbentWon, newName: String(e.newCouncillor ?? inc), sharePct: Math.round(Number(e.incumbentShareBp) / 100), namedBy: nomEv ? nm(nomEv.seat) : null });
+  }
+  const standing = new Set(Object.keys(rec.votes));
+  const candidates = post.seats.filter((s) => standing.has(s.id)).map((s) => ({ seat: s.id, name: nm(s.id), ink: s.ink, me: s.id === me }));
+  let notStanding: ElectionNight["notStanding"] = [];
+  try {
+    notStanding = mayorBallot(pre)
+      .filter((b) => !b.standing && !standing.has(b.seat) && b.reasons[0] !== "bankrupt")
+      .map((b) => ({ name: nm(b.seat), reasons: b.reasons }));
+  } catch {
+    notStanding = [];
+  }
+  const npcName = rec.councilCandidate ? postC.find((c) => c.id === rec.councilCandidate)?.name ?? null : null;
+  const councilLabel = npcName ? `the Council’s candidate, ${npcName}` : "the Council’s candidate";
+  const order = rollCall(
+    postC
+      .filter((c) => rec.ballot[c.id] !== undefined)
+      .map((c) => ({ ...c, ward: c.ward ?? null, mayor: c.id === rec.councilCandidate })),
+  );
+  const ballot = order.map((c) => {
+    const v = rec.ballot[c.id]!;
+    return { councillor: c.id, name: c.name, seat: c.ward ? roman(c.ward) : "AL", vote: String(v), label: v === "council" ? (c.id === rec.councilCandidate ? "himself" : "the Council’s candidate") : nm(v), ink: v === "council" ? null : inkOf(v) };
+  });
+  const tally = candidates.map((c) => ({ name: c.name, ink: c.ink, votes: rec.votes[c.seat] ?? 0, me: c.me }));
+  const seats = Object.keys(rec.ballot).length;
+  const winnerName = rec.winner ? nm(rec.winner) : null;
+  const at = `Q${rec.quarterOfYear} · Year ${rec.year}`;
+  const returnLine = rec.winner
+    ? `${winnerName === "You" ? "You have" : `${winnerName} has`} ${rec.votes[rec.winner] ?? 0} votes of ${seats}. ${winnerName === "You" ? "You are" : `${winnerName} is`} Mayor of Porthaven.`
+    : `No candidate has ${rec.need} votes of ${seats}. The chair goes to ${councilLabel}.`;
+  return {
+    kind: rec.kind as ElectionNight["kind"],
+    label: `Election of a Mayor · close of ${at}`,
+    wards,
+    candidates,
+    notStanding,
+    council: { id: rec.councilCandidate, name: npcName ?? "the Council’s candidate" },
+    seatsToWin: rec.need,
+    seats,
+    bar: rec.bar,
+    mood: rec.mood,
+    ballot,
+    tally,
+    councilVotes: rec.councilVotes,
+    winner: rec.winner,
+    winnerName,
+    result: rec.result,
+    returnLine,
+    councillors: readHall(after)?.councillors ?? [],
+  };
+}
+const ROMAN_W = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+const roman = (n: number) => ROMAN_W[n - 1] ?? String(n);
 
 // ------------------------------------------------------------------ the scene
 
@@ -220,13 +349,14 @@ const HTML = `<div class="cz-in">
         <div class="pips"><div class="pips__row" id="cz-pips"></div><div id="cz-divNote"></div></div>
         <div class="cnt"><span class="ll-small">Noes</span><span class="ll-odo" id="cz-cNay" data-value="0" data-prefix=""></span></div>
       </div>
+      <div id="cz-elBody" class="el-body"></div>
       <div class="op__ft">
         <div class="ll-small" id="cz-opFoot"></div>
         <div class="acts"><button class="ll-act ll-act--lg" type="button" id="cz-goBtn" data-ll-primary><span class="ll-act__label">Call the division</span><kbd class="ll-keycap">Space</kbd></button></div>
       </div>
     </section>
     <section class="doc ll-paper" id="cz-wire" aria-labelledby="cz-wireH" aria-live="polite">
-      <div class="ll-eyebrow">The clerk's minute</div><h3 id="cz-wireH">What the vote did</h3>
+      <div class="ll-eyebrow" id="cz-wireK">The clerk's minute</div><h3 id="cz-wireH">What the vote did</h3>
       <ul class="mins" id="cz-mins"></ul>
     </section>
   </div>
@@ -248,7 +378,7 @@ const W = () =>
     PorthavenAudio?: { sfx(name: string, o?: Record<string, unknown>): unknown };
   };
 
-type Phase = "idle" | "arrive" | "read" | "division" | "result" | "done";
+type Phase = "idle" | "arrive" | "read" | "division" | "result" | "election" | "done";
 
 export class ChamberScene {
   readonly el: HTMLElement;
@@ -331,7 +461,7 @@ export class ChamberScene {
 
   /** Esc / Skip: hurry the current motion to its result. */
   skip(): void {
-    if (this.phase === "arrive" || this.phase === "read" || this.phase === "division") {
+    if (this.phase === "arrive" || this.phase === "read" || this.phase === "division" || this.phase === "election") {
       this.fast = true;
       for (const w of [...this.wakers]) w();
       const ty = this.q("#cz-opText") as HTMLElement & { _ty?: number };
@@ -458,14 +588,19 @@ export class ChamberScene {
     const done = new Promise<void>((res) => (this.finish = res));
     const order = this.buildSeats(s.councillors);
     this.q(".cz-in").classList.remove("is-division");
-    this.q("#cz-cutCaption .v").textContent = s.label;
-    this.q("#cz-cutCaption .k").textContent = "City Hall · the Council sits";
+    this.q("#cz-paper").classList.remove("is-election");
+    const el = s.election ?? null;
+    // Animations off: election night draws each phase at once and waits for Space (no waits of its own).
+    const still = instantMotion();
+    this.q("#cz-cutCaption .v").textContent = s.motions.length || !el ? s.label : el.label;
+    this.q("#cz-cutCaption .k").textContent = s.motions.length || !el ? "City Hall · the Council sits" : "City Hall · election night";
     this.q("#cz-skipBtn").hidden = false;
     for (const sel of ["#cz-lobby", "#cz-paper", "#cz-wire"]) this.q(sel).classList.remove("is-on");
     this.open();
 
     // arrive
     this.phase = "arrive";
+    if (still && el && !s.motions.length) this.fast = true;
     this.q("#cz-phaseV").textContent = "Order, order";
     this.q("#cz-cutVeil").classList.remove("is-off");
     this.q("#cz-cutCaption").classList.add("is-on");
@@ -489,6 +624,12 @@ export class ChamberScene {
       }
     }
     if (!alive()) return done;
+    if (el) {
+      if (s.motions.length) await this.between(el.wards.length ? "The wards" : "The ballot", still, !!o.quick);
+      if (!alive()) return done;
+      await this.election(el, alive, still, !!o.quick);
+      if (!alive()) return done;
+    }
     this.phase = "done";
     this.q("#cz-phaseV").textContent = "The sitting rises";
     this.q("#cz-skipBtn").hidden = true;
@@ -534,9 +675,11 @@ export class ChamberScene {
     const K = W().Kit;
     const paper = this.q("#cz-paper");
     paper.querySelectorAll(".ll-imp, .ll-impress").forEach((x) => x.remove());
-    paper.classList.remove("is-struck", "is-counting");
+    paper.classList.remove("is-struck", "is-counting", "is-election");
     this.q(".cz-in").classList.remove("is-division");
-    this.q("#cz-wire").classList.remove("is-on");
+    this.q("#cz-wire").classList.remove("is-on", "is-return");
+    this.q("#cz-wireK").textContent = "The clerk's minute";
+    this.q("#cz-wireH").textContent = "What the vote did";
     this.q("#cz-mins").innerHTML = "";
     this.q("#cz-opReason").textContent = "";
     this.q("#cz-divNote").innerHTML = `The Mayor votes last.`;
@@ -664,6 +807,129 @@ export class ChamberScene {
     this.q("#cz-wire").classList.add("is-on");
     this.sfx("slide");
     await this.wait(fastWas ? 0 : 600);
+  }
+
+  /** Between two steps: the go key names the next; Space (or the key) moves on. With animations on, it also moves on by itself. */
+  private async between(label: string, still: boolean, quick: boolean): Promise<void> {
+    if (quick) return;
+    if (!still) this.fast = false;
+    this.setGo(label, true);
+    this.q("#cz-goBtn").focus({ preventScroll: true });
+    const next = new Promise<void>((res) => (this.goAction = res));
+    await (still ? next : Promise.race([next, this.wait(5200)]));
+    this.goAction = null;
+  }
+
+  /**
+   * Election night (rules edition 3): The wards → The ballot → The vote → The return, on the order paper; the return is
+   * the clerk's on the right. With animations off each phase is drawn at once and Space moves to the next.
+   */
+  private async election(e: ElectionNight, alive: () => boolean, still: boolean, quick: boolean): Promise<void> {
+    const paper = this.q("#cz-paper");
+    const body = this.q("#cz-elBody");
+    const K = W().Kit;
+    paper.querySelectorAll(".ll-imp, .ll-impress").forEach((x) => x.remove());
+    paper.classList.remove("is-struck", "is-counting");
+    paper.classList.add("is-election", "is-on");
+    this.q(".cz-in").classList.remove("is-division");
+    this.q("#cz-lobby").classList.remove("is-on");
+    this.q("#cz-wire").classList.remove("is-on");
+    this.q("#cz-opReason").textContent = "";
+    this.q("#cz-opFoot").textContent = `Seats to win: ${e.seatsToWin} of ${e.seats}`;
+    this.q("#cz-skipBtn").hidden = still;
+    const phases = (e.wards.length ? ["wards", "ballot", "vote", "return"] : ["ballot", "vote", "return"]) as Array<"wards" | "ballot" | "vote" | "return">;
+    const NAME = { wards: "The wards", ballot: "The ballot", vote: "The vote", return: "The return" } as const;
+    const ink = (c: string | null) => `<span class="cz-ink" style="--c:${esc(c ?? "#9a7a2c")}"></span>`;
+    for (let i = 0; i < phases.length; i++) {
+      if (!alive()) return;
+      const ph = phases[i]!;
+      this.phase = "election";
+      this.fast = quick || still;
+      this.q("#cz-phaseV").textContent = NAME[ph];
+      this.q("#cz-goBtn").hidden = false;
+      if (ph === "wards") {
+        this.q("#cz-opNo").textContent = "Order paper · the wards";
+        this.q("#cz-opBy").textContent = e.label.replace(/^Election of a Mayor · /, "");
+        body.innerHTML = `<h2 class="el-h">The wards</h2><p class="el-sub">Every seat of the thirteen stood at this sitting.</p>
+          <ul class="el-list el-list--two">${e.wards
+            .map((w) => `<li class="${w.won ? "" : "is-new"}"><b>${esc(w.seat.replace(/ · .*/, "").replace("Ward ", ""))}</b><span>${esc(w.won ? w.incumbent : w.newName)}</span><span class="el-r">${w.won ? `returned · ${w.sharePct}%` : `elected over ${esc(w.incumbent)} (${w.sharePct}%)${w.namedBy ? ` · named by ${esc(w.namedBy)}` : ""}`}</span></li>`)
+            .join("")}</ul>`;
+        this.sfx("paper");
+      } else if (ph === "ballot") {
+        if (e.councillors.length) this.buildSeats(e.councillors);
+        this.q("#cz-opNo").textContent = "Order paper · election of a Mayor";
+        this.q("#cz-opBy").textContent = e.label.replace(/^Election of a Mayor · /, "");
+        const rows = [
+          `<li>${ink(null)}<span>${esc(e.council.id ? `The Council’s candidate, ${e.council.name}` : "The Council’s candidate")}</span><span class="el-r">votes for himself</span></li>`,
+          ...e.candidates.map((c) => `<li class="${c.me ? "is-you" : ""}">${ink(c.ink)}<span>${esc(c.name)}</span><span class="el-r">on the ballot</span></li>`),
+          ...e.notStanding.map((c) => `<li class="is-off">${ink(null)}<span>${esc(c.name)}</span><span class="el-r">not on the ballot: ${esc(c.reasons.join("; "))}</span></li>`),
+        ];
+        body.innerHTML = `<h2 class="el-h">Election of a Mayor</h2>
+          <ul class="ll-leaders el-terms"><li><span>Seats to win</span><span class="ll-dots"></span><span>${e.seatsToWin} of ${e.seats}</span></li><li><span>Bar at the mood (${e.mood})</span><span class="ll-dots"></span><span>${e.bar > 0 ? "+" + e.bar : e.bar}</span></li></ul>
+          <ul class="el-list">${rows.join("")}</ul>`;
+        this.sfx("paper");
+      } else if (ph === "vote") {
+        this.q("#cz-opNo").textContent = "The division · election of a Mayor";
+        body.innerHTML = `<h2 class="el-h">The vote</h2>
+          <div class="el-pips" aria-hidden="true">${e.ballot.map((b) => `<i class="pip" id="el-p-${esc(b.councillor)}"></i>`).join("")}</div>
+          <ul class="el-list el-list--two">${e.ballot.map((b) => `<li id="el-v-${esc(b.councillor)}"><b>${esc(b.seat)}</b><span>${esc(b.name)}</span><span class="el-r el-to"></span></li>`).join("")}</ul>`;
+        this.q(".cz-in").classList.add("is-division");
+        if (!this.fast) this.civic("alarm-bell", { duration: 1.2, volume: 0.5 }, () => this.sfx("bell", 0.12));
+        for (const b of e.ballot) {
+          if (!alive()) return;
+          const card = this.q(`#cz-nc-${CSS.escape(b.councillor)}`);
+          const fig = this.art?.byId[b.councillor] as { vote: unknown; raise: number; raiseTo: number | null; mayor?: boolean } | undefined;
+          if (!this.fast) {
+            card?.classList.add("is-now");
+            await this.wait(fig?.mayor ? 520 : 340);
+          }
+          const row = this.el.querySelector<HTMLElement>(`#el-v-${CSS.escape(b.councillor)}`);
+          const to = row?.querySelector<HTMLElement>(".el-to");
+          if (to) to.innerHTML = `${ink(b.ink)}${esc(b.label)}`;
+          row?.classList.add("has-vote");
+          const pip = this.el.querySelector<HTMLElement>(`#el-p-${CSS.escape(b.councillor)}`);
+          if (pip) {
+            pip.classList.add("v-cand");
+            pip.style.setProperty("--vc", b.ink ?? "#c9b98a");
+          }
+          if (card) {
+            card.classList.remove("is-now");
+            card.classList.add("has-vote", b.vote === "council" ? "v-council" : "v-cand");
+            card.style.setProperty("--vc", b.ink ?? "#9a7a2c");
+            card.dataset.tagV = b.vote === "council" ? "Votes for the Council’s candidate" : `Votes for ${b.label}`;
+          }
+          if (fig) {
+            fig.vote = b.vote === "council" ? null : "aye";
+            fig.raiseTo = b.vote === "council" ? null : 1;
+            if (this.fast || K?.reduced) fig.raise = b.vote === "council" ? 0 : 1;
+          }
+          if (!this.fast) {
+            this.clack(b.vote === "council" ? 0.8 : 1.05);
+            await this.wait(fig?.mayor ? 520 : 300);
+          }
+        }
+        this.q(".cz-in").classList.remove("is-division");
+      } else {
+        this.q("#cz-wireK").textContent = "The clerk's return";
+        this.q("#cz-wireH").textContent = "The return";
+        this.q("#cz-mins").innerHTML = [
+          ...e.tally.map((t) => `<li class="${t.me ? "is-you" : ""}">${ink(t.ink)}<span>${esc(t.name)}</span><b>${t.votes}</b></li>`),
+          `<li>${ink(null)}<span>${esc(e.council.id ? `The Council’s candidate, ${e.council.name}` : "The Council’s candidate")}</span><b>${e.councilVotes}</b></li>`,
+          `<li class="el-ret"><span>${esc(e.returnLine)}</span></li>`,
+        ].join("");
+        this.q("#cz-wire").classList.add("is-on", "is-return");
+        this.q("#cz-opFoot").textContent = e.returnLine;
+        if (!this.fast) await this.gavel();
+        try {
+          W().LL?.stamps?.impress(paper, "notice", { word: e.winner ? "ELECTED" : "NO MAJORITY", top: "COUNCIL OF PORTHAVEN", bottom: "ELECTION OF A MAYOR", width: 300, at: { x: 486, y: 118 }, tilt: -4, ghost: false, sound: !this.fast });
+        } catch {
+          /* the stamp is a nicety */
+        }
+        paper.classList.add("is-struck");
+      }
+      if (i < phases.length - 1) await this.between(NAME[phases[i + 1]!], still, quick);
+    }
+    this.fast = false;
   }
 
   private hush(fig: { x: number; hy: number } | null) {

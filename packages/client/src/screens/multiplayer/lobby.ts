@@ -22,10 +22,11 @@
  * its first view: hand the source to the Game (see entry.ts). The lobby never computes
  * a rule: claims, Begin and the terms are the server's; a refusal shows its words.
  */
-import type { SeatId } from "@lien/engine";
+import { edition, type SeatId } from "@lien/engine";
 import type { AiDifficulty, LobbyInfo, RoomSettings } from "@lien/server/browser";
 import { canHost, hostStart, hostStatus, hostStop, onHostExited, type HostSettings, type HostStatus } from "../../source/machost";
 import { fetchRoomInfo, forgetRoom, RoomError, RoomSource, roomWsUrl, savedRoom, type SocketFactory, type StorageLike } from "../../source/room";
+import { stateOf } from "../../source/types";
 import { bareLink, beginEffect, chairRows, codeChars, DIFFICULTY_CHOICES, esc, httpBaseFromWs, isLoopback, joinLink, normaliseCode, openChair, tableControl, tableOf, takenLine, termsLines } from "./model";
 import { sfx } from "./sound";
 import "./multiplayer.css";
@@ -342,7 +343,9 @@ export function mountLobby(root: HTMLElement, opts: LobbyOptions): LobbyHandle {
     const t = $("terms");
     if (!l) return void (t.hidden = true);
     t.hidden = false;
-    t.innerHTML = termsLines(l.settings, l.table)
+    // a game under way (or a loaded save) states the wins of its own rules edition; a room not yet dealt, the current one's
+    const cfg = source?.view ? stateOf(source.view).config : null;
+    t.innerHTML = termsLines(l.settings, l.table, cfg ? edition(cfg) : undefined)
       .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`)
       .join("");
   }

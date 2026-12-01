@@ -82,7 +82,8 @@ describe("RoomSource on a real room server", () => {
   const sources: RoomSource[] = [];
 
   beforeAll(async () => {
-    server = await createLienServer({ port: 0, host: "127.0.0.1", ai: null, aiDelayMs: 0, takeoverMs: 2000, heartbeatMs: 60_000, log: () => {} });
+    // edition 2: the dry run below checks a share order off-turn (edition 3 keeps share orders to the seat's own turn)
+    server = await createLienServer({ port: 0, host: "127.0.0.1", ai: null, aiDelayMs: 0, takeoverMs: 2000, heartbeatMs: 60_000, rulesVersion: 2, log: () => {} });
     const { port } = await server.listen();
     url = `ws://127.0.0.1:${port}/ws`;
   });

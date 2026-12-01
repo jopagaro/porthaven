@@ -34,6 +34,7 @@ import { macroView } from "./readers";
 import { quarterFraction } from "../../core/turn";
 import { bankingLive, bankingPledged, contractsEncumbered, eventsTipThisTurn, politicsBoardBan, politicsMunicipalised, tryDispatch } from "./integration";
 import type { TripBook } from "./state";
+import { e3, fullExchange, insiderQty } from "./edition3";
 
 // ------------------------------------------------------------------ Guards
 
@@ -89,12 +90,29 @@ export function isMunicipal(state: Readonly<GameState>, ticker: Ticker): boolean
   return !!companyOf(state, ticker)?.municipalised || politicsMunicipalised(state, ticker);
 }
 
-/** Shares a seat may sell or tender: holdings minus shares pledged to margin loans (bourse or banking) or encumbered by contracts. */
+/** Shares a seat may sell or tender: holdings minus shares pledged to margin loans (bourse or banking), locked under a Chair's loan or encumbered by contracts. */
 export function freeHoldings(state: Readonly<GameState>, seat: SeatId, ticker: Ticker): number {
   return Math.max(
     0,
-    sharesOf(state as GameState, seat, ticker) - pledged(marginPos(state, seat, ticker)) - bankingPledged(state, seat, ticker) - contractsEncumbered(state, seat, ticker),
+    sharesOf(state as GameState, seat, ticker) -
+      pledged(marginPos(state, seat, ticker)) -
+      bankingPledged(state, seat, ticker) -
+      contractsEncumbered(state, seat, ticker) -
+      chairLockedShares(state, seat, ticker),
   );
+}
+
+/** Edition 3: shares of `ticker` the seat has locked under Chair's loans (chair.ts owns the loans). */
+export function chairLockedShares(state: Readonly<GameState>, seat: EntityId, ticker: Ticker): number {
+  let n = 0;
+  for (const p of positionsOf(state as GameState, seat, "debtor", { module: "bourse", kind: "chairLoan" }))
+    if (p.creditor === ticker && p.collateral?.kind === "shares") n += p.collateral.qty;
+  return n;
+}
+
+/** Edition 3 with the Full Exchange off: no Bourse Commission and no insider rule. */
+export function commissionSits(state: Readonly<GameState>): boolean {
+  return !e3(state) || fullExchange(state);
 }
 
 // ------------------------------------------------------------------ Control
@@ -376,6 +394,7 @@ export function recordClose(
   qty: number,
   cash: Cents,
 ): void {
+  if (!commissionSits(state)) return;
   const t = tripBook(state, seat, ticker);
   const turn = state.turn.turnNumber;
   prune(t[side], turn);
@@ -407,12 +426,14 @@ export function recordClose(
  * by the events module (which owns the deck when present) count too.
  */
 export function checkInsider(state: GameState, ctx: ModuleContext, seat: SeatId, ticker: Ticker, qty: number): void {
+  if (!commissionSits(state)) return;
   const book = tripBook(state, seat, ticker);
   const turn = state.turn.turnNumber;
   const prev = book.insiderTurn === turn ? (book.insiderQty ?? 0) : 0;
   book.insiderTurn = turn;
   book.insiderQty = prev + qty;
-  if (prev > INSIDER_QTY || prev + qty <= INSIDER_QTY) return;
+  const limit = e3(state) ? insiderQty(state) : INSIDER_QTY;
+  if (prev > limit || prev + qty <= limit) return;
   const tips = bourseOf(state).tips[seat] ?? [];
   const hit = tips.some((t) => t.genuine && t.ticker === ticker && t.drawnTurn === turn) || eventsTipThisTurn(state, seat, ticker);
   if (!hit) return;

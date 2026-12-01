@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./errors";
 export * from "./board";
 export * from "./config";
+export * from "./edition";
 export * from "./ledger";
 export * from "./tables";
 export * from "./module";

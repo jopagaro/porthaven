@@ -110,6 +110,13 @@ export interface RuleToggles {
   comeback: boolean;
   /** §16.2 secret objectives. */
   secretObjectives: boolean;
+  /**
+   * Edition 3 (docs/MULTIPLAYER_ECONOMY.md §2): the "Full Exchange" setting. On (the default when
+   * absent), shorts, margin, the opening bell, rumours, the Bourse Commission and its insider rule,
+   * seat and corporate bonds, IPOs and the takeover defences are in play; off, they are refused.
+   * Editions 1–2 ignore it (everything is in play).
+   */
+  fullExchange?: boolean;
 }
 
 export interface GameConfig {
@@ -187,6 +194,13 @@ export interface ClockState {
   /** 1-based */
   year: number;
   roundsPerQuarter: number;
+  /**
+   * Edition 3: rounds played in all earlier quarters (set at each quarter's close). Edition 3
+   * changes roundsPerQuarter as seats go bankrupt, so absolute rounds are counted from this
+   * rather than (quarter − 1) × roundsPerQuarter. Absent before the first quarter-end, and always
+   * absent under editions 1–2.
+   */
+  roundsBefore?: number;
   /** Round within the quarter, 1-based. */
   round: number;
   /** Turns completed in this quarter (for the intra-quarter fraction τ). */

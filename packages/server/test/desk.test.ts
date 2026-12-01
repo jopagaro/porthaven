@@ -12,7 +12,7 @@ describe("simultaneous desk phase", () => {
   let code: string;
 
   beforeAll(async () => {
-    ts = await startServer();
+    ts = await startServer({ rulesVersion: 2 }); // edition 2: share orders go through off-turn (edition 3 keeps them to the seat's own turn)
     a = await ts.client();
     code = (await a.create("Ada", { seatCount: 3, seed: 4242 })).room;
     b = await ts.client();
@@ -24,6 +24,7 @@ describe("simultaneous desk phase", () => {
     await c.claim("s2");
     await a.start();
     await until(() => !!b.view && !!c.view, 5000, "views");
+    expect(ts.server.rooms.get(code)!.config!.rulesVersion).toBe(2);
   });
   afterAll(async () => ts.close());
 

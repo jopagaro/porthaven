@@ -95,6 +95,8 @@ export const CONTRACT_DRAFT_SCHEMA = {
         variant("pay", { from: seat, to: seat, cents: cents(1) }),
         variant("transfer_deed", { from: seat, to: seat, square: sq }),
         variant("transfer_shares", { from: seat, to: seat, ticker, qty, priceCents: cents(0) }, "Consideration per share; more than ±25% from P_ref is taxed as a gift (50% of the difference)."),
+        variant("transfer_note", { from: seat, to: seat, position: { type: "string", minLength: 1, maxLength: 32 }, priceCents: cents(0) }, "Third edition, registered only: sell a note you hold (a loan owed to you) for priceCents in all."),
+        variant("transfer_bonds", { from: seat, to: seat, bond: { type: "string", minLength: 1, maxLength: 32 }, units: qty, priceCents: cents(0) }, "Third edition, registered only: sell bond units at priceCents a unit."),
         variant("rent_share", { owner: seat, beneficiary: seat, square: sq, bp: { type: "integer", minimum: 1, maximum: 10000 } }),
         variant("rent_waiver", { owner: seat, beneficiary: seat, square: sq }),
         variant("option", {

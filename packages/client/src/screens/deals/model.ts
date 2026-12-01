@@ -326,6 +326,10 @@ export function actionText(a: ClauseAction, T: Table, html = true): string {
       return `${W(a.from)} hand${s(T.who(a.from))} ${b(sqName(a.square))} to ${w(a.to)}`;
     case "transfer_shares":
       return `${W(a.from)} deliver${s(T.who(a.from))} ${b(`${a.qty} ${a.ticker}`)} to ${w(a.to)}${a.priceCents ? `, for ${b(fl(a.priceCents))} a share` : ""}`;
+    case "transfer_note":
+      return `${W(a.from)} sell${s(T.who(a.from))} ${w(a.to)} the note ${b(a.position)}${a.priceCents ? ` for ${b(fl(a.priceCents))}` : ""}`;
+    case "transfer_bonds":
+      return `${W(a.from)} sell${s(T.who(a.from))} ${w(a.to)} ${b(`${a.units} × ${a.bond}`)}${a.priceCents ? `, at ${b(fl(a.priceCents))} a bond` : ""}`;
     case "rent_share":
       return `${W(a.owner)} pass${T.who(a.owner) === "You" ? "" : "es"} ${b(`${a.bp / 100}%`)} of the rent on ${b(sqName(a.square))} to ${w(a.beneficiary)}`;
     case "rent_waiver":

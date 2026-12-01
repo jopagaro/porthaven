@@ -156,8 +156,11 @@ export interface ModuleContext {
   moveTo(seat: SeatId, square: number, opts?: MoveOptions): void;
   /** Mark the active seat as having rolled this turn without rolling (skip-a-roll conditions). */
   forfeitRoll(seat: SeatId): void;
-  /** Mark a seat bankrupt (insolvency). It is skipped in turn order from now on. */
-  declareBankrupt(seat: SeatId): void;
+  /**
+   * Mark a seat bankrupt (insolvency). It is skipped in turn order from now on. `shortfall`: what
+   * its debts exceeded its assets by, cents (edition 3 decides a game whose last seats fail together by it).
+   */
+  declareBankrupt(seat: SeatId, shortfall?: number): void;
 
   /** Deterministic id: nextId('P') → 'P1', 'P2', ... */
   nextId(prefix: string): string;
@@ -195,6 +198,11 @@ export interface EngineModule<N extends ModuleName = ModuleName> {
    */
   readonly offTurnActions?: readonly string[];
   /**
+   * Optional: true when an action listed in offTurnActions is own-turn only in this game (a rules
+   * edition may narrow the off-turn list, e.g. edition 3 trades shares on your own turn only).
+   */
+  readonly offTurnNarrowed?: (state: Readonly<GameState>, type: string) => boolean;
+  /**
    * Player actions that answer something put to the seat (auction bids, a
    * pending choice, a rescue offer). The core never turn-gates them; the module
    * checks that the seat was asked.
@@ -223,6 +231,8 @@ export interface EngineModule<N extends ModuleName = ModuleName> {
   onTurnEnd?(state: GameState, seat: SeatId, ctx: ModuleContext): void;
   /** One step of the end-of-quarter pipeline. Every module is called for every step; switch on `step`. */
   onQuarterEnd?(state: GameState, step: QuarterStep, ctx: ModuleContext): void;
+  /** A new quarter has begun (after core/quarterStarted, before its first turn). Not called for quarter 1: use onGameStart. */
+  onQuarterStart?(state: GameState, ctx: ModuleContext): void;
 
   /**
    * This module's contribution to an entity's net worth (ECONOMY_MATH §11), in

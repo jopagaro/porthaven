@@ -9,6 +9,7 @@
 import type { GameEvent, GameState, SeatId } from "@lien/engine";
 import { WARDS } from "@lien/engine/src/core/board";
 import { utilityInfo } from "@lien/engine/src/modules/politics/utilities";
+import type { CrisisCard } from "@lien/engine/src/modules/politics/index";
 
 export interface PostItem {
   /** 1-based number within this seat's post. */
@@ -73,9 +74,22 @@ export function lettersFor(ev: GameEvent): Array<{ seat: SeatId; kind: PostItem[
       const p = e.pending as { seats: SeatId[]; kind: string };
       return p.seats.map((s) => ({ seat: s, kind: "decision" as const, title: decisionTitle(p.kind) }));
     }
+    case CRISIS_LETTER:
+      return one(seat, "notice", String(e.title ?? "A crisis"));
     default:
       return [];
   }
+}
+
+/**
+ * Rules edition 3 (MAYORALTY §4.2): a crisis card that opens for a seat off its own turn waits in its Post. The room
+ * files this letter (it is not an engine event): the card's id, kind, title, ward and lot. The card itself, with its
+ * answers, is drawn from the seat's view.
+ */
+export const CRISIS_LETTER = "politics/crisisCard";
+
+export function crisisLetter(seat: SeatId, card: Pick<CrisisCard, "id" | "kind" | "title" | "ward" | "square">): GameEvent {
+  return { type: CRISIS_LETTER, seat, card: card.id, kind: card.kind, title: card.title, ward: card.ward, square: card.square } as unknown as GameEvent;
 }
 
 function decisionTitle(kind: string): string {
@@ -135,6 +149,11 @@ export function lettersWithState(ev: GameEvent, state: GameState): Array<{ seat:
       const who = state.seats.find((x) => x.id === e.seat)?.name ?? String(e.seat);
       const title = e.type === "banking/shortfall" ? `${who} is short of cash` : `${who} is in the Infirmary`;
       return active.filter((s) => s !== e.seat).map((s) => ({ seat: s, kind: "notice" as const, title }));
+    }
+    case "politics/motionTabled": {
+      // Rules edition 3: a Motion of No Confidence reaches every other seat's Post, to declare a stance on it there.
+      if ((e.spec as { kind?: string } | undefined)?.kind !== "noConfidence") return [];
+      return active.filter((s) => s !== e.sponsor).map((s) => ({ seat: s, kind: "notice" as const, title: "A Motion of No Confidence in the Mayor" }));
     }
     default:
       return [];

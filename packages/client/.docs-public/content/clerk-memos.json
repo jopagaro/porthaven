@@ -538,9 +538,9 @@
     {
       "id": "memo-rival-near-victory",
       "trigger": "rival_near_instant_victory",
-      "title": "Within Reach",
-      "text": "A rival is close to an outright win. Mayor needs seven councillors at +30 for two quarter-ends running; Monopolist needs three charters, a utility and control of two companies. Neither is announced. Study their dossier and spoil the set.",
-      "almanacRef": "win-instant",
+      "title": "Instant Victories",
+      "text": "This game keeps the terms it was chartered under, instant victories included. Mayor: seven councillors at +30 or better at two quarter-ends running. Monopolist: three Ward Charters, a utility franchise and more than half the shares of two listed companies. Either ends the game at once.",
+      "almanacRef": "win-older",
       "when": "A rival first comes within one step of an enabled instant victory (6 councillors at +30, or one item short of Monopolist).",
       "events": [],
       "priority": 1,

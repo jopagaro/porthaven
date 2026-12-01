@@ -7,6 +7,7 @@ import { nextInt } from "../../math/rng";
 import { roundHalfEven, type Cents } from "../../math/money";
 import { square } from "../../core/board";
 import type { ModuleContext } from "../../core/module";
+import { mayoralty } from "../../core/edition";
 import { addLotBuildSpend, setLotLevel, transferShares } from "../../core/tables";
 import type { DevLevel, GameState, Position, SeatId } from "../../core/types";
 import { QUARTER_END, T, accrueTo, addCondition, bankingPositions, bk, bpOf, creditFile, hmSeat, notice, owedNow, readHmSeat, resetAccrualPeriod, scandalHit, tauNow, tryDispatch } from "./common";
@@ -42,6 +43,8 @@ import {
   HM_SMUGGLE_FINE,
   HM_SMUGGLE_PAY_MAX,
   HM_SMUGGLE_PAY_MIN,
+  E3_HM_SMUGGLE_PAY_MAX,
+  E3_HM_SMUGGLE_PAY_MIN,
   HM_SMUGGLE_SEIZED_SCANDAL,
   HM_SMUGGLE_SQUARES,
   HM_VANISH_QUARTERS,
@@ -405,7 +408,10 @@ export function hireBodyguards(ctx: ModuleContext, seat: SeatId): void {
 export function payPoliceChief(ctx: ModuleContext, seat: SeatId): void {
   ctx.transfer(seat, "ECONOMY", HM_POLICE, "banking:policePayoff");
   hmSeat(ctx.state, seat).policeQuarter = ctx.state.clock.quarter;
-  scandalHit(ctx, seat, HM_POLICE_SCANDAL, "police payoff");
+  // Edition 3 (docs/MAYORALTY.md §2.8): the certain scandal +3 gives way to the telephone's
+  // exposure roll (15%, kept secret until the quarter-end Gazette) and the Chief's shield.
+  if (mayoralty(ctx.state.config)) tryDispatch(ctx, { type: "politics/policePayoffMade", seat, cents: HM_POLICE });
+  else scandalHit(ctx, seat, HM_POLICE_SCANDAL, "police payoff");
   tryDispatch(ctx, { type: "events/policePayoff", seat, throughQuarter: ctx.state.clock.quarter });
 }
 
@@ -480,7 +486,8 @@ export function smuggle(ctx: ModuleContext, seat: SeatId): void {
   const rng = ctx.rng(HM_STREAM);
   const r = nextInt(rng, 1, 100);
   if (r <= 70) {
-    const florins = nextInt(rng, HM_SMUGGLE_PAY_MIN, HM_SMUGGLE_PAY_MAX);
+    const e3 = mayoralty(state.config);
+    const florins = nextInt(rng, e3 ? E3_HM_SMUGGLE_PAY_MIN : HM_SMUGGLE_PAY_MIN, e3 ? E3_HM_SMUGGLE_PAY_MAX : HM_SMUGGLE_PAY_MAX);
     const cents = roundHalfEven((florins * tradeFactorMilli(state)) / 1000) * 100;
     ctx.transfer(HM, seat, cents, "banking:smuggling");
     ctx.emit({ type: "banking/smuggling", seat, outcome: "paid", cents });

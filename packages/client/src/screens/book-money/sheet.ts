@@ -38,6 +38,14 @@ export interface SheetSpec {
   caption?: string;
   /** What the sheet says when it is done (after the engine accepted the line). */
   doneText?: (d: DocketItem) => string;
+  /**
+   * Fields the player sets (a sum, a rate, a pledge), as HTML under the facts. Their controls carry data-mfield; a
+   * press on one goes to onField, and when it returns true the sheet re-reads its lines (which read the fields).
+   */
+  fields?: () => string;
+  onField?: (el: HTMLElement) => boolean;
+  /** The lines are written from the fields, not taken from the Docket: the engine judges the selected one (a dry run) before the stamp is armed. */
+  check?: boolean;
 }
 
 export interface SheetHost {
@@ -51,6 +59,8 @@ export interface SheetHost {
     isOpen(el: HTMLElement): boolean;
   } | null;
   propose(action: DocketItem["action"]): Promise<ProposeResult>;
+  /** A dry run of an action (null when the source cannot say). */
+  check?(action: DocketItem["action"]): Promise<ProposeResult | null>;
   /** Resolves when the animation queue has played the batch (the view is the new one). */
   idle(): Promise<void>;
   cash(): number;
@@ -67,6 +77,9 @@ export class ActionSheet {
   private ctl: { disable(r?: string): void; enable(): void; reset(): void } | null = null;
   private doneLine: DocketItem | null = null;
   private lastRefusal: string | null = null;
+  /** The engine's dry run of a line written from the fields: its key, and its refusal ("" when it would be taken). */
+  private verdict: { key: string; msg: string } | null = null;
+  private asking = "";
   private readonly host: SheetHost;
   onClosed: (() => void) | null = null;
 
@@ -93,6 +106,18 @@ export class ActionSheet {
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-axis] [role=radio]");
       if (b && !(window as unknown as { LL?: unknown }).LL) this.pick(b.closest<HTMLElement>("[data-axis]")!.dataset.axis!, b.dataset.value ?? "");
     });
+    el.addEventListener("click", (e) => {
+      const f = (e.target as HTMLElement).closest<HTMLElement>("[data-mfield]");
+      if (!f || !this.spec?.onField || this.state !== "choose") return;
+      if (f.getAttribute("aria-disabled") === "true") return void sfx("denied");
+      if (this.spec.onField(f)) {
+        this.selKey = null;
+        this.lastRefusal = null;
+        sfx("tick", 0.6);
+        this.render();
+        el.querySelector<HTMLElement>(`[data-mfield="${f.dataset.mfield}"]${f.dataset.v !== undefined ? `[data-v="${f.dataset.v}"]` : ""}`)?.focus({ preventScroll: true });
+      }
+    });
     el.addEventListener("ll-commit", (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>("[data-msh]");
       if (!t) return;
@@ -113,6 +138,7 @@ export class ActionSheet {
     this.state = "choose";
     this.doneLine = null;
     this.lastRefusal = null;
+    this.verdict = null;
     this.sel = {};
     this.selKey = spec.start ? lineKey(spec.start) : null;
     const lines = spec.lines();
@@ -202,7 +228,22 @@ export class ActionSheet {
     const spec = this.spec;
     if (!spec) return;
     const lines = spec.lines();
-    const line = this.state === "done" ? this.doneLine : this.selected(lines);
+    let line = this.state === "done" ? this.doneLine : this.selected(lines);
+    // a line written from the fields: the engine's dry run greys it with the engine's reason
+    if (spec.check && line && this.state === "choose" && line.available !== false) {
+      const key = lineKey(line);
+      if (this.verdict?.key === key) {
+        if (this.verdict.msg) line = { ...line, available: false, reason: this.verdict.msg };
+      } else if (this.host.check && this.asking !== key) {
+        this.asking = key;
+        void this.host.check(line.action).then((r) => {
+          if (this.asking !== key) return;
+          this.asking = "";
+          this.verdict = { key, msg: r && !r.ok ? r.message : "" };
+          if (r && !r.ok && this.spec === spec && this.state === "choose") this.render();
+        });
+      }
+    }
     const axes = this.axes();
     let keys = "";
     if (this.state === "choose" && lines.length > 1) {
@@ -238,6 +279,7 @@ export class ActionSheet {
       <div class="sh-body">
         <div class="sh-left">
           <ul class="ll-leaders bkm-facts">${spec.facts()}</ul>
+          ${this.state === "choose" && spec.fields ? `<div class="bkm-fields">${spec.fields()}</div>` : ""}
           ${keys}
           <div class="ll-preview${pv.refused ? " is-refused" : ""}" id="bkmShPv" aria-live="polite">${pv.html}</div>
         </div>
@@ -287,7 +329,7 @@ export class ActionSheet {
   private async commit(): Promise<void> {
     if (!this.spec || this.state !== "choose") return;
     const line = this.selected(this.spec.lines());
-    if (!line || line.available === false) {
+    if (!line || line.available === false || (this.spec.check && this.verdict?.key === lineKey(line) && this.verdict.msg)) {
       sfx("denied");
       return;
     }

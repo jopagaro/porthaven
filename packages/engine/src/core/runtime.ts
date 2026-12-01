@@ -34,6 +34,12 @@ export interface Runtime {
   modules: ModuleList;
   byName: Map<string, EngineModule<ModuleName>>;
   depth: number;
+  /**
+   * Seats declared bankrupt during this action, in order, with their shortfall (debts the estate
+   * could not pay) when the declaring module gave one. Edition 3 decides a game whose last seats all
+   * fail at once from it (finishGame).
+   */
+  bankruptNow: Array<{ seat: SeatId; shortfall: number | null }>;
 }
 
 export function makeRuntime(state: GameState, modules: ModuleList): Runtime {
@@ -42,7 +48,7 @@ export function makeRuntime(state: GameState, modules: ModuleList): Runtime {
     if (byName.has(m.name)) throw new Error(`duplicate module ${m.name}`);
     byName.set(m.name, m);
   }
-  return { state, events: [], modules, byName, depth: 0 };
+  return { state, events: [], modules, byName, depth: 0, bankruptNow: [] };
 }
 
 export function emit(rt: Runtime, e: GameEvent): void {
@@ -184,8 +190,8 @@ export function ctxFor(rt: Runtime, module: ModuleName | "core"): ModuleContext 
     forfeitRoll(seat: SeatId) {
       forfeitRoll(rt, seat);
     },
-    declareBankrupt(seat: SeatId) {
-      markBankrupt(rt, seat);
+    declareBankrupt(seat: SeatId, shortfall?: number) {
+      markBankrupt(rt, seat, shortfall);
     },
     nextId(prefix: string) {
       return nextId(rt.state, prefix);

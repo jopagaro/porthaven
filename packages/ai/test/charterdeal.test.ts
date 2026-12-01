@@ -20,7 +20,7 @@ const IDS: RivalId[] = ["ashgrove", "corran", "sol", "marchetti"];
 /** The buyer (the seat to act) holds 16 and 18 of Foundry Quarter; the seller holds 19. */
 function table(seller: RivalId = "corran"): { state: GameState; buyer: SeatId; sellerSeat: SeatId; brains: Record<string, Brain> } {
   const ids = (["ashgrove", seller, ...IDS.filter((x) => x !== "ashgrove" && x !== seller)] as RivalId[]).slice(0, 4);
-  const state = engine.newGame(makeConfig({ seed: 7, seatCount: 4, seats: ids.map((id) => ({ kind: "ai" as const, name: RIVALS[id].name, personality: RIVALS[id].configPersonality })) }));
+  const state = engine.newGame(makeConfig({ seed: 7, seatCount: 4, rulesVersion: 2, seats: ids.map((id) => ({ kind: "ai" as const, name: RIVALS[id].name, personality: RIVALS[id].configPersonality })) }));
   const brains: Record<string, Brain> = {};
   state.seats.forEach((s, i) => (brains[s.id] = { personality: RIVALS[ids[i]!], difficulty: DIFFICULTIES.normal }));
   // Baron Ashgrove (s0, the seat to act) holds 16 and 18; the seller (s1) holds 19.

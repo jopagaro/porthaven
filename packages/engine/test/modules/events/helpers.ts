@@ -40,7 +40,7 @@ export const driver = defineModule({
 export const E: Engine = createEngine([driver, eventsModule]);
 
 export function game(seed = 7, seats = 4, extra: Record<string, unknown> = {}): GameState {
-  return E.newGame({ seed, seatCount: seats, ...extra });
+  return E.newGame({ seed, seatCount: seats, rulesVersion: 2, ...extra }); // edition 2 unless a test names another
 }
 
 export function ev(s: GameState): EventsState {

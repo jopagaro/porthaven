@@ -28,6 +28,8 @@ export interface BankruptFacts {
   writtenOff: number | null;
   /** The Receiver's payments, in the order of the waterfall. */
   paid: Array<{ claim: string; label?: string; claimCents: number; paid: number }>;
+  /** Rules edition 3 or later: the game ends on a Mayor or on the last solvent magnate, and nothing else. */
+  mayoralty?: boolean;
 }
 
 const CLAIM: Record<string, string> = { secured: "Secured creditors", tax: "Tax arrears", judgment: "Court judgments", unsecured: "Unsecured creditors", subordinated: "Subordinated claims" };
@@ -96,7 +98,7 @@ export class Notices {
       <h2 class="ll-d2" id="qzBustTitle">In the Matter of ${h(f.name)}</h2>
       <p class="ll-body">Your estate is in the Receiver’s hands and you leave the table. ${f.writtenOff ? `<b>${florins(f.writtenOff, { pence: "always" })}</b> of debt was written off.` : ""}</p>
       ${rows}
-      <p class="ll-body bust-note">The rivals play on until one magnate is left, or an instant victory ends the game.</p>
+      <p class="ll-body bust-note">${f.mayoralty ? "The rivals play on until one is elected Mayor of Porthaven, or one magnate is left solvent." : "The rivals play on until one magnate is left, or an instant victory ends the game."}</p>
       <span class="bust-imp"></span>
       <div class="btns">
         <button class="ll-sec ll-sec--m" type="button" id="qzBustMenu"><span class="ll-sec__t">Main menu</span></button>

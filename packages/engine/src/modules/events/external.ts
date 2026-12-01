@@ -250,3 +250,14 @@ export function shareRefCents(state: R, ticker: string): number {
   if (c && isNum(c.listingPriceCents)) return c.listingPriceCents;
   return LISTED_COMPANIES.find((x) => x.ticker === ticker)?.listingPrice ?? 0;
 }
+
+/**
+ * Edition 3 (politics' telephone, docs/MAYORALTY.md §2.8): points a rival's stirring adds to the
+ * ward's strike chance at this quarter-end, bp (politics.race.dark.stirred[ward] = quarter).
+ */
+export function stirredStrikeBp(state: R, ward: number): number {
+  const race = mod(state, "politics").race as Loose | undefined;
+  const dark = race && typeof race === "object" ? (race.dark as Loose | undefined) : undefined;
+  const stirred = dark && typeof dark === "object" ? (dark.stirred as Loose | undefined) : undefined;
+  return stirred && stirred[String(ward)] === state.clock.quarter ? 4000 : 0;
+}

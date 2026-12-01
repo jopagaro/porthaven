@@ -91,7 +91,7 @@ export function cfg(n: number, opts: { ai?: number[]; seed?: number; mortgageRul
     name: `P${i}`,
     background: (opts.background?.[i] ?? null) as never,
   }));
-  return makeConfig({ seats, seatCount: n, seed: opts.seed ?? 7, rules: { mortgageRule: opts.mortgageRule ?? "modern" }, ...(opts.instantVictories ? { instantVictories: opts.instantVictories } : {}) });
+  return makeConfig({ seats, seatCount: n, seed: opts.seed ?? 7, rulesVersion: opts.rulesVersion ?? 2, rules: { mortgageRule: opts.mortgageRule ?? "modern" }, ...(opts.instantVictories ? { instantVictories: opts.instantVictories } : {}) });
 }
 
 export type Eng = ReturnType<typeof propertyEngine>;

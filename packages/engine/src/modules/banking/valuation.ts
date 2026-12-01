@@ -104,6 +104,12 @@ export function creditBalanceSheet(state: Readonly<GameState>, entity: EntityId)
     if (p.status !== "open") continue;
     const amount = p.module === "banking" ? owedNow(state, p) : Math.max(0, p.principal);
     if (p.creditor === entity) receivables += amount;
+    // Edition 3: an unpaid landing fee still held in escrow is already counted in the debtor's negative cash.
+    const escrowed = (p.terms as Record<string, unknown>)["escrowCents"];
+    if (p.debtor === entity && p.module === "property" && typeof escrowed === "number" && escrowed > 0) {
+      debt += Math.max(0, amount - escrowed);
+      continue;
+    }
     if (p.debtor === entity) {
       if (p.module === "banking" && !isVisibleDebt(p)) hiddenDebt += amount;
       else debt += amount;

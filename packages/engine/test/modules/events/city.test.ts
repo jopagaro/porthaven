@@ -231,7 +231,7 @@ describe("tenant strikes (§11.2)", () => {
     }
     expect(strikes).toBeGreaterThan(10);
     const union = setup(
-      E.newGame({ seed: 7, seatCount: 4, seats: [{ kind: "human", name: "U", background: "unionMan" }] }),
+      E.newGame({ seed: 7, seatCount: 4, rulesVersion: 2, seats: [{ kind: "human", name: "U", background: "unionMan" }] }),
       (d) => {
         own(d, "s0", 1);
         own(d, "s0", 3);
@@ -374,7 +374,7 @@ describe("Market Tips (§17.3)", () => {
     let s = game(31);
     expect(tipTruthBp(s, "s0", "bourse")).toBe(7000);
     expect(tipTruthBp(s, "s0", "harbourmaster")).toBe(6000);
-    const spec = E.newGame({ seed: 1, seatCount: 4, seats: [{ kind: "human", name: "S", background: "speculator" }] });
+    const spec = E.newGame({ seed: 1, seatCount: 4, rulesVersion: 2, seats: [{ kind: "human", name: "S", background: "speculator" }] });
     expect(tipTruthBp(spec, "s0", "bourse")).toBe(8000);
     const pgz = setup(game(), (d) => {
       d.shares.holdings.ECONOMY!.PGZ = 249;

@@ -4,7 +4,7 @@
  * no rule is computed here (who may claim a chair is the server's call; a claim the
  * server refuses comes back with its own words).
  */
-import { BOARD, type SeatId } from "@lien/engine";
+import { BOARD, CURRENT_EDITION, EDITION_MAYORALTY, type SeatId } from "@lien/engine";
 import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, TABLE_MAX, TABLE_MIN, type AiDifficulty, type ClockInfo, type LobbyInfo, type RoomClocks, type RoomSettings, type SeatInfo, type TableInfo } from "@lien/server/browser";
 
 export const esc = (s: unknown) =>
@@ -230,20 +230,32 @@ export function beginEffect(lobby: LobbyInfo): string {
 
 // ------------------------------------------------------------------ the terms (settings as facts)
 
-export function termsLines(settings: RoomSettings, table?: TableInfo): Array<[string, string]> {
+/** Rules edition 3's two wins (docs/MAYORALTY.md §2.1), as the lobby states them. */
+export const WIN_LINE = "Become Mayor of Porthaven, or be the last solvent magnate.";
+
+/**
+ * The room's terms as facts. `rulesEdition` is the game's rules edition when it is known (a game under way or a loaded
+ * save); a room not yet dealt is dealt under the current one. From edition 3 there are exactly two wins and no levers
+ * for them, so the room's `instantVictories` are not shown; an older game shows the instant victories it was dealt.
+ */
+export function termsLines(settings: RoomSettings, table?: TableInfo, rulesEdition: number = CURRENT_EDITION): Array<[string, string]> {
   const out: Array<[string, string]> = [];
   if (table?.mode === "rivals") {
     out.push(["Chairs", `${table.chairs} (${table.humans} in person)`]);
     out.push(["AI rivals", table.aiRivals === 0 ? "None" : `${table.aiRivals} · ${difficultyName(table.aiDifficulty)}`]);
   } else out.push(["Chairs", String(settings.seatCount ?? 4)]);
   out.push(["Purse", "ƒ2,000 each, nothing else"]);
-  const iv = settings.instantVictories ?? [];
-  out.push(["Victory", iv.length ? `Last standing, or ${iv.map((v) => (v === "mayor" ? "Mayor" : "Monopolist")).join(" or ")}` : "Last magnate standing"]);
+  if (rulesEdition >= EDITION_MAYORALTY) out.push(["Win", WIN_LINE]);
+  else {
+    const iv = settings.instantVictories ?? [];
+    out.push(["Victory", iv.length ? `Last standing, or ${iv.map((v) => (v === "mayor" ? "Mayor" : "Monopolist")).join(" or ")}` : "Last magnate standing"]);
+  }
   const r = settings.rules ?? {};
   const rules: string[] = [];
   if (r.harbourmaster !== undefined) rules.push(`Harbourmaster ${r.harbourmaster ? "on" : "off"}`);
   if (r.bribery !== undefined) rules.push(`Bribery ${r.bribery ? "on" : "off"}`);
   if (r.mortgageRule) rules.push(`${r.mortgageRule === "classic" ? "Classic" : "Modern"} mortgages`);
+  if (r.fullExchange !== undefined) rules.push(r.fullExchange === false ? "Full Exchange off" : "Full Exchange on");
   if (rules.length) out.push(["House rules", rules.join(" · ")]);
   const c = settings.clocks;
   if (c) {

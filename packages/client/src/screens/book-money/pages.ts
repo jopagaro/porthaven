@@ -28,6 +28,9 @@ export interface MoneyPageCtx {
   selLoan: string | null;
   selDeed: number | null;
   hmOpen: boolean;
+  /** Edition 3: the player's own calls on the telephone (board/telephone-model myCalls), and whether it is in this game. */
+  calls?: Array<{ when: string; who: string; what: string; cents: number; printed: string | null }>;
+  telephone?: boolean;
 }
 
 const F = (c: number) => florins(c);
@@ -185,7 +188,41 @@ function loansL(P: MoneyPageCtx): string {
   return `${headDetail(P, "Chapter II · Loans", "Loans", "bkmHLoans")}
     ${cards}
     ${bank}
+    ${tableBlock(P)}
     ${folio(MONEY_FOLIO.loans[0])}`;
+}
+
+/**
+ * Edition 3, "Ask the table": your request (or the button that writes one), the others' requests with a Bid button
+ * each, and the notes you hold as lender. Every button opens its sheet pre-filled from the Docket's own line.
+ */
+function tableBlock(P: MoneyPageCtx): string {
+  const T = P.f.table;
+  if (!T.open) return "";
+  const dk = P.docket;
+  const type = (d: DocketItem) => String((d.action as { type: string }).type);
+  const rows: string[] = [];
+  const mine = T.requests.find((r) => r.mine);
+  if (mine) {
+    const w = dk.find((d) => type(d) === "banking/withdrawRequest");
+    rows.push(
+      `<li><span>You ask ${esc(F(mine.cents))} over ${mine.quarters} quarters${mine.pledge.length ? `, secured on ${esc(mine.pledge.map((x) => x.name).join(", "))}` : ", unsecured"}<small>${esc(plural(mine.bids, "sealed bid"))} so far · settled at the start of your next turn: the lowest rate lends, else the bank within its limit</small></span>${w ? lineBtn(P, w, "Withdraw", "one", " ll-btn--secondary") : ""}</li>`,
+    );
+  } else {
+    const ask = availableFirst(dk.filter((d) => type(d) === "banking/askTable"))[0];
+    if (ask) rows.push(`<li><span>Name a sum, a term and any pledge; the others bid a rate, sealed<small>${esc(ask.available === false ? ask.reason ?? "" : `From ${F(T.minCents)}, in ${F(T.stepCents)} steps; ${T.terms.join(" or ")} quarters; a pledge worth at most ${T.pledgeMaxX}× the sum`)}</small></span>${lineBtn(P, ask, "Ask the table…", "ask")}</li>`);
+  }
+  for (const r of T.requests.filter((x) => !x.mine)) {
+    const bid = availableFirst(dk.filter((d) => type(d) === "banking/bidLoan" && (d.action as { request?: string }).request === r.id))[0];
+    const sec = r.pledge.length ? `secured on ${r.pledge.map((x) => x.name).join(", ")} (assessed ${F(r.pledgeValue)})` : "unsecured";
+    rows.push(
+      `<li><span>${esc(r.who)} asks ${esc(F(r.cents))} over ${r.quarters} quarters<small>${esc(sec)} · bids from ${esc(pct(r.floorBp))} to ${esc(pct(r.ceilingBp))} a year · settled at the start of ${esc(r.who)}'s next turn${r.myBidBp !== null ? ` · your sealed bid ${pct(r.myBidBp)}` : ""}</small></span>${bid ? lineBtn(P, bid, r.myBidBp !== null ? "Bid again…" : "Bid…", "bid", "", `data-req="${esc(r.id)}"`) : ""}</li>`,
+    );
+  }
+  for (const n of T.lent)
+    rows.push(`<li><span>Lent to ${esc(n.borrower)}: ${esc(F2(n.principal))} still owed<small>${esc(`${n.periodsPaid} of ${n.periods} instalments of ${F2(n.paymentCents)} paid · ${pct(n.rateBp)} a year, fixed`)}${n.pledged.length ? ` · secured on ${esc(n.pledged.join(", "))}` : ""}</small></span></li>`);
+  if (!rows.length) return "";
+  return `<div class="bkm-foot bkm-table"><div class="bkm-sec">The table</div><ul class="bkm-rows" id="bkmTable">${rows.join("")}</ul></div>`;
 }
 
 function loansR(P: MoneyPageCtx): string {
@@ -424,8 +461,21 @@ function harbourR(P: MoneyPageCtx): string {
   return `${headRight("His terms, in red ink", "On the telephone", "bkmHTermsH")}
     ${notes ? `<ul class="bkm-rows">${notes}</ul>` : ""}
     ${rows.length ? `<ul class="bkm-rows bkm-offers${rows.length > 5 ? " is-many" : ""}">${rows.join("")}</ul>` : `<p class="note">The Docket has no line with him now.</p>`}
+    ${callsBlock(P)}
     <p class="bkm-note bkm-alm-row">${almanac("His terms", "VI", "His terms")} · ${almanac("If you do not pay", "VI", "If you do not pay")} · ${almanac("Defending yourself", "VI", "Defending yourself")}</p>
     ${folio(MONEY_FOLIO.harbour[1])}`;
+}
+
+/**
+ * Edition 3, "Your calls": the player's own calls on the telephone (paid, on his Day Book only), and the telephone
+ * itself, which opens in place (board/telephone.ts reads data-telephone). A call shows as printed only once the
+ * Gazette has printed it.
+ */
+function callsBlock(P: MoneyPageCtx): string {
+  if (!P.telephone) return "";
+  const rows = (P.calls ?? []).map((c) => `<li><span>${esc(c.what)}<small>${esc(`${c.when} · ${c.who}${c.printed ? ` · ${c.printed}` : ""}`)}</small></span><span class="n">${esc(F(c.cents))}</span></li>`);
+  return `<div class="bkm-foot bkm-calls"><div class="bkm-sec">Your calls</div>${rows.length ? `<ul class="bkm-rows" id="bkmCalls">${rows.join("")}</ul>` : `<p class="note">No call made.</p>`}
+    <button class="ll-btn ll-btn--sm ll-btn--danger" type="button" id="bkmPhone" data-telephone="tool=arson" data-tip="The telephone" data-tip-d="H., the Mission and the Chief. Off the books.">The telephone…</button></div>`;
 }
 
 const RENDER: Record<MoneyPageId, [(P: MoneyPageCtx) => string, (P: MoneyPageCtx) => string]> = {

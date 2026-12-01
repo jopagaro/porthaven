@@ -61,7 +61,10 @@ import {
   triggerDisaster,
   updateCrime,
 } from "./logic";
-import { restrictions } from "./queries";
+import { effectiveRentPolicy, restrictions } from "./queries";
+import { mayoralty } from "../../core/edition";
+import { RENT_POLICIES } from "./constants";
+import { damageBuilding, endPastTenantStrikes } from "./logic";
 import type { EventsState } from "./state";
 
 export * from "./queries";
@@ -204,18 +207,21 @@ function handlePlayer(st: GameState, a: EventsPlayerAction, ctx: ModuleContext):
       dropPolicy(st, ctx, a.policyId, "cancelled");
       return;
     case "events/concedeStrike": {
+      // Edition 3 (docs/MAYORALTY.md §6 row 5): conceding steps the rent policy down one (Fair → Benevolent), not to Fair.
+      const was = effectiveRentPolicy(st, a.ward);
+      const policy = mayoralty(st.config) ? RENT_POLICIES[Math.max(0, RENT_POLICIES.indexOf(was) - 1)]! : "fair";
       endStrike(st, ctx, a.ward, "conceded");
       addModifier(st, ctx, {
         kind: "rentPolicyLock",
         wards: [a.ward],
         value: 0,
-        policy: "fair",
+        policy,
         untilRound: null,
         untilTurn: null,
         untilQuarter: st.clock.quarter + CONCEDE_QUARTERS + 1,
         source: `concede:${a.ward}`,
       });
-      publish(st, ctx, "property", "setRentPolicy", { ward: a.ward, policy: "fair", quarters: CONCEDE_QUARTERS }, `concede:${a.ward}`);
+      publish(st, ctx, "property", "setRentPolicy", { ward: a.ward, policy, quarters: CONCEDE_QUARTERS }, `concede:${a.ward}`);
       reputationShift(st, ctx, seat, CONCEDE_REPUTATION, `concede:${a.ward}`);
       return;
     }
@@ -337,6 +343,15 @@ function handleInternal(st: GameState, a: Exclude<EventsAction, EventsPlayerActi
       startStrike(st, ctx, ward, a.rounds, a.cause);
       return;
     }
+    case "events/endStrike":
+      endStrike(st, ctx, requireWard(ctx, a.ward), a.reason);
+      return;
+    case "events/damageBuilding": {
+      if (!Number.isInteger(a.square) || a.square < 0 || a.square > 39) ctx.fail("INVALID_ARGUMENT", "bad square");
+      if (!Number.isInteger(a.levels) || a.levels < 1) ctx.fail("INVALID_ARGUMENT", "levels must be a positive integer");
+      damageBuilding(st, ctx, a.square, a.levels, a.cause);
+      return;
+    }
     case "events/settleClaim": {
       const p = st.positions[a.position];
       if (!p || p.module !== "events") ctx.fail("INVALID_ARGUMENT", `no events position ${a.position}`);
@@ -437,6 +452,8 @@ export const eventsModule = defineModule({
         updateCrime(state, ctx);
         break;
       case "strikesDisasters":
+        // Edition 3: last quarter-end's tenants' strikes have run their course.
+        if (mayoralty(state.config)) endPastTenantStrikes(state, ctx);
         rollStrikes(state, ctx);
         rollBreakIns(state, ctx);
         rollDisasters(state, ctx);

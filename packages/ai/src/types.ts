@@ -17,6 +17,41 @@ import type { Action, MacroPhase } from "./engine";
 
 export type RivalId = "ashgrove" | "vell" | "corran" | "brask" | "hollis" | "sol" | "marchetti";
 
+/**
+ * A rival's political temper (rules edition 3, docs/MAYORALTY.md §4.4): how it plays for the
+ * office. Every rival uses the same political core (politics3.ts); the temper sets its appetite
+ * and which tools it reaches for.
+ */
+export type TemperId = "landlord" | "prudent" | "agitator" | "boss" | "steward" | "prosecutor" | "utility" | "neutral";
+
+export interface Temper {
+  id: TemperId;
+  /** 0..1: how hard it chases the office (share of its net worth it will spend on a winnable race). */
+  ambition: number;
+  /** Florins one point of a councillor's favour is worth to it at the least (it prices its stances with this). */
+  pointFlorins: number;
+  /** Companies whose chair it buys for the lever, in order of preference. */
+  chairs: readonly string[];
+  /** The most chairs it holds for politics. */
+  maxChairs: number;
+  /** The telephone: which calls it will make at all. */
+  dark: { strike: boolean; arson: boolean; police: boolean };
+  /** Tables a Motion of No Confidence when it would win the snap election. */
+  noConfidence: boolean;
+  /** Sours the city (stirred strikes, lock-outs, deferred upkeep) to lower the bar and carry a snap election. */
+  stirsUnrest: boolean;
+  /** Tables Investigations into a rival who is close to the office. */
+  investigates: boolean;
+  /** Opposes every Motion of No Confidence it would not win itself (defends the sitting Mayor). */
+  defendsMayor: boolean;
+  /** Runs the machine: campaigns in every council race it can top, backs Machine councillors, keeps the at-large men warm. */
+  machine: boolean;
+  /** Traits it names for its wards' challengers. */
+  nominee: readonly ("machine" | "reformer" | "populist" | "developer" | "corrupt")[];
+  /** Weight on blocking a rival who is close to the office (1 = as much as it would spend on its own race). */
+  block: number;
+}
+
 /** Weights w_k on the §16.4 features. All are multipliers on florin-equivalent deltas. */
 export interface Weights {
   /** Expected change in liquidation-basis net worth over the planning horizon. */
@@ -92,6 +127,8 @@ export interface Personality {
   rentReserveBp: number;
   /** Appetite multiplier on development (building) scores. */
   buildAppetite: number;
+  /** Political temper under rules edition 3 (the neutral temper when absent). */
+  temper?: TemperId;
 }
 
 export interface Difficulty {

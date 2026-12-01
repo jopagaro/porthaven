@@ -242,6 +242,7 @@
 /* the hold-to-stamp (Tier 3: accepting) */
 .dl-hold{--p:0; --ic:#2f6b3f; position:relative; display:flex; align-items:flex-end; gap:20px; padding:0; border:0; background:none; cursor:pointer; outline:none; touch-action:none; text-align:right; font:inherit}
 .dl-hold--blue{--ic:#2a3f6b}
+.dl-hold--red{--ic:#a3271f}
 .dl-hold__lab{display:flex; flex-direction:column; gap:4px; padding-bottom:12px; font-family:var(--f-type); font-size:20px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink)}
 .dl-hold__lab small{font-size:14px; letter-spacing:.04em; text-transform:none; color:var(--ink-soft); max-width:300px}
 .dl-hold__st{position:relative; display:flex; flex-direction:column; align-items:center; width:184px; transition:transform .07s var(--ease-out)}

@@ -1,11 +1,13 @@
 /**
  * The Book, Chapter III: MARKET (docs/ui/book-market.html, the approved look, made real).
  *
- * A chapter module for the Book shell (src/screens/book): it owns four spreads and draws them into the two page
+ * A chapter module for the Book shell (src/screens/book): it owns five spreads and draws them into the two page
  * sections the shell gives it. The shell keeps the binding, the tabs, the page turn and the panel desk.
  *
  *   market   Summary (pp. 21–22): what you hold (shares, bonds, shorts, margin loans) as facts; today's quotes.
  *   order    Order slip (pp. 23–24): buy or sell shares in place, priced by the engine's own quote; the fill.
+ *   boardroom The Boardroom (pp. 25–26): each company's register and chair, the Chair's desk (dividend, the company's
+ *            loan to its Chair), its lever with its printed terms, takeover bids and the Tender / Hold card.
  *   bonds    Bonds board (pp. 27–28): the issues on the board; buy, sell, issue your own (Docket lines).
  *   margin   Margin & shorts (pp. 29–30): your loans and shorts; the Docket's margin, repay, short and cover lines.
  *
@@ -30,6 +32,8 @@ import {
   sellableOf,
   lendableOf,
   sideOf,
+  shownPriceOf,
+  PRICE_MOVED,
   slipLine,
   slipPath,
   slipQuote,
@@ -43,10 +47,13 @@ import {
   type SlipTicket,
 } from "./facts";
 import { esc, F, F2, fig, hydrate, LL as LLk, num, plainNum, sentence, sfx, stamp } from "./ui";
+import { LEVER_TERMS, leverLines, leverOf, readBoardroom, type BoardFact, type BoardroomFacts, type OfferFact } from "./boardroom";
+import { dealerTotal } from "@lien/engine/src/modules/bourse/bonds";
+import type { LeverKind } from "@lien/engine/src/modules/politics/state";
 
-export type MarketPage = "market" | "order" | "bonds" | "margin";
-export const MARKET_PAGES: MarketPage[] = ["market", "order", "bonds", "margin"];
-const FOLIO: Record<MarketPage, [number, number]> = { market: [21, 22], order: [23, 24], bonds: [27, 28], margin: [29, 30] };
+export type MarketPage = "market" | "order" | "boardroom" | "bonds" | "margin";
+export const MARKET_PAGES: MarketPage[] = ["market", "order", "boardroom", "bonds", "margin"];
+const FOLIO: Record<MarketPage, [number, number]> = { market: [21, 22], order: [23, 24], boardroom: [25, 26], bonds: [27, 28], margin: [29, 30] };
 
 /** What the Book shell gives the chapter. */
 export interface ChapterHost {
@@ -100,7 +107,20 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     slam: false,
     msg: "" as string,
     refused: false,
+    /** The engine refused the last signed slip because the price had moved: the slip now shows the new one. */
+    moved: false,
+    qtySet: false,
   };
+  // the Boardroom: the company open on p. 26, the amounts on its Chair's desk, the lever targets picked, the offers held
+  let coSel = "";
+  let loanAmt = 0;
+  let repayAmt = 0;
+  const leverPick: Partial<Record<LeverKind, string>> = {};
+  const holding = new Set<string>();
+  // the bonds board: units on the order (ƒ100 face each)
+  let bondQty = 0;
+  let bondSellQty = 0;
+  let bondFor = "";
   const setKind = (k: SlipKind) => {
     O.kind = k;
     O.side = sideOf(k);
@@ -130,6 +150,12 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     if (last && (!O.t || !last.quotes.some((q) => q.ticker === O.t))) O.t = last.quotes.find((q) => q.held > 0)?.ticker ?? last.quotes[0]?.ticker ?? "";
     if (last && (!marSel || !last.quotes.some((q) => q.ticker === marSel))) marSel = last.margin[0]?.ticker ?? last.shorts[0]?.ticker ?? O.t;
     if (last && (!bondSel || !last.bonds.some((b) => b.id === bondSel))) bondSel = last.bonds.find((b) => b.held > 0)?.id ?? last.bonds[0]?.id ?? "";
+    if (last && (!coSel || !last.quotes.some((q) => q.ticker === coSel))) coSel = O.t || last.quotes[0]?.ticker || "";
+    // a hundred-share company (edition 3): the slip opens on five shares, not ten
+    if (last && last.e3 && !O.qtySet) {
+      O.qty = 5;
+      O.qtySet = true;
+    }
     return last;
   }
 
@@ -198,13 +224,19 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       .join("");
     const open = f.margin.length + f.shorts.length;
     const issues = f.bonds.filter((b) => b.status === "active").length;
+    const chairs = f.quotes.filter((q) => q.outstanding > 0 && q.held * 2 > q.outstanding).length;
+    const offers = Object.keys(f.st.modules.bourse?.offers ?? {}).length;
     return (
       head("Today on the Bourse", "Quotes") +
       `<div class="ll-crt bm-crt" role="img" id="mkQuotes" aria-label="Today's quotes: ${esc(f.quotes.map((q) => `${q.ticker} ${(q.mid / 100).toFixed(2)}`).join(", "))}"><div class="ll-crt__glass"><div class="ll-crt__hd"><span>MID · SINCE Q${f.quarterOfYear} OPENED</span><span>Q${f.quarterOfYear} Y${f.year} · ROUND ${f.round}</span></div>${rows}<div class="bm-crt__ft dim">BASE RATE ${(f.baseBp / 100).toFixed(2)}%${f.floor ? " · YOU ARE ON THE FLOOR" : ""}<span class="cur"></span></div></div></div>` +
       `<div class="bm-sec"><span class="bm-k">In this chapter</span><ul class="ll-index" id="mkIndex">` +
       `<li><button type="button" id="mkIxOrder" data-mk-go="order"><b>Order slip</b><i></i><small>${f.quotes.length} listed · p. 23</small></button></li>` +
+      `<li><button type="button" id="mkIxBoard" data-mk-go="boardroom"><b>The Boardroom</b><i></i><small>${chairs ? `you chair ${chairs}` : "you chair none"}${offers ? ` · ${offers} offer${offers === 1 ? "" : "s"} in play` : ""} · p. 25</small></button></li>` +
       `<li><button type="button" id="mkIxBonds" data-mk-go="bonds"><b>Bonds board</b><i></i><small>${issues} issue${issues === 1 ? "" : "s"} · p. 27</small></button></li>` +
-      `<li><button type="button" id="mkIxMargin" data-mk-go="margin"><b>Margin &amp; shorts</b><i></i><small>${open ? `${open} open` : "none open"} · p. 29</small></button></li></ul></div>` +
+      (f.fullExchange || open
+        ? `<li><button type="button" id="mkIxMargin" data-mk-go="margin"><b>Margin &amp; shorts</b><i></i><small>${open ? `${open} open` : "none open"} · p. 29</small></button></li>`
+        : "") +
+      `</ul></div>` +
       `<div class="bm-term"><button class="ll-btn ll-btn--secondary ll-btn--sm" type="button" id="mkOpenTerm" data-mk-term="1" data-icon="bourse">Open the Terminal <span class="ll-keycap">T</span></button></div>` +
       folio(FOLIO.market[1])
     );
@@ -289,7 +321,9 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     };
     const key = (k: SlipKind, label: string) =>
       `<button class="ll-regkey" type="button" role="radio" id="mkSide${label}" aria-checked="${O.kind === k}" data-mk-side="${k}"${why[k] ? ` aria-disabled="true" data-tag-why="${esc(why[k])}"` : ""}>${label}</button>`;
-    return key("buy", "Buy") + key("sell", "Sell") + key("short", "Short") + key("cover", "Cover");
+    // without the Full Exchange there is no short selling: the keys are not on the slip (a cover stays while a short is open)
+    const fx = last?.fullExchange !== false;
+    return key("buy", "Buy") + key("sell", "Sell") + (fx ? key("short", "Short") : "") + (fx || s.have > 0 ? key("cover", "Cover") : "");
   }
 
   function orderL(f: MarketFacts): string {
@@ -311,10 +345,15 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
             : s.have
               ? `you are short ${s.have}`
               : `you are not short ${esc(s.t)}`;
+    const pct = `${(f.commissionBp / 100).toFixed(f.commissionBp % 100 ? 2 : 0)}%`;
     const venue = f.floor
-      ? `<div class="mk-floor"><span class="mk-badge">Floor privilege</span><p>You are on the Bourse floor this turn: <b>no spread and no commission</b> on this order.</p></div>${tipsHTML(f)}`
+      ? f.e3
+        ? `<div class="mk-floor"><span class="mk-badge">On the Bourse square</span><p>You stand on the Bourse square this turn: <b>no commission</b> on this order.</p></div>${tipsHTML(f)}`
+        : `<div class="mk-floor"><span class="mk-badge">Floor privilege</span><p>You are on the Bourse floor this turn: <b>no spread and no commission</b> on this order.</p></div>${tipsHTML(f)}`
       : s.fill
-        ? `<p><b>From your desk.</b> Commission on this order: <b>${esc(F2(s.fill.commission))}</b>.</p>`
+        ? f.e3
+          ? `<p><b>From your desk.</b> Commission at ${pct} of the order: <b>${esc(F2(s.fill.commission))}</b>. Orders are taken on your own turn.</p>`
+          : `<p><b>From your desk.</b> Commission on this order: <b>${esc(F2(s.fill.commission))}</b>.</p>`
         : "";
     const bell = s.bell.length && (s.kind === "buy" || s.kind === "sell") ? `<div class="mk-bell"><span class="bm-k">Opening bell</span>${s.bell.map((d) => lineBtn(d)).join("")}</div>` : "";
     return (
@@ -395,6 +434,10 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
           ? `<div class="mk-ba" id="mkBA"><span>Cash <b>${esc(F2(f.cash))}</b></span><span>${esc(s.t)} held <b>${heldNow}</b></span></div>`
           : `<div class="mk-ba" id="mkBA"><span>Cash <b>${esc(F2(f.cash))}</b> → <b class="${buy ? "bm-neg" : "bm-pos"}">${esc(F2(f.cash + fl.cash))}</b></span><span>${esc(s.t)} held <b>${heldNow}</b> → <b>${heldNow + O.side * O.qty}</b></span></div>`);
     }
+    // edition 3: the order carries the price it was written at; the Bourse refuses it if the price has moved
+    const shown = !done && f.e3 ? shownPriceOf(s.tpl) : null;
+    if (shown !== null && (s.fill || s.ticket))
+      body += `<p class="mk-thr" id="mkShown">Price on the slip: <b>${esc(F2(shown))}</b> a share, the mid as it is written. If the price has moved when you sign, the Bourse refuses the order and the slip shows the new price.</p>`;
     const tplNote = s.tpl && s.tpl.available === false ? `<b>${esc(s.tpl.label)}</b>: ${esc(sentence(s.tpl.reason ?? ""))}` : "";
     const msg = O.msg ? esc(O.msg) : s.refused ? `<b>Sign the slip</b>: ${esc(sentence(s.refused))}` : tplNote;
     const k = s.tpl ? lines.push(s.tpl) - 1 : -1;
@@ -416,7 +459,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       body +
       `<div class="ll-preview${O.refused || (s.refused && !O.msg) ? " is-refused" : ""}" id="mkPreview" aria-live="polite">${msg}</div>` +
       `<div class="bm-act">${sign}<span class="bm-sub" id="mkSignSub">${O.filled ? "Change the slip for another order." : "Cannot be undone."}</span></div>` +
-      turnR("bonds", "Bonds board") +
+      turnR("boardroom", "The Boardroom") +
       folio(FOLIO.order[1])
     );
   }
@@ -493,6 +536,182 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       <text x="${R}" y="${H - 2}" text-anchor="end">your ${O.qty} shares fill →</text></svg>`;
   }
 
+
+  // ------------------------------------------------------------------ III½. the Boardroom (pp. 25–26)
+  function board(f: MarketFacts): BoardroomFacts | null {
+    const b = readBoardroom(f.st, f.seat);
+    if (b && !b.companies.some((c) => c.ticker === coSel)) coSel = b.companies[0]?.ticker ?? "";
+    return b;
+  }
+
+  function boardroomL(f: MarketFacts): string {
+    const b = board(f);
+    if (!b) return head("Chapter III · Market", "The Boardroom") + `<p class="bm-note">No company is listed.</p>` + folio(FOLIO.boardroom[0]);
+    const rows = b.companies
+      .map((c) => {
+        const lever = !c.levers.length ? "—" : c.leverUsed ? "used this quarter" : "not used this quarter";
+        return `<tr tabindex="${c.ticker === coSel ? 0 : -1}" data-mk-co="${esc(c.ticker)}" aria-selected="${c.ticker === coSel}" aria-label="${esc(`${c.name}: open its board papers`)}"><td><b>${esc(c.ticker)}</b><small>${esc(c.name)}</small></td><td class="n">${esc(F2(c.q.mid))}</td><td>${c.chair ? esc(c.chair.who) : "—"}</td><td class="n">${c.q.held || "—"}</td>${b.e3 ? `<td>${esc(lever)}</td>` : ""}</tr>`;
+      })
+      .join("");
+    const shares = b.companies[0]?.outstanding ?? 0;
+    const rule = b.e3 && shares
+      ? `<p class="bm-note" id="mkBoardRule">Each company has <b>${shares}</b> shares. <b>${b.companies[0]!.chairAt}</b> chair it: the Chair sets its dividend, may borrow from it against his own shares, and pulls its lever once a quarter on his own turn. <b>${b.companies[0]!.blockAt}</b> make a block.</p>`
+      : `<p class="bm-note" id="mkBoardRule">A holder of more than half a company's shares is its Chair and sets its dividend.</p>`;
+    const offers = b.offers.length
+      ? `<div class="bm-sec"><span class="bm-k">Offers in play</span><ul class="ll-leaders mk-offers" id="mkOffers">${b.offers
+          .map(
+            (o) =>
+              `<li><button type="button" class="mk-offerrow" data-mk-co="${esc(o.ticker)}" aria-label="${esc(`${o.ticker}: ${o.bidderName}'s offer. Open its board papers`)}"><span>${esc(o.ticker)} · ${esc(o.bidderName)} · ${o.qty} at ${esc(F2(o.priceCents))}</span></button><span class="ll-dots"></span><span>${o.mine ? "yours" : o.yourTender ? `${o.yourTender} tendered` : "closes " + esc(o.closesName)}</span></li>`,
+          )
+          .join("")}</ul></div>`
+      : "";
+    return (
+      head("Chapter III · Market", "The Boardroom", `cash ${esc(F2(f.cash))}`) +
+      `<div class="mk-scroll"><table class="bb-table bm-board mk-coboard" id="mkCoBoard" aria-label="The companies"><thead><tr><th>Company</th><th class="n">Mid</th><th>Chair</th><th class="n">Yours</th>${b.e3 ? "<th>Lever</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` +
+      rule +
+      offers +
+      `</div>` +
+      turnL("order", "Order slip") +
+      folio(FOLIO.boardroom[0])
+    );
+  }
+
+  /** The Tender / Hold card for an offer: the facts of the offer and the holder's two answers. */
+  function offerCard(b: BoardroomFacts, o: OfferFact): string {
+    const prem = o.refAtOfferCents ? `, ${esc(pctOf(o.priceCents / o.refAtOfferCents - 1, 1))} on the price when it was made (${esc(F2(o.refAtOfferCents))})` : "";
+    const facts = `<p class="mk-tender__p"><b>${esc(o.bidderName)}</b> ${o.mine ? "bid" : "bids"} <b>${esc(F2(o.priceCents))}</b> a share for <b>${o.qty} ${esc(o.ticker)}</b>${prem}. ${esc(F(o.escrowCents))} is held in escrow. It closes at the end of ${esc(o.closesName)}${b.e3 ? "; the public tenders in step with the premium, all of its shares at a 20% premium" : ""}.</p>`;
+    if (o.mine) return `<div class="mk-tender ll-card" id="mkOffer-${esc(o.id)}">${facts}<p class="mk-tender__st">Your offer.</p></div>`;
+    const dk = ctx.docket(/^bourse\/(tender|withdrawTender)$/).filter((d) => (d.action as unknown as { offer?: string }).offer === o.id);
+    const tenderL = dk.find((d) => d.action.type === "bourse/tender") ?? null;
+    const withdrawL = dk.find((d) => d.action.type === "bourse/withdrawTender") ?? null;
+    const held = holding.has(o.id) && !o.yourTender;
+    const status = o.yourTender
+      ? `You have tendered <b>${o.yourTender}</b>; it is yours to withdraw until the offer closes.`
+      : held
+        ? `You hold: your ${o.yourFree} ${esc(o.ticker)} stay yours unless you tender before the offer closes.`
+        : o.yourFree
+          ? `You hold <b>${o.yourFree}</b> ${esc(o.ticker)} free to tender.`
+          : `You hold no ${esc(o.ticker)} free to tender.`;
+    const tenderBtn = tenderL ? lineBtn(tenderL, `Tender ${(tenderL.action as unknown as { qty: number }).qty}`, "", false) : "";
+    const holdBtn = o.yourTender && withdrawL
+      ? lineBtn(withdrawL, "Hold (withdraw the tender)", " ll-btn--secondary", false)
+      : !o.yourTender && o.yourFree
+        ? `<button class="ll-btn ll-btn--sm ll-btn--secondary" type="button" data-mk-hold="${esc(o.id)}" aria-pressed="${held}">Hold</button>`
+        : "";
+    return `<div class="mk-tender ll-card" id="mkOffer-${esc(o.id)}"><div class="ll-eyebrow">Tender or hold · ${esc(o.ticker)}</div>${facts}<p class="mk-tender__st">${status}</p>${tenderBtn || holdBtn ? `<div class="mk-tender__acts">${tenderBtn}${holdBtn}</div>` : ""}</div>`;
+  }
+
+  /** Bond units on an order: − / the count / +. */
+  function unitsStep(id: string, n: number, max: number): string {
+    return `<span class="bm-step mk-amt" id="${id}"><button class="ll-ibtn ll-ibtn--s" type="button" data-mk-units="${id}" data-d="-1" aria-label="One bond fewer"${n <= 1 ? ' aria-disabled="true"' : ""}>−</button>${plainNum(n, "md")}<button class="ll-ibtn ll-ibtn--s" type="button" data-mk-units="${id}" data-d="1" aria-label="One bond more"${n >= max ? ' aria-disabled="true"' : ""}>+</button></span>`;
+  }
+
+  /** An amount in ƒ10 steps on the Chair's desk: − / the figure / +, and the line it sends with that amount. */
+  function amountRow(id: string, value: number, max: number, step: number): string {
+    return `<span class="bm-step mk-amt" id="${id}"><button class="ll-ibtn ll-ibtn--s" type="button" data-mk-amt="${id}" data-d="${-step}" aria-label="ƒ${step / 100} less">−</button>${num(value, "md", { cls: "mk-amt__v" })}<button class="ll-ibtn ll-ibtn--s" type="button" data-mk-amt="${id}" data-d="${step}" aria-label="ƒ${step / 100} more"${value >= max ? ' aria-disabled="true"' : ""}>+</button></span>`;
+  }
+
+  function chairDesk(f: MarketFacts, c: BoardFact): string {
+    const dk = ctx.docket(/^bourse\/(setPayout|chairLoan|repayChairLoan|tenderOffer)$/).filter((d) => tickerOf(d) === c.ticker);
+    const parts: string[] = [];
+    // the dividend: the payout keys (the one in force is the one the Docket does not offer)
+    const pay = dk.filter((d) => d.action.type === "bourse/setPayout");
+    if (pay.length || c.isChair) {
+      const now = c.q.payoutBp;
+      const keys = [0, 4000, 10000]
+        .map((bp) => {
+          const d = pay.find((x) => (x.action as unknown as { payoutBp: number }).payoutBp === bp);
+          if (bp === now) return `<button class="ll-regkey" type="button" role="radio" aria-checked="true" aria-disabled="true" data-tag-why="In force now.">${bp / 100}%</button>`;
+          if (!d) return "";
+          const k = lines.push(d) - 1;
+          const off = d.available === false;
+          return `<button class="ll-regkey" type="button" role="radio" aria-checked="false" data-mk-line="${k}" data-sound="none"${off ? ` aria-disabled="true" data-tag-why="${esc(sentence(d.reason ?? ""))}"` : ` data-tip="${esc(d.label)}" data-tip-d="${esc(d.hint ?? "")}"`}>${bp / 100}%</button>`;
+        })
+        .join("");
+      parts.push(`<div class="bm-field"><span class="bm-field__label">Dividend, of the quarter's earnings</span><div class="ll-regkeys mk-payout" role="radiogroup" aria-label="Dividend">${keys}</div><span class="bm-field__hint">${c.q.lastDps ? `Last paid ${esc(F2(c.q.lastDps))} a share` : "None paid last quarter"}; paid at the quarter-end.</span></div>`);
+    }
+    // the company's loan to its Chair (edition 3)
+    if (f.e3) {
+      const borrowL = dk.find((d) => d.action.type === "bourse/chairLoan") ?? null;
+      const repayL = dk.find((d) => d.action.type === "bourse/repayChairLoan") ?? null;
+      const loanBits: string[] = [];
+      if (c.loan) loanBits.push(`<p class="bm-note">You owe ${esc(c.ticker)} <b>${esc(F2(c.loan.principal))}</b>${c.loan.rateBp !== null ? ` at ${(c.loan.rateBp / 100).toFixed(2)}% a year` : ""}; <b>${c.securing}</b> of your ${esc(c.ticker)} are held as its security until it is repaid: they may not be sold or tendered.</p>`);
+      if (borrowL && c.room && c.room.room > 0) {
+        const max = c.room.room;
+        if (!(loanAmt >= 1000 && loanAmt <= max)) loanAmt = max;
+        const { cost: _c, ...rest } = borrowL;
+        const d: DocketItem = { ...rest, action: { ...(borrowL.action as object), cents: loanAmt } as DocketItem["action"], label: `Borrow ${F(loanAmt)} from ${c.ticker}` };
+        loanBits.push(`<div class="mk-line mk-chairloan">${amountRow("mkLoanAmt", loanAmt, max, 1000)}${lineBtn(d, `Borrow ${F(loanAmt)}`, "", false)}</div><span class="mk-hint">Up to ${esc(F(max))} now. ${esc(borrowL.hint ?? "")}</span>`);
+      } else if (c.isChair && c.room && c.room.reason) loanBits.push(`<p class="bm-note">No loan from ${esc(c.ticker)} now: ${esc(c.room.reason)}.</p>`);
+      if (repayL && c.loan) {
+        const max = Math.min(c.loan.principal, (repayL.action as unknown as { cents: number }).cents);
+        if (!(repayAmt >= 1 && repayAmt <= max)) repayAmt = max;
+        const d: DocketItem = { ...repayL, action: { ...(repayL.action as object), cents: repayAmt } as DocketItem["action"], label: `Repay ${F2(repayAmt)} to ${c.ticker}`, cost: repayAmt };
+        loanBits.push(`<div class="mk-line mk-chairloan">${amountRow("mkRepayAmt", repayAmt, max, 1000)}${lineBtn(d, `Repay ${F2(repayAmt)}`, " ll-btn--secondary", false)}</div>`);
+      }
+      if (loanBits.length) parts.push(`<div class="bm-sec"><span class="bm-k">The Chair's loan</span>${loanBits.join("")}</div>`);
+    }
+    // a bid for control
+    const bid = dk.find((d) => d.action.type === "bourse/tenderOffer");
+    if (bid) parts.push(`<div class="bm-sec"><span class="bm-k">A bid for control</span><div class="mk-lines">${lineBtn(bid)}<span class="mk-hint">${esc(bid.hint ?? "")}</span></div></div>`);
+    return parts.join("");
+  }
+
+  function leverCard(f: MarketFacts, c: BoardFact): string {
+    if (!c.levers.length) return "";
+    const ls = leverLines(ctx.docket(/^politics\/lever$/), f.st, f.seat, c.ticker, c.isChair);
+    const last = c.lastLever ? `<p class="mk-hint" id="mkLeverLast">Last pulled: ${esc(LEVER_TERMS[c.lastLever.lever]?.name ?? c.lastLever.lever)}${c.lastLever.what ? ` (${esc(c.lastLever.what)})` : ""}, by ${esc(c.lastLever.who)}, ${esc(quarterName(c.lastLever.quarter))}${c.lastLever.outcome ? `: ${esc(c.lastLever.outcome)}` : ""}.</p>` : "";
+    const used = c.leverUsed ? `<p class="bm-note"><b>Used this quarter.</b> The lever is pulled once a quarter.</p>` : "";
+    const kinds = c.levers.map((k) => {
+      const t = LEVER_TERMS[k];
+      const mine = ls.filter((d) => leverOf(d) === k);
+      let act = "";
+      if (c.isChair && mine.length) {
+        const keyOf = (d: DocketItem) => JSON.stringify(d.action);
+        const pick = mine.find((d) => keyOf(d) === leverPick[k]) ?? mine.find((d) => d.available !== false) ?? mine[0]!;
+        const chooser =
+          mine.length > 1
+            ? `<select class="mk-pick" data-mk-pick="${k}" aria-label="${esc(t.name)}: on what">${mine.map((d) => `<option value="${esc(keyOf(d))}"${d === pick ? " selected" : ""}>${esc(d.label)}</option>`).join("")}</select>`
+            : `<span class="mk-pick1">${esc(pick.label)}</span>`;
+        act = `<div class="mk-line">${chooser}${lineBtn(pick, "Pull the lever", "", false)}</div>${pick.available !== false ? `<span class="mk-hint">${esc(sentence(pick.hint ?? t.terms))}</span>` : ""}`;
+      } else if (c.isChair) act = `<p class="mk-hint">Not open now${k === "settleStrike" ? ": there is no tenants' strike in the company's ward" : k === "underwrite" ? ": no Infrastructure Bill is on the agenda" : k === "story" ? ": no rival's scandal is public" : k === "endorse" ? ": there is no election of a Mayor at this quarter-end" : ""}.</p>`;
+      return `<li class="mk-lever__k"><b>${esc(t.name)}</b><span class="mk-lever__t">${esc(t.terms)}</span>${act}</li>`;
+    });
+    const who = c.isChair ? "You chair it: the lever is yours, once a quarter, on your own turn. Every pull is public." : c.chair ? `${esc(c.chair.who)} chairs it: the lever is his, once a quarter, on his own turn. Every pull is public.` : "Nobody chairs it: the lever lies idle.";
+    return `<div class="bm-sec mk-lever" id="mkLever"><span class="bm-k">${esc(c.ticker)}'s lever</span><p class="bm-note">${who}</p>${used}<ul class="mk-lever__ks">${kinds.join("")}</ul>${last}</div>`;
+  }
+
+  function boardroomR(f: MarketFacts): string {
+    const b = board(f);
+    const c = b?.companies.find((x) => x.ticker === coSel) ?? null;
+    if (!b || !c) return head("The board papers", "Boardroom") + folio(FOLIO.boardroom[1]);
+    const holders = c.q.holders.length
+      ? c.q.holders.map((h) => `${esc(h.who)} ${h.qty}${b.e3 && h.qty >= c.blockAt && h.qty < c.chairAt ? " (a block)" : ""}`).join(" · ")
+      : "no seat holds a tenth";
+    const facts =
+      `<ul class="ll-leaders bk-facts" id="mkCoFacts">` +
+      `<li><span>Shares</span><span class="ll-dots"></span><span>${c.outstanding}${b.e3 ? ` · ${c.chairAt} chair it · ${c.blockAt} a block` : ""}</span></li>` +
+      `<li><span>Chair</span><span class="ll-dots"></span><span>${c.chair ? `${esc(c.chair.who)} · ${c.chair.qty}` : "none"}</span></li>` +
+      `<li><span>The register (a tenth or more)</span><span class="ll-dots"></span><span>${holders}</span></li>` +
+      `<li><span>Yours</span><span class="ll-dots"></span><span>${c.q.held}${c.securing ? ` · ${c.securing} held as security` : ""}</span></li>` +
+      `<li><span>Mid</span><span class="ll-dots"></span><span>${esc(F2(c.q.mid))}</span></li>` +
+      `<li><span>Company cash</span><span class="ll-dots"></span><span>${esc(F(c.cashCents))}</span></li>` +
+      `<li><span>Dividend</span><span class="ll-dots"></span><span>${c.q.payoutBp / 100}% of earnings · last ${esc(F2(c.q.lastDps))} a share</span></li></ul>`;
+    const offers = c.offers.map((o) => offerCard(b, o)).join("");
+    return (
+      head(c.name, c.ticker) +
+      `<div class="mk-scroll" id="mkBoardPapers">` +
+      facts +
+      chairDesk(f, c) +
+      leverCard(f, c) +
+      (offers ? `<div class="bm-sec"><span class="bm-k">Offers for ${esc(c.ticker)}</span>${offers}</div>` : "") +
+      `</div>` +
+      `<div class="ll-preview" id="mkBoardPv" aria-live="polite"></div>` +
+      turnR("bonds", "Bonds board") +
+      folio(FOLIO.boardroom[1])
+    );
+  }
+
   // ------------------------------------------------------------------ III. the bonds board
   function bondsL(f: MarketFacts): string {
     const rows = f.bonds
@@ -506,7 +725,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       (f.bonds.length
         ? `<table class="bb-table bm-board" id="mkBondBoard" aria-label="Bonds on the board"><thead><tr><th>Issue</th><th class="n">Matures</th><th class="n">Issued</th><th class="n">Dealer</th><th class="n">Yours</th></tr></thead><tbody>${rows}</tbody></table>`
         : `<p class="bm-note">No bonds are on the board.</p>`) +
-      turnL("order", "Order slip") +
+      turnL("boardroom", "The Boardroom") +
       folio(FOLIO.bonds[0])
     );
   }
@@ -515,7 +734,12 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     const b = f.bonds.find((x) => x.id === bondSel);
     let body = "";
     if (b) {
-      const ls = docket.filter((d) => bondOf(d) === b.id);
+      if (bondFor !== b.id) {
+        bondFor = b.id;
+        bondQty = 0;
+        bondSellQty = 0;
+      }
+      const ls = docket.filter((d) => bondOf(d) === b.id).map((d) => unitsLine(f, b, d));
       body =
         `<ul class="ll-leaders bk-facts" id="mkBondFacts">` +
         `<li><span>Issuer</span><span class="ll-dots"></span><span>${esc(b.issuerName)}</span></li>` +
@@ -523,11 +747,56 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
         `<li><span>Issued · matures</span><span class="ll-dots"></span><span>${esc(quarterName(b.issuedQuarter))} · ${esc(quarterName(b.maturityQuarter))}</span></li>` +
         `<li><span>Units issued · with the dealer</span><span class="ll-dots"></span><span>${b.outstanding} · ${b.dealer}</span></li>` +
         `<li><span>Yours</span><span class="ll-dots"></span><span>${b.held ? `${b.held} (${esc(F(b.held * 10000))} face)` : "none"}</span></li></ul>` +
-        `<div class="mk-lines" id="mkBondLines">${ls.length ? ls.map((d) => lineBtn(d) + `<span class="mk-hint">${esc(bondHint(d))}</span>`).join("") : `<p class="bm-note">No order on this issue is offered now.</p>`}</div>`;
+        `<div class="mk-lines" id="mkBondLines">${
+          ls.length
+            ? ls
+                .map((d) => {
+                  const u = (d as DocketItem & { _units?: { id: string; n: number; max: number } })._units;
+                  return u
+                    ? `<div class="mk-line">${unitsStep(u.id, u.n, u.max)}${lineBtn(d)}</div><span class="mk-hint">${esc(d.hint ?? "")}</span>`
+                    : lineBtn(d) + `<span class="mk-hint">${esc(bondHint(d))}</span>`;
+                })
+                .join("")
+            : `<p class="bm-note">No order on this issue is offered now.</p>`
+        }</div>`;
     }
     const issue = docket.filter((d) => lineKind(d) === "issueBond");
     const own = issue.length ? `<div class="bm-sec"><span class="bm-k">Your own paper</span><div class="mk-lines" id="mkIssueLines">${issue.map((d) => lineBtn(d) + (d.available !== false ? `<span class="mk-hint">${esc(d.hint ?? "")}</span>` : "")).join("")}</div></div>` : "";
     return head(b ? b.id : "The bond", b ? `${couponText(b.couponBp)} ${b.issuerName}` : "Bonds") + body + own + `<div class="ll-preview" id="mkBondPv" aria-live="polite"></div>` + turnR("margin", "Margin & shorts") + folio(FOLIO.bonds[1]);
+  }
+
+  /**
+   * A bond order with the units the player set (ƒ100 face each): the Docket's own buy or sell line for the issue, its
+   * units changed and its cash the engine's dealer price for that many (dealerTotal, the figure the trade posts).
+   */
+  function unitsLine(f: MarketFacts, b: MarketFacts["bonds"][number], d: DocketItem): DocketItem {
+    const t = d.action.type;
+    if (t !== "bourse/buyBond" && t !== "bourse/sellBond") return d;
+    const buy = t === "bourse/buyBond";
+    const max = buy ? b.dealer : b.held;
+    const dflt = (d.action as unknown as { units: number }).units;
+    let n = buy ? bondQty : bondSellQty;
+    if (!(n >= 1 && n <= max)) n = buy ? (f.e3 && b.issuer === "EXCHEQUER" ? 1 : Math.min(dflt, max)) : Math.min(dflt, max);
+    if (buy) bondQty = n;
+    else bondSellQty = n;
+    let cash = 0;
+    try {
+      cash = dealerTotal(f.st, b.id, buy ? 1 : -1, n);
+    } catch {
+      cash = 0;
+    }
+    const city = f.e3 && b.issuer === "EXCHEQUER";
+    const hint = buy
+      ? `${n} × ƒ100 face; ${F2(cash)} in all${city ? ", at the posted yield" : ""}.`
+      : `${n} × ƒ100 face; you receive ${F2(cash)}${city ? ": the Exchequer buys its bonds back at 2% under their value" : " at the dealer's bid"}.`;
+    return {
+      ...d,
+      action: { ...(d.action as object), units: n } as DocketItem["action"],
+      label: `${buy ? "Buy" : "Sell"} ${n} ${b.id} bond${n === 1 ? "" : "s"}`,
+      hint,
+      ...(buy ? { cost: cash } : {}),
+      _units: { id: buy ? "mkBondBuy" : "mkBondSell", n, max },
+    } as DocketItem;
   }
 
   // ------------------------------------------------------------------ IV. margin and shorts
@@ -549,8 +818,10 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       ...linesFor(docket, marSel, "margin"),
       ...docket.filter((d) => (lineKind(d) === "repay" && tickerOf(d) === marSel) || ((d.action.type === "banking/marginSell" || d.action.type === "banking/repay") && mine.has(posOf(d)))),
     ];
+    const fxOff = !f.fullExchange ? `<p class="bm-note" id="mkFxOff">Buying on margin is played only with the Full Exchange, and the host has it off.</p>` : "";
     return (
       head("Borrow against your shares", "Margin", `cash ${esc(F2(f.cash))}`) +
+      fxOff +
       loans +
       `<div class="bm-sec"><span class="bm-k">Company</span>${chipsRow(f, "mkMarTks")}</div>` +
       `<div class="mk-lines" id="mkMarLines">${ls.length ? ls.map((d) => lineBtn(d) + (d.available !== false ? `<span class="mk-hint">${esc(d.hint ?? "")}</span>` : "")).join("") : `<p class="bm-note">No margin order on ${esc(marSel)} is offered now.</p>`}</div>` +
@@ -568,8 +839,10 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       : `<p class="bm-note">You have no short position.</p>`;
     const ls = [...linesFor(docket, marSel, "short"), ...linesFor(docket, marSel, "cover")];
     const q = f.quotes.find((x) => x.ticker === marSel);
+    const fxOff = !f.fullExchange ? `<p class="bm-note">Short selling is played only with the Full Exchange, and the host has it off.</p>` : "";
     return (
       head("Borrow shares from M.B.P.", "Short selling", q ? `${esc(q.ticker)} ${esc(F2(q.mid))}` : "") +
+      fxOff +
       list +
       `<div class="mk-lines" id="mkShoLines" style="margin-top:22px">${ls.length ? ls.map((d) => lineBtn(d) + (d.available !== false ? `<span class="mk-hint">${esc(d.hint ?? "")}</span>` : "")).join("") : `<p class="bm-note">No short order on ${esc(marSel)} is offered now.</p>`}</div>` +
       `<div class="ll-preview" id="mkShoPv" aria-live="polite"></div>` +
@@ -581,6 +854,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
   const RENDER: Record<MarketPage, [(f: MarketFacts) => string, (f: MarketFacts) => string]> = {
     market: [summaryL, summaryR],
     order: [orderL, orderR],
+    boardroom: [boardroomL, boardroomR],
     bonds: [bondsL, bondsR],
     margin: [marginL, marginR],
   };
@@ -614,8 +888,11 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     if (!r.ok) {
       sfx("denied");
       if (btn?.dataset.mkSign !== undefined) {
-        O.msg = sentence(r.message);
+        O.moved = r.code === PRICE_MOVED;
+        O.msg = sentence(r.message) + (O.moved ? " The slip now shows the price as it stands; sign again to trade at it." : "");
         O.refused = true;
+        // the refusal is the room's newer price: the slip is written again from the view as soon as it arrives
+        if (O.moved) chk.key = "";
         host.rerender();
         return;
       }
@@ -645,6 +922,10 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
         buyBond: ["BOUGHT", "blue"],
         sellBond: ["SOLD", "blue"],
         issueBond: ["ISSUED", "blue"],
+        payout: ["DECLARED", "blue"],
+        chairLoan: [d.action.type === "bourse/repayChairLoan" ? "REPAID" : "ADVANCED", d.action.type === "bourse/repayChairLoan" ? "green" : "blue"],
+        lever: ["ENTERED", "red"],
+        takeover: [d.action.type === "bourse/tender" ? "TENDERED" : d.action.type === "bourse/withdrawTender" ? "HELD" : "LODGED", "blue"],
       };
       const w = words[kind];
       const headEl = page?.querySelector<HTMLElement>(".ll-book__head") ?? null;
@@ -711,6 +992,55 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
   }
   function onClick(e: Event): void {
     const t = e.target as HTMLElement;
+    // the Boardroom: a company's papers open on p. 26, in place
+    const co = t.closest<HTMLElement>("[data-mk-co]");
+    if (co) {
+      if (coSel !== co.dataset.mkCo) {
+        coSel = co.dataset.mkCo!;
+        loanAmt = 0;
+        repayAmt = 0;
+        sfx("tick", 0.8);
+        host.rerender();
+        (document.querySelector(`[data-mk-co="${CSS.escape(coSel)}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const hold = t.closest<HTMLElement>("[data-mk-hold]");
+    if (hold) {
+      const id = hold.dataset.mkHold!;
+      if (holding.has(id)) holding.delete(id);
+      else holding.add(id);
+      sfx("paper");
+      host.rerender();
+      return;
+    }
+    const amt = t.closest<HTMLElement>("[data-mk-amt]");
+    if (amt) {
+      if (amt.getAttribute("aria-disabled") === "true") return sfx("denied");
+      const d = Number(amt.dataset.d);
+      if (amt.dataset.mkAmt === "mkLoanAmt") loanAmt = Math.max(1000, loanAmt + d);
+      else repayAmt = Math.max(1000, repayAmt + d);
+      sfx("dial");
+      host.rerender();
+      return;
+    }
+    const un = t.closest<HTMLElement>("[data-mk-units]");
+    if (un) {
+      if (un.getAttribute("aria-disabled") === "true") return sfx("denied");
+      const d = Number(un.dataset.d);
+      if (un.dataset.mkUnits === "mkBondBuy") bondQty = Math.max(1, bondQty + d);
+      else bondSellQty = Math.max(1, bondSellQty + d);
+      sfx("dial");
+      host.rerender();
+      return;
+    }
+    // a register key that is a Docket line (the dividend keys): kit v2 leaves radios to their own handler
+    const rk = t.closest<HTMLElement>("[role=radio][data-mk-line]");
+    if (rk) {
+      const d = lines[Number(rk.dataset.mkLine)];
+      if (d) void doLine(d, rk);
+      return;
+    }
     const tk = t.closest<HTMLElement>("[data-mk-t][role=radio]");
     if (tk) {
       if (O.t !== tk.dataset.mkT) {
@@ -786,6 +1116,15 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     const row = t.closest<HTMLElement>("tr[data-mk-go]");
     if (row) row.dispatchEvent(new CustomEvent("ll-commit", { bubbles: true }));
   }
+  function onChange(e: Event): void {
+    const t = e.target as HTMLSelectElement;
+    const k = t.dataset?.mkPick as LeverKind | undefined;
+    if (!k) return;
+    leverPick[k] = t.value;
+    sfx("tick", 0.6);
+    host.rerender();
+    document.querySelector<HTMLElement>(`[data-mk-pick="${k}"]`)?.focus({ preventScroll: true });
+  }
   function onInput(e: Event): void {
     const t = e.target as HTMLInputElement;
     if (t.id !== "mkQty") return;
@@ -809,7 +1148,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
   }
   function onKey(e: KeyboardEvent): void {
     const t = e.target as HTMLElement;
-    if (t.matches?.("tr[data-mk-go], tr[data-mk-bond]") && (e.key === "Enter" || e.key === " ")) {
+    if (t.matches?.("tr[data-mk-go], tr[data-mk-bond], tr[data-mk-co]") && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
       t.click();
       return;
@@ -856,6 +1195,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
     root.addEventListener("ll-refuse", onRefuse);
     root.addEventListener("click", onClick);
     root.addEventListener("input", onInput);
+    root.addEventListener("change", onChange);
     root.addEventListener("keydown", onKey);
   }
 
@@ -901,6 +1241,7 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
       if (arg.ticker) {
         O.t = arg.ticker;
         marSel = arg.ticker;
+        coSel = arg.ticker;
       }
       if (arg.side) setKind(arg.side);
       if (typeof arg.qty === "number" && arg.qty > 0) O.qty = Math.floor(arg.qty);

@@ -11,11 +11,12 @@
  * The room knows nothing about sockets: a Peer is anything with `send`.
  */
 import { randomBytes } from "node:crypto";
-import { hashString, isEngineError, makeConfig, type Action, type Engine, type GameConfig, type GameEvent, type GameState, type SeatId } from "@lien/engine";
+import { hashString, isEngineError, makeConfig, mayoralty, type Action, type Engine, type GameConfig, type GameEvent, type GameState, type SeatId } from "@lien/engine";
 import { whoMustAct } from "./act";
-import { auctionIdOf, bidIn, clockKindOf, normaliseClocks, resolveClocks, timeoutAnswer } from "./clocks";
+import { auctionIdOf, bidIn, clerkMs, clockKindOf, normaliseClocks, resolveClocks, timeoutAnswer } from "./clocks";
 import { fallbackChooser, seededRandom, type Chooser, type LoadedAi } from "./choosers";
-import { emptyMailbox, file, markRead, unread, type Mailbox } from "./post";
+import { crisisCards } from "@lien/engine/src/modules/politics/index";
+import { crisisLetter, emptyMailbox, file, markRead, unread, type Mailbox } from "./post";
 import { AI_DIFFICULTIES, AI_DIFFICULTY_NAMES, CHECKABLE_ACTIONS, TABLE_MAX, TABLE_MIN } from "./protocol";
 import type { ActionCause, AiDifficulty, ClientMsg, ClockInfo, ClockSettings, LobbyInfo, LogEntry, RoomClocks, RoomSettings, SaveFile, SeatInfo, ServerMsg, TableInfo } from "./protocol";
 import { emptyPrivacyBook, redactCause, redactEvent, updatePrivacyBook, type PrivacyBook } from "./redact";
@@ -52,6 +53,8 @@ export interface RoomOptions {
   maxEventsKept?: number;
   /** Called with a save file at the end of every quarter and at game over. */
   onAutosave?: (room: Room, save: SaveFile) => void;
+  /** The rules edition new games here are dealt under. Default: the current edition (stampRules). */
+  rulesVersion?: number;
   log?: (msg: string) => void;
 }
 
@@ -96,7 +99,7 @@ export class Room {
   readonly createdAt = Date.now();
   lastActivity = Date.now();
 
-  private readonly opts: Required<Omit<RoomOptions, "onAutosave" | "ai">> & { ai: LoadedAi | null; onAutosave: RoomOptions["onAutosave"] | null };
+  private readonly opts: Required<Omit<RoomOptions, "onAutosave" | "ai" | "rulesVersion">> & { ai: LoadedAi | null; onAutosave: RoomOptions["onAutosave"] | null; rulesVersion: number | undefined };
   private seats: RoomSeat[];
   private readonly peers = new Set<Peer>();
 
@@ -108,6 +111,8 @@ export class Room {
   private eventBase = 0;
   private book: PrivacyBook = emptyPrivacyBook();
   private mail: Partial<Record<SeatId, Mailbox>> = {};
+  /** Edition 3: the crisis cards each seat has already been told of (by card id), so each goes to the Post once. */
+  private crisisSeen: Partial<Record<SeatId, Set<string>>> = {};
 
   private queue: Promise<unknown> = Promise.resolve();
   private pumpTimer: ReturnType<typeof setTimeout> | null = null;
@@ -139,6 +144,7 @@ export class Room {
       playWhenEmpty: opts.playWhenEmpty ?? false,
       maxEventsKept: opts.maxEventsKept ?? 100_000,
       onAutosave: opts.onAutosave ?? null,
+      rulesVersion: opts.rulesVersion,
       log: opts.log ?? (() => {}),
     };
     this.rivalOrder = dealRivals(opts.ai?.personalities ?? [], this.settings.seed);
@@ -487,6 +493,7 @@ export class Room {
       ...(st.instantVictories ? { instantVictories: st.instantVictories } : {}),
       ...(st.rules ? { rules: st.rules } : {}),
       seed: st.seed ?? randomSeed(),
+      ...(this.opts.rulesVersion !== undefined ? { rulesVersion: this.opts.rulesVersion } : {}),
     }));
     let result;
     try {
@@ -523,6 +530,36 @@ export class Room {
     for (const s of this.seats) for (const ev of events) {
       const r = redactEvent(ev, s.seat, this.book);
       if (r) file(this.mail[s.seat]!, s.seat, r, state);
+    }
+    this.crisisSeen = {};
+    this.postCrises(state, true);
+  }
+
+  /**
+   * Rules edition 3 (MAYORALTY §4.2): a crisis that touches a seat opens a card; one that opens off the seat's own turn
+   * waits in its Post (the card and its answers are drawn from the seat's view). `quiet`: note the cards open now
+   * without filing letters (a game just started or loaded).
+   */
+  private postCrises(state: GameState, quiet: boolean): void {
+    if (!mayoralty(state.config) || state.status !== "playing") return;
+    for (const s of this.seats) {
+      let cards: ReturnType<typeof crisisCards>;
+      try {
+        cards = crisisCards(state, s.seat, []);
+      } catch (e) {
+        this.opts.log(`[${this.code}] crisis cards for ${s.seat} failed: ${String(e)}`);
+        continue;
+      }
+      const seen = (this.crisisSeen[s.seat] ??= new Set<string>());
+      const open = new Set(cards.map((c) => c.id));
+      for (const c of cards) {
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
+        const box = this.mail[s.seat];
+        if (quiet || !box || s.seat === state.turn.active) continue;
+        file(box, s.seat, crisisLetter(s.seat, c), state);
+      }
+      for (const id of [...seen]) if (!open.has(id)) seen.delete(id);
     }
   }
 
@@ -642,6 +679,7 @@ export class Room {
         if (r) file(box, s.seat, r, result.state);
       }
     }
+    this.postCrises(result.state, false);
     const seat = (action as { seat?: SeatId }).seat ?? null;
     this.reconcileClocks(result.events, by === "player" ? seat : null);
     this.broadcastEvents(result.events, from, { seat, type: action.type, by, logIndex: index });
@@ -875,7 +913,7 @@ export class Room {
 
   /** The clock settings in force (defaults filled in). */
   get clockSettings(): Required<ClockSettings> {
-    return resolveClocks(this.settings.clocks);
+    return { ...resolveClocks(this.settings.clocks), clerk: clerkMs(this.settings.clocks) };
   }
 
   /** What clients see of the running clocks. */
@@ -930,14 +968,15 @@ export class Room {
     const live = new Set<string>();
     const now = Date.now();
     for (const p of st.pending) {
-      const kind = clockKindOf(p);
+      const kind = clockKindOf(p, st.turn.active);
       if (!kind) continue;
-      const dur = kind === "auction" ? cfg.auction : cfg.sealed;
+      const dur = kind === "auction" ? cfg.auction : kind === "sealed" ? cfg.sealed : cfg.clerk;
       if (dur <= 0) continue;
       const id = `${kind}:${p.id}`;
       live.add(id);
       const auction = auctionIdOf(p);
-      const humans = p.seats.filter((x) => this.seats.some((s) => s.seat === x && s.claimed));
+      // (the clerk's clock answers only for the seats whose turn it is not: the turn timer covers the active seat)
+      const humans = p.seats.filter((x) => this.seats.some((s) => s.seat === x && s.claimed) && (kind !== "clerk" || x !== st.turn.active));
       const old = this.clocks.get(id);
       const stale = !!old && (restart && (old.timer === null || old.info.deadline <= now));
       if (!old || stale || (kind === "auction" && bidIn(events, auction))) {
@@ -955,7 +994,7 @@ export class Room {
         // Waiting on this seat only for decisions another clock already times? Then no turn timer.
         if (needs.mode === "answer") {
           const mine = st.pending.filter((p) => p.seats.includes(seat));
-          if (mine.length > 0 && mine.every((p) => this.clocks.has(`${clockKindOf(p)}:${p.id}`) && live.has(`${clockKindOf(p)}:${p.id}`))) continue;
+          if (mine.length > 0 && mine.every((p) => this.clocks.has(`${clockKindOf(p, st.turn.active)}:${p.id}`) && live.has(`${clockKindOf(p, st.turn.active)}:${p.id}`))) continue;
         }
         const id = `turn:${seat}`;
         live.add(id);
@@ -993,6 +1032,7 @@ export class Room {
       for (const seat of [...p.seats]) {
         const cur = this.state!.pending.find((x) => x.id === pendingId);
         if (!cur || !cur.seats.includes(seat)) continue;
+        if (c.info.kind === "clerk" && seat === this.state!.turn.active) continue;
         const s = this.seats.find((x) => x.seat === seat);
         let action = timeoutAnswer(this.opts.engine, this.state!, cur, seat);
         if (!action && cur.kind === "englishAuction" && auctionIdOf(cur)) action = { type: "property/pass", seat, auction: auctionIdOf(cur)! } as Action;
@@ -1103,7 +1143,7 @@ export function normaliseSettings(s: RoomSettings = {}): RoomSettings {
   if (s.rules && typeof s.rules === "object") {
     const r = s.rules as Record<string, unknown>;
     const rules: NonNullable<RoomSettings["rules"]> = {};
-    for (const k of ["harbourmaster", "bribery", "comeback", "secretObjectives"] as const) if (typeof r[k] === "boolean") rules[k] = r[k] as boolean;
+    for (const k of ["harbourmaster", "bribery", "comeback", "secretObjectives", "fullExchange"] as const) if (typeof r[k] === "boolean") rules[k] = r[k] as boolean;
     if (r.mortgageRule === "classic" || r.mortgageRule === "modern") rules.mortgageRule = r.mortgageRule;
     out.rules = rules;
   }

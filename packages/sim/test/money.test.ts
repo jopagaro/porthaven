@@ -121,12 +121,27 @@ const MAX_M_CAGR = 0.4;
 /** Seat-held cash (the money players spend) must not inflate: today it shrinks in every game. */
 const MAX_SEAT_CASH_CAGR = 0.15;
 
-describe("money supply (ECONOMY_MATH §2, §14)", () => {
+/**
+ * Flows edition 3 adds (classified against MULTIPLAYER_ECONOMY.md §2 rule 2 and MAYORALTY.md §4.2): the ward levy, a
+ * fifth of a rent, goes from the tenant to the Economy (and reaches the ward's company in its revenue, inside
+ * bourse:operations); the Relief Bill pays half an uninsured rebuild from the Exchequer and recovers it over two
+ * quarter-ends.
+ */
+const SPEC_FLOWS_E3: Record<string, "C" | "D" | "CD"> = {
+  ...SPEC_FLOWS,
+  "property:wardLevy": "D",
+  "politics:reliefPayment": "C",
+  "politics:reliefLevy": "D",
+  "contracts:giftTaxRefund": "C",
+};
+
+for (const [rulesVersion, specFlows] of [[2, SPEC_FLOWS], [3, SPEC_FLOWS_E3]] as const)
+describe(`money supply (ECONOMY_MATH §2, §14), edition ${rulesVersion}`, () => {
   let results: MoneyProbeResult[] = [];
   const run = () => {
     if (!results.length)
       results = SEEDS.map((seed) =>
-        probeMoney({ seed, policies: Array.from({ length: SEATS }, (_, i) => LEVERAGE_POLICY_IDS[(seed + i) % LEVERAGE_POLICY_IDS.length]!), maxQuarters: QUARTERS }),
+        probeMoney({ seed, policies: Array.from({ length: SEATS }, (_, i) => LEVERAGE_POLICY_IDS[(seed + i) % LEVERAGE_POLICY_IDS.length]!), maxQuarters: QUARTERS, rulesVersion }),
       );
     return results;
   };
@@ -141,7 +156,7 @@ describe("money supply (ECONOMY_MATH §2, §14)", () => {
   it("every sector ↔ holder flow is a spec flow, in the spec's direction", () => {
     const bad: string[] = [];
     for (const [reason, f] of Object.entries(mergeFlows(run()))) {
-      const allowed = SPEC_FLOWS[reason];
+      const allowed = specFlows[reason];
       if (!allowed) bad.push(`${reason}: not a §2.3 flow (created ${f.created}¢, destroyed ${f.destroyed}¢)`);
       else if (f.created > 0 && !allowed.includes("C")) bad.push(`${reason}: a sector paid ${f.created}¢ in (wrong sign?)`);
       else if (f.destroyed > 0 && !allowed.includes("D")) bad.push(`${reason}: ${f.destroyed}¢ went back to a sector (wrong sign?)`);

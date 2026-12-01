@@ -19,17 +19,19 @@ import type { DocketItem } from "@lien/engine";
 import type { ScreenContext } from "../../game/screens";
 import { instantMs } from "../../game/motion";
 import { registeredScreens } from "../../game/screens";
-import { quarterLabel, readMoney, type MoneyFacts } from "./facts";
+import { instalmentOf, quarterLabel, readMoney, type MoneyFacts } from "./facts";
 import { A, availableFirst, borrowLines, hmBorrowLines, hmKindLines, mortgageLines, repayLines } from "./lines";
 import { esc, hydrate, LL, sfx } from "./kitx";
 import { MONEY_FOLIO, MONEY_PAGES, moneyPageHTML, moneyTabSub, previewHTML, type MoneyPageCtx, type MoneyPageId } from "./pages";
 import { ActionSheet, type SheetSpec } from "./sheet";
 import { florins } from "../../game/money";
+import { hasTelephone, myCalls } from "../board/telephone-model";
+import { seenCalls } from "../board/telephone";
 
 export type { MoneyPageId } from "./pages";
 
 export interface MoneyHost {
-  ctx: Pick<ScreenContext, "view" | "docket" | "propose" | "desk" | "queue" | "open" | "bus" | "stage">;
+  ctx: Pick<ScreenContext, "view" | "docket" | "propose" | "desk" | "queue" | "open" | "bus" | "stage"> & Partial<Pick<ScreenContext, "check">>;
   /** The shell's Book (binding.js makeBook): its panel element, the spread and the two pages. */
   book: { el: HTMLElement; spread: HTMLElement; pgL: HTMLElement; pgR: HTMLElement; isOpen(): boolean };
   /** The shell's page turn (it keeps the direction, the leaves, the tab and the focus). */
@@ -80,6 +82,7 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
     parent: book.el,
     desk: ctx.desk as never,
     propose: (a) => ctx.propose(a),
+    ...(ctx.check ? { check: (a: DocketItem["action"]) => ctx.check!(a) } : {}),
     idle: () => ctx.queue.idle(),
     cash: () => facts()?.cash ?? 0,
   });
@@ -92,10 +95,141 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
     return [...f.loans, ...f.hm.notes].find((l) => l.id === pos) ?? null;
   }
 
+
+  // ------------------------------------------------------------------ edition 3: asking the table, bidding on a request
+  const ask = { cents: 0, quarters: 4, pledge: [] as number[] };
+  let bidRate = 0;
+  const pctOf = (bp: number) => `${(bp / 100).toFixed(2)}%`;
+  const stepper = (field: string, text: string, canDown: boolean, canUp: boolean, label: string) =>
+    `<span class="bkm-fstep"><button class="ll-ibtn ll-ibtn--s" type="button" data-mfield="${field}" data-v="-1" aria-label="${esc(label)} down"${canDown ? "" : ' aria-disabled="true"'}>−</button><span class="ll-num ll-num--md">${esc(text)}</span><button class="ll-ibtn ll-ibtn--s" type="button" data-mfield="${field}" data-v="1" aria-label="${esc(label)} up"${canUp ? "" : ' aria-disabled="true"'}>+</button></span>`;
+  const row = (label: string, html: string) => `<div class="bkm-formrow"><span class="bkm-field__label">${esc(label)}</span>${html}</div>`;
+
+  function askSpec(line: DocketItem): SheetSpec {
+    const a = A(line);
+    ask.cents = Number(a.cents) || 0;
+    ask.quarters = Number(a.quarters) || 4;
+    ask.pledge = Array.isArray(a.pledge) ? [...(a.pledge as number[])] : [];
+    const tpl = line;
+    return {
+      id: "askTable",
+      eyebrow: "The table · a loan between players",
+      title: "Ask the table",
+      ref: "SEALED BIDS",
+      facts: () => {
+        const g = facts();
+        if (!g) return "";
+        const pv = g.table.pledgeable.filter((d) => ask.pledge.includes(d.sq)).reduce((x, d) => x + d.assessed, 0);
+        return (
+          cashLi(g.cash) +
+          li("Instalments", `${ask.quarters} equal payments, one at each quarter's close`) +
+          li("Pledged", ask.pledge.length ? `${esc(F(pv))} assessed, of at most ${esc(F(g.table.pledgeMaxX * ask.cents))}` : "nothing: unsecured") +
+          li("The bids", "sealed; the lowest rate lends at the start of your next turn") +
+          li("With no bid", "the bank lends at its own rate, within its limit")
+        );
+      },
+      fields: () => {
+        const g = facts();
+        if (!g) return "";
+        const T = g.table;
+        const pl = T.pledgeable
+          .map((d) => `<button class="ll-btn ll-btn--sm ll-btn--secondary" type="button" data-mfield="pledge" data-v="${d.sq}" aria-pressed="${ask.pledge.includes(d.sq)}">${esc(d.name)} · ${esc(F(d.assessed))}</button>`)
+          .join("");
+        const terms = T.terms.map((q) => `<button class="ll-regkey" type="button" role="radio" data-mfield="term" data-v="${q}" aria-checked="${q === ask.quarters}">${q} quarters</button>`).join("");
+        return (
+          row("Sum", stepper("sum", F(ask.cents), ask.cents - T.stepCents >= T.minCents, true, "The sum")) +
+          row("Term", `<div class="ll-regkeys bkm-seg" role="radiogroup" aria-label="Term">${terms}</div>`) +
+          row("Pledge", pl ? `<div class="bkm-pledges">${pl}</div>` : `<span class="bkm-note">No free deed to pledge: the request is unsecured.</span>`)
+        );
+      },
+      onField: (el) => {
+        const g = facts();
+        if (!g) return false;
+        const v = Number(el.dataset.v);
+        switch (el.dataset.mfield) {
+          case "sum":
+            ask.cents = Math.max(g.table.minCents, ask.cents + v * g.table.stepCents);
+            return true;
+          case "term":
+            ask.quarters = v;
+            return true;
+          case "pledge":
+            ask.pledge = ask.pledge.includes(v) ? ask.pledge.filter((x) => x !== v) : [...ask.pledge, v].sort((x, y) => x - y);
+            return true;
+        }
+        return false;
+      },
+      check: true,
+      lines: () => {
+        const cur = ctx.docket().find((d) => String(A(d).type) === "banking/askTable") ?? tpl;
+        const action = { ...(cur.action as object), cents: ask.cents, quarters: ask.quarters, pledge: [...ask.pledge] } as DocketItem["action"];
+        return [{ ...cur, action, label: `Ask the table for ${F(ask.cents)} over ${ask.quarters} quarters`, hint: "Bids are sealed; the lowest rate wins at the start of your next turn" }];
+      },
+      start: null,
+      stamp: (d) => ({ kind: "filed", verb: "POST", amount: d.available === false ? "" : F(Number(A(d).cents)) }),
+      caption: "The notice goes up",
+      doneText: (d) => `Posted: ${F(Number(A(d).cents))} over ${A(d).quarters} quarters, before the table until the start of your next turn`,
+    };
+  }
+
+  function bidSpec(line: DocketItem): SheetSpec | null {
+    const id = String(A(line).request ?? "");
+    const f = facts();
+    const r = f?.table.requests.find((x) => x.id === id);
+    if (!f || !r) return null;
+    bidRate = r.myBidBp ?? (Number(A(line).rateBp) || r.ceilingBp);
+    return {
+      id: "bid:" + id,
+      eyebrow: `The table · ${r.who}'s request`,
+      title: `Bid to lend ${F(r.cents)}`,
+      ref: id,
+      facts: () => {
+        const g = facts();
+        const q = g?.table.requests.find((x) => x.id === id);
+        if (!g || !q) return g ? cashLi(g.cash) + li("The request", "settled or withdrawn") : "";
+        const pay = instalmentOf(q.cents, bidRate, q.quarters);
+        return (
+          cashLi(g.cash) +
+          li("The sum", `${esc(F(q.cents))} over ${q.quarters} quarters`) +
+          li("Security", q.pledge.length ? `${esc(q.pledge.map((x) => x.name).join(", "))} · assessed ${esc(F(q.pledgeValue))}` : "none: unsecured") +
+          li(`At ${pctOf(bidRate)} a year`, `${q.quarters} payments of ${esc(F2(pay))} to you`) +
+          li("Bids", `sealed, from ${pctOf(q.floorBp)} to ${pctOf(q.ceilingBp)}; the lowest lends`) +
+          li("Settled", `at the start of ${esc(q.who)}'s next turn`) +
+          (q.myBidBp !== null ? li("Your standing bid", pctOf(q.myBidBp)) : "")
+        );
+      },
+      fields: () => {
+        const g = facts();
+        const q = g?.table.requests.find((x) => x.id === id);
+        if (!g || !q) return "";
+        return row("Rate, a year", stepper("rate", pctOf(bidRate), bidRate - g.table.rateStepBp >= q.floorBp, bidRate + g.table.rateStepBp <= q.ceilingBp, "The rate"));
+      },
+      onField: (el) => {
+        const g = facts();
+        const q = g?.table.requests.find((x) => x.id === id);
+        if (!g || !q || el.dataset.mfield !== "rate") return false;
+        bidRate = Math.min(q.ceilingBp, Math.max(q.floorBp, bidRate + Number(el.dataset.v) * g.table.rateStepBp));
+        return true;
+      },
+      check: true,
+      lines: () => {
+        const cur = ctx.docket().find((d) => String(A(d).type) === "banking/bidLoan" && A(d).request === id);
+        if (!cur) return [];
+        const action = { ...(cur.action as object), rateBp: bidRate } as DocketItem["action"];
+        return [{ ...cur, action, label: `Bid ${pctOf(bidRate)} a year to lend ${r.who === "You" ? "" : r.who + " "}${F(r.cents)}`, hint: "Sealed; the lowest bid lends at the start of the asker's next turn" }];
+      },
+      start: null,
+      stamp: (d) => ({ kind: "filed", verb: "BID", amount: d.available === false ? "" : pctOf(Number(A(d).rateBp)) }),
+      caption: "Sealed in an envelope",
+      doneText: (d) => `Sealed: your bid of ${pctOf(Number(A(d).rateBp))} a year`,
+    };
+  }
+
   function specFor(kind: string, line: DocketItem | null, o: { pos?: string; sq?: number } = {}): SheetSpec | null {
     const f = facts();
     if (!f) return null;
     const type = line ? String(A(line).type) : "";
+    if (kind === "ask" && line) return askSpec(line);
+    if (kind === "bid" && line) return bidSpec(line);
     if (kind === "borrow") {
       return {
         id: "borrow",
@@ -234,8 +368,9 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
         "banking/refuseFavour": { kind: "denied", verb: "REFUSE" },
         "property/payArrears": { kind: "paid", verb: "PAY" },
         "events/setAssessorPreference": { kind: "filed", verb: "FILE" },
+        "banking/withdrawRequest": { kind: "filed", verb: "WITHDRAW" },
       };
-      const EYE: Record<string, string> = { "property/payArrears": "The Treasury · land tax", "events/setAssessorPreference": "The Assessor’s Office · Square 4" };
+      const EYE: Record<string, string> = { "property/payArrears": "The Treasury · land tax", "events/setAssessorPreference": "The Assessor’s Office · Square 4", "banking/withdrawRequest": "The table · your request" };
       return {
         id: kind + ":" + t,
         eyebrow: kind === "one" ? EYE[t] ?? "The Treasury" : "The Harbourmaster",
@@ -252,7 +387,7 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
         },
         start: line,
         stamp: (d) => ({ ...(ST[t] ?? { kind: "approved", verb: "STAMP" }), amount: d.cost && d.available !== false ? F(d.cost) : "" }),
-        caption: t === "banking/hmReport" ? "The desk sergeant" : t === "property/payArrears" ? "The Treasury's stamp" : "The stamp lands here",
+        caption: t === "banking/hmReport" ? "The desk sergeant" : t === "property/payArrears" ? "The Treasury's stamp" : t === "banking/withdrawRequest" ? "The notice comes down" : "The stamp lands here",
         doneText: (d) => d.label,
       };
     }
@@ -274,7 +409,8 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
     const all = [...f.loans, ...f.hm.notes];
     if (!all.some((l) => l.id === selLoan)) selLoan = all[0]?.id ?? null;
     if (!f.deeds.some((d) => d.sq === selDeed)) selDeed = f.deeds.find((d) => d.mortgaged)?.sq ?? f.deeds[0]?.sq ?? null;
-    return { f, docket: ctx.docket(), lines: [], selLoan, selDeed, hmOpen };
+    const v = ctx.view();
+    return { f, docket: ctx.docket(), lines: [], selLoan, selDeed, hmOpen, calls: myCalls(v, seenCalls), telephone: hasTelephone(v) };
   }
 
   function fill(sec: HTMLElement, id: MoneyPageId, side: "L" | "R"): void {

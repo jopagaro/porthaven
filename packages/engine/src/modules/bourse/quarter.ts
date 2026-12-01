@@ -14,8 +14,6 @@ import { positionsOf, shareholders } from "../../core/tables";
 import type { EntityId, GameState, SeatId } from "../../core/types";
 import {
   BIG_MOVER_LOG,
-  COMPANY_RESERVE,
-  DIVIDEND_CASH_BUFFER,
   HARBOURMASTER_CRASH_BP,
   HARBOURMASTER_CRASH_CHANCE,
   LOG,
@@ -36,6 +34,8 @@ import { inReceivership, politicsMunicipalised, tryDispatch } from "./integratio
 import { cover } from "./trading";
 import { closeOffer } from "./corporate";
 import type { TipState } from "./state";
+import { companyReserve, dividendCashBuffer } from "./edition3";
+import { chairLoanService } from "./chair";
 
 // ------------------------------------------------------------------ 1. Debt service
 
@@ -52,6 +52,8 @@ export function debtService(state: GameState, ctx: ModuleContext): void {
     if (p.module !== "bourse" || p.status !== "open") continue;
     if (p.kind === "margin" || p.kind === "short") settleCarry(state, ctx, p, PPM);
   }
+  // Edition 3: Chair's loans pay their interest to the company, and fall due once the seat is not Chair.
+  chairLoanService(state, ctx);
   // MBP pays the base rate on its Exchequer refinancing, then repays it from surplus cash.
   const refi = positionsOf(state, "MBP", "debtor", { module: "bourse", kind: "mbpRefinance" })[0];
   if (refi && refi.principal > 0) {
@@ -59,7 +61,7 @@ export function debtService(state: GameState, ctx: ModuleContext): void {
     ctx.transfer("MBP", "EXCHEQUER", interest, "bourse:mbpRefinanceInterest", { allowNegative: true, ref: refi.id });
     const cash = state.ledger.cash.MBP ?? 0;
     if (cash < 0) fundMbp(state, ctx, 0);
-    const surplus = (state.ledger.cash.MBP ?? 0) - COMPANY_RESERVE;
+    const surplus = (state.ledger.cash.MBP ?? 0) - companyReserve(state);
     const repay = Math.min(refi.principal, Math.max(0, surplus));
     if (repay > 0) {
       ctx.transfer("MBP", "EXCHEQUER", repay, "bourse:mbpRefinanceRepay", { ref: refi.id });
@@ -122,13 +124,15 @@ export function earningsAndDividends(state: GameState, ctx: ModuleContext): void
     b.defaultsSeen.push(...linked.newDefaults);
     mbp.feesThisQuarter = 0;
   }
-  // Dividends (§8.6): D = payout × max(0, E), keeping cash ≥ D + ƒ500; DPS = floor(D / shares).
+  // Dividends (§8.6): D = payout × max(0, E), keeping cash ≥ D + ƒ500 (ƒ35 in edition 3); DPS = floor(D / shares).
+  const buffer = dividendCashBuffer(state);
+  const reserve = companyReserve(state);
   for (const t of b.order) {
     const c = b.companies[t]!;
     const E = earnings[t] ?? 0;
     let D = roundHalfEven((c.payoutBp * Math.max(0, E)) / 10000);
     const cash = state.ledger.cash[t] ?? 0;
-    if (cash < D + DIVIDEND_CASH_BUFFER) D = Math.max(0, cash - DIVIDEND_CASH_BUFFER);
+    if (cash < D + buffer) D = Math.max(0, cash - buffer);
     const n = outstanding(state, t);
     const dps = n > 0 ? Math.floor(D / n) : 0;
     c.lastDpsCents = dps;
@@ -153,7 +157,7 @@ export function earningsAndDividends(state: GameState, ctx: ModuleContext): void
     if (t !== "MBP") {
       const loan = positionsOf(state, t, "debtor", { module: "bourse", kind: "companyLoan" })[0];
       if (loan && loan.principal > 0) {
-        const repay = Math.min(loan.principal, Math.max(0, (state.ledger.cash[t] ?? 0) - COMPANY_RESERVE));
+        const repay = Math.min(loan.principal, Math.max(0, (state.ledger.cash[t] ?? 0) - reserve));
         if (repay > 0) {
           ctx.transfer(t, "MBP", repay, "bourse:companyLoanRepay", { ref: loan.id });
           loan.principal -= repay;
@@ -164,6 +168,7 @@ export function earningsAndDividends(state: GameState, ctx: ModuleContext): void
     c.nonOperating = 0;
   }
   b.counters.tramLandings = 0;
+  if (b.counters.levy) b.counters.levy = {};
   b.counters.publicWorks = 0;
   b.counters.scandalStories = 0;
   b.counters.buildSpendSnapshot = totalBuildSpend(state);

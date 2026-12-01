@@ -11,7 +11,7 @@
  * THE CLIENT NEVER COMPUTES A RULE: every figure on these pages is an engine event's or the view's. The information
  * rule holds too: facts and contracted terms only, never forecasts, rankings of options or advice.
  */
-import { BOARD, type GameEvent, type GameState, type SeatId } from "@lien/engine";
+import { BOARD, mayoralty, type GameEvent, type GameState, type SeatId } from "@lien/engine";
 import { readCharter, TITLE_KEY } from "../../game/saves";
 import { registerScreen } from "../../game/screens";
 import type { RoomSource } from "../../source/room";
@@ -192,6 +192,7 @@ registerScreen({
         date: `Q${c.quarterOfYear} · Year ${c.year}`,
         writtenOff: b ? Number(b.writtenOff) : null,
         paid,
+        mayoralty: mayoralty(st.config),
       };
     };
     const LOAN: Record<string, string> = {

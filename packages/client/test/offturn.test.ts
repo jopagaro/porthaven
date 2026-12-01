@@ -9,8 +9,9 @@ import { templateLine } from "../src/screens/market/facts";
 import { borrowLines } from "../src/screens/book-money/lines";
 import { soloSpec } from "./helpers";
 
+/** Edition 2, where share orders go through off-turn (edition 3 keeps them to the seat's own turn). */
 function atRivalsDesk(): GameState {
-  const s = structuredClone(startGame(soloSpec("24680").config).state) as GameState;
+  const s = structuredClone(startGame({ ...soloSpec("24680").config, rulesVersion: 2 }).state) as GameState;
   s.turn.active = s.seats[1]!.id;
   s.turn.phase = "desk";
   return s;

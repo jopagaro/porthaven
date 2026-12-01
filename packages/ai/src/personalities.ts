@@ -9,7 +9,7 @@
  * `personality` string; ids here match those keys.
  */
 import type { MacroPhase } from "./engine";
-import type { Brain, Difficulty, LeverageRule, Personality, RivalId, Weights } from "./types";
+import type { Brain, Difficulty, LeverageRule, Personality, RivalId, Temper, TemperId, Weights } from "./types";
 
 const W = (w: Partial<Weights>): Weights => ({
   netWorth: 1,
@@ -74,6 +74,7 @@ export const RIVALS: Readonly<Record<RivalId, Personality>> = {
     bufferQuarters: 1,
     rentReserveBp: 3000,
     buildAppetite: 1.1,
+    temper: "landlord",
   },
   vell: {
     id: "vell",
@@ -97,6 +98,7 @@ export const RIVALS: Readonly<Record<RivalId, Personality>> = {
     bufferQuarters: 1.5,
     rentReserveBp: 5000,
     buildAppetite: 1.2,
+    temper: "prudent",
   },
   corran: {
     id: "corran",
@@ -120,6 +122,7 @@ export const RIVALS: Readonly<Record<RivalId, Personality>> = {
     bufferQuarters: 0.5,
     rentReserveBp: 1500,
     buildAppetite: 1,
+    temper: "agitator",
   },
   brask: {
     id: "brask",
@@ -143,6 +146,7 @@ export const RIVALS: Readonly<Record<RivalId, Personality>> = {
     bufferQuarters: 1.5,
     rentReserveBp: 5000,
     buildAppetite: 1,
+    temper: "boss",
   },
   hollis: {
     id: "hollis",
@@ -166,6 +170,7 @@ export const RIVALS: Readonly<Record<RivalId, Personality>> = {
     bufferQuarters: 1.5,
     rentReserveBp: 6000,
     buildAppetite: 1.1,
+    temper: "steward",
   },
   sol: {
     id: "sol",
@@ -189,6 +194,7 @@ export const RIVALS: Readonly<Record<RivalId, Personality>> = {
     bufferQuarters: 1.5,
     rentReserveBp: 5000,
     buildAppetite: 1,
+    temper: "prosecutor",
   },
   marchetti: {
     id: "marchetti",
@@ -212,6 +218,7 @@ export const RIVALS: Readonly<Record<RivalId, Personality>> = {
     bufferQuarters: 1.5,
     rentReserveBp: 5000,
     buildAppetite: 1,
+    temper: "utility",
   },
 };
 
@@ -255,4 +262,25 @@ export function rivalBrain(id: RivalId, difficulty: Difficulty["id"] = "normal")
 
 export function makeBrain(personality: Personality, difficulty: Difficulty["id"] = "master"): Brain {
   return { personality, difficulty: DIFFICULTIES[difficulty] };
+}
+
+/**
+ * The political tempers (rules edition 3, docs/MAYORALTY.md §4.4). Corran stirs unrest for a snap
+ * election; Sol uses Investigations; Hollis defends the sitting Mayor; Brask runs the machine;
+ * Ashgrove wins the wards and buys the Crown Club; Marchetti works the utilities; Vell and Hollis
+ * never pick up the telephone.
+ */
+export const TEMPERS: Readonly<Record<TemperId, Temper>> = {
+  landlord: { id: "landlord", ambition: 0.6, pointFlorins: 4, chairs: ["CHR", "PGZ"], maxChairs: 1, dark: { strike: true, arson: false, police: true }, noConfidence: true, stirsUnrest: false, investigates: false, defendsMayor: false, machine: false, nominee: ["developer"], block: 0.8 },
+  prudent: { id: "prudent", ambition: 0.4, pointFlorins: 3, chairs: ["PGZ", "MBP"], maxChairs: 1, dark: { strike: false, arson: false, police: false }, noConfidence: true, stirsUnrest: false, investigates: false, defendsMayor: false, machine: false, nominee: ["reformer"], block: 0.6 },
+  agitator: { id: "agitator", ambition: 0.7, pointFlorins: 3, chairs: ["FSI", "HSL", "PTC"], maxChairs: 2, dark: { strike: true, arson: true, police: true }, noConfidence: true, stirsUnrest: true, investigates: false, defendsMayor: false, machine: false, nominee: ["populist"], block: 0.7 },
+  boss: { id: "boss", ambition: 0.9, pointFlorins: 6, chairs: ["PGZ", "MBP", "CHR"], maxChairs: 2, dark: { strike: true, arson: false, police: true }, noConfidence: true, stirsUnrest: false, investigates: true, defendsMayor: false, machine: true, nominee: ["machine"], block: 1.2 },
+  steward: { id: "steward", ambition: 0.4, pointFlorins: 4, chairs: ["MBP", "PGZ"], maxChairs: 1, dark: { strike: false, arson: false, police: false }, noConfidence: false, stirsUnrest: false, investigates: false, defendsMayor: true, machine: false, nominee: ["developer"], block: 1 },
+  prosecutor: { id: "prosecutor", ambition: 0.6, pointFlorins: 4, chairs: ["PGZ"], maxChairs: 1, dark: { strike: false, arson: false, police: true }, noConfidence: true, stirsUnrest: false, investigates: true, defendsMayor: false, machine: false, nominee: ["reformer"], block: 1 },
+  utility: { id: "utility", ambition: 0.5, pointFlorins: 4, chairs: ["PWW", "GLC", "PTC"], maxChairs: 2, dark: { strike: false, arson: false, police: true }, noConfidence: true, stirsUnrest: false, investigates: false, defendsMayor: false, machine: false, nominee: ["developer"], block: 0.7 },
+  neutral: { id: "neutral", ambition: 0.5, pointFlorins: 4, chairs: ["PGZ", "CHR"], maxChairs: 1, dark: { strike: false, arson: false, police: false }, noConfidence: true, stirsUnrest: false, investigates: false, defendsMayor: false, machine: false, nominee: ["developer"], block: 0.8 },
+};
+
+export function temperOf(p: Personality): Temper {
+  return TEMPERS[p.temper ?? "neutral"];
 }

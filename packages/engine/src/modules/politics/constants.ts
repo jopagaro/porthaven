@@ -240,6 +240,8 @@ export const BIAS = {
   capitalGains: row(2, 1, 3, -3, -1),
   liquorLicense: row(-2, 1, 1, 2, 3),
   publicHoliday: row(0, 1, 4, -2, 1),
+  // edition 3 (docs/MAYORALTY.md §2.4)
+  noConfidence: row(1, -3, 2, 0, -1),
 } as const;
 export type BiasRow = keyof typeof BIAS;
 
@@ -257,3 +259,105 @@ export const SURNAMES = [
 
 /** Motion kinds that only the engine (or other modules) may table. */
 export const EVENT_ONLY_KINDS: readonly MotionKind[] = ["inflationAward", "franchiseRenewal"];
+
+// ------------------------------------------------------------------ The Mayoralty (edition 3, docs/MAYORALTY.md §2, §4.5)
+/** Seven votes of thirteen elect a player Mayor. */
+export const MAYOR_SEATS_TO_WIN = 7;
+/** A councillor votes for the player he favours most at this score or more (mood 35–75). */
+export const MAYOR_VOTE_BAR = 10;
+/** The bar above mood 75, below 35 and below 20. */
+export const MAYOR_VOTE_BAR_CONTENT = 15;
+export const MAYOR_VOTE_BAR_UNHAPPY = 5;
+export const MAYOR_VOTE_BAR_RIOTOUS = 0;
+/** Standing for Mayor: Reputation 20 or more at the start of the quarter. */
+export const MAYOR_MIN_REPUTATION = 20;
+/** Players first stand for Mayor at the Q8 election; the Q4 election is the council's own (§2.3). */
+export const PLAYERS_FIRST_STAND_QUARTER = 8;
+/** The Gazette's endorsement: +5 election score with each at-large councillor (§4.3). */
+export const ENDORSEMENT_POINTS = 5;
+/** The Crown Club: +5 election score with one at-large councillor this quarter. */
+export const CLUB_POINTS = 5;
+/** Motion of No Confidence: 3 councillors at +20 table it; fee ƒ150; 2 quarters' lock after a vote. */
+export const NO_CONFIDENCE_SEATS = 3;
+/** No Motion of No Confidence before quarter 8, when players first stand (§2.4). */
+export const NO_CONFIDENCE_FROM_QUARTER = 8;
+export const NO_CONFIDENCE_DISPOSITION = 20;
+export const FILING_FEE_NO_CONFIDENCE: Cents = 15_000;
+export const NO_CONFIDENCE_LOCK_QUARTERS = 2;
+/** No Confidence mood term: (75 − mood) / 10, and −1 more above mood 75. */
+export const NO_CONFIDENCE_MOOD_CENTRE = 75;
+/** Lobbying + donations + Mayoral backing: at most ƒ200 per councillor, per player, per quarter. */
+export const COUNCILLOR_SPEND_CAP: Cents = 20_000;
+/** The top-donor bonus goes only to a gift of ƒ100 or more. */
+export const TOP_DONOR_MIN: Cents = 10_000;
+/** Bribe scandal: +5 (+15 to a Reformer) for each ƒ250 or part of it. */
+export const BRIBE_SCANDAL_STEP: Cents = 25_000;
+/** A Ward Charter's nominee who wins the seat starts at +15 toward his nominator. */
+export const NOMINEE_BONUS = 15;
+
+// ------------------------------------------------------------------ Edition 3: the chairs, the telephone, mood and crises (§2.7–2.8, §4)
+/** New rolls of edition 3 (lock-outs, deferred upkeep, exposure) draw from their own stream. */
+export const MAYORALTY_STREAM = "mayoralty";
+/** The company each lever belongs to. */
+export const LEVER_TICKERS = ["PGZ", "PWW", "GLC", "PTC", "FSI", "HSL", "MBP", "CHR"] as const;
+/** The operating company of each regulated utility (its chair may defer upkeep and petition rate cases). */
+export const OPERATOR_UTILITY: Readonly<Record<string, "waterworks" | "gasLight">> = { PWW: "waterworks", GLC: "gasLight" };
+/** The employers' wards: the Foundry Quarter (FSI) and the Docks (HSL). */
+export const EMPLOYER_WARD: Readonly<Record<string, WardId>> = { FSI: 4, HSL: 1 };
+/** Gazette story: the rival's Reputation −5; once per rival per 4 quarters. */
+export const STORY_REPUTATION = -5;
+export const STORY_EVERY_QUARTERS = 4;
+/** Deferred upkeep: 30% outage in the ward; the chair's Reputation −3 if it comes. */
+export const DEFER_OUTAGE_CHANCE = 0.3;
+export const DEFER_OUTAGE_REPUTATION = -3;
+/** Free fares: mood +2, Populists +5 toward the chair. */
+export const FREE_FARES_MOOD = 2;
+export const FREE_FARES_POPULIST = 5;
+/** Lock-out: 50% the men strike; mood −3; Developers +3 toward the chair. */
+export const LOCKOUT_STRIKE_CHANCE = 0.5;
+export const LOCKOUT_MOOD = -3;
+export const LOCKOUT_DEVELOPER = 3;
+/** Settling the ward's tenants' strike: ƒ100 of company cash; mood +3; Reputation +2; Populists +5. */
+export const SETTLE_COST: Cents = 10_000;
+export const SETTLE_MOOD = 3;
+export const SETTLE_REPUTATION = 2;
+export const SETTLE_POPULIST = 5;
+/** Underwriting: +2 on the bill from Machine and Developer councillors; 2% fee; Machine +5 if it passes. */
+export const UNDERWRITE_POINTS = 2;
+export const UNDERWRITE_FEE_BP = 200;
+export const UNDERWRITE_MACHINE = 5;
+
+/** The telephone: cost, the fixed chance it comes out, and the scandal if it does. */
+export const DARK_COST: Readonly<Record<"strike" | "arson" | "police", Cents>> = { strike: 10_000, arson: 20_000, police: 15_000 };
+export const DARK_EXPOSURE: Readonly<Record<"strike" | "arson" | "police", number>> = { strike: 0.25, arson: 0.35, police: 0.15 };
+export const DARK_SCANDAL: Readonly<Record<"strike" | "arson" | "police", number>> = { strike: 10, arson: 20, police: 15 };
+/** A stirred ward's strike chance +40 points at this quarter-end. */
+export const STIR_STRIKE_BP = 4000;
+/** An exposed arsonist upheld at the second Investigation vote: the Gaol, 2 turns. */
+export const ARSON_GAOL_TURNS = 2;
+
+/** Mood comes a twentieth of the way back to 60 at each quarter-end. */
+export const MOOD_CENTRE = 60;
+export const MOOD_PULL_DIVISOR = 20;
+/** Each chartered ward on Gouging −1 a quarter, on Benevolent +1. */
+export const MOOD_GOUGING = -1;
+export const MOOD_BENEVOLENT = 1;
+/** Hard Times by the business cycle, at each quarter-end. */
+export const HARD_TIMES: Readonly<Record<string, number>> = { recovery: -2, contraction: -3, bust: -6 };
+/** A tenants' strike that runs to its end: the charter holder −3 with every Populist. */
+export const STRIKE_RAN_POPULIST = -3;
+/** The Relief Bill: the city pays half the uninsured rebuild; mood +3 if passed, −2 if refused. */
+export const RELIEF_SHARE_BP = 5000;
+export const RELIEF_MIN_LEVELS = 2;
+export const RELIEF_INSTALMENTS = 2;
+export const MOOD_RELIEF_PASSED = 3;
+export const MOOD_RELIEF_REFUSED = -2;
+/** A crime wave: declared at crime 8 or more, over below 6. */
+export const CRIME_WAVE_AT = 8;
+export const CRIME_WAVE_ENDS_BELOW = 6;
+/** The credit an adopted automatic motion earns its sponsor if it passes, by trait. */
+export const ADOPTED_CREDIT: Readonly<Partial<Record<string, Partial<Record<Trait, number>>>>> = {
+  rentControl: { populist: 5 },
+  reliefBill: { populist: 5, machine: 5 },
+  policeBudget: { machine: 5, corrupt: 5 },
+};

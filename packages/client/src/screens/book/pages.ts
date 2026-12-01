@@ -217,7 +217,7 @@ function deedsR(P: PageCtx): string {
     ? `<ol class="ladder${d.mortgaged ? " is-mort" : ""}${d.ladder.length === 4 ? " is-four" : ""}" aria-label="Printed rent, a landing">${d.ladder
         .map((r, k) => {
           const firstOver = r.overCap && !d.ladder[k - 1]?.overCap;
-          return `<li class="${[r.now ? "is-now" : "", d.build && r.key === "l" + d.build.target ? "is-next" : "", r.overCap ? "is-cap" : ""].join(" ").trim()}"><span>${esc(r.label)}</span><b>${esc(F(r.cents))}</b>${firstOver ? "<em>needs variance</em>" : ""}</li>`;
+          return `<li class="${[r.now ? "is-now" : "", d.build && r.key === "l" + d.build.target ? "is-next" : "", r.overCap ? "is-cap" : ""].join(" ").trim()}"><span>${esc(r.label)}</span><b>${esc(F(r.capped ?? r.cents))}</b>${r.capped !== undefined ? `<em>capped at the deed's value</em>` : firstOver ? "<em>needs variance</em>" : ""}</li>`;
         })
         .join("")}</ol>`
     : "";
@@ -239,6 +239,7 @@ function deedsR(P: PageCtx): string {
       ${d.mortgaged ? `<span class="bb-imp" id="mortStamp" data-imp="MORTGAGED" data-imp-size="150" data-imp-tilt="-7"></span>` : ""}
     </div>
     ${ladder}
+    ${d.rentLine && !d.mortgaged ? `<p class="dd-rentline" id="ddRentLine">${esc(d.rentLine.text)}${d.rentLine.levyTicker ? `<small>A fifth of every rent here goes to ${esc(d.rentLine.levyTicker)}, the company that serves the ward.</small>` : ""}</p>` : ""}
     <div class="dd-acts${lines.length > 2 ? " is-wrap" : ""}" role="group" aria-label="Actions on ${esc(d.name)}">${acts}${offerBtn(d)}</div>
     ${lines.length ? `<div class="dd-pv"><div class="ll-preview${pv.refused ? " is-refused" : ""}" id="pvDeed" aria-live="polite">${pv.html}</div></div>` : ""}
     ${folio(FOLIO.deeds[1])}`;

@@ -23,7 +23,9 @@ import {
 } from "./constants";
 import { charterOwner } from "./external";
 import { estimateNetWorth, insurableReason, premiumFor } from "./logic";
-import { findPolicy, gaolRecord, hasCondition, isWardOnStrike, restrictions, seatEvents } from "./queries";
+import { effectiveRentPolicy, findPolicy, gaolRecord, hasCondition, isWardOnStrike, restrictions, seatEvents } from "./queries";
+import { mayoralty } from "../../core/edition";
+import { RENT_POLICIES } from "./constants";
 import type { PolicyKind } from "./state";
 
 type R = Readonly<GameState>;
@@ -316,7 +318,10 @@ function rawEventsDocket(st: R, seat: SeatId): EventsDocketLine[] {
   for (const s of ev?.strikes ?? []) {
     if (charterOwner(st, s.ward) !== seat) continue;
     const name = WARDS[s.ward - 1]!.name;
-    add({ type: "events/concedeStrike", seat, ward: s.ward }, `Concede to the ${name} tenants`, "Property", "Fair rent for 4 quarters; strike ends; Reputation +2", null);
+    // Edition 3: conceding steps the rent policy down one, for 4 quarters.
+    const down = RENT_POLICIES[Math.max(0, RENT_POLICIES.indexOf(effectiveRentPolicy(st, s.ward)) - 1)]!;
+    const concedeHint = mayoralty(st.config) ? `Rent policy ${down[0]!.toUpperCase()}${down.slice(1)} for 4 quarters; strike ends; Reputation +2` : "Fair rent for 4 quarters; strike ends; Reputation +2";
+    add({ type: "events/concedeStrike", seat, ward: s.ward }, `Concede to the ${name} tenants`, "Property", concedeHint, null);
     add(
       { type: "events/hireStrikebreakers", seat, ward: s.ward },
       `Hire strikebreakers in ${name}`,

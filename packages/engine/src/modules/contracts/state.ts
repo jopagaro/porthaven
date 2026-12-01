@@ -104,6 +104,18 @@ export interface ContractRecord {
   /** Registered contracts are public; handshakes are private until published. */
   visibility: "public" | "private";
   endedQuarter: number | null;
+  /** Edition 3 (§4 holes 1 and 4): what each party has performed so far, and the gift tax and gifts charged on it. */
+  giftBook?: DealBook;
+}
+
+/** Edition 3: a contract's running book of what was actually performed under it (edition3.ts). */
+export interface DealBook {
+  /** Per party: value given and received so far, cents. */
+  sides: Record<string, { given: Cents; received: Cents }>;
+  /** Gift tax each party has paid on this contract so far (net of refunds). */
+  taxPaid: Record<string, Cents>;
+  /** Gifts recorded so far, keyed "from>to". */
+  gifted: Record<string, Cents>;
 }
 
 export interface CaseOffer {
@@ -242,6 +254,8 @@ export interface ContractsState {
   bankruptHandled: SeatId[];
   /** Parties of a trigger chain currently executing (re-entrancy guard). */
   firing: number;
+  /** Edition 3: gifts made by deal in this and the last quarter, reversible at the giver's receivership (absent before). */
+  gifts?: Array<{ contract: string; from: SeatId; to: SeatId; cents: Cents; quarter: number; reversed: boolean }>;
 }
 
 export type { Clause, CollateralPledge, ContractDraft, EntityId };

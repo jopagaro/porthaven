@@ -9,6 +9,7 @@
  */
 import { BOARD, WARDS, type GameEvent, type GameState, type SeatId } from "@lien/engine";
 import { describeMotion } from "@lien/engine/src/modules/politics/docket";
+import { mayoralty } from "@lien/engine/src/core/edition";
 
 type Ev = { type: string; [k: string]: unknown };
 const asEv = (e: GameEvent) => e as unknown as Ev;
@@ -65,6 +66,17 @@ export interface EditionBankruptcy {
   writtenOff: number | null;
   mine: boolean;
 }
+/** Rules edition 3: the quarter's mood ledger, the telephone calls the Gazette exposed, and the Mayor's election. */
+export interface EditionCity {
+  /** Each change to public mood this quarter, in the engine's words ("The city's temper −3"). */
+  mood: Array<{ label: string; delta: number }>;
+  /** Public mood after the close, or null when it did not move. */
+  moodTo: number | null;
+  /** The exposures the Gazette printed, naming the caller. */
+  exposures: string[];
+  /** The Mayor's election at this close, or null. */
+  election: { line: string; tally: string; elected: boolean } | null;
+}
 export interface SlipLine {
   label: string;
   sub: string;
@@ -88,6 +100,8 @@ export interface Edition {
   bankruptcies: EditionBankruptcy[];
   /** City-wide sums the engine kept for the quarter, by journal reason (events/gazetteEdition.flows). */
   flows: Record<string, number>;
+  /** Rules edition 3 only (absent in older editions). */
+  city?: EditionCity;
   slip: {
     lines: SlipLine[];
     before: number;
@@ -285,7 +299,11 @@ export function buildEdition({ events, after, me, cashBefore }: EditionInput): E
   const ed = [...close].reverse().find((e) => e.type === "events/gazetteEdition");
   const edition = (ed?.edition ?? null) as { headlines?: string[]; flows?: Record<string, number> } | null;
   const news: string[] = [...(edition?.headlines ?? [])];
+  const ed3 = mayoralty(after.config);
+  const city = ed3 ? cityOf(evs, after, me) : undefined;
+  if (city) news.unshift(...city.exposures, ...(city.election ? [city.election.line] : []));
   for (const e of evs) {
+    if (e.type === "politics/mayorElected" && ed3) continue; // edition 3: the election's own line says who sits
     if (e.type === "politics/mayorElected") {
       const c = (after.modules.politics?.councillors ?? []).find((x: { id: string }) => x.id === e.councillor) as { name?: string } | undefined;
       news.push(`${c?.name ?? "A councillor"} is elected Mayor of Porthaven.`);
@@ -320,7 +338,7 @@ export function buildEdition({ events, after, me, cashBefore }: EditionInput): E
 
   const qoy = ((quarter - 1) % 4) + 1;
   const year = Math.floor((quarter - 1) / 4) + 1;
-  const { headline, deck } = headlines({ rate, votes, bankruptcies, news, permits: [...permits.values()], sales, me });
+  const { headline, deck } = headlines({ rate, votes, bankruptcies, news, permits: [...permits.values()], sales, me, ...(city ? { city } : {}) });
   return {
     quarter,
     quarterOfYear: qoy,
@@ -338,8 +356,52 @@ export function buildEdition({ events, after, me, cashBefore }: EditionInput): E
     bankruptcies,
     flows,
     slip,
+    ...(city ? { city } : {}),
   };
 }
+
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Edition 3's city facts from the quarter's events: mood lines, exposures, the Mayor's election. */
+export function cityOf(evs: Ev[], after: GameState, me: SeatId | null): EditionCity {
+  const name = (id: unknown) => seatName(after, me, id);
+  const mood: EditionCity["mood"] = [];
+  let moodTo: number | null = null;
+  for (const e of evs) {
+    if (e.type !== "politics/moodChanged") continue;
+    mood.push({ label: capital(String(e.reason ?? "the city")), delta: Number(e.delta) });
+    moodTo = Number(e.mood);
+  }
+  const exposures: string[] = [];
+  for (const e of evs) {
+    if (e.type !== "politics/darkExposed") continue;
+    const who = e.seat === me && me ? "you" : name(e.seat);
+    const t = e.target === null || e.target === undefined ? null : Number(e.target);
+    const what =
+      e.tool === "strike"
+        ? `the Mission was paid to stir the ${t ? wardName(t) : "ward's"} tenants`
+        : e.tool === "arson"
+          ? `H. was hired for the fire at ${t !== null ? sqName(t) : "a rival's street"}`
+          : "the Chief of Police was paid off";
+    exposures.push(`The Gazette names ${who}: ${what}.${e.motion ? " An Investigation is tabled." : ""}`);
+  }
+  let election: EditionCity["election"] = null;
+  const ev = [...evs].reverse().find((e) => e.type === "politics/mayorElection" && (e.election as { kind?: string })?.kind !== "acclamation");
+  if (ev) {
+    const r = ev.election as { kind: string; winner: string | null; councilCandidate: string | null; votes: Record<string, number>; councilVotes: number; need: number; ballot: Record<string, string> };
+    const seats = Object.keys(r.ballot ?? {}).length || 13;
+    const cc = (after.modules.politics?.councillors ?? []).find((x: { id: string }) => x.id === r.councilCandidate) as { name?: string } | undefined;
+    const council = cc?.name ? `the Council’s candidate, ${cc.name}` : "the Council’s candidate";
+    const tally = [...Object.entries(r.votes ?? {}).map(([s, n]) => `${name(s)} ${n}`), `${cc?.name ? `${cc.name} (the Council’s candidate)` : "the Council’s candidate"} ${r.councilVotes}`].join(", ");
+    const kind = r.kind === "snap" ? " after the Motion of No Confidence" : r.kind === "vacancy" ? " to the vacant chair" : "";
+    const line = r.winner
+      ? `Election of a Mayor${kind}: ${name(r.winner)} ${r.winner === me ? "are" : "is"} elected, ${r.votes[r.winner] ?? 0} votes of ${seats}.`
+      : `Election of a Mayor${kind}: no candidate has ${r.need} votes of ${seats}; the chair goes to ${council}.`;
+    election = { line, tally: `The vote: ${tally}.`, elected: !!r.winner };
+  }
+  return { mood, moodTo, exposures, election };
+}
+
 
 /** The front page's headline and deck: the quarter's largest facts, in a fixed order of precedence. */
 function headlines(o: {
@@ -350,6 +412,7 @@ function headlines(o: {
   permits: EditionPermit[];
   sales: EditionSale[];
   me: SeatId | null;
+  city?: EditionCity;
 }): { headline: string; deck: string } {
   const facts: string[] = [];
   const rateLine = o.rate
@@ -363,13 +426,17 @@ function headlines(o: {
   const disaster = o.news.find((n) => /!$/.test(n.trim()));
   const carried = o.votes.find((v) => v.passed);
   let headline = "";
+  const exposed = o.city?.exposures[0] ?? null;
   if (bust) headline = bust.mine ? "Bankrupt: Your Estate Goes to the Receiver" : `${bust.name} Goes to the Receiver`;
   else if (disaster) headline = disaster.replace(/!$/, "").replace(/\.$/, "");
+  else if (exposed) headline = exposed.replace(/:.*$/, "").replace(/\bnames\b/, "Names").replace(/\byou\b/, "You");
+  else if (o.city?.election) headline = "The Council Elects a Mayor";
   else if (rateLine && o.rate && o.rate.toBp !== o.rate.fromBp) headline = rateLine;
   else if (carried) headline = `The Council Carries ${carried.title}`;
   else if (rateLine) headline = `${rateLine}; the Quarter Closes`;
   else headline = "The Quarter Closes";
   if (rateLine && !headline.startsWith(rateLine)) facts.push(rateLine.replace(/^Rate/, "the base rate is").replace(/Cut to|Raised to|Held at/, (m) => m.toLowerCase()));
+  if (o.city?.election) facts.push(o.city.election.line.replace(/^Election of a Mayor[^:]*: /, "").replace(/\.$/, ""));
   if (o.permits.length) facts.push(`${o.permits.length} building ${o.permits.length === 1 ? "permit" : "permits"} on the Ring`);
   const carriedN = o.votes.filter((v) => v.passed).length;
   if (o.votes.length) facts.push(`the Council carries ${carriedN} of ${o.votes.length} ${o.votes.length === 1 ? "motion" : "motions"}`);
