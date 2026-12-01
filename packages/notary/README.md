@@ -2,7 +2,7 @@
 
 The Notary for Lien & Ledger, the M4 groundwork. It turns a player's plain words into one
 contract the engine accepts, and writes counsel's opinion on a contract. It runs on the server
-only, because it reads an API key. It has no UI yet.
+only, because it reads an API key. Its UI is the typewriter on the deal sheet (see Status).
 
 **The model writes paper. The engine moves money.** Nothing here dispatches an engine action. A
 drafted contract enters the game only when a seat sends `contracts/propose` itself, and the
@@ -92,12 +92,18 @@ send(seat, notaryOpinionMessage(requestId, opinion));
 await notary.status();   // { mode: "hosted" | "byok" | "off", model }
 ```
 
-**Wiring into packages/server (not done here).**
-- Add `"@lien/notary": "0.1.0"` to the server's dependencies and run `npm install`, so that
-  the workspace link `node_modules/@lien/notary` exists.
-- Route the two messages above. Rate-limit them per seat, because each call costs money.
-- Never forward `result.usage` to clients. The message builders already leave it out.
-- The Notary reads `room.state` and never mutates it.
+**Wiring into packages/server (done, 2026-12-01).** `packages/server/src/notary.ts` (the
+`NotaryDesk`) does it, for both the room WebSocket and the solo Notary-only service:
+- The server depends on `"@lien/notary": "0.1.0"`; the sidecar bundle carries it (the build
+  refuses a bundle without it).
+- It routes `notary/draft`, `notary/review` and `notary/status` (the wire sends `t`, the
+  builders' `type`, as every room message does). Answers go to the asking seat alone.
+- Limits, per seat: one request in flight; 40 drafts and 40 reviews per game
+  (`NOTARY_LIMITS`); words up to 1,200 characters. A request that the checks turn away, or that
+  finds no key, does not count. A refusal is `notary/refused` with a plain sentence.
+- `result.usage` is never forwarded (the builders leave it out). The server logs only the
+  outcome (`notary draft for s0: drafted`), never the words, the key or the model's output.
+- The Notary reads the state (`{ state, seat }`) and never mutates it or applies an action.
 
 ### Options (`NotaryOptions`)
 
@@ -218,9 +224,24 @@ repeated input cost. Check `usage.cachedInputTokens`.
     `npm run smoke`.
   - Until then, **it is unconfirmed whether the strict schema is accepted live** (the local lint
     passes) and whether `reasoning.effort: "low"` is accepted for the default model.
+- **Wired in (2026-12-01): the typewriter.**
+  - **Room games:** `packages/server` routes `notary/draft`, `notary/review` and
+    `notary/status` from seated players (see "Wiring into packages/server" above).
+  - **Solo games on the Mac:** `lien-server --notary-only` (`packages/server/src/notary-http.ts`)
+    answers the same requests over HTTP on 127.0.0.1 behind a random bearer token. The Mac
+    app starts it with `invoke("notary_start")` (`packages/mac/src-tauri/src/notary.rs`).
+  - **The deal sheet:** the typewriter strip (`packages/client/src/screens/deals/typewriter.ts`)
+    sends the words, lays a drafted contract on the real sheet (`sheetFromDraft`), and shows
+    "Read it over" as facts. The player sends with Send by tube as before.
+  - In a plain browser, a solo game has no Notary. The strip says "The Notary is not set up
+    on this machine."
+  - Every test uses a mocked fetch; no live call was made for this work, and the live smoke
+    test above is still the last word on the key.
 - **Not done yet:**
   - The digest has no council agenda or bond list, so a `vote_with` naming item ids, or bond
     collateral, cannot be drafted from words yet.
   - There is no Typist (legalese), negotiator or judge.
-  - There is no per-room budget or ribbon (NOTARY.md §12).
-  - The package is not wired into packages/server.
+  - There is no ribbon (NOTARY.md §12); the per-seat caps above stand in for it.
+  - `replyTo` (drafting a counter to a named offer) is not in `DraftRequest`; a counter-offer
+    sheet uses the typewriter like any other, and Send still declines the offer first.
+  - There is no `notary/cancel`.
