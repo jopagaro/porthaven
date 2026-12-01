@@ -8,7 +8,7 @@
  *   node scripts/build.mjs
  */
 import { build } from "esbuild";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -46,4 +46,13 @@ await build({
   banner: { js: `import { createRequire as __lienCreateRequire } from "node:module"; const require = __lienCreateRequire(import.meta.url);` },
 });
 await build({ ...common, format: "cjs", outfile: join(root, "dist", "lien-server.cjs") });
-console.log(`built dist/lien-server.mjs and dist/lien-server.cjs (${hasAi ? "with" : "without"} packages/ai)`);
+// The Notary (packages/notary) rides in the same bundle: the room server answers notary/* and `--notary-only` runs the
+// solo typewriter. Refuse a bundle without it rather than ship a sidecar whose typewriter cannot start.
+for (const f of ["lien-server.mjs", "lien-server.cjs"]) {
+  const text = readFileSync(join(root, "dist", f), "utf8");
+  if (!text.includes("LIEN_NOTARY_READY") || !text.includes("lien-ledger-openai")) {
+    console.error(`dist/${f} has no Notary in it (packages/notary)`);
+    process.exit(1);
+  }
+}
+console.log(`built dist/lien-server.mjs and dist/lien-server.cjs (${hasAi ? "with" : "without"} packages/ai, with packages/notary)`);

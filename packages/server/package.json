@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@lien/engine": "0.1.0",
+    "@lien/notary": "0.1.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {

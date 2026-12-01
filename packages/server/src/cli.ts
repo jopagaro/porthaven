@@ -11,6 +11,7 @@ import { createLienServer } from "./server";
 import { lanAddresses } from "./lan";
 import { findClientDist } from "./static";
 import type { SaveFile } from "./protocol";
+import { runNotaryOnly } from "./notary-http";
 
 interface Args {
   port: number;
@@ -97,7 +98,10 @@ function parseArgs(argv: string[]): Args {
   --client <dir>    serve this client build (default: packages/client/dist if found)  env LIEN_CLIENT_DIR / LIEN_WWW_DIR
   --no-client       serve only the status page at /
   --no-ai-package   always use the random-legal fallback AI
-  --quiet           only print the ready line and errors`);
+  --quiet           only print the ready line and errors
+  --notary-only     run only the Notary for a solo game: 127.0.0.1, a random port
+                    unless --port, a bearer token (LIEN_NOTARY_TOKEN or made at start);
+                    prints LIEN_NOTARY_READY {"port":...}`);
         process.exit(0);
         break;
       default:
@@ -110,6 +114,8 @@ function parseArgs(argv: string[]): Args {
 
 /** Parse `argv` (without node and the script), start the server, and run until a signal. */
 export async function runCli(argv: string[] = process.argv.slice(2)): Promise<void> {
+  // The solo typewriter: the Notary alone, on loopback, behind a token (notary-http.ts).
+  if (argv.includes("--notary-only")) return runNotaryOnly(argv);
   const args = parseArgs(argv);
   const log = args.quiet ? () => {} : (m: string) => console.log(m);
   const clientDir = args.client === "auto" ? findClientDist() : args.client;

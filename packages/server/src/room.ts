@@ -462,6 +462,15 @@ export class Room {
     peer.seat = s.seat;
   }
 
+  /**
+   * The seat a connected player holds (claimed by a person, the peer one of its sockets), or null for a spectator. The
+   * Notary desk serves only these: the AI plays its chairs inside the room and never asks.
+   */
+  playerSeat(peer: Peer): SeatId | null {
+    const s = this.seatOf(peer);
+    return s && s.claimed ? s.seat : null;
+  }
+
   private seatOf(peer: Peer): RoomSeat | null {
     if (!peer.seat) return null;
     return this.seats.find((x) => x.seat === peer.seat && x.peers.has(peer)) ?? null;
