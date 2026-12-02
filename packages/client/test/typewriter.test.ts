@@ -323,3 +323,19 @@ describe("the Notary's transport", () => {
     expect(sent[0]).toMatchObject({ t: "notary/draft", text: "Pay the Baron ƒ5", counterparties: ["s1"] });
   });
 });
+
+describe("offered only when the Notary is ready", () => {
+  it("a hidden strip draws nothing, so the sheet is as it was without the typewriter", () => {
+    const tw = blankTw();
+    expect(stripHTML(tw)).toContain(TW_LABEL);
+    tw.hidden = true;
+    expect(stripHTML(tw)).toBe("");
+  });
+
+  it("no Notary here (a plain browser game) is never ready", async () => {
+    const src = { kind: "local" } as unknown as Parameters<typeof notaryFor>[0];
+    const nc = notaryFor(src, () => null);
+    expect(nc.kind).toBe("off");
+    expect(await nc.ready()).toBe(false);
+  });
+});

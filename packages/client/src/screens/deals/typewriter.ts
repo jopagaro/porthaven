@@ -33,10 +33,12 @@ export interface TwState {
   drafted: string | null;
   /** Set when there is no Notary to ask here: the fact, shown at once; Draft it stays greyed. */
   off: string | null;
+  /** The strip is not offered at all: no Notary here, or its key is missing or refused (the sheet is as it was). */
+  hidden: boolean;
 }
 
 export function blankTw(off: string | null = null): TwState {
-  return { text: "", mode: "full", busy: null, box: off ? factBox("The typewriter", [esc(off)], "The rest of the sheet works as before.") : null, drafted: null, off };
+  return { text: "", mode: "full", busy: null, box: off ? factBox("The typewriter", [esc(off)], "The rest of the sheet works as before.") : null, drafted: null, off, hidden: false };
 }
 
 export const TW_LABEL = "The typewriter · type the deal";
@@ -191,6 +193,7 @@ export function draftWhy(tw: TwState): string | null {
 
 /** The strip at the top of the sheet's middle column. */
 export function stripHTML(tw: TwState): string {
+  if (tw.hidden) return "";
   const head = `<div class="nt-tw__k"><span>${esc(TW_LABEL)}</span><small>${esc(TW_CAPTION)}</small></div>`;
   let row: string;
   if (tw.mode === "compact") {

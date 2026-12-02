@@ -98,12 +98,34 @@ describe("key handling and the server entry", () => {
     const m = mockFetch([{ body: responseBody({ outcome: "drafted", contract: payForWharfRow(), assumptions: [], questions: [], unsupported: [] }) }]);
     const n = createNotary(keyed(m.fetch));
     expect(await n.status()).toEqual({ mode: "hosted", model: "gpt-6.2-astra" });
-    expect((await createNotary({ key: { env: {}, keychain: async () => "sk-kc-123456" } }).status()).mode).toBe("byok");
+    expect((await createNotary({ verifyKey: false, key: { env: {}, keychain: async () => "sk-kc-123456" } }).status()).mode).toBe("byok");
     expect((await createNotary({ key: { env: {}, keychain: async () => null } }).status()).mode).toBe("off");
     const r = await n.draft({ text: "I'll pay Vell ƒ200 now for Wharf Row", proposer: "s0", parties: [], view: view() });
     const msg = notaryDraftedMessage("rq1", r);
     expect(msg.outcome).toBe("drafted");
     expect("usage" in msg).toBe(false);
+  });
+
+  it("status checks the key with OpenAI first: a refused or unreachable key is off, so the typewriter is not offered", async () => {
+    const calls: string[] = [];
+    const get = (status: number) => async (url: string, init: { method: string; headers: Record<string, string> }) => {
+      calls.push(`${init.method} ${url} ${init.headers["authorization"] === "Bearer sk-kc-123456" ? "key" : "?"}`);
+      return { ok: status === 200, status };
+    };
+    const key = { env: {}, keychain: async () => "sk-kc-123456" };
+    expect((await createNotary({ key, verifyFetch: get(200) }).status()).mode).toBe("byok");
+    expect(calls).toEqual(["GET https://api.openai.com/v1/models key"]);
+    expect((await createNotary({ key, verifyFetch: get(401) }).status()).mode).toBe("off");
+    const down = async () => {
+      throw new Error("offline");
+    };
+    expect((await createNotary({ key, verifyFetch: down }).status()).mode).toBe("off");
+    // checked once, then trusted for a while
+    const n = createNotary({ key, verifyFetch: get(200) });
+    calls.length = 0;
+    await n.status();
+    await n.status();
+    expect(calls.length).toBe(1);
   });
 
   it("the digest is seat-scoped: own cash and holdings, no one else's", () => {

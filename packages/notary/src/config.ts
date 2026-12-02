@@ -26,6 +26,14 @@ export interface NotaryOptions {
   key?: KeyOptions;
   /** Override the endpoint (tests, proxies). */
   url?: string;
+  /**
+   * Whether status() checks the key with OpenAI (GET /v1/models, which costs nothing) before it calls
+   * the desk open. Default true; a refused or unreachable key reports "off", so the typewriter is not
+   * offered. Skipped when `url` is overridden, and when `fetch` is injected unless this is true.
+   */
+  verifyKey?: boolean;
+  /** Injected for tests: the GET used by the key check (defaults to `fetch`, then globalThis.fetch). */
+  verifyFetch?: unknown;
   signal?: AbortSignal;
 }
 

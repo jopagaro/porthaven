@@ -964,6 +964,21 @@ export function createComposer(ctx: ScreenContext): Composer {
       twGen++;
       nc = notaryFor(ctx.source, () => view());
       tw = blankTw(nc.kind === "off" ? nc.where : null);
+      // the typewriter is offered only where the Notary is ready (a key OpenAI accepts); otherwise the
+      // sheet is exactly as it was without it
+      tw.hidden = true;
+      {
+        const gen = twGen;
+        const client = nc;
+        void client.ready().then(
+          (on) => {
+            if (gen !== twGen || !open || !on) return;
+            tw.hidden = false;
+            render();
+          },
+          () => {},
+        );
+      }
       render();
       if (open) return;
       open = true;
