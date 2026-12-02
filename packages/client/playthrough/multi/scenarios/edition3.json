@@ -1,0 +1,33 @@
+{
+  "name": "edition3",
+  "port": 4230,
+  "ai": 0,
+  "takeoverMs": 20000,
+  "timeoutSec": 5400,
+  "endgame": { "before": 8 },
+  "bot": { "maxQ": 99, "pace": "fast", "startWaitMs": 600000, "verbose": true, "pauseAtQ": 99, "bookEvery": 4, "offerEvery": 99, "markerEvery": 11,
+           "moneyEvery": 6, "marketEvery": 7, "hallEvery": 5, "termEvery": 8, "postEvery": 9, "offTurnEvery": 5, "offTurnMarket": true, "counterProb": 0,
+           "auctionWaitProb": 0.4, "maxShots": 60 },
+  "people": [
+    { "name": "Ada", "cfg": { "answers": { "s1": ["decline"], "s2": ["decline"], "s3": ["decline"] }, "tasks": [
+      { "id": "lobby", "do": "lobby", "turn": 2 },
+      { "id": "save", "do": "save", "turn": 5 },
+      { "id": "load", "do": "load", "turn": 7, "after": "save" },
+      { "id": "endgame", "do": "endgame", "q": 5, "after": "load" } ] } },
+    { "name": "Basil", "cfg": { "buyReserve": 150000, "answers": { "s0": ["decline"], "s2": ["decline"], "s3": ["decline"] }, "tasks": [
+      { "id": "phone", "do": "phone", "turn": 3, "tool": "police" },
+      { "id": "ask", "do": "ask", "turn": 4, "steps": 2, "quarters": 4 },
+      { "id": "chair", "do": "chair", "turn": 1, "ticker": "PGZ", "shares": 51 },
+      { "id": "lever", "do": "lever", "after": "chair", "q": 4, "ticker": "PGZ", "maxTries": 4, "orDividend": true },
+      { "id": "crisis", "do": "crisis", "q": 2, "maxTries": 40 } ] } },
+    { "name": "Clara", "cfg": { "answers": { "s0": ["decline"], "s1": ["decline"], "s3": ["decline"] }, "tasks": [
+      { "id": "gift", "do": "gift", "turn": 3, "to": "s3", "cash": 400 },
+      { "id": "bid", "do": "bid", "turn": 1, "to": "s1", "down": 2, "maxTries": 20 },
+      { "id": "lobby", "do": "lobby", "turn": 6 },
+      { "id": "crisis", "do": "crisis", "q": 3, "maxTries": 40 } ] } },
+    { "name": "Dmitri", "cfg": { "answers": { "s2": ["sign"], "s0": ["decline"], "s1": ["decline"] }, "tasks": [
+      { "id": "phone", "do": "phone", "turn": 2 },
+      { "id": "kill", "do": "kill", "turn": 9, "downMs": 40000 },
+      { "id": "crisis", "do": "crisis", "q": 2, "maxTries": 40 } ] } }
+  ]
+}

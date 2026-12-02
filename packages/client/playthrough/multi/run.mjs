@@ -10,7 +10,7 @@
    See README.md for the scenario format. Output: <outDir>/<seat name>/ (log.txt, screenshots, downloads),
    <outDir>/server.log, <outDir>/saves/, <outDir>/summary.json. */
 import { spawn, execFileSync } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,8 @@ const SC = JSON.parse(readFileSync(scenFile, "utf8"));
 const OUT = resolve(process.argv[3] ?? join(HERE, ".runs", SC.name ?? "run"));
 mkdirSync(OUT, { recursive: true });
 const PORT = Number(process.env.MP_PORT) || SC.port || 4226;
+// WebKit refuses to load from its blocked ports (4190 is ManageSieve, 6000 X11, ...): the page would never load.
+if ([4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080].includes(PORT)) { console.error(`port ${PORT} is one WebKit will not load from: pick another`); process.exit(2); }
 const DIST = resolve(process.env.MP_CLIENT || SC.client || join(REPO, "packages", "client", "dist"));
 const T0 = Date.now();
 const ts = () => ((Date.now() - T0) / 1000).toFixed(1).padStart(7);
@@ -107,6 +109,7 @@ function launch(p, url) {
     const k = line.match(/KILLME (\d+) (\d+)/);
     if (k) p.killedAt = k[2];
     if (/\bKILLME\b/.test(line) && !p.killing) kill(p, line);
+    if (/\bPUTSAVE\b/.test(line)) putSave(p);
     if (/GLITCH|STUCK|INEFFECTIVE|REFUSED|PRIVACY|FAIL|CONSOLE (error|uncaught|unhandled)|BOT CRASH|FATAL|CRASH/.test(line)) console.log(ts(), `[${p.name}]`, line.slice(0, 400));
     else if (SC.echo && /\[(mp|seat)/.test(line)) console.log(ts(), `[${p.name}]`, line.slice(0, 300));
   };
@@ -115,6 +118,27 @@ function launch(p, url) {
   proc.stderr.on("data", onData);
   proc.on("exit", (c, sig) => { if (tail) onLine(tail); log.write(`exit ${c} ${sig ?? ""}\n`); log.end(); p.exited = true; p.code = c; p.signal = sig; say("exit", p.name, "run", p.runs, c, sig ?? ""); });
   return proc;
+}
+
+/** The host's "endgame" task: the scenario's late save (SC.endgame, made by endgame.ts) is put in the host's download
+ *  folder as its newest .json, so the room sheet's Load (its file chooser answers with the newest) picks it. */
+let endgameFile = null, egProc = null;
+if (SC.endgame) {
+  // made now, in the background (a minute or two): a fresh game for this many people, played by the AI to its end
+  const out = join(OUT, "endgame.json");
+  const eg = spawn(process.execPath, [join(REPO, "node_modules", ".bin", "vite-node"), join(HERE, "endgame.ts"), "--", `fresh:${SC.people.length}`, out, String(SC.endgame.before ?? 8)], { cwd: join(REPO, "packages", "server"), stdio: ["ignore", "pipe", "pipe"] });
+  egProc = eg;
+  let egOut = "";
+  eg.stdout.on("data", (b) => (egOut += b));
+  eg.stderr.on("data", (b) => (egOut += b));
+  eg.on("exit", (c) => { const m = egOut.match(/ENDGAME (\{.*\})/); if (c === 0 && m) { endgameFile = out; say("endgame save ready:", m[1].slice(0, 300)); } else say("FAIL the endgame save could not be made:", egOut.slice(-400)); });
+}
+function putSave(p) {
+  const src = endgameFile;
+  if (!src || !existsSync(src)) { say("FAIL PUTSAVE: the endgame save is not ready", src); return; }
+  const to = join(p.dir, `endgame-${Date.now()}.json`);
+  copyFileSync(src, to);
+  say("PUTSAVE", src, "→", to);
 }
 
 /** A browser killed mid-game (the window closed, the laptop died): no goodbye on the socket. Relaunched later at the
@@ -139,9 +163,16 @@ for (let i = 0; i < 1800 && !code; i++) {
   if (i % 5 === 0) try { const j = await (await fetch(`${LOCAL}/api/rooms`)).json(); if (j.rooms && j.rooms[0]) code = j.rooms[0].room ?? j.rooms[0].code; } catch (e) {}
   if (host.exited) break;
 }
-if (!code) { say("FATAL no room code"); shutdown(4); }
+if (!code) { say("FATAL no room code"); await shutdown(4); }
 say("ROOM", code);
-for (const p of people.slice(1)) { await sleep(SC.joinGapMs ?? 2500); launch(p, `${LAN}/join/${code}`); }
+// one friend at a time, each seated before the next rings: the chairs (and so the seat ids the tasks and answers name)
+// follow the scenario's order however slow the machine is
+const seatedNow = async () => { try { const j = await (await fetch(`${LOCAL}/api/rooms/${code}`)).json(); return j.seats.filter((s) => s.claimed).length; } catch (e) { return -1; } };
+for (const [k, p] of people.slice(1).entries()) {
+  await sleep(SC.joinGapMs ?? 2500);
+  launch(p, `${LAN}/join/${code}`);
+  for (let i = 0; i < 240 && (await seatedNow()) < k + 2 && !p.exited; i++) await sleep(500);
+}
 
 // ------------------------------------------------------------------ until everyone is done
 const deadline = T0 + (SC.timeoutSec ?? 5400) * 1000 + 60000;
@@ -153,6 +184,7 @@ await shutdown(0);
 
 async function shutdown(code0) {
   for (const p of people) if (p.proc && !p.exited) p.proc.kill("SIGTERM");
+  if (egProc && egProc.exitCode === null) egProc.kill("SIGTERM");
   await sleep(1500);
   // the room's last state, from the server's own status
   let status = null;
@@ -161,7 +193,7 @@ async function shutdown(code0) {
   await sleep(1500);
   const summary = { name: SC.name, room: code, seconds: Math.round((Date.now() - T0) / 1000), people: [], server: { takeovers: serverLines.filter((l) => /AI takes over/.test(l)), saves: readdirSync(saves), errors: serverLines.filter((l) => /error|Error|ERR/.test(l)).slice(0, 40), status } };
   for (const p of people) {
-    const logs = readdirSync(p.dir).filter((f) => /^log\.\d+\.txt$/.test(f)).sort();
+    const logs = (existsSync(p.dir) ? readdirSync(p.dir) : []).filter((f) => /^log\.\d+\.txt$/.test(f)).sort();
     const text = logs.map((f) => readFileSync(join(p.dir, f), "utf8")).join("\n");
     const sums = [...text.matchAll(/SUMMARY (\{.*\})$/gm)].map((m) => { try { return JSON.parse(m[1]); } catch (e) { return null; } }).filter(Boolean);
     const grab = (re) => [...new Set(text.split("\n").filter((l) => re.test(l)).map((l) => l.replace(/^\s*[\d.]+\s/, "").replace(/\[bot [\d.]+\]\s*/, "").slice(0, 300)))];
@@ -170,6 +202,7 @@ async function shutdown(code0) {
       errors: grab(/CONSOLE (error|uncaught|unhandledrejection)|BOT CRASH|FATAL|CRASH web/),
       privacy: grab(/PRIVACY/),
       fails: grab(/\bFAIL\b/), passes: grab(/\bPASS\b/),
+      table: grab(/ELECTION Q|election night|game over seen|GAME OVER|GIFT on record|settled|LOADED/),
       stuck: grab(/\bSTUCK\b|\bSTALL\b/), ineffective: grab(/INEFFECTIVE/), refused: grab(/REFUSED/), glitches: grab(/GLITCH/),
       bot: sums[sums.length - 1] ? { end: sums.at(-1).end, turns: sums.reduce((a, s) => a + (s.turns || 0), 0), quarters: sums.at(-1).quarters, m2: sums.at(-1).m2, mp: sums.at(-1).mp, bought: sums.at(-1).bought, built: sums.at(-1).built, auctionsWon: sums.at(-1).auctionsWon } : null,
     });

@@ -9,6 +9,7 @@ import { youAgree } from "../../source/types";
 import { BOARD, DEV_LEVELS, WARDS, type DocketItem, type GameState, type SeatId } from "@lien/engine";
 import { cannotDeliver, freeBonds, freeShares } from "@lien/engine/src/modules/contracts/assets";
 import { OFFER_LIFETIME_QUARTERS } from "@lien/engine/src/modules/contracts";
+import { noteValue } from "@lien/engine/src/modules/contracts/validate";
 import type { Clause, ClauseAction, Condition, ContractDraft, Penalty, Trigger } from "@lien/engine/src/modules/contracts/dsl";
 import { clauseObligor } from "@lien/engine/src/modules/contracts/dsl";
 import type { ContractRecord, CourtCase, DueObligation } from "@lien/engine/src/modules/contracts/state";
@@ -140,12 +141,21 @@ export interface BondHolding {
   couponBp: number;
   maturityQuarter: number;
 }
+/** A loan note the seat holds as creditor (a player's loan won at the table): edition 3 lets it be sold on at the Notary. */
+export interface NoteHolding {
+  position: string;
+  debtor: SeatId;
+  /** What is owed on it now (the engine's noteValue). */
+  owed: number;
+}
+
 export interface Holdings {
   seat: SeatId;
   cash: number;
   deeds: DeedHolding[];
   shares: ShareHolding[];
   bonds: BondHolding[];
+  notes: NoteHolding[];
 }
 
 export const levelName = (n: number) => DEV_LEVELS[n]?.name ?? `Level ${n}`;
@@ -200,7 +210,19 @@ export function holdingsOf(v: SeatView, seat: SeatId): Holdings {
     }
     bonds.push({ bond: id, issuer: String(iss?.issuer ?? ""), units, free, faceCents: iss?.faceCents ?? 0, couponBp: iss?.couponBp ?? 0, maturityQuarter: iss?.maturityQuarter ?? 0 });
   }
-  return { seat, cash: st.ledger.cash[seat] ?? 0, deeds, shares, bonds };
+  // loan notes the seat holds (open banking positions it is the creditor of; the Bank's refinancing is not a note)
+  const notes: NoteHolding[] = [];
+  for (const [id, p] of Object.entries((st.positions ?? {}) as Record<string, Any>)) {
+    if (!p || p.module !== "banking" || p.status !== "open" || p.creditor !== seat || p.terms?.loan === "mbpRefi") continue;
+    let owed = Number(p.principal) || 0;
+    try {
+      owed = noteValue(st, id);
+    } catch {
+      /* keep the principal */
+    }
+    notes.push({ position: id, debtor: p.debtor as SeatId, owed });
+  }
+  return { seat, cash: st.ledger.cash[seat] ?? 0, deeds, shares, bonds, notes };
 }
 
 export function wardName(w: number): string {

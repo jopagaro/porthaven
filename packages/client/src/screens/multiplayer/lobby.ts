@@ -27,7 +27,7 @@ import type { AiDifficulty, LobbyInfo, RoomSettings } from "@lien/server/browser
 import { canHost, hostStart, hostStatus, hostStop, onHostExited, type HostSettings, type HostStatus } from "../../source/machost";
 import { fetchRoomInfo, forgetRoom, RoomError, RoomSource, roomWsUrl, savedRoom, type SocketFactory, type StorageLike } from "../../source/room";
 import { stateOf } from "../../source/types";
-import { bareLink, beginEffect, chairRows, codeChars, DIFFICULTY_CHOICES, esc, httpBaseFromWs, isLoopback, joinLink, normaliseCode, openChair, tableControl, tableOf, takenLine, termsLines } from "./model";
+import { bareLink, beginEffect, chairOf, chairRows, codeChars, DIFFICULTY_CHOICES, esc, httpBaseFromWs, isLoopback, joinLink, normaliseCode, openChair, tableControl, tableOf, takenLine, termsLines } from "./model";
 import { sfx } from "./sound";
 import "./multiplayer.css";
 
@@ -383,7 +383,7 @@ export function mountLobby(root: HTMLElement, opts: LobbyOptions): LobbyHandle {
       foot.innerHTML = `<p class="mp-effect${ready ? "" : " is-refused"}">${esc(beginEffect(l))}</p><button class="tx-btn tx-btn--lg" type="button" data-f="begin"${busy ? ' aria-busy="true"' : ""}${ready ? "" : ' aria-disabled="true"'}><span>Begin the game</span><span class="tx-kc">⏎</span></button>`;
       $("begin").addEventListener("click", () => void begin());
     } else if (!l.started && s.seat) {
-      foot.innerHTML = `<p class="mp-effect">Seated in Chair ${esc(rows.find((r) => r.seat === s.seat)?.chair ?? "")}. The host begins the game.</p><button class="tx-btn tx-btn--secondary tx-btn--sm" type="button" data-f="stand">Give up the chair</button>`;
+      foot.innerHTML = `<p class="mp-effect">Seated in Chair ${esc(rows.find((r) => r.seat === s.seat)?.chair ?? chairOf(Number(String(s.seat).slice(1))))}. The host begins the game.</p><button class="tx-btn tx-btn--secondary tx-btn--sm" type="button" data-f="stand">Give up the chair</button>`;
       $("stand").addEventListener("click", () => {
         s.leave();
         sfx("paper-slide");

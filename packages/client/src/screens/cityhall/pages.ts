@@ -162,11 +162,14 @@ function motionCard(P: HallCtx, m: MotionFact, no: number): string {
     ? `<ul class="mo__st">${m.declared.map((d) => `<li>${who(f, d.seat)}<span class="sd sd--${d.stance > 0 ? "for" : d.stance < 0 ? "against" : "none"}">${STANCE_WORD[d.stance]}</span></li>`).join("")}</ul>`
     : `<p class="mo__fx">No stance declared yet.</p>`;
   const mine = m.myBribes.length ? `<p class="mo__fx">Your telephone calls: ${m.myBribes.map((b) => `${esc(f.councillors.find((c) => c.id === b.councillor)?.name ?? b.councillor)} ${F(b.cents)} ${b.side > 0 ? "for" : "against"}`).join(" · ")}</p>` : "";
+  // edition 3: the council's own motion in answer to a crisis; any player may adopt it, here on its card (the crisis
+  // card that also offers it lasts only while the crisis does: a strike's Rent Control is heard after the strike ends)
+  const adopt = P.docket.find((d) => d.action.type === "politics/adopt" && (d.action as unknown as { motion: string }).motion === m.id);
   return `<article class="mo ll-card" id="mo-${esc(m.id)}">
     <div class="mo__hd"><span class="no">No. ${no}</span><span>${m.sponsor ? `tabled by ${who(f, m.sponsor)}` : "tabled by the City"}${m.bidCents ? ` · paid ${F(m.bidCents)}` : ""}</span><span class="tag ${m.heard || m.filedThisTurn ? "is-quiet" : "is-held"}">${m.heard ? "On the next sitting" : m.filedThisTurn ? "Filed this turn" : "Held over"}</span></div>
     <h3 class="mo__t">${esc(m.title)}</h3>
     ${m.kind === "noConfidence" ? ncTerms(P) : ""}${declared}${mine}
-    <div class="mo__ft">${stanceSeg(P, m, "st-" + m.id)}</div>
+    <div class="mo__ft">${stanceSeg(P, m, "st-" + m.id)}${adopt ? lineBtn(P, adopt, "Adopt", "ll-btn ll-btn--sm ll-btn--secondary", "adopt-" + m.id) : ""}</div>
   </article>`;
 }
 

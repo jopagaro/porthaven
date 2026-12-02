@@ -49,6 +49,8 @@ import { factHTML, Lines, obligationsHTML, otherLinesHTML, termsHTML, verbOf } f
 import "../deals.css";
 import { boardCards, postCards, type CrisisView } from "../../board/crises";
 import { letterLine, letterRowsHTML } from "../../board/crisis-card";
+import { mayoralty } from "@lien/engine/src/core/edition";
+import { wholeDealTax } from "@lien/engine/src/modules/contracts/edition3";
 
 interface Env {
   id: string;
@@ -230,7 +232,20 @@ export function createPost(ctx: ScreenContext) {
             : `<p class="dl-lead">Between you and <b>${esc(otherName)}</b>. ${esc(STATUS_WORD[c.status] ?? c.status)}${c.endedQuarter ? `, ${esc(quarterName(c.endedQuarter))}` : ""}.</p>`;
     let acts = "";
     if (role === "incoming") {
-      const pv = sign ? `<div class="ll-preview${sign.available === false ? " is-refused" : ""}">${sign.available === false ? `${esc(T.words(sign.reason ?? ""))}.` : `If you sign: ${esc(T.words(sign.hint ?? ""))}.`}</div>` : "";
+      // edition 3: the whole-deal gift tax signing would charge (the engine's own function), named with its payer
+      let tax = "";
+      if (mayoralty(stateOf(v).config)) {
+        try {
+          const t = wholeDealTax(stateOf(v), c.draft);
+          tax = Object.keys(t)
+            .filter((p) => t[p]! > 0)
+            .map((p) => ` Gift tax at signing: ${fl(t[p]!)}, paid by ${p === T.me ? "you" : T.name(p)}.`)
+            .join("");
+        } catch {
+          tax = "";
+        }
+      }
+      const pv = sign ? `<div class="ll-preview${sign.available === false ? " is-refused" : ""}">${sign.available === false ? `${esc(T.words(sign.reason ?? ""))}.` : `If you sign: ${esc(T.words(sign.hint ?? ""))}.${esc(tax)}`}</div>` : "";
       let holdBtn = "";
       if (sign) {
         const k = L.list.push(sign) - 1;

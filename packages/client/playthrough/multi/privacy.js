@@ -20,8 +20,11 @@
   }
   const isSeat = (x) => typeof x === "string" && /^s[0-7]$/.test(x);
   const other = (x) => isSeat(x) && me !== null && x !== me;
-  const SEAT_PRIVATE = /^(banking\/(hmLoan|hmRollover|hmRung|hmReported|hmPaidInKind|smuggling|statement)|bourse\/tip|events\/tipReceived)$/;
-  const PRIVATE_ACTION = /^(banking\/hm(Borrow|SetRollover|PayInKind|Report)|politics\/bribe|banking\/smuggle)/;
+  const SEAT_PRIVATE = /^(banking\/(hmLoan|hmRollover|hmRung|hmReported|hmPaidInKind|smuggling|statement)|bourse\/tip|events\/tipReceived|politics\/darkCall)$/;
+  const PRIVATE_ACTION = /^(banking\/hm(Borrow|SetRollover|PayInKind|Report)|politics\/(bribe|dark)|banking\/(smuggle|payPoliceChief))/;
+  /** The ledger's sector accounts (edition 3 hides them while the game is on): anything not a seat or a listed company. */
+  const SECTOR = /^(EXCHEQUER|ECONOMY|HARBOURMASTER|ESCROW|BANK|MBP_BANK|[A-Z_]+)$/;
+  const e3 = (st) => !!st && st.config && (st.config.rulesVersion === undefined || st.config.rulesVersion >= 3);
 
   /** A redacted cash figure: another seat's cash comes down to the floor of its band (see packages/server redact.ts). */
   const banded = (c) => c === -100 || c === 0 || c === 50000 || (c >= 100000 && c % 100000 === 0);
@@ -39,6 +42,33 @@
       if (p.module === "banking" && t.loan === "harbourmaster" && t.discovered !== true) { tick("hm"); if (other(p.debtor) || (p.debtor !== me && p.creditor !== me && isSeat(p.debtor))) viol("hm-loan", `${where}: position ${p.id} debtor ${p.debtor}`); }
     }
     const M = st.modules || {};
+    // ---- rules edition 3 (MULTIPLAYER_ECONOMY §5, MAYORALTY §2.8, §6)
+    if (on) {
+      const companies = (M.bourse && M.bourse.companies) || {};
+      for (const [k, v] of Object.entries(cash)) if (!isSeat(k) && !(k in companies) && SECTOR.test(k) && tick("sector") && v !== null) { viol("sector-cash", `${where}: ledger.cash.${k} = ${v}`); }
+      for (const r of (M.macro && M.macro.moneySupply) || []) if (tick("moneySupply")) for (const k of ["exchequerCents", "economyCents", "harbourmasterCents"]) if (r && r[k] !== null && r[k] !== undefined) viol("money-supply", `${where}: macro.moneySupply Q${r.quarter}.${k} = ${r[k]}`);
+    }
+    if (M.macro) {
+      tick("phase");
+      for (const k of ["phase", "ageInPhase", "tradeFactorMilli"]) if (M.macro[k] !== null && M.macro[k] !== undefined) viol("hidden-phase", `${where}: macro.${k} = ${M.macro[k]}`);
+      for (const h of M.macro.history || []) if (h && h.phase) viol("hidden-phase", `${where}: macro.history Q${h.quarter}.phase = ${h.phase}`);
+    }
+    const contractsSeen = (M.contracts && M.contracts.contracts) || {};
+    for (const g of (M.contracts && M.contracts.gifts) || []) { tick("gifts"); if (me && g.from !== me && g.to !== me && !contractsSeen[g.contract]) viol("gift", `${where}: gift ${g.from}->${g.to} on ${g.contract}, a contract this seat cannot see`); }
+    const P0 = M.politics || {};
+    for (const c of P0.councillors || []) if (c && c.bonus && typeof c.bonus === "object") for (const k of Object.keys(c.bonus)) { tick("bonus"); if (other(k)) viol("council-bonus", `${where}: councillor ${c.id}.bonus.${k}`); }
+    const dark = P0.race && P0.race.dark;
+    if (dark) {
+      tick("dark");
+      for (const a of dark.acts || []) { if (other(a.seat)) viol("dark-call", `${where}: race.dark call ${a.tool} by ${a.seat}`); if ("exposed" in a) viol("dark-call", `${where}: race.dark exposure roll of call ${a.id}`); }
+      for (const k of Object.keys(dark.used || {})) if (me && !k.startsWith(me + "|")) viol("dark-call", `${where}: race.dark.used ${k}`);
+      for (const k of Object.keys(dark.shields || {})) if (other(k)) viol("dark-call", `${where}: race.dark.shields.${k}`);
+    }
+    for (const r of (M.banking && M.banking.tableRequests) || []) for (const b of r.bids || []) { tick("tableBid"); if (b.seat !== me && b.rateBp !== null && b.rateBp !== undefined) viol("table-bid", `${where}: ${r.id} bid of ${b.seat} at ${b.rateBp}`); }
+    for (const [k, h] of Object.entries((M.banking && M.banking.hm && M.banking.hm.seats) || {})) if (other(k) && h && (h.favours || h.policeQuarter)) viol("hm-loan", `${where}: banking.hm.seats.${k} favours ${h.favours} police ${h.policeQuarter}`);
+    if (e3(st) && on) for (const [k, f] of Object.entries((st.ledger && st.ledger.entityFlows) || {})) if (other(k) && f && Object.keys(f).length) viol("flows", `${where}: ledger.entityFlows.${k} (${Object.keys(f).join(",")})`);
+    if (e3(st)) for (const p of Object.values(st.positions || {})) if (p && p.module === "property" && p.kind === "unpaidRent" && me && p.debtor !== me && p.creditor !== me) viol("unpaid-claim", `${where}: unpaid fee ${p.id} ${p.debtor}->${p.creditor}`);
+    P.e3 = e3(st);
     // Market Tips
     for (const [k, list] of Object.entries((M.bourse && M.bourse.tips) || {})) if (other(k) && Array.isArray(list) && list.length) viol("tips", `${where}: bourse.tips.${k} (${list.length})`);
     for (const [k, s] of Object.entries((M.events && M.events.seats) || {})) if (other(k) && s && ((s.tips && s.tips.length) || (s.notes && s.notes.length))) viol("tips", `${where}: events.seats.${k}.tips/notes`);
@@ -77,6 +107,19 @@
       if (hm && !mine && ev.entry.reason !== "banking:harbourmasterDebtSale" && ps.some((p) => isSeat(p.from) || isSeat(p.to))) viol("hm-loan", `${where}: journal ${ev.entry.reason}`);
     }
     if ("balance" in ev && other(ev.seat)) viol("exact-cash", `${where}: ${t} balance of ${ev.seat}`);
+    if (/^macro\/(cycleTicked|phaseChanged|surpriseScheduled)$/.test(t)) viol("hidden-phase", `${where}: ${t}`);
+    if (t === "politics/mayorElection") {
+      const keys = Object.keys(ev.scores || {});
+      (P.elections = P.elections || []).push({ q: ev.election && ev.election.quarter, kind: ev.election && ev.election.kind, rows: keys });
+      tick("election");
+      for (const k of keys) if (other(k)) viol("election-scores", `${where}: Q${ev.election && ev.election.quarter} scores row of ${k}`);
+    }
+    if (t === "property/rentPaid" && "unpaidCents" in ev && me && ev.payer !== me && ev.owner !== me) viol("unpaid-claim", `${where}: rentPaid unpaid ${ev.payer}->${ev.owner}`);
+    if (t === "core/journal" && ev.entry && P.e3) {
+      const seats = new Set();
+      for (const p of ev.entry.postings || []) { if (isSeat(p.from)) seats.add(p.from); if (isSeat(p.to)) seats.add(p.to); }
+      if (me && seats.size && !seats.has(me)) viol("day-book", `${where}: journal ${ev.entry.reason} between ${[...seats].join(",")}`);
+    }
   }
 
   function onFrame(m) {

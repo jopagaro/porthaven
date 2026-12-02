@@ -3,3 +3,5 @@ dist/
 .DS_Store
 *.log
 .claude/worktrees/
+docs/ui/typewriter-mock/*.png
+packages/client/.docs-public/ui/typewriter-mock/

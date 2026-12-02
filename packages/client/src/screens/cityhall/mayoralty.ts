@@ -231,8 +231,22 @@ export class NomineeSheet {
       if (t.closest("[data-h-close]")) this.close("x");
     };
     const W = window as unknown as { LL?: { hydrate?: unknown } };
-    if (W.LL?.hydrate) el.addEventListener("ll-commit", (e) => onPress(e.target as HTMLElement));
-    else el.addEventListener("click", (e) => onPress(e.target as HTMLElement));
+    if (W.LL?.hydrate) {
+      el.addEventListener("ll-commit", (e) => {
+        if (!(e.target as HTMLElement).closest("[data-h-trait]")) onPress(e.target as HTMLElement);
+      });
+      // the trait keys sit in a registry (.ll-regkeys): the Book's press leaves its keys alone and the kit's group
+      // takes only radios, so these checkboxes send no ll-commit; they answer their own click (and Enter / Space)
+      el.addEventListener("click", (e) => {
+        const tr = (e.target as HTMLElement).closest<HTMLElement>("[data-h-trait]");
+        if (!tr || !el.contains(tr)) return;
+        if (tr.getAttribute("aria-disabled") === "true") {
+          this.say(tr.dataset.tagWhy ?? "Two traits at most", true);
+          return;
+        }
+        this.toggle(tr.dataset.hTrait as Trait);
+      });
+    } else el.addEventListener("click", (e) => onPress(e.target as HTMLElement));
     el.addEventListener("ll-refuse", (e) => {
       const why = (e.target as HTMLElement).closest<HTMLElement>("[data-tag-why]")?.dataset.tagWhy;
       if (why) this.say(why, true);
@@ -270,6 +284,8 @@ export class NomineeSheet {
     const fid = document.activeElement && this.el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.hTrait : undefined;
     this.el.innerHTML = nomineeHTML(st, this.ward, this.chosen, inc, ch ? { name: ch.name, traits: ch.traits } : null, label);
     this.host.hydrate(this.el);
+    // the kit makes every .ll-regkeys a radiogroup; these keys are checkboxes (one or two traits)
+    this.el.querySelector(".hn-traits")?.setAttribute("role", "group");
     if (fid) this.el.querySelector<HTMLElement>(`[data-h-trait="${fid}"]`)?.focus({ preventScroll: true });
   }
 

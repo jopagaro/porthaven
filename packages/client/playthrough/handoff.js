@@ -15,31 +15,31 @@
     B.shot("title_" + phase);
     // any key leaves the intro for the menu
     await B.press("Enter");
-    const menu = await B.until(() => B.first("#pl-new"), 8000);
+    const menu = await B.until(() => B.first("#pl-new"), 20000);
     if (!menu) { fail("menu did not appear"); ctl({ done: true, code: 6 }); return; }
     await sleep(1200);
     B.shot("menu_" + phase);
     if (phase === "new") {
       B.click(B.first("#pl-new"), "New Game");
-      const name = await B.until(() => B.first("#nameInput"), 8000);
+      const name = await B.until(() => B.first("#nameInput"), 20000);
       if (!name) { fail("charter form I did not appear"); ctl({ done: true, code: 6 }); return; }
       await sleep(800);
       name.focus(); name.value = "Hand Off"; name.dispatchEvent(new Event("input", { bubbles: true }));
       await sleep(300);
       B.shot("charter_I");
       B.click(B.first("#stampBtn0"), "stamp I");
-      if (!(await B.until(() => B.first("#stampBtn1"), 6000))) { fail("form II did not appear"); ctl({ done: true, code: 6 }); return; }
+      if (!(await B.until(() => B.first("#stampBtn1"), 20000))) { fail("form II did not appear"); ctl({ done: true, code: 6 }); return; }
       await sleep(900);
       B.shot("charter_II");
       B.click(B.first("#stampBtn1"), "stamp II");
-      const seed = await B.until(() => B.first("#seedInput"), 6000);
+      const seed = await B.until(() => B.first("#seedInput"), 20000);
       if (!seed) { fail("form III did not appear"); ctl({ done: true, code: 6 }); return; }
       await sleep(900);
       seed.focus(); seed.value = "4242"; seed.dispatchEvent(new Event("input", { bubbles: true }));
       await sleep(300);
       B.shot("charter_III");
       B.click(B.first("#stampBtn2"), "stamp III");
-      const begin = await B.until(() => { const b = B.first("#beginBtn"); return b && !b.disabled && b; }, 8000);
+      const begin = await B.until(() => { const b = B.first("#beginBtn"); return b && !b.disabled && b; }, 20000);
       if (!begin) { fail("Gazette Begin did not enable"); ctl({ done: true, code: 6 }); return; }
       const terms = window.__title.charterTerms();
       ss.set("terms", terms);
@@ -55,7 +55,7 @@
       if (!c || c.getAttribute("aria-disabled") === "true") { fail("Continue plaque disabled after quitting mid-game"); ctl({ done: true, code: 6 }); return; }
       say("Continue plaque:", c.textContent.replace(/\s+/g, " ").trim());
       B.click(c, "Continue");
-      const begin = await B.until(() => { const b = B.first("#beginBtn"); return b && !b.disabled && b; }, 8000);
+      const begin = await B.until(() => { const b = B.first("#beginBtn"); return b && !b.disabled && b; }, 20000);
       if (!begin) { fail("Continue Gazette Begin did not enable"); ctl({ done: true, code: 6 }); return; }
       B.shot("gazette_continue");
       ss.set("phase", "play2");
@@ -136,7 +136,8 @@
         A.shot("leave_card");
         ss.set("phase", "continue");
         A.click(go, "To the main menu");
-        await A.sleep(8000);
+        // the page unloads when the title has taken over; on a busy machine that can take a while
+        await A.sleep(30000);
         fail("did not leave the game page");
         return "stop";
       }

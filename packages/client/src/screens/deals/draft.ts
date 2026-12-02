@@ -12,6 +12,8 @@ import { getHost } from "@lien/engine/src/modules/contracts/host";
 import { OFFER_LIFETIME_QUARTERS } from "@lien/engine/src/modules/contracts";
 import type { ContractRecord } from "@lien/engine/src/modules/contracts/state";
 import { draftIssues, giftTaxDue, registrationFee } from "@lien/engine/src/modules/contracts/validate";
+import { wholeDealTax } from "@lien/engine/src/modules/contracts/edition3";
+import { mayoralty } from "@lien/engine/src/core/edition";
 import type { SeatView } from "../../source/types";
 import { lapseQuarter, sqName, stateOf, tableOf, type Table } from "./model";
 
@@ -20,7 +22,10 @@ export type Item =
   | { k: "cash"; cents: number }
   | { k: "deed"; sq: number }
   /** `price`: what the receiver pays per share at execution (0 = none). */
-  | { k: "shares"; ticker: string; qty: number; price: number };
+  | { k: "shares"; ticker: string; qty: number; price: number }
+  /** Edition 3 (sold on at the Notary): bonds, `price` a bond; a loan note, `price` for the whole note. */
+  | { k: "bonds"; bond: string; units: number; price: number }
+  | { k: "note"; position: string; price: number };
 
 /** The simple terms the composer offers (each one clause). */
 export type Term =
@@ -66,6 +71,8 @@ const clause = (id: string, trigger: Trigger, action: ClauseAction, penalty: Pen
 function itemAction(it: Item, from: SeatId, to: SeatId): ClauseAction | null {
   if (it.k === "cash") return it.cents > 0 ? { kind: "pay", from, to, cents: it.cents } : null;
   if (it.k === "deed") return { kind: "transfer_deed", from, to, square: it.sq };
+  if (it.k === "bonds") return it.units > 0 ? { kind: "transfer_bonds", from, to, bond: it.bond, units: it.units, priceCents: it.price } : null;
+  if (it.k === "note") return { kind: "transfer_note", from, to, position: it.position, priceCents: it.price };
   return it.qty > 0 ? { kind: "transfer_shares", from, to, ticker: it.ticker, qty: it.qty, priceCents: it.price } : null;
 }
 
@@ -162,7 +169,8 @@ export interface Preview {
   /** The engine's first objection, in names instead of seat ids, or null. */
   issue: string | null;
   issues: string[];
-  /** Anti-gift tax on each share line (the engine's giftTaxDue at P_ref), by sheet row. */
+  /** The gift tax at signing, by sheet row: before edition 3 on each share line (the engine's giftTaxDue at P_ref);
+   *  from edition 3 on the whole deal (row "deal", the engine's wholeDealTax), one line for each party that owes it. */
   giftTax: Array<{ row: string; cents: number; payer: SeatId }>;
   /** The quarter at whose close it lapses if unsigned. */
   lapse: number;
@@ -187,7 +195,15 @@ export function preview(v: SeatView, sh: Sheet, rowName: (row: string) => string
   }
   const word = (s: string) => T.words(s.replace(/\bclause (c\d+)/g, (_m, id: string) => (map[id] ? rowName(map[id]!) : `clause ${id}`)).replace(/collateral\[(\d+)\]/g, (_m, i: string) => `security ${Number(i) + 1}`));
   const giftTax: Preview["giftTax"] = [];
-  for (const c of draft.clauses) {
+  if (mayoralty(st.config)) {
+    // edition 3 taxes the whole deal (what each side gives and receives at signing), not each share line
+    try {
+      const tax = wholeDealTax(st, draft);
+      for (const p of Object.keys(tax)) if (tax[p]! > 0) giftTax.push({ row: "deal", cents: tax[p]!, payer: p as SeatId });
+    } catch {
+      /* no valuation: no tax shown */
+    }
+  } else for (const c of draft.clauses) {
     const a = c.action;
     if (a.kind !== "transfer_shares") continue;
     try {
@@ -216,6 +232,8 @@ export function sheetFrom(c: ContractRecord, me: SeatId): Sheet {
     if (now && a.kind === "pay") (a.from === me ? sh.give : sh.get).push({ k: "cash", cents: a.cents });
     else if (now && a.kind === "transfer_deed") (a.from === me ? sh.give : sh.get).push({ k: "deed", sq: a.square });
     else if (now && a.kind === "transfer_shares") (a.from === me ? sh.give : sh.get).push({ k: "shares", ticker: a.ticker, qty: a.qty, price: a.priceCents });
+    else if (now && a.kind === "transfer_bonds") (a.from === me ? sh.give : sh.get).push({ k: "bonds", bond: a.bond, units: a.units, price: a.priceCents });
+    else if (now && a.kind === "transfer_note") (a.from === me ? sh.give : sh.get).push({ k: "note", position: a.position, price: a.priceCents });
     else if (a.kind === "pay" && (t.kind === "at_quarter" || t.kind === "every_quarter") && !cl.penalty)
       sh.terms.push({ k: "pay", from: a.from, to: a.to, cents: a.cents, when: t.kind === "at_quarter" ? "at" : "every", n: t.kind === "at_quarter" ? t.n : t.from, to_n: t.kind === "at_quarter" ? t.n : t.to });
     else if (t.kind === "immediately" && a.kind === "rent_share") sh.terms.push({ k: "rent_share", owner: a.owner, beneficiary: a.beneficiary, square: a.square, bp: a.bp });

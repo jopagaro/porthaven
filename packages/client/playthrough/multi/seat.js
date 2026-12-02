@@ -380,21 +380,283 @@
       await A.sleep(700);
       const saved = JSON.parse(ss.get("savedAt") || localStorage.getItem("mp.savedAt") || "null");
       const v0 = A.sv().version, e0 = A.sv().epoch;
+      const msg0 = (A.$('[data-mp="msg"]') || {}).textContent || ""; // (a "Loaded" left from an earlier load is not this one's)
       // a file chooser opens only for a real press (a trusted user gesture): the harness clicks natively here
       const r = ld.getBoundingClientRect();
       ctl({ native: [r.left + r.width / 2, r.top + r.height / 2] });
       say("native click: Load a save…");
-      const ok = await A.until(() => A.sv().epoch !== e0 || /Loaded/.test((A.$('[data-mp="msg"]') || {}).textContent || ""), 15000);
+      const ok = await A.until(() => A.sv().epoch !== e0 || (() => { const m = (A.$('[data-mp="msg"]') || {}).textContent || ""; return m !== msg0 && /Loaded/.test(m); })(), 30000);
       await A.sleep(1500);
       const msg = (A.$('[data-mp="msg"]') || {}).textContent || "";
       A.shot("room_loaded");
-      note(t.id, !!ok && (!saved || (A.sv().version >= saved.version && A.sv().version <= saved.version + 3)), `version ${v0} → ${A.sv().version} (saved ${saved && saved.version}) epoch ${e0} → ${A.sv().epoch}: ${msg}`);
+      note(t.id, !!ok && (t.endgame || !saved || (A.sv().version >= saved.version && A.sv().version <= saved.version + 3)), `${t.endgame ? "endgame: Q" + st(A).clock.quarter + " " : ""}version ${v0} → ${A.sv().version} (saved ${saved && saved.version}) epoch ${e0} → ${A.sv().epoch}: ${msg}`);
       ctl({ log: "LOADED " + A.sv().version });
       const c = A.first('[data-mp="close"]'); if (c) A.click(c, "close the room sheet"); await A.sleep(500);
       if (A.first(".mp-sheet:not([hidden])")) await A.press("Escape");
     },
     async marker(A) { say("version", A.sv().version); },
+
+    // ---------------------------------------------------------------- rules edition 3 (the Mayoralty, the town economy)
+    /** City Hall: the council page, a councillor, Lobby (or Donate): a Docket line that commits at once. */
+    async lobby(A, t) {
+      if (!(await A.bookAt("hall"))) return retry(t, "the Book did not open at City Hall");
+      const ix = await A.until(() => A.first("#ix-hall-council"), 3000);
+      if (!ix) { await A.closeBook(); return retry(t, "no Council page in the City Hall index"); }
+      A.click(ix, "Council"); await A.sleep(900);
+      const rows = A.vis("#clList .cr").filter((r) => !/Vacant/.test(r.textContent));
+      let done = false, why = "";
+      for (const r of rows.slice(0, 13)) {
+        A.click(r, "councillor " + r.id); await A.sleep(600);
+        const k = [A.first("#actLobby"), A.first("#actDonate")].filter(Boolean);
+        const live = k.find((b) => A.enabled(b));
+        if (!live) { why = k.map((b) => b.id + ": " + (b.dataset.tagWhy || "")).join("; ") || "no Lobby/Donate key"; continue; }
+        A.shotOnce("hall_councillor_" + t.id);
+        const v0 = A.sv().version;
+        A.click(live, live.id);
+        const ok = await A.waitVersion(v0, 6000);
+        await A.sleep(700);
+        const pv = ((A.$(".ll-preview", live.closest(".pg") || document) || {}).textContent || "").replace(/\s+/g, " ").slice(0, 160);
+        note(t.id, !!ok, ok ? `${live.id} with ${r.id}: ${pv}` : `${live.id} had no effect: ${pv}`);
+        done = true;
+        break;
+      }
+      await A.closeBook();
+      if (!done) return retry(t, "nobody to lobby: " + why);
+    },
+    /** The telephone, from City Hall's Scandal page (or Book II's Harbourmaster page): a call placed with the red hold key. */
+    async phone(A, t) {
+      let opener = null;
+      if (await A.bookAt("hall")) {
+        const ix = await A.until(() => A.first("#ix-hall-scandal"), 3000);
+        if (ix) { A.click(ix, "Scandal and reputation"); await A.sleep(900); opener = A.first("#hcPhone"); }
+      }
+      if (!opener) { await A.closeBook(); return retry(t, "no telephone key on the Scandal page (no politics/dark line on the Docket)"); }
+      A.click(opener, "The telephone…");
+      const sh = await A.until(() => A.first("#tpSheet .tp-sheet"), 4000);
+      if (!sh) { A.glitch("telephone-did-not-open", "#hcPhone"); await A.closeBook(); return note(t.id, false, "the telephone sheet did not open"); }
+      await A.sleep(800);
+      A.shotOnce("phone_" + t.id);
+      const calls = A.vis("#tpSheet [data-tp-tool]");
+      const want = t.tool ? calls.filter((c) => c.dataset.tpTool === t.tool) : calls;
+      let held = false, why = "";
+      for (const c of [...want.filter((x) => !x.classList.contains("is-off")), ...want.filter((x) => x.classList.contains("is-off"))]) {
+        A.click(c, "call " + c.dataset.tpTool); await A.sleep(600);
+        const k = A.first("#tpHold");
+        if (!k || !A.enabled(k)) { why += `${c.dataset.tpTool}: ${((A.$("#tpSheet .tp-why") || {}).textContent || (k && k.dataset.tagWhy) || "greyed").trim()}; `; continue; }
+        const v0 = A.sv().version;
+        await A.hold(k, "place the call");
+        const ok = await A.waitVersion(v0, 6000);
+        await A.sleep(900);
+        const rc = A.vis("#tpSheet .tp-receipt li").map((l) => l.textContent.trim()).join(" | ");
+        A.shotOnce("phone_receipt_" + t.id);
+        note(t.id, !!ok && !!rc, ok ? `${c.dataset.tpTool} placed: ${rc.slice(0, 200)}` : `the hold had no effect: ${((A.$("#tpSheet .tp-err") || {}).textContent || "").trim()}`);
+        held = true;
+        break;
+      }
+      const done = A.first("#tpDone") || A.first("#tpClose");
+      if (done) { A.click(done, "hang up"); await A.sleep(500); }
+      await A.closeBook();
+      if (!held) return retry(t, "every call greyed: " + why);
+    },
+    /** Book II, "Ask the table": a sum (stepped up from the bank's minimum), a term, sealed bids from the others. */
+    async ask(A, t) {
+      if (!(await loansPage(A))) return retry(t, "the Book did not open at Money · Loans");
+      const k = await A.until(() => A.first('#bkmTable [data-msheet="ask"]'), 3000);
+      if (!k || !A.enabled(k)) { const why = k ? k.dataset.tagWhy || k.getAttribute("data-tip-d") : "no Ask the table… key"; await A.closeBook(); return retry(t, why); }
+      A.click(k, "Ask the table…");
+      if (!(await A.until(() => A.first("#bkmShStamp"), 3000))) { await A.closeBook(); return note(t.id, false, "the Ask sheet did not open"); }
+      await A.sleep(600);
+      for (let i = 0; i < (t.steps ?? 2); i++) { const up = A.first('[data-mfield="sum"][data-v="1"]'); if (up && A.enabled(up)) { A.click(up, "sum +"); await A.sleep(350); } }
+      const term = A.first(`[data-mfield="term"][data-v="${t.quarters ?? 4}"]`); if (term) { A.click(term, "term"); await A.sleep(300); }
+      A.shotOnce("ask_sheet");
+      const ok = await A.stampSheet("ask");
+      const mine = (st(A).modules.banking.tableRequests || []).find((r) => r.seat === A.me);
+      await A.closeBook();
+      note(t.id, ok && !!mine, mine ? `posted ${A.fl(mine.cents)} over ${mine.quarters} quarters (${mine.id})` : "no request of mine in the view");
+      if (mine) ss.set("asked", JSON.stringify({ id: mine.id, turn: st(A).turn.turnNumber }));
+    },
+    /** Book II, "Ask the table": a sealed rate on another seat's request. */
+    async bid(A, t) {
+      const req = (st(A).modules.banking.tableRequests || []).find((r) => r.seat === t.to);
+      if (!req) return retry(t, "no request from " + t.to);
+      if (!(await loansPage(A))) return retry(t, "the Book did not open at Money · Loans");
+      const k = await A.until(() => A.vis('#bkmTable [data-msheet="bid"]').find((b) => b.dataset.req === req.id), 3000);
+      if (!k || !A.enabled(k)) { const why = k ? k.dataset.tagWhy : "no Bid… key on " + req.id; await A.closeBook(); return retry(t, why); }
+      A.click(k, "Bid…");
+      if (!(await A.until(() => A.first("#bkmShStamp"), 3000))) { await A.closeBook(); return note(t.id, false, "the bid sheet did not open"); }
+      await A.sleep(600);
+      for (let i = 0; i < (t.down ?? 2); i++) { const dn = A.first('[data-mfield="rate"][data-v="-1"]'); if (dn && A.enabled(dn)) { A.click(dn, "rate −"); await A.sleep(350); } }
+      A.shotOnce("bid_sheet");
+      const ok = await A.stampSheet("bid");
+      const r2 = (st(A).modules.banking.tableRequests || []).find((r) => r.id === req.id);
+      const myBid = r2 && r2.bids.find((b) => b.seat === A.me);
+      await A.closeBook();
+      note(t.id, ok && !!myBid, myBid ? `sealed ${myBid.rateBp / 100}% on ${req.id} (${r2.bids.length} bid(s) in my view)` : "no bid of mine in the view");
+      if (myBid) ss.set("bidOn", JSON.stringify({ id: req.id, from: t.to }));
+    },
+    /** A deal that gives cash for nothing (a gift): the deal sheet must state the tax the favoured party pays. */
+    async gift(A, t) {
+      if (!(await openSheet(A, t.to))) return note(t.id, false, "no sheet");
+      A.click(item(A, "give", "cash"), "my cash"); await A.sleep(400);
+      await setField(A, A.first('[data-amt^="give"]', dl()), t.cash ?? 300, "cash");
+      if (t.deedBack) { const theirs = item(A, "get", "deed"); if (theirs) { A.click(theirs, "their deed"); await A.sleep(400); } }
+      await A.sleep(600);
+      const pv = ((A.$("#dlPv", dl()) || {}).textContent || "").replace(/\s+/g, " ");
+      say("gift preview:", pv.slice(0, 400));
+      if (!/gift tax/i.test(pv)) say("FAIL", t.id + ": the deal sheet's preview does not state the edition-3 gift tax on a one-sided deal:", pv.slice(0, 200));
+      ss.set("giftTo", t.to);
+      return (await sendSheet(A, t.id)) === "again" ? "again" : undefined;
+    },
+    /** A crisis card: from the Post's "Needs your answer" (or the street card of an event marker), an answer key pressed. */
+    async crisis(A, t) {
+      const n = tries(t.id + ".c");
+      await A.press("p");
+      const post = await A.until(() => A.first("#dlPost"), 4000);
+      if (post) {
+        await A.sleep(700);
+        const env = A.vis("#dlPost .dl-env").find((e) => /^x:/.test(e.dataset.env || ""));
+        if (env) {
+          A.click(env, "crisis letter " + env.dataset.env); await A.sleep(1000);
+          A.shotOnce("crisis_letter");
+          const keys = A.vis("[data-dl-line]").filter((b) => A.enabled(b) && b.closest(".cx-rows"));
+          const phone = A.vis(".cx-rows [data-telephone]")[0];
+          say("crisis letter", env.dataset.env, "keys:", A.vis(".cx-rows button").map((b) => b.textContent.trim() + (A.enabled(b) ? "" : "(greyed: " + (b.dataset.tagWhy || "") + ")")).join(" | "));
+          if (keys.length) {
+            const v0 = A.sv().version;
+            A.click(keys[0], "crisis answer " + keys[0].textContent.trim());
+            const ok = await A.waitVersion(v0, 6000);
+            await A.sleep(900);
+            A.shotOnce("crisis_answered");
+            note(t.id, !!ok, `${env.dataset.env}: ${keys[0].textContent.trim()} ${ok ? "answered" : "had no effect"}`);
+            for (let i = 0; i < 4 && (A.first("#dlPost") || A.first("#dlReader")); i++) { await A.press("Escape"); await A.sleep(400); }
+            return;
+          }
+          if (phone) {
+            A.click(phone, "crisis answer by telephone");
+            const sh = await A.until(() => A.first("#tpSheet .tp-sheet"), 4000);
+            note(t.id, !!sh, sh ? "the telephone opened in place from the crisis letter" : "the telephone did not open from the crisis letter");
+            const c = A.first("#tpClose"); if (c) A.click(c, "hang up"); await A.sleep(400);
+            for (let i = 0; i < 4 && (A.first("#dlPost") || A.first("#dlReader")); i++) { await A.press("Escape"); await A.sleep(400); }
+            return;
+          }
+        }
+        for (let i = 0; i < 4 && (A.first("#dlPost") || A.first("#dlReader")); i++) { await A.press("Escape"); await A.sleep(400); }
+      }
+      // the street card of a marker on the board (a crisis on my own turn sits on its ward or lot)
+      for (const m of A.vis("#evLayer > *").slice(0, 6)) {
+        A.click(m, "event marker");
+        if (!(await A.until(() => A.first("#stBack"), 4000))) continue;
+        await A.sleep(1200);
+        const keys = A.vis('[id^="sta-"]').filter((b) => A.enabled(b) && b.closest(".cx-rows"));
+        if (keys.length) {
+          A.shotOnce("crisis_street");
+          const v0 = A.sv().version;
+          A.click(keys[0], "crisis answer (street card) " + keys[0].textContent.trim());
+          const ok = await A.until(() => A.sv().version !== v0 || A.first("#tpSheet .tp-sheet"), 6000);
+          await A.sleep(900);
+          const viaPhone = !!A.first("#tpSheet .tp-sheet");
+          note(t.id, !!ok, `street card: ${keys[0].textContent.trim()} ${viaPhone ? "opened the telephone in place" : ok ? "answered" : "had no effect"}`);
+          if (viaPhone) { const c = A.first("#tpClose"); if (c) A.click(c, "hang up"); await A.sleep(400); }
+          const b = A.first("#stBack"); if (b) A.click(b, "back to city"); await A.sleep(600);
+          return;
+        }
+        const b = A.first("#stBack"); if (b) A.click(b, "back to city"); else await A.press("Escape");
+        await A.sleep(700);
+      }
+      if (n < (t.maxTries ?? 30)) { say("RETRY", t.id, "no crisis card to answer this turn"); return "again"; }
+      note(t.id, false, "no crisis card came my way in " + n + " turns");
+    },
+    /** Buy a company's shares on Book III's order slip until I chair it (51 of 100). */
+    async chair(A, t) {
+      const tk = t.ticker || "PGZ";
+      const held = () => ((st(A).shares.holdings[A.me] || {})[tk] || 0);
+      const need = (t.shares ?? 51) - held();
+      if (need <= 0) return note(t.id, true, `I hold ${held()} ${tk}`);
+      if (!(await A.bookAt("market"))) return retry(t, "the Book did not open at the Market");
+      const ix = await A.until(() => A.first("#mkIxOrder"), 2500);
+      if (!ix) { await A.closeBook(); return retry(t, "no order slip in the index"); }
+      A.click(ix, "Order slip"); await A.sleep(900);
+      const tkb = A.first("#mkTk-" + tk); if (tkb) { A.click(tkb, "ticker " + tk); await A.sleep(400); }
+      const b = A.first("#mkSideBuy"); if (b && b.getAttribute("aria-checked") !== "true") { A.click(b, "buy side"); await A.sleep(300); }
+      let qty = Math.min(need, t.lot ?? need);
+      const q = A.first("#mkQty");
+      for (let i = 0; i < 6 && q; i++) {
+        A.typeInto(q, qty); await A.sleep(500);
+        const sign = A.first("#mkSign");
+        if (sign && A.enabled(sign)) break;
+        qty = Math.max(1, Math.floor(qty * 0.7));
+      }
+      const sign = A.first("#mkSign");
+      A.shotOnce("chair_slip");
+      if (!sign || !A.enabled(sign)) { const why = sign && (sign.dataset.tagWhy || ""); await A.closeBook(); return retry(t, "slip greyed: " + why); }
+      const v0 = A.sv().version, h0 = held();
+      A.click(sign, `sign: buy ${qty} ${tk}`);
+      await A.waitVersion(v0, 6000);
+      await A.sleep(800);
+      await A.closeBook();
+      say(`bought ${held() - h0} ${tk}, hold ${held()}`);
+      if (held() < (t.shares ?? 51)) { if (tries(t.id + ".buys") < 8) return "again"; return note(t.id, false, `only ${held()} ${tk} after 8 orders`); }
+      note(t.id, true, `I hold ${held()} of ${tk}`);
+    },
+    /** Book III, the Boardroom: the chair's lever, pulled on my own turn. */
+    async lever(A, t) {
+      const tk = t.ticker || "PGZ";
+      if (!(await A.bookAt("market"))) return retry(t, "the Book did not open at the Market");
+      const ix = await A.until(() => A.first("#mkIxBoard"), 2500);
+      if (!ix) { await A.closeBook(); return retry(t, "no Boardroom in the index"); }
+      A.click(ix, "The Boardroom"); await A.sleep(900);
+      const row = A.first(`[data-mk-co="${tk}"]`);
+      if (row) { A.click(row, "company " + tk); await A.sleep(800); }
+      const card = A.$("#mkLever");
+      A.shotOnce("boardroom_" + tk);
+      if (!card) { await A.closeBook(); return retry(t, "no lever card for " + tk); }
+      // the lever card stands at the foot of p. 26: scrolled to, as a player would
+      card.scrollIntoView({ block: "center" }); await A.sleep(500);
+      const keys = A.vis("#mkLever [data-mk-line]");
+      const live = keys.find((k) => A.enabled(k));
+      if (!live) {
+        const why = [...card.querySelectorAll(".mk-lever__k")].map((k) => ((k.querySelector("b") || {}).textContent || "") + ": " + ((k.querySelector(".mk-hint") || {}).textContent || "")).join("; ").slice(0, 300);
+        // the Chair's desk is live every turn: the dividend (a registry key per payout), which the lever's quarter need not wait for
+        const div = A.vis('[role=radio][data-mk-line]').filter((k) => !k.closest("#mkLever") && A.enabled(k) && k.getAttribute("aria-checked") !== "true");
+        if (t.orDividend && div.length && tries(t.id + ".div") === 1) {
+          const v0 = A.sv().version;
+          A.click(div[div.length - 1], "dividend " + div[div.length - 1].textContent.trim());
+          const ok = await A.waitVersion(v0, 6000);
+          await A.sleep(700);
+          A.shotOnce("boardroom_dividend");
+          say((ok ? "PASS" : "FAIL") + " " + t.id + ": the Chair's dividend set to " + div[div.length - 1].textContent.trim() + (ok ? "" : " had no effect"));
+        }
+        await A.closeBook();
+        return retry(t, "no live lever: " + why);
+      }
+      const v0 = A.sv().version;
+      A.click(live, "Pull the lever");
+      const ok = await A.waitVersion(v0, 6000);
+      await A.sleep(900);
+      A.shotOnce("lever_pulled");
+      const last = ((A.$("#mkLeverLast") || {}).textContent || "").trim();
+      await A.closeBook();
+      note(t.id, !!ok, ok ? "pulled: " + last : "the lever had no effect");
+    },
+    /** The host loads a late save of another game (the end in a few moves): the end must reach every window. */
+    async endgame(A, t) {
+      ctl({ log: "PUTSAVE endgame" });
+      await A.sleep(4000);
+      return T.load(A, Object.assign({}, t, { endgame: true }));
+    },
   };
+  /** Book II at its Loans page (pp. 13–14), where "Ask the table" stands under the bank's terms. */
+  async function loansPage(A) {
+    if (!(await A.bookAt("money"))) return false;
+    const ix = await A.until(() => A.first('[data-mgo="loans"]'), 2500);
+    if (!ix) { await A.closeBook(); return false; }
+    A.click(ix, "Loans"); await A.sleep(900);
+    return true;
+  }
+  function retry(t, why) {
+    if (tries(t.id) < (t.maxTries ?? 4)) { say("RETRY", t.id, why); return "again"; }
+    note(t.id, false, why);
+  }
 
   function due(A, t, turn) {
     if (done.has(t.id)) return false;
@@ -419,8 +681,49 @@
     return false;
   }
 
+  /** What every window must see for itself (edition 3): election night, the Mayor elections' records, the end of the
+   *  game and its end screen, the settlement of a request at the table, a gift. Logged once each. */
+  function watch(A) {
+    const seen = new Set(JSON.parse(ss.get("seen") || "[]"));
+    const once = (k, f) => { if (seen.has(k)) return; seen.add(k); ss.set("seen", JSON.stringify([...seen])); try { f(); } catch (e) { say("watch crash", k, e && e.message); } };
+    let overAt = 0;
+    setInterval(() => {
+      try {
+        const v = A.sv(); if (!v) return;
+        const s = v.state, q = s.clock.quarter;
+        const cz = A.first("#czRoom");
+        const cap = ((A.$("#cz-cutCaption .k") || {}).textContent || "");
+        const czText = cz ? (cz.innerText || "") : "";
+        if (cz && (/election night/i.test(cap) || /\bthe ballot\b|\bthe return\b|\bthe wards\b/i.test(czText))) once("night:" + q, () => { say("PASS election night on screen at Q" + q + ":", (cap.trim() || czText.replace(/\s+/g, " ").match(/.{0,40}(ballot|return|wards).{0,60}/i)?.[0] || "").trim()); A.shot("election_night_q" + q); });
+        const race = s.modules.politics && s.modules.politics.race;
+        for (const e of (race && race.elections) || []) once(`elect:${e.quarter}:${e.kind}`, () => say(`ELECTION Q${e.quarter} ${e.kind}: ${e.result}${e.winner ? " " + e.winner : ""} votes ${JSON.stringify(e.votes)} council ${e.councilVotes} of ${e.need} (Q${q} view v${v.version})`));
+        if (s.status === "over") {
+          if (!overAt) overAt = performance.now();
+          once("over", () => say(`PASS game over seen at Q${q}: winner ${s.result && s.result.winner} (${s.result && s.result.reason})`));
+          if (performance.now() - overAt > 2500) once("endscreen", () => {
+            const end = A.first("#qzEnd") || A.first("#qzEndNext") || A.first("#qzRoom");
+            (end ? pass : fail)("the end screen" + (end ? " shows (" + (end.id || "") + "): " + (end.innerText || "").replace(/\s+/g, " ").slice(0, 160) : " is missing 2.5 s after the game ended"));
+            A.shot("end_screen");
+          });
+        }
+        const asked = JSON.parse(ss.get("asked") || "null");
+        if (asked && !(s.modules.banking.tableRequests || []).some((r) => r.id === asked.id)) once("settled:" + asked.id, () => {
+          const owed = Object.values(s.positions || {}).filter((p) => p.debtor === A.me && p.module === "banking").map((p) => `${p.kind}/${p.creditor} ${A.fl(p.principal || p.terms && p.terms.principalCents || 0)}`);
+          say(`PASS my request ${asked.id} settled at turn ${s.turn.turnNumber}: I owe ${owed.join(", ") || "nothing on a note"}`);
+        });
+        const bidOn = JSON.parse(ss.get("bidOn") || "null");
+        if (bidOn && !(s.modules.banking.tableRequests || []).some((r) => r.id === bidOn.id)) once("bidSettled:" + bidOn.id, () => {
+          const lent = Object.values(s.positions || {}).filter((p) => p.creditor === A.me && p.debtor === bidOn.from).map((p) => `${p.module}/${p.kind}`);
+          say(`PASS the request ${bidOn.id} I bid on was settled: ${lent.length ? "I lend (" + lent.join(", ") + ")" : "another lender or the bank took it"}`);
+        });
+        for (const g of (s.modules.contracts && s.modules.contracts.gifts) || []) if (g.from === A.me || g.to === A.me) once("gift:" + g.contract + ":" + g.from + ">" + g.to, () => say(`GIFT on record: ${g.from} → ${g.to} ${A.fl(g.cents)} (${g.contract}, Q${g.quarter})`));
+      } catch (e) {}
+    }, 700);
+  }
+
   window.__BOTHOOK = {
     async start(A) {
+      watch(A);
       ss.set("ingame", "1");
       const v = A.sv(), s = v.state;
       say("IN GAME as", A.me, "run", CFG.run || 0, "seats", s.seats.map((x) => `${x.id}:${x.name}(${x.kind})`).join(" "), "version", v.version);

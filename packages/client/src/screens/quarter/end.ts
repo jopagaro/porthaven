@@ -422,7 +422,7 @@ export class EndOfGame {
         ++rank;
         const rk = r.out ? "—" : ed3 ? (r.win ? "★" : "·") : roman(rank);
         return `<button class="st${r.win ? " is-win" : ""}${r.out ? " is-out" : ""}" type="button" role="option" data-id="${r.seat}" aria-selected="${r.seat === this.sel}" tabindex="${r.seat === this.sel ? 0 : -1}"
-          aria-label="${r.out ? "Out" : ed3 ? h(r.finish) : `Rank ${rank}`}:${h(r.name)}, ${r.out ? "bankrupt" : r.netWorth !== null ? `net worth ${florins(r.netWorth)}` : ""}">
+          aria-label="${r.out ? "Out" : ed3 ? h(r.finish) : `Rank ${rank}`}: ${h(r.name)}, ${r.out ? "bankrupt" : r.netWorth !== null ? `net worth ${florins(r.netWorth)}` : ""}">
           <span class="rk" aria-hidden="true">${rk}</span><span class="por" data-por="${h(r.portrait)}"></span>
           <span class="nm"><b><span class="nmt" title="${h(this.nameOf(r))}">${h(this.nameOf(r))}</span> <span class="qz-inkflag" style="--c:${h(r.ink)}"></span></b><small>${h(r.finish)}</small></span>
           <span class="val" data-tag="Net worth" data-tag-v="${r.netWorth !== null ? florins(r.netWorth, { pence: "always" }) : "—"}" data-tag-d="The Receiver’s final count, for the record.">

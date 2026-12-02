@@ -1379,6 +1379,9 @@ works. Every councillor has a temperament and an opinion of you.
 
 Disposition fades **10% towards zero every quarter**. Influence must be kept up.
 
+Lobbying, campaign gifts and backing the Mayor together are capped at **ƒ200 per
+councillor, per magnate, per quarter**.
+
 <a id="council-motions"></a>
 ### Tabling a motion
 
@@ -1443,7 +1446,8 @@ Crown Club this quarter.
 Every four quarters the five at-large seats are contested by two candidates each.
 Campaign money shifts the vote with diminishing returns: the first **ƒ600** buys about
 **9.5 points** of vote share, the next ƒ600 only about 3.5 more. A winner looks
-kindly (+15) on their biggest donor. The largest landowner's backing is worth +10% to
+kindly (+15) on their biggest donor, if that donor gave at least **ƒ100**. You may
+give to only one side of a race. The largest landowner's backing is worth +10% to
 a ward councillor.
 
 <a id="council-mood"></a>
@@ -1466,8 +1470,8 @@ one line: "the city's temper".
 ### Bribery
 
 Where the table allows it, a bribe is a secret envelope sent by telephone: **+1 vote
-point per ƒ50** (double for the Corrupt). Each bribe adds **scandal +5**, or **+15**
-to a Reformer, who has a 30% chance of reporting you on the spot. The Gazette's
+point per ƒ50** (double for the Corrupt). Each bribe adds **scandal +5** for
+every ƒ250 or part of it, or **+15** for every ƒ250 or part to a Reformer, who has a 30% chance of reporting you on the spot. The Gazette's
 "Exposes Councillor" card reveals every bribe ever paid to its subject.
 
 <a id="council-reputation"></a>

@@ -36,3 +36,14 @@ describe("youAgree, a second verb", () => {
     expect(namedReason("s0 is on jury duty and has no desk phase this turn", "s1", [{ id: "s0", name: "Ada" }])).toBe("Ada is on jury duty and has no desk phase this turn");
   });
 });
+
+describe("a refusal with the reader's possessive", () => {
+  const seats = [{ id: "s0", name: "Ada" }, { id: "s1", name: "Baron Ashgrove" }];
+  it("reads yours, not you's, standing alone; your before a noun", () => {
+    expect(namedReason("this action is only on your own turn (it is s1's turn, not s0's)", "s0", seats)).toBe("This action is only on your own turn (it is Baron Ashgrove's turn, not yours)");
+    expect(namedReason("it is s0's turn, not s1's", "s0", seats)).toBe("It is your turn, not Baron Ashgrove's");
+    expect(namedReason("s0’s offer and s1's", "s0", seats)).toBe("Your offer and Baron Ashgrove's");
+    expect(namedReason("the deed is s0's and the bank's", "s0", seats)).toBe("The deed is yours and the bank's");
+    expect(namedReason("it is s1's turn, not s0's", "s1", seats)).toBe("It is your turn, not Ada's");
+  });
+});

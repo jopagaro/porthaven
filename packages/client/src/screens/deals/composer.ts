@@ -85,7 +85,15 @@ export function createComposer(ctx: ScreenContext): Composer {
     return holdingsOf(v, seat);
   }
   function itemIn(list: Item[], it: Item): boolean {
-    return list.some((x) => x.k === it.k && (x.k === "cash" || (x.k === "deed" && it.k === "deed" && x.sq === it.sq) || (x.k === "shares" && it.k === "shares" && x.ticker === it.ticker)));
+    return list.some(
+      (x) =>
+        x.k === it.k &&
+        (x.k === "cash" ||
+          (x.k === "deed" && it.k === "deed" && x.sq === it.sq) ||
+          (x.k === "shares" && it.k === "shares" && x.ticker === it.ticker) ||
+          (x.k === "bonds" && it.k === "bonds" && x.bond === it.bond) ||
+          (x.k === "note" && it.k === "note" && x.position === it.position)),
+    );
   }
 
   function start(arg: DealsArg): Sheet | null {
@@ -153,14 +161,24 @@ export function createComposer(ctx: ScreenContext): Composer {
         }),
       );
     }
-    if (H.bonds.length) parts.push(`<div class="dl-pf__k">Bonds · security only</div>`);
+    // edition 3 sells bonds and loan notes on at the Notary; before it a bond is security only
+    const e3 = mayoralty(stateOf(v).config);
+    if (H.bonds.length) parts.push(`<div class="dl-pf__k">${e3 ? "Bonds" : "Bonds · security only"}</div>`);
     for (const b of H.bonds) {
       const asset = { kind: "bonds", bond: b.bond, units: b.free };
       parts.push(
         item(`data-kind="bonds" data-bond="${esc(b.bond)}"`, `<span class="dl-bond">B</span>`, `${b.units} × ${b.bond}`, `${fl(b.faceCents)} face · ${b.couponBp / 100}% · matures ${esc(quarterName(b.maturityQuarter))}`, "", {
-          in: pledged(asset),
+          in: pledged(asset) || list.some((x) => x.k === "bonds" && x.bond === b.bond),
           off: b.free <= 0 ? `${b.bond}: none free` : null,
           pledge: JSON.stringify(asset),
+        }),
+      );
+    }
+    if (e3 && H.notes.length) parts.push(`<div class="dl-pf__k">Loan notes</div>`);
+    for (const n of e3 ? H.notes : []) {
+      parts.push(
+        item(`data-kind="note" data-pos="${esc(n.position)}"`, `<span class="dl-bond">N</span>`, `Note ${n.position}`, `owed by ${esc(t.who(n.debtor, true))}`, `${fl(n.owed)}<small>owed</small>`, {
+          in: list.some((x) => x.k === "note" && x.position === n.position),
         }),
       );
     }
@@ -183,6 +201,13 @@ export function createComposer(ctx: ScreenContext): Composer {
       const sub = b?.kind === "street" ? `${levelName(lot?.level ?? 0)}${lot?.mortgaged ? " · mortgaged" : ""}` : b?.kind === "tram" ? "Tram line" : "Utility";
       return `<div class="${cls}" data-row="${key}" ${wardAttr(it.sq)}>${swatch(it.sq)}<span class="dl-chip__t"><b>${esc(sqName(it.sq))}</b><small>${esc(sub)}</small></span><span class="dl-chip__v">${fl(b?.price ?? 0)}<small class="dl-soft" style="display:block;font-size:14px">list</small></span>${x}</div>`;
     }
+    if (it.k === "bonds")
+      return `<div class="${cls}" data-row="${key}"><span class="dl-bond">B</span><span class="dl-chip__t"><b>${esc(it.bond)} bonds</b>
+        <span class="dl-sub">paid at ƒ<input class="dl-in" inputmode="numeric" data-price="${key}" value="${(it.price / 100).toFixed(2).replace(/\.00$/, "")}" aria-label="Price per bond in florins"> a bond</span></span>
+      <span class="dl-amt"><button type="button" class="dl-step" data-step="${key}:-1" aria-label="One bond less" data-sound="none">−</button><input class="dl-in dl-qty" inputmode="numeric" data-qty="${key}" value="${it.units}" aria-label="Number of bonds"><button type="button" class="dl-step" data-step="${key}:1" aria-label="One bond more" data-sound="none">+</button></span>${x}</div>`;
+    if (it.k === "note")
+      return `<div class="${cls}" data-row="${key}"><span class="dl-bond">N</span><span class="dl-chip__t"><b>Note ${esc(it.position)}</b>
+        <span class="dl-sub">paid ƒ<input class="dl-in" inputmode="numeric" data-price="${key}" value="${(it.price / 100).toFixed(2).replace(/\.00$/, "")}" aria-label="Price for the note in florins"></span></span><span></span>${x}</div>`;
     return `<div class="${cls}" data-row="${key}"><span class="dl-share">${esc(it.ticker)}</span><span class="dl-chip__t"><b>${esc(it.ticker)} shares</b>
         <span class="dl-sub">paid at ƒ<input class="dl-in" inputmode="numeric" data-price="${key}" value="${it.price ? (it.price / 100).toFixed(2).replace(/\.00$/, "") : "0"}" aria-label="Price per share in florins"> a share</span></span>
       <span class="dl-amt"><button type="button" class="dl-step" data-step="${key}:-1" aria-label="One share less" data-sound="none">−</button><input class="dl-in dl-qty" inputmode="numeric" data-qty="${key}" value="${it.qty}" aria-label="Number of shares"><button type="button" class="dl-step" data-step="${key}:1" aria-label="One share more" data-sound="none">+</button></span>${x}</div>`;
@@ -341,14 +366,24 @@ export function createComposer(ctx: ScreenContext): Composer {
       if (kind === "term") return `term ${ROMAN[i] ?? i + 1} (${(TERM_NAME[sh!.terms[i]?.k ?? "raw"] ?? "a term").toLowerCase()})`;
       const it = (kind === "give" ? sh!.give : sh!.get)[i];
       if (!it) return "a line";
-      return it.k === "cash" ? "the cash" : it.k === "deed" ? sqName(it.sq) : `the ${it.ticker} shares`;
+      return it.k === "cash" ? "the cash" : it.k === "deed" ? sqName(it.sq) : it.k === "bonds" ? `the ${it.bond} bonds` : it.k === "note" ? `note ${it.position}` : `the ${it.ticker} shares`;
     };
     const P = preview(v, sh, rowName);
     const pv = $("#dlPv", el)!;
     const send = $<HTMLButtonElement>("#dlSend", el)!;
     const words = (items: Item[]) =>
       items
-        .map((it) => (it.k === "cash" ? fl(it.cents) : it.k === "deed" ? sqName(it.sq) : `${it.qty} ${it.ticker}${it.price ? ` at ${fl(it.price)} a share` : ""}`))
+        .map((it) =>
+          it.k === "cash"
+            ? fl(it.cents)
+            : it.k === "deed"
+              ? sqName(it.sq)
+              : it.k === "bonds"
+                ? `${it.units} × ${it.bond}${it.price ? ` at ${fl(it.price)} a bond` : ""}`
+                : it.k === "note"
+                  ? `note ${it.position}${it.price ? ` for ${fl(it.price)}` : ""}`
+                  : `${it.qty} ${it.ticker}${it.price ? ` at ${fl(it.price)} a share` : ""}`,
+        )
         .filter(Boolean);
     const give = words(sh.give);
     const get = words(sh.get);
@@ -356,7 +391,7 @@ export function createComposer(ctx: ScreenContext): Composer {
     if (give.length || get.length) bits.push(`On signing: ${give.length ? `you hand over <b>${give.map(esc).join(", ")}</b>` : "you hand over nothing"}; ${get.length ? `you receive <b>${get.map(esc).join(", ")}</b>` : "you receive nothing"}.`);
     if (sh.registered) bits.push(P.fee !== null ? (P.fee > 0 ? `Registration fee <b>${fl(P.fee)}</b>, paid by you when it takes effect.` : "No registration fee.") : "Registered at the Bureau of Deeds.");
     else bits.push("A handshake: no fee. Nothing in it is automatic: each payment and transfer is made by its payer, on their own turn.");
-    for (const g of P.giftTax) bits.push(`Gift tax at signing on ${esc(rowName(g.row))}: <b>${fl(g.cents)}</b>, paid by ${esc(t.who(g.payer, true))}.`);
+    for (const g of P.giftTax) bits.push(`Gift tax at signing on ${g.row === "deal" ? "the deal" : esc(rowName(g.row))}: <b>${fl(g.cents)}</b>, paid by ${esc(t.who(g.payer, true))}.`);
     bits.push(`Unsigned, it lapses at the close of ${esc(quarterName(P.lapse))}.`);
     if (sh.counter) {
       const c = contractOf(v, sh.counter);
@@ -390,10 +425,25 @@ export function createComposer(ctx: ScreenContext): Composer {
     const list = side === "give" ? sh!.give : sh!.get;
     if (itemIn(list, it)) return;
     list.push(it);
-    fresh = `${side}:${list.length - 1}`;
+    const key = `${side}:${list.length - 1}`;
+    fresh = key;
     err = "";
     sfx("paper");
     render();
+    reveal(key);
+  }
+
+  /** A row just put on the sheet, scrolled into sight within its list (the trays and the clause list scroll). */
+  function reveal(row: string) {
+    const r = el.querySelector<HTMLElement>(`[data-row="${row}"]`);
+    const box = r?.closest<HTMLElement>(".ll-scroll");
+    if (!r || !box) return;
+    // only the list itself scrolls (scrollIntoView would also move the stage)
+    const a = r.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const k = b.height ? box.clientHeight / b.height : 1; // the stage is scaled: screen pixels → the list's own
+    if (a.bottom > b.bottom) box.scrollTop += (a.bottom - b.bottom) * k + 4;
+    else if (a.top < b.top) box.scrollTop -= (b.top - a.top) * k + 4;
   }
 
   function addFrom(elx: HTMLElement) {
@@ -418,7 +468,12 @@ export function createComposer(ctx: ScreenContext): Composer {
       add(side, { k: "shares", ticker: elx.dataset.ticker!, qty: Math.max(1, Math.min(h?.free ?? 1, 5)), price: 0 });
     } else if (kind === "bonds") {
       const b = holds(v, seat).bonds.find((x) => x.bond === elx.dataset.bond);
-      if (b) pledge({ party: seat, asset: { kind: "bonds", bond: b.bond, units: b.free } });
+      // edition 3: on the table to be sold (at face, to start); before it, pledged as security (its Pledge key does that too)
+      if (b && mayoralty(stateOf(v).config)) add(side, { k: "bonds", bond: b.bond, units: Math.max(1, b.free), price: b.faceCents });
+      else if (b) pledge({ party: seat, asset: { kind: "bonds", bond: b.bond, units: b.free } });
+    } else if (kind === "note") {
+      const n = holds(v, seat).notes.find((x) => x.position === elx.dataset.pos);
+      if (n) add(side, { k: "note", position: n.position, price: n.owed });
     }
   }
 
@@ -522,7 +577,8 @@ export function createComposer(ctx: ScreenContext): Composer {
     if (!it) return;
     if (field === "amt" && it.k === "cash") it.cents = florinsIn(raw);
     if (field === "qty" && it.k === "shares") it.qty = Math.max(0, Math.round(Number(raw)) || 0);
-    if (field === "price" && it.k === "shares") it.price = florinsIn(raw);
+    if (field === "qty" && it.k === "bonds") it.units = Math.max(0, Math.round(Number(raw)) || 0);
+    if (field === "price" && (it.k === "shares" || it.k === "bonds" || it.k === "note")) it.price = florinsIn(raw);
     err = "";
     if (structural) render();
     else refresh();
@@ -634,6 +690,7 @@ export function createComposer(ctx: ScreenContext): Composer {
       const it = (side === "give" ? sh!.give : sh!.get)[Number(k)];
       if (it?.k === "cash") it.cents = Math.max(0, it.cents + Number(d) * 100);
       if (it?.k === "shares") it.qty = Math.max(0, it.qty + Number(d));
+      if (it?.k === "bonds") it.units = Math.max(0, it.units + Number(d));
       sfx("tick", 0.8);
       render();
       return;
@@ -694,6 +751,8 @@ export function createComposer(ctx: ScreenContext): Composer {
       if (tm) {
         sh.terms.push(tm);
         render();
+        // the clause list scrolls: the new clause is brought into sight, so the press shows what it added
+        reveal(`term:${sh.terms.length - 1}`);
       }
       return;
     }
@@ -736,11 +795,14 @@ export function createComposer(ctx: ScreenContext): Composer {
     el.classList.add("is-sending");
     err = "";
     refresh();
+    // the sheet as it was sent: the quarter's close (or a card) may put the sheet away while the answers are filed,
+    // and the counter still goes out on the terms the player wrote
+    const S0 = sh;
     try {
-      if (sh.counter) {
-        const rej = ctx.docket((d) => d.action.type === "contracts/reject" && (d.action as Any).contract === sh!.counter)[0];
+      if (S0.counter) {
+        const rej = ctx.docket((d) => d.action.type === "contracts/reject" && (d.action as Any).contract === S0.counter)[0];
         // the screen may lag the table: an offer already answered (declined, signed, lapsed) needs no declining first
-        const latest = ctx.source.view ? contractOf(ctx.source.view, sh.counter) : null;
+        const latest = ctx.source.view ? contractOf(ctx.source.view, S0.counter) : null;
         const stillOffered = !latest || latest.status === "offered";
         if (rej && rej.available !== false && stillOffered) {
           const r0 = await ctx.propose(rej.action);
@@ -750,9 +812,9 @@ export function createComposer(ctx: ScreenContext): Composer {
             return;
           }
         }
-        sh.counter = null;
+        S0.counter = null;
       }
-      const action = { type: "contracts/propose", seat: sh.me, draft: P.draft } as unknown as Action;
+      const action = { type: "contracts/propose", seat: S0.me, draft: P.draft } as unknown as Action;
       const r = await ctx.propose(action);
       if (!r.ok) {
         err = tableOf(view() ?? v).words(r.message);

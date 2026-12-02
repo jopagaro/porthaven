@@ -125,6 +125,9 @@ const YOU_VERB: Record<string, string> = { has: "have", is: "are", was: "were", 
 /** An engine sentence about a seat, once its id reads "you": the verb agrees ("you is in the Debtors' Gaol" → "you are"). */
 export function youAgree(text: string): string {
   return text
+    // the possessive: "you's turn" → "your turn"; standing alone ("not you's", "you's and his") → "yours"
+    .replace(/\b([Yy])ou['’]s\b(?!\s+(?:and|or|but|nor)\b)(?=\s+[A-Za-z])/g, (_m: string, y: string) => `${y}our`)
+    .replace(/\b([Yy])ou['’]s\b/g, (_m: string, y: string) => `${y}ours`)
     .replace(/\b([Yy]ou) (has|is|was|does|needs|owes|holds|wants|lacks|owns)\b/g, (_m: string, y: string, v: string) => `${y} ${YOU_VERB[v] ?? v}`)
     // "You are on jury duty and has no desk phase": the second verb of the same sentence agrees too
     .replace(/\b([Yy]ou (?:are|have|were|do|need|owe|hold|want|lack|own)\b[^.;:]*?\band) (has|is|does|needs|owes|holds|wants)\b/g, (_m: string, head: string, v: string) => `${head} ${YOU_VERB[v] ?? v}`);

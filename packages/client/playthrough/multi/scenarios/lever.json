@@ -1,0 +1,8 @@
+{ "name": "lever", "port": 4231, "ai": 0, "takeoverMs": 20000, "timeoutSec": 2400,
+  "bot": { "maxQ": 3, "pace": "fast", "startWaitMs": 600000, "verbose": true, "pauseAtQ": 99, "bookEvery": 99, "offerEvery": 99, "markerEvery": 99,
+           "moneyEvery": 0, "marketEvery": 0, "hallEvery": 2, "termEvery": 0, "postEvery": 0, "offTurnEvery": 0, "maxShots": 40 },
+  "people": [
+    { "name": "Ada" },
+    { "name": "Basil", "cfg": { "buyReserve": 150000, "tasks": [
+      { "id": "chair", "do": "chair", "turn": 1, "ticker": "PGZ", "shares": 51 },
+      { "id": "lever", "do": "lever", "after": "chair", "ticker": "PGZ", "maxTries": 12 } ] } } ] }

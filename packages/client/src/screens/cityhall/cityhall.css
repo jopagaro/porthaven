@@ -400,7 +400,10 @@
 .hc .mb-list{margin:0; padding:0; list-style:none}
 .hc .mb-list .mb-row{display:flex; align-items:baseline; gap:8px; padding:6px 0; font-size:18px}
 .hc .mb-list .mb-row .mb-who{flex:none}
-.hc .mb-list .mb-row .mb-v{text-align:right; max-width:60%; font-size:16px; color:var(--ink-soft)}
+.hc .mb-list .mb-row .mb-v{text-align:right; max-width:60%; min-width:0; white-space:normal; font-size:16px; color:var(--ink-soft)}
+/* a long Mayor's name and his seat would run into each other: the seat sits under the name on this page */
+.hc--hall-mayor .ll-book__head .hd-meta{position:static; display:block; text-align:left; margin-top:4px}
+.hc--hall-mayor .ll-book__head .hd-meta b{display:inline; font-size:20px; margin-right:10px}
 .hc .mb-list .mb-row .ll-btn{flex:none; margin-left:8px}
 .hc .mb-list .mb-row.is-off .mb-who{color:var(--ink-soft)}
 .hc .mb-list .mb-row--council .mb-who{font-family:var(--f-display); font-size:19px}

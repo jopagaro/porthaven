@@ -28,6 +28,7 @@ import { clockFor } from "../multiplayer/clocks";
 import { BOARD, CHARTER_LOT_MULT, DEV_LEVELS, TRAM_FEES, WARDS, printedRent, type Action, type DocketItem, type GameState, type PendingDecision, type SeatId } from "@lien/engine";
 import { draftIssues, registrationFee } from "@lien/engine/src/modules/contracts/validate";
 import { mayoralty } from "@lien/engine/src/core/edition";
+import { wholeDealTax } from "@lien/engine/src/modules/contracts/edition3";
 import { wardLevyOf } from "@lien/engine/src/modules/property/calc";
 import { ceilingAt } from "../book/model";
 import { OFFER_LIFETIME_QUARTERS } from "@lien/engine/src/modules/contracts";
@@ -116,6 +117,9 @@ interface Shown {
   waitFor?: number;
   /** A one-answer card whose answer the engine accepted: it takes no other press. */
   answered?: boolean;
+  /** Keys the engine refused for a reason of timing (another seat's close of business, not your turn): greyed with its
+   *  words until the screen shows a newer moment of the game (the engine runs ahead of the screen in a solo game). */
+  refused?: { keys: HTMLElement[]; at: number };
 }
 
 interface AuctionCard {
@@ -459,6 +463,12 @@ registerScreen({
           if (err) err.textContent = r.message;
           shake(key ?? s.card);
           sfx("denied");
+          // a refusal of timing holds until the game moves on: the key says so instead of taking the same press again
+          if (key && (r.code === "WRONG_PHASE" || r.code === "NOT_YOUR_TURN")) {
+            key.setAttribute("aria-disabled", "true");
+            key.dataset.tagWhy = r.message;
+            s.refused = { keys: [...(s.refused?.keys ?? []), key], at: ctx.source.view?.version ?? 0 };
+          }
           return false;
         }
         const after = ctx.source.view?.version;
@@ -1583,6 +1593,21 @@ registerScreen({
       });
       makePrimary(s, ok);
     }
+    /** Edition 3: the gift tax signing would charge (the engine's whole-deal tax on what changes hands at signing), as fact lines. */
+    function giftTaxFacts(v: SeatView, c: Any, seats: ReturnType<typeof seatsOf>): string {
+      const st = stateOf(v);
+      if (!mayoralty(st.config) || !c?.draft) return "";
+      let tax: Record<string, number> = {};
+      try {
+        tax = wholeDealTax(st, c.draft);
+      } catch {
+        return "";
+      }
+      return Object.keys(tax)
+        .filter((p) => tax[p]! > 0)
+        .map((p) => `<li><span>Gift tax at signing, paid by ${p === v.seat ? "you" : esc(seats.name(p))}</span><i>${fl(tax[p]!)}</i></li>`)
+        .join("");
+    }
     function incomingCard(v: SeatView, id: string, fromChip: MomentsArg | null = null) {
       const seats = seatsOf(v);
       const c = contractOf(v, id);
@@ -1596,7 +1621,7 @@ registerScreen({
         <div class="ll-moment__body">
           <div class="mo-who"><span class="por"${seats.portrait(c.proposer) ? ` data-por="${esc(seats.portrait(c.proposer))}"` : ""}></span><span><span class="ll-eyebrow">From</span><b>${esc(seats.name(c.proposer))}</b></span></div>
           <div class="mo-terms"><span class="mo-k">The terms</span><ol>${(c.draft?.clauses ?? []).map((x: Any) => `<li>${clauseText(x, seats)}</li>`).join("")}</ol>${sign?.hint ? `<p>${esc(namesIn(sign.hint, seats))}</p>` : ""}</div>
-          <ul class="mo-facts"><li><span>Your cash</span><i>${fl(cashOf(v))}</i></li></ul>
+          <ul class="mo-facts"><li><span>Your cash</span><i>${fl(cashOf(v))}</i></li>${giftTaxFacts(v, c, seats)}</ul>
           ${rej && rej.available !== false ? `<button class="ll-act ll-act--sec ll-act--sm mo-more" type="button" id="moCounter" data-tip="Counter" data-tip-d="Opens the deal sheet with these terms; sending your counter declines this offer."><span class="ll-act__label">Counter…</span></button>` : ""}
           <p class="mo-err" role="alert"></p>
         </div>
@@ -1870,6 +1895,16 @@ registerScreen({
         }
         const ds = myDecisions(v);
         const s = shown;
+        // keys greyed by a refusal of timing come back once the screen has caught up with the moment they were refused at
+        if (s?.refused && (v.version ?? 0) >= s.refused.at) {
+          for (const k of s.refused.keys) {
+            k.removeAttribute("aria-disabled");
+            delete k.dataset.tagWhy;
+          }
+          const err = $(".mo-err", s.card);
+          if (err) err.textContent = "";
+          delete s.refused;
+        }
         if (s) {
           if (s.kind === "english") {
             const d = ds.find((x) => x.p.kind === "englishAuction" && String((x.p.data as Any).auction) === s.auction);

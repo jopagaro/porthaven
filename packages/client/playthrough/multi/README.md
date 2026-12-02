@@ -8,7 +8,13 @@ real clicks and key presses on the real controls. macOS only.
 npm run build -w @lien/client                                   # or any build: MP_CLIENT=<dir>
 node packages/client/playthrough/multi/run.mjs packages/client/playthrough/multi/scenarios/four-people.json
 node packages/client/playthrough/multi/run.mjs packages/client/playthrough/multi/scenarios/two-and-two.json [outDir]
+node packages/client/playthrough/multi/run.mjs packages/client/playthrough/multi/scenarios/edition3.json [outDir]
 ```
+
+`edition3` is four people at a rules-edition-3 table: friends lobby, telephone, ask the table and bid, make a gift, buy
+a chair and pull its lever, answer crisis cards; the host saves and loads, then loads a late game whose end (a Mayor
+elected, or the last solvent magnate) must reach every window; one friend's window is killed and relaunched. Pick a port
+WebKit will load from (not 4190, 6000, ...: run.mjs refuses those).
 
 Output goes to `multi/.runs/<scenario>/` (or `outDir`): one folder per person (`log.<run>.txt`, screenshots,
 downloads such as the host's save), `server.log`, `saves/` (the server's autosaves) and `summary.json`.
@@ -31,6 +37,13 @@ downloads such as the host's save), `server.log`, `saves/` (the server's autosav
   bid amounts before the reveal, Market Tips, handshake contracts and unsigned offers it is not party to, another
   seat's exact cash (the server sends it as the floor of its band), a private action named in an event's cause.
   Every finding is a `PRIVACY <kind>` line.
+
+Under rules edition 3 the probe also checks the sectors' cash and the money supply's sector balances (hidden while the
+game is on), the hidden phase (`macro.phase`, `ageInPhase`, `tradeFactorMilli`, the history's phases and the cycle
+events), gifts on contracts the seat cannot see, councillors' bonus toward other seats, the telephone (`race.dark`: only
+the seat's own calls, never the exposure roll; `politics/darkCall` and a `politics/dark` cause), the rate of another
+seat's bid at the table, another seat's quarter flows, other seats' rows of election scores, the Day Book between two
+others, and an unpaid landing fee between two others.
 
 `node multi/privacy-selftest.mjs` is the probe's own check: frames shaped as the server sent them before the privacy
 fixes (exact cash, a Harbourmaster loan, Tips, a handshake, a sealed bid, a private action) must each be flagged.
@@ -70,6 +83,19 @@ deed, `needOfferFrom`: that seat has an open offer to me), one a turn. A task th
 | `seatBack` | sit still until the turn clock hands the chair to the AI, then "Take my seat back" |
 | `save` | the host: the pause board's Save (the room's game as a file, downloaded into the host's folder) |
 | `load` | the host: the room plate → Load a save… (the file chooser answers with the newest download) |
+| `lobby` | rules edition 3: City Hall → the Council → a councillor → Lobby (or Donate), a Docket line that commits at once |
+| `phone` | the telephone from City Hall's Scandal page: a call (`tool`: police, strike, arson) placed with the red hold key; the receipt read |
+| `ask` | Book II, "Ask the table": the sum stepped up `steps` times, a term (`quarters`), the hold-to-stamp sheet |
+| `bid` | Book II, "Ask the table": a sealed rate on `to`'s request, stepped down `down` times |
+| `gift` | the deal sheet: my `cash` to `to` for nothing; the preview must state the gift tax |
+| `crisis` | a crisis card: the Post's letter (or a marker's street card), its first live answer; retried each turn up to `maxTries` |
+| `chair` | Book III's order slip: `ticker` shares bought until I hold `shares` (51 chairs a company) |
+| `lever` | Book III, the Boardroom: the chair's lever, pulled |
+| `endgame` | the host: run.mjs puts the scenario's endgame save (`"endgame": {"before": 8}`: a fresh game for this many people, played by the AI to its end by `endgame.ts`, cut 8 actions short) in the host's folder, then Load: the last moves play out at the table |
+
+`retry`-style tasks (most edition-3 ones) are tried again on later turns while their reason may pass (`maxTries`, default 4).
+Every window also watches, and logs once: election night on screen (`#czRoom` captioned "election night"), each Mayor
+election's record, the end of the game and its end screen, the settlement of a request it asked or bid on, and a gift.
 
 The bot options added for tables: `answers`, `auctionWaitProb` (let the room's "going, going, gone" clock finish an
 English auction instead of bidding or passing), `offTurnMarket` (off-turn trades alternate between the Terminal and

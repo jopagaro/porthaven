@@ -1,6 +1,6 @@
 # The Mayoralty: the recommended design (for approval)
 
-1 December 2026. Nothing here is built. It follows your answers of 30 November and 1 December.
+1 December 2026. Built as rules edition 3 (the default for new games) on 1 December, with the changes recorded in §7. It follows your answers of 30 November and 1 December.
 
 **Sources**
 - About 19,000 simulated games with every seat an AI, and 0 errors:

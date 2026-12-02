@@ -49,6 +49,8 @@
   const occluded = new Map();
   /** A mouse click as the browser delivers one, on whatever is topmost at the control's centre. */
   function click(el, why) {
+    // a control the screen has since redrawn is gone: a player cannot press it (its centre would be 0,0, the scrim)
+    if (!el || !el.isConnected) { log("CLICK skipped: the control was redrawn before the press", why, desc(el)); return false; }
     // a control in a scrolling list (a sheet, the deal sheet, the Post, a Book page) is scrolled to, as a player would
     try { if (el.closest(".hc-sheet, .bkm-sheet, #llBook, #dlSheet, #dlPost, .ll-moment")) el.scrollIntoView({ block: "nearest" }); } catch (e) {}
     const [x, y] = center(el);
@@ -149,8 +151,10 @@
   function choose() {
     const v = av();
     // the action key is filing a press (End Turn during a slow quarter end): wait for its answer
+    // (the council chamber and the quarter's Gazette come up over a key still filing the End Turn that closed the quarter:
+    // their own keys are pressed meanwhile, as a player would)
     const busyKey = document.querySelector('#act[aria-busy="true"]');
-    if (busyKey) return { wait: "key-busy" };
+    if (busyKey && !first("#czRoom") && !first("#qzRoom")) return { wait: "key-busy" };
     // 1. the quarter screen: the Gazette, bankruptcy, the end
     const q = quarterRoot();
     const endNext = first("#qzEndNext", q);
@@ -289,6 +293,9 @@
       const c = first("#dlCancel", dl);
       if (c) return { el: c, why: "deal-cancel" };
     }
+    // the telephone (opened from a crisis card's answer): hang up
+    const tp = first("#tpDone") || first("#tpClose");
+    if (tp) return { el: tp, why: "telephone-hang-up" };
     const term = $("#mkTerm");
     if (term && visible(term)) { const lv = first("#mkLeave", term); if (lv) return { el: lv, why: "terminal-leave" }; }
     const hs = first(".hc-sheet");
@@ -402,9 +409,12 @@
       if (!bookOpen()) { await press("b"); await until(bookOpen, 3000); await sleep(400); }
       const ixd = await until(() => first("#ixDeeds"), 3000);
       if (ixd) { click(ixd, "Deeds"); await sleep(900); }
-      const deeds = vis('#llBook [data-act="sel"]');
+      const deeds = vis('#llBook [data-act="sel"]').map((d) => d.id).filter(Boolean);
       const want = c > 150000 ? "property_redeem" : "property_mortgage";
-      for (const d of deeds.slice(0, 12)) {
+      for (const id of deeds.slice(0, 12)) {
+        // each row is found afresh: selecting one redraws the page
+        const d = first("#" + CSS.escape(id));
+        if (!d) continue;
         click(d, "deed row"); await sleep(250);
         const ln = vis(`#llBook [id^="ln-${want}-"]`).find(enabled);
         if (ln) {
@@ -562,7 +572,7 @@
     log("TERMINAL", offTurn ? "(off-turn)" : "", "cash", fl(cash()));
     await press("t");
     const term = await until(() => { const t = $("#mkTerm"); return t && visible(t) && first("#mkTkSend") ? t : null; }, 5000);
-    if (!term) { glitch("terminal-did-not-open", "T"); return; }
+    if (!term) { if (g.queue.holding || vis(".mo-panel").length || first("#qzRoom")) log("TERMINAL interrupted (the quarter's end or a card)"); else glitch("terminal-did-not-open", "T"); return; }
     await sleep(700);
     shotOnce(offTurn ? "terminal_offturn" : "terminal");
     const sellK = first("#mkTkSell");
@@ -581,7 +591,7 @@
     await sleep(600);
     if (cardOnTop()) { log("TERMINAL left open: a card came up over it"); shotOnce("card_over_terminal"); return; }
     const lv = first("#mkLeave"); if (lv) click(lv, "leave terminal"); else await press("Escape");
-    if (!(await until(() => !visible($("#mkTerm")), 4000))) glitch("terminal-did-not-close", "Leave");
+    if (!(await until(() => !visible($("#mkTerm")), 4000))) { if (g.queue.holding || first("#qzRoom") || vis(".mo-panel").length) log("TERMINAL left open: the quarter's end or a card came"); else glitch("terminal-did-not-close", "Leave"); }
   }
 
   /** The Post: P, open a letter, Esc. */
@@ -593,9 +603,38 @@
     S.m2.postOpened++;
     await sleep(600);
     shotOnce("post");
-    const env = vis("#dlPost .dl-env.pm-offer")[0] || vis("#dlPost .dl-env")[0];
+    // edition 3: a crisis card filed in the Post ("Needs an answer") is answered on its letter, or let run
+    const cxEnv = vis('#dlPost .dl-env[data-env^="x:"]')[0];
+    if (cxEnv && Math.random() < 0.7) {
+      click(cxEnv, "crisis letter"); await sleep(900); shotOnce("post_crisis");
+      S.m2.crisisLetters = (S.m2.crisisLetters || 0) + 1;
+      const all = vis("#dlPost [data-dl-line]");
+      log("CRISIS letter", cxEnv.dataset.env, "keys:", all.map((k) => `${k.textContent.trim().slice(0, 30)}${enabled(k) ? "" : ` (greyed: ${(k.dataset.tagWhy || "").slice(0, 60)})`}`).join(" | ") || "none");
+      const keys = all.filter(enabled).filter((k) => !k.hasAttribute("data-telephone"));
+      const k = keys.length && Math.random() < 0.6 ? keys[Math.floor(Math.random() * keys.length)] : null;
+      if (k) {
+        const v0 = sv().version;
+        click(k, "crisis answer"); log("CRISIS answer", k.textContent.trim().slice(0, 40));
+        if (await waitVersion(v0, 5000)) { S.m2.crisisAnswers = (S.m2.crisisAnswers || 0) + 1; await sleep(900); shotOnce("post_crisis_answered"); }
+        else glitch("crisis-answer-no-effect", k.textContent.trim().slice(0, 60) + " " + (($("#dlPost .dl-err") || {}).textContent || ""));
+      } else {
+        const lr = first("#dlLetRun");
+        if (lr) { click(lr, "let it run / close"); log("CRISIS", lr.textContent.trim()); await sleep(600); }
+      }
+    }
+    const envs = vis("#dlPost .dl-env");
+    const env = !cxEnv && (vis("#dlPost .dl-env.pm-offer")[0] || (Math.random() < 0.5 ? envs[Math.floor(Math.random() * envs.length)] : envs[0]));
     if (env) {
       click(env, "letter"); await sleep(900); shotOnce("post_letter"); await sleep(600);
+      // a letter's own keys (a stance on a motion, a Motion of No Confidence, a settlement, a claim): sometimes answer in place
+      const keys = vis("#dlPost [data-dl-line]").filter(enabled);
+      if (keys.length && Math.random() < 0.4) {
+        const k = keys[Math.floor(Math.random() * keys.length)];
+        const v0 = sv().version;
+        click(k, "letter key"); log("LETTER key", env.dataset.env, k.textContent.trim().slice(0, 40));
+        if (await waitVersion(v0, 5000)) { S.m2.letterKeys = (S.m2.letterKeys || 0) + 1; await sleep(900); shotOnce("post_letter_answered"); }
+        else if (!first("#dlSheet") && !vis(".mo-panel").length) glitch("letter-key-no-effect", env.dataset.env + " " + k.textContent.trim().slice(0, 60) + " " + (($("#dlPost .dl-err") || {}).textContent || ""));
+      }
       // an offer waiting on you: counter it from the letter (the deal sheet opens over it; the loop sends it)
       const ctr = first("#dlCounter");
       if (ctr && enabled(ctr) && Math.random() < CFG.counterProb) {
@@ -649,6 +688,17 @@
     if (!(await until(streetOpen, 4000))) { glitch("street-did-not-open", desc(marks[0])); return; }
     await sleep(1200);
     shotOnce("street");
+    // the street card's own keys (a crisis card's answers, or the marker's Docket lines): sometimes press one in place
+    const keys = vis('#stCard .ll-act[id^="sta-"]').filter((k) => /^sta-\d+$/.test(k.id) && enabled(k));
+    if (keys.length && Math.random() < 0.5) {
+      const k = keys[Math.floor(Math.random() * keys.length)];
+      const cx = !!$("#stCard.has-cx");
+      const v0 = sv().version;
+      click(k, "street key"); log("STREET key", cx ? "(crisis)" : "", k.textContent.trim().slice(0, 50));
+      if (await until(() => sv().version !== v0 || first("#tpClose"), 5000)) { S.m2.streetKeys = (S.m2.streetKeys || 0) + 1; await sleep(900); shotOnce(cx ? "street_crisis_answered" : "street_key"); }
+      else glitch("street-key-no-effect", `${k.id} ${k.textContent.trim().slice(0, 50)} pv=${(($("#stPv") || {}).textContent || "").slice(0, 80)}`);
+      if (!streetOpen()) return;
+    }
     const b = first("#stBack");
     if (Math.random() < 0.5 && b) click(b, "back to city"); else await press("Escape");
     if (!(await until(() => !streetOpen(), 4000))) glitch("street-did-not-close", "Back / Esc");

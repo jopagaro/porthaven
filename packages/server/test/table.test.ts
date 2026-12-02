@@ -94,6 +94,18 @@ describe("the host-chosen table", () => {
     expect(room.log.every((e) => e.by !== "ai")).toBe(true);
   });
 
+  it("two friends who press the same open chair at once are both seated, in the next chairs", async () => {
+    ts = await startServer();
+    const host = await ts.client();
+    const code = (await host.create("Ada", { aiRivals: 0, seed: 12 })).room;
+    await host.claim("s0", "Ada");
+    const [a, b] = await friends(2, code);
+    // both saw chair s1 open and asked for it
+    const got = await Promise.all([a!.claim("s1"), b!.claim("s1")]);
+    expect(got.map((g) => g.seat).sort()).toEqual(["s1", "s2"]);
+    expect(kinds(ts.server.rooms.get(code)!.lobby())).toBe("s0:human s1:human s2:human");
+  });
+
   it("two people and three AI rivals at Tycoon: distinct personalities, the room's difficulty", async () => {
     const ai = fakeAi();
     ts = await startServer({ ai });

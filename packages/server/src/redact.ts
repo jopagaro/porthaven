@@ -366,10 +366,12 @@ function redactBanking(m: Obj | undefined, viewer: Viewer, red: string[]): void 
     a.bids = keepOnly((a.bids ?? {}) as Obj, viewer);
     red.push(`modules.banking.auctions.${id}.bids`);
   }
-  // Edition 3, "Ask the table": a bid's rate is sealed until the request is settled; each bidder sees his own bid.
+  // Edition 3, "Ask the table": a bid's rate is sealed until the request is settled; each bidder sees his own. Who bid
+  // is public (the banking/tableBid event names him) and the asker's page counts the envelopes ("2 sealed bids so far"),
+  // so another seat's bid stays in the list with its rate blank.
   if (Array.isArray(m.tableRequests)) {
     for (const r of m.tableRequests as Obj[]) {
-      if (Array.isArray(r.bids)) r.bids = (r.bids as Obj[]).filter((b) => viewer !== null && b.seat === viewer);
+      if (Array.isArray(r.bids)) r.bids = (r.bids as Obj[]).map((b) => (viewer !== null && b.seat === viewer ? b : { ...b, rateBp: null }));
     }
     red.push("modules.banking.tableRequests[].bids");
   }

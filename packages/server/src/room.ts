@@ -84,6 +84,9 @@ interface LiveClock {
   key: string;
 }
 
+/** A queued task that runs this long is logged (it holds every seat's action behind it). */
+const SLOW_TASK_MS = 750;
+
 export const SEAT_ORDER: readonly SeatId[] = ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7"];
 
 export function newToken(): string {
@@ -265,7 +268,8 @@ export class Room {
     if (table) {
       // A host-chosen table: sitting down adds a person beside the AI rivals (any free chair id will do).
       if (!SEAT_ORDER.includes(seat)) return peer.send(err("NO_SUCH_SEAT", `there is no chair ${String(seat)}`));
-      if (s?.claimed) return peer.send(err("SEAT_TAKEN", `${seat} is already claimed`));
+      // (the chair named need not be free: two friends who press "Take a chair" at once both asked for the same open
+      // chair, and each is seated in the next one)
       const humans = this.seats.filter((x) => x.claimed).length;
       const ai = this.settings.aiRivals ?? 0;
       if (humans + ai >= TABLE_MAX)
@@ -279,7 +283,7 @@ export class Room {
       this.seats.splice(humans, 0, s);
     }
     if (!s) return peer.send(err("NO_SUCH_SEAT", `this room has no seat ${String(seat)}`));
-    if (s.claimed) return peer.send(err("SEAT_TAKEN", `${seat} is already claimed`));
+    if (s.claimed) return peer.send(err("SEAT_TAKEN", `Chair ${this.seats.indexOf(s) + 1}${s.name ? ` (${s.name})` : ""} is already taken: take an open chair`));
     if (this.state && this.state.seats.find((x) => x.id === seat)?.status === "bankrupt")
       return peer.send(err("SEAT_BANKRUPT", `${s.name || seat} is bankrupt: that chair is out of the game`));
     s.claimed = true;
@@ -594,7 +598,7 @@ export class Room {
       const out = this.applyNow(action, "player");
       if (out.ok) peer.send({ t: "ack", seq, logIndex: out.index });
       else reject(out.code, out.message);
-    });
+    }, `${s.seat} ${action.type}`);
   }
 
   /**
@@ -639,8 +643,18 @@ export class Room {
     this.sendView(peer);
   }
 
-  private enqueue<T>(task: () => T | Promise<T>): Promise<T | undefined> {
-    const run = this.queue.then(() => (this.closed ? undefined : task()));
+  private enqueue<T>(task: () => T | Promise<T>, what = "task"): Promise<T | undefined> {
+    const run = this.queue.then(async () => {
+      if (this.closed) return undefined;
+      const t0 = Date.now();
+      try {
+        return await task();
+      } finally {
+        // A task that holds the room's queue this long holds every seat's action behind it: worth a line in the log.
+        const ms = Date.now() - t0;
+        if (ms >= SLOW_TASK_MS) this.opts.log(`[${this.code}] slow ${what}: ${ms} ms (version ${this.version})`);
+      }
+    });
     this.queue = run.catch((e) => this.opts.log(`[${this.code}] task failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`));
     return run;
   }
@@ -719,7 +733,7 @@ export class Room {
     if (this.closed || !this.state || this.over || this.pumpTimer) return;
     this.pumpTimer = setTimeout(() => {
       this.pumpTimer = null;
-      void this.enqueue(() => this.aiStep());
+      void this.enqueue(() => this.aiStep(), "AI step");
     }, this.opts.aiDelayMs);
   }
 
@@ -781,7 +795,7 @@ export class Room {
         if (this.version !== version || !this.state || this.over) return;
         const needs = whoMustAct(this.opts.engine, this.state);
         for (const seat of needs.seats) if (await this.aiMove(seat, needs.mode === "answer" ? "answer" : "turn")) return;
-      });
+      }, "auto-clerk");
     }, this.opts.idleMs);
   }
 
@@ -937,7 +951,7 @@ export class Room {
         // An empty room is paused: the clock waits (and restarts when someone comes back).
         if (!this.opts.playWhenEmpty && !this.anyoneHome()) return;
         await onFire();
-      });
+      }, `clock ${id}`);
     }, durationMs);
     this.clocks.set(id, c);
   }

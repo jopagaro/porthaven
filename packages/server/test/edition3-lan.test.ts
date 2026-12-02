@@ -251,9 +251,10 @@ describe("edition 3: payments between other players", () => {
   it("a bid's rate at the table is sealed until the request is settled; each bidder sees his own", () => {
     const s = fresh3() as Any;
     s.modules.banking.tableRequests = [{ id: "TR1", seat: "s0", cents: 50000, quarters: 4, pledge: [], madeTurn: 1, bids: [{ seat: "s1", rateBp: 900, turn: 2 }, { seat: "s2", rateBp: 850, turn: 3 }] }];
-    expect((redactState(s, "s0").state as Any).modules.banking.tableRequests[0].bids).toEqual([]);
-    expect((redactState(s, "s1").state as Any).modules.banking.tableRequests[0].bids).toEqual([{ seat: "s1", rateBp: 900, turn: 2 }]);
-    expect((redactState(s, null).state as Any).modules.banking.tableRequests[0].bids).toEqual([]);
+    const sealed = [{ seat: "s1", rateBp: null, turn: 2 }, { seat: "s2", rateBp: null, turn: 3 }];
+    expect((redactState(s, "s0").state as Any).modules.banking.tableRequests[0].bids).toEqual(sealed);
+    expect((redactState(s, "s1").state as Any).modules.banking.tableRequests[0].bids).toEqual([{ seat: "s1", rateBp: 900, turn: 2 }, sealed[1]]);
+    expect((redactState(s, null).state as Any).modules.banking.tableRequests[0].bids).toEqual(sealed);
     expect(s.modules.banking.tableRequests[0].bids).toHaveLength(2);
   });
 });

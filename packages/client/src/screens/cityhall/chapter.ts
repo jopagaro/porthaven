@@ -81,6 +81,7 @@ const STAMP: Record<string, { text: string; color: string }> = {
   "politics/requestPardon": { text: "ASKED", color: "blue" },
   "politics/lever": { text: "ORDERED", color: "blue" },
   "politics/nominate": { text: "NAMED", color: "blue" },
+  "politics/adopt": { text: "ADOPTED", color: "blue" },
 };
 
 export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapter {
@@ -333,7 +334,7 @@ export function createHallChapter(ctx: ScreenContext, host: HallHost): HallChapt
     if (!host.isOpen()) return;
     refresh();
     const a = d.action as unknown as { type: string; motion?: string };
-    const target = a.type === "politics/stance" ? `#mo-${a.motion}` : a.type === "politics/bribe" || a.type === "politics/lobby" || a.type === "politics/donate" ? ".cf-disp" : null;
+    const target = a.type === "politics/stance" || a.type === "politics/adopt" ? `#mo-${a.motion}` : a.type === "politics/bribe" || a.type === "politics/lobby" || a.type === "politics/donate" ? ".cf-disp" : null;
     stampOn(d, target);
   }
 
