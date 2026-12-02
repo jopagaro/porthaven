@@ -312,11 +312,11 @@ function councilR(P: HallCtx): string {
       <div><ul class="traits">${c.traits.map((t) => `<li><b>${traitTerm(t)}</b></li>`).join("")}${c.censures ? `<li>Censured ${c.censures === 1 ? "once" : `${c.censures} times`}</li>` : ""}${c.challenger ? `<li>Challenged by ${esc(c.challenger.name)} (${esc(c.challenger.traits.map((t) => TRAIT_NAME[t]).join(", "))})</li>` : ""}</ul></div></div>
     <div class="cf-disp"><div><span class="k">${term("Disposition", "council-disposition", "Chapter X: Disposition")} toward you</span><span class="big ${dCls(c.disposition)}" id="cfDisp" tabindex="0" data-tip="${esc(shortName(c))}'s disposition toward you" data-tip-v="${sg(c.disposition)}">${c.vacant ? "—" : sg(c.disposition)}</span></div>
       <div>${dbar(c.disposition, true)}<div class="word"><span>−50</span><span>0</span><span>+50</span></div></div></div>
+    ${acts ? `<div class="cf-acts cf-acts--top">${acts}</div>` : ""}
     <div class="hc-scroll cf-scroll" id="cfScroll">
+    ${more ? `<div class="cf-more">${more}</div>` : ""}
     <div class="lbl mt">Recorded votes</div>
     ${rec}
-    ${acts ? `<div class="cf-acts">${acts}</div>` : ""}
-    ${more ? `<div class="cf-more">${more}</div>` : ""}
     </div>
     <div class="ll-preview" id="pvCf" aria-live="polite"></div>
     ${folio(HALL_FOLIO["hall-council"][1])}`;

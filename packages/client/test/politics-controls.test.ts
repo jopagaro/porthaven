@@ -93,10 +93,13 @@ describe("The councillor's file: a Censure, in place", () => {
     expect(filter).toBe(`councillor:${c.id}`);
     const lines = tableLines(engine.fullDocket(st, "s0"), (s) => matchFilter(s, filter));
     expect(lines).toHaveLength(1);
-    // the file's keys (Lobby … a Censure) sit in its scrolling block, before the preview line: none falls off the page
+    // Lobby and Donate sit above the scrolling block (always in sight); the other keys head the block, before the
+    // voting record, and before the preview line: none falls off the page or below a long record
     const sc = html.indexOf('id="cfScroll"');
     expect(sc).toBeGreaterThan(-1);
-    expect(html.indexOf('id="actLobby"')).toBeGreaterThan(sc);
+    expect(html.indexOf('id="actLobby"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="actLobby"')).toBeLessThan(sc);
+    expect(html.indexOf('id="actTableC"')).toBeLessThan(html.indexOf("Recorded votes"));
     expect(html.indexOf('id="actTableC"')).toBeLessThan(html.indexOf('id="pvCf"'));
     st.modules.politics.seats.s0!.reputation = 60;
     st = engine.apply(st, lines[0]!.action).state;

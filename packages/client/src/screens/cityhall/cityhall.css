@@ -417,3 +417,5 @@
 .hc--hall-mayor .ll-preview{margin-top:auto}
 .hc-sheet--nominee .hn-traits{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px}
 .hc-sheet--nominee .hs-ft{gap:10px}
+/* Lobby and Donate sit under the disposition, above the scrolling block: always in sight, however long the record */
+.hc .cf-acts.cf-acts--top{margin-top:14px; padding-top:0; flex:none}
