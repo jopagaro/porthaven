@@ -306,7 +306,13 @@ export function createMarketChapter(ctx: ScreenContext, host: ChapterHost): Mark
             : []
           : linesFor(docket, t, kind).map(qtyOf).filter((n, i, a) => n > 0 && a.indexOf(n) === i);
     const bell = t ? linesFor(docket, t, "bell") : [];
-    const refused = tpl && (fill || ticket) && !O.filled && !busy ? engineVerdict({ ...(tpl.action as object), qty: O.qty } as DocketItem["action"]) : "";
+    // the Docket's own line greyed (not your turn, say): Sign greys at once, before any server check answers
+    const refused =
+      tpl && tpl.available === false
+        ? (tpl.reason ?? "Not available now")
+        : tpl && (fill || ticket) && !O.filled && !busy
+          ? engineVerdict({ ...(tpl.action as object), qty: O.qty } as DocketItem["action"])
+          : "";
     return { docket, q, t, kind, tpl, max, have, lend, sellMax, fill: fill ?? ticket, ticket, chips, bell, refused };
   }
 

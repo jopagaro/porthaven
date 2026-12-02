@@ -836,7 +836,11 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
     let refused = "";
     if (!tpl) why = S.side > 0 ? "NO BUY ORDER IS OFFERED NOW" : q?.held ? "YOUR SHARES ARE NOT FREE TO SELL" : `YOU HOLD NO ${S.t}`;
     else if (!okQty) why = max ? `QUANTITY 1 TO ${max}` : "SET A QUANTITY";
-    else if (!S.busy) {
+    // the Docket's own line greyed (not your turn, say): SEND greys at once, before any server check answers
+    else if (tpl.available === false) {
+      refused = tpl.reason ?? "Not available now";
+      why = refused.toUpperCase();
+    } else if (!S.busy) {
       refused = engineVerdict({ ...(tpl.action as object), qty: S.qty } as DocketItem["action"]);
       if (refused) why = refused.toUpperCase();
     }
