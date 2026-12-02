@@ -6,7 +6,7 @@
  * proposal again when it is sent.
  */
 import type { SeatId } from "@lien/engine";
-import type { AssetRef, Clause, ClauseAction, CollateralPledge, ContractDraft, LoanSchedule, Penalty, RestrictKind, Trigger } from "@lien/engine/src/modules/contracts/dsl";
+import type { AssetRef, Clause, ClauseAction, CollateralPledge, ContractDraft, Governing, LoanSchedule, Penalty, RestrictKind, Trigger } from "@lien/engine/src/modules/contracts/dsl";
 import { clauseObligor } from "@lien/engine/src/modules/contracts/dsl";
 import { getHost } from "@lien/engine/src/modules/contracts/host";
 import { OFFER_LIFETIME_QUARTERS } from "@lien/engine/src/modules/contracts";
@@ -60,6 +60,8 @@ export interface Sheet {
   /** The offer this answers (a counter declines it first). */
   counter: string | null;
   title: string;
+  /** The contract's default reading of judgement terms; absent = "exact" (a sheet drafted by the Notary keeps its own). */
+  governing?: Governing;
 }
 
 export function blankSheet(me: SeatId, other: SeatId): Sheet {
@@ -98,7 +100,7 @@ function termClause(t: Term, id: string): Clause | null {
     case "vote_with":
       return clause(id, { kind: "immediately" }, { kind: "vote_with", party: t.party, other: t.other, items: "all" });
     case "raw":
-      return { ...t.clause, id };
+      return { ...(JSON.parse(JSON.stringify(t.clause)) as Clause), id };
   }
 }
 
@@ -125,17 +127,20 @@ export function toDraft(sh: Sheet, T?: Table): { draft: ContractDraft; map: Clau
     map[id] = `get:${i}`;
     clauses.push(clause(id, { kind: "immediately" }, a));
   });
+  const kept = new Set<string>();
   sh.terms.forEach((t, i) => {
     const id = next();
     const c = termClause(t, id);
     if (!c) return;
     map[id] = `term:${i}`;
+    if (t.k === "raw") kept.add(id);
     clauses.push(c);
   });
   const collateral: CollateralPledge[] = sh.pledges.map((p) => ({ party: p.party, asset: p.asset }));
   // Security: a borrower's pledges secure the loan; any other pledge is forfeit if its party breaks a clause it is bound by.
   for (const c of clauses) {
-    if (c.penalty || c.action.kind === "gentleman") continue;
+    // a clause the sheet cannot edit stays exactly as it was written
+    if (c.penalty || c.action.kind === "gentleman" || kept.has(c.id)) continue;
     const ob = clauseObligor(c.action);
     const idx = collateral.map((p, i) => (p.party === ob ? i : -1)).filter((i) => i >= 0);
     if (!idx.length) continue;
@@ -143,7 +148,7 @@ export function toDraft(sh: Sheet, T?: Table): { draft: ContractDraft; map: Clau
     else if (c.action.kind === "pay" || c.action.kind === "transfer_deed" || c.action.kind === "transfer_shares") c.penalty = { kind: "forfeit", collateral: idx };
   }
   const title = sh.title.trim() || autoTitle(sh, T);
-  return { draft: { title, parties: [sh.me, sh.other], clauses, collateral, registered: sh.registered, expiryQuarter: sh.expiry, governing: "exact" }, map };
+  return { draft: { title, parties: [sh.me, sh.other], clauses, collateral, registered: sh.registered, expiryQuarter: sh.expiry, governing: sh.governing ?? "exact" }, map };
 }
 
 function autoTitle(sh: Sheet, T?: Table): string {
@@ -259,3 +264,63 @@ export function sheetFrom(c: ContractRecord, me: SeatId): Sheet {
 
 /** The lapse quarter of an existing offer (re-exported for the Post and the Book). */
 export { lapseQuarter };
+
+/**
+ * A contract the Notary drafted, laid out on the real sheet from the player's side, so it can be changed as usual and
+ * sent by tube. Whatever changes hands on signing goes to the trays (your side's to "You give", theirs to "… gives");
+ * later payments, rent shares and waivers, loans, restrictions and votes become the sheet's terms; the pledges its
+ * security. A clause the sheet's own controls cannot write exactly as drafted (another trigger, a penalty or a security
+ * the sheet would not give it, a repeat, its own governing) is kept as written, as a fixed clause.
+ *
+ * The sheet holds two parties: `me`, and the draft's other party. (A draft among more is refused before this, in words.)
+ */
+export function sheetFromDraft(d: ContractDraft, me: SeatId): Sheet {
+  const other = d.parties.find((p) => p !== me) ?? me;
+  const sh = blankSheet(me, other);
+  sh.registered = d.registered;
+  sh.expiry = d.expiryQuarter;
+  sh.title = d.title;
+  if (d.governing !== "exact") sh.governing = d.governing;
+  sh.pledges = d.collateral.map((p) => ({ party: p.party, asset: JSON.parse(JSON.stringify(p.asset)) as AssetRef }));
+  const pair = (a: SeatId, b: SeatId) => (a === me && b === other) || (a === other && b === me);
+  // the security toDraft gives a clause bound on `ob`: every pledge of that party
+  const pledgesOf = (ob: SeatId) => d.collateral.map((p, i) => (p.party === ob ? i : -1)).filter((i) => i >= 0);
+  const same = (x: number[], y: number[]) => x.length === y.length && x.every((v, i) => v === y[i]);
+  /** The penalty the sheet would write for a payment or transfer bound on `ob` (none, or the forfeit of their pledges). */
+  const sheetPenaltyIs = (p: Penalty | null, ob: SeatId) => {
+    const idx = pledgesOf(ob);
+    if (!idx.length) return p === null;
+    return p !== null && p.kind === "forfeit" && same(p.collateral, idx);
+  };
+  for (const cl of d.clauses) {
+    const a = cl.action;
+    const t = cl.trigger;
+    const plain = !cl.repeat && cl.governing === null;
+    const now = plain && t.kind === "immediately";
+    const raw = () => sh.terms.push({ k: "raw", clause: JSON.parse(JSON.stringify(cl)) as Clause });
+    if (now && a.kind === "pay" && pair(a.from, a.to) && a.cents > 0 && sheetPenaltyIs(cl.penalty, a.from)) (a.from === me ? sh.give : sh.get).push({ k: "cash", cents: a.cents });
+    else if (now && a.kind === "transfer_deed" && pair(a.from, a.to) && sheetPenaltyIs(cl.penalty, a.from)) (a.from === me ? sh.give : sh.get).push({ k: "deed", sq: a.square });
+    else if (now && a.kind === "transfer_shares" && pair(a.from, a.to) && a.qty > 0 && sheetPenaltyIs(cl.penalty, a.from))
+      (a.from === me ? sh.give : sh.get).push({ k: "shares", ticker: a.ticker, qty: a.qty, price: a.priceCents });
+    else if (plain && a.kind === "pay" && pair(a.from, a.to) && a.cents > 0 && (t.kind === "at_quarter" || (t.kind === "every_quarter" && t.to >= t.from)) && sheetPenaltyIs(cl.penalty, a.from))
+      sh.terms.push({ k: "pay", from: a.from, to: a.to, cents: a.cents, when: t.kind === "at_quarter" ? "at" : "every", n: t.kind === "at_quarter" ? t.n : t.from, to_n: t.kind === "at_quarter" ? t.n : t.to });
+    else if (now && !cl.penalty && a.kind === "rent_share" && pair(a.owner, a.beneficiary)) sh.terms.push({ k: "rent_share", owner: a.owner, beneficiary: a.beneficiary, square: a.square, bp: a.bp });
+    else if (now && !cl.penalty && a.kind === "rent_waiver" && pair(a.owner, a.beneficiary)) sh.terms.push({ k: "rent_waiver", owner: a.owner, beneficiary: a.beneficiary, square: a.square });
+    else if (now && !cl.penalty && a.kind === "loan" && pair(a.lender, a.borrower) && same(a.collateral, pledgesOf(a.borrower)))
+      sh.terms.push({ k: "loan", lender: a.lender, borrower: a.borrower, principal: a.principalCents, rateBp: a.rateBp, term: a.termQuarters, schedule: a.schedule });
+    else if (now && !cl.penalty && a.kind === "restrict" && pair(a.party, a.beneficiary) && a.target.kind !== "any")
+      sh.terms.push({
+        k: "restrict",
+        party: a.party,
+        beneficiary: a.beneficiary,
+        what: a.what,
+        on: a.target.kind,
+        square: a.target.kind === "square" ? a.target.square : 1,
+        ward: a.target.kind === "ward" ? a.target.ward : 1,
+        ticker: a.target.kind === "ticker" ? a.target.ticker : "",
+      });
+    else if (now && !cl.penalty && a.kind === "vote_with" && a.items === "all" && pair(a.party, a.other)) sh.terms.push({ k: "vote_with", party: a.party, other: a.other });
+    else raw();
+  }
+  return sh;
+}

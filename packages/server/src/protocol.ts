@@ -7,6 +7,7 @@
  * engine's `apply` decides whether they happen.
  */
 import type { Action, DocketItem, GameConfig, GameEvent, GameResult, SeatId } from "@lien/engine";
+import type { ContractDraft } from "@lien/engine/src/modules/contracts/dsl";
 import type { SeatView } from "./view";
 
 export const PROTOCOL_VERSION = 1;
@@ -168,7 +169,87 @@ export type ClientMsg =
   | { t: "prefs"; views?: "each" | "coalesced" }
   /** "I'm back": take your seat back from the AI after the turn timer handed it over (any action does this too). */
   | { t: "back" }
-  | { t: "ping"; n?: number };
+  | { t: "ping"; n?: number }
+  | NotaryRequest;
+
+// ------------------------------------------------------------------ the Notary (docs/NOTARY.md §2.3)
+
+/**
+ * The Notary's requests (a seated player's deal sheet). The model writes paper: the answer goes only to the asking seat,
+ * and nothing here applies an action. A drafted contract enters the game only when the player sends `contracts/propose`.
+ * Limits (server/src/notary.ts): one request in flight per seat, NOTARY_LIMITS drafts and reviews per seat per game,
+ * text up to 1,200 characters. A refusal comes back as `notary/refused`.
+ */
+export type NotaryRequest =
+  /** Plain words to one contract. `counterparties`: the deal sheet's rival(s), a hint. */
+  | { t: "notary/draft"; requestId: string; text: string; counterparties?: SeatId[] }
+  /** Facts about a contract's terms (the sheet as it stands). `originalText`: the words it was drafted from, if any. */
+  | { t: "notary/review"; requestId: string; draft: ContractDraft; originalText?: string | null }
+  /** Whether the Notary desk is open: answered with `notary/status` (the key never leaves the server). */
+  | { t: "notary/status"; requestId?: string };
+
+export type NotaryDraftOutcome = "drafted" | "needs_clarification" | "inexpressible" | "rejected" | "not_configured" | "failed";
+export type NotaryOpinionStatus = "opinion" | "rejected" | "not_configured" | "failed";
+
+/** The Notary's draft (only to the asking seat). `draft` is null unless the engine accepts it at proposal. No token counts. */
+export interface NotaryDraftedMsg {
+  t: "notary/drafted";
+  requestId: string;
+  outcome: NotaryDraftOutcome;
+  draft: ContractDraft | null;
+  problems: string[];
+  assumptions: string[];
+  questions: string[];
+  unsupported: string[];
+  /** Engine issues that would block signing right now (cash, holdings, ownership). */
+  atSigning: string[];
+  /** The engine's own warnings (reviewDraft). */
+  engineReview: string[];
+  /** The numbers audit: a figure in the words that the contract does not carry. */
+  notes: string[];
+  source: "notary";
+}
+
+export interface NotaryFinding {
+  /** Clause id, or null for the whole contract. */
+  clause: string | null;
+  code: string;
+  text: string;
+}
+
+/** Facts about the terms (only to the asking seat). No verdict field: it never says whether the deal is a good one. */
+export interface NotaryOpinionMsg {
+  t: "notary/opinion";
+  requestId: string;
+  status: NotaryOpinionStatus;
+  summary: string;
+  findings: NotaryFinding[];
+  /** The engine's own notes, shown first. */
+  engine: string[];
+  problems: string[];
+  source: "counsel";
+}
+
+export type NotaryRefusalCode = "BUSY" | "LIMIT" | "TOO_LONG" | "NOT_SEATED" | "NOT_STARTED" | "BAD_REQUEST" | "OFF";
+
+/** A Notary request the server did not take (a plain fact, in words). */
+export interface NotaryRefusedMsg {
+  t: "notary/refused";
+  requestId: string;
+  kind: "draft" | "review";
+  code: NotaryRefusalCode;
+  message: string;
+}
+
+export interface NotaryStatusMsg {
+  t: "notary/status";
+  requestId: string | null;
+  /** "byok": the key is in this Mac's Keychain; "hosted": the server's environment; "off": none. */
+  mode: "hosted" | "byok" | "off";
+  model: string;
+}
+
+export type NotaryReply = NotaryDraftedMsg | NotaryOpinionMsg | NotaryRefusedMsg | NotaryStatusMsg;
 
 // ------------------------------------------------------------------ server → client
 
@@ -251,7 +332,9 @@ export type ServerMsg =
   /** The room's running clocks changed (also carried in every view as `view.clocks`). */
   | { t: "clocks"; clocks: RoomClocks }
   | { t: "error"; code: string; message: string }
-  | { t: "pong"; n: number | null };
+  | { t: "pong"; n: number | null }
+  /** The Notary's answers: only ever to the seat that asked. */
+  | NotaryReply;
 
 /** What caused a batch of events: an action by a seat, played by a person or by the AI. */
 export interface ActionCause {

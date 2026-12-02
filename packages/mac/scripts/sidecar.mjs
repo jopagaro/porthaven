@@ -6,8 +6,9 @@
  *
  * Each is a Node single executable application (SEA): the official nodejs.org Node
  * binary for that architecture with packages/server's CommonJS bundle injected
- * (packages/server/dist/lien-server.cjs, which already contains the engine, the AI
- * and ws). Tauri's `bundle.externalBin: ["binaries/lien-server"]` picks the one whose
+ * (packages/server/dist/lien-server.cjs, which already contains the engine, the AI,
+ * the Notary and ws). The same binary runs the solo typewriter with `--notary-only`
+ * (src-tauri/src/notary.rs). Tauri's `bundle.externalBin: ["binaries/lien-server"]` picks the one whose
  * target triple matches the build and ships it as Contents/MacOS/lien-server.
  *
  *   node scripts/sidecar.mjs                       both architectures
@@ -44,7 +45,7 @@ const TARGETS = {
   "x86_64-apple-darwin": "darwin-x64",
 };
 /** Bump when this script's output changes in a way the stamp would not notice. */
-const RECIPE = 2;
+const RECIPE = 3;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mac = join(here, "..");
@@ -194,7 +195,8 @@ for (const triple of todo) {
   if (canRun(triple)) {
     const cmd = triple === "x86_64-apple-darwin" && arch() === "arm64" ? ["arch", ["-x86_64", exe, "--help"]] : [exe, ["--help"]];
     const r = spawnSync(cmd[0], cmd[1], { encoding: "utf8", timeout: 30_000 });
-    if (r.status !== 0 || !r.stdout.includes("Lien & Ledger room server")) {
+    // The same binary runs the solo typewriter (`--notary-only`): the bundle must carry packages/notary.
+    if (r.status !== 0 || !r.stdout.includes("Lien & Ledger room server") || !r.stdout.includes("--notary-only")) {
       fail(`${exe} --help failed (status ${r.status}):\n${r.stdout}\n${r.stderr}`);
     }
     log(`${triple}: smoke test passed (--help)`);

@@ -127,7 +127,7 @@ fn push_log(log: &Arc<Mutex<VecDeque<String>>>, line: String) {
 
 /// The sidecar: next to the app's executable (Contents/MacOS/lien-server in the bundle,
 /// target/<profile>/lien-server under `tauri dev`). LIEN_SIDECAR overrides it.
-fn sidecar_path() -> Result<PathBuf, String> {
+pub(crate) fn sidecar_path() -> Result<PathBuf, String> {
     if let Ok(p) = std::env::var("LIEN_SIDECAR") {
         return Ok(PathBuf::from(p));
     }

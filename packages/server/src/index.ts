@@ -11,3 +11,5 @@ export * from "./client";
 export * from "./clocks";
 export * from "./static";
 export * from "./botplay";
+export * from "./notary";
+export * from "./notary-http";

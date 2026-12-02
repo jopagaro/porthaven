@@ -102,6 +102,20 @@ export async function hostStatus(): Promise<HostStatus> {
   return need().core.invoke<HostStatus>("host_status");
 }
 
+/** Where the solo typewriter's Notary listens: http://127.0.0.1:<port>/, with this bearer token. */
+export interface NotaryEndpoint {
+  port: number;
+  token: string;
+}
+
+/**
+ * Start the Notary-only sidecar for a solo game (or get the one running): packages/mac/src-tauri/src/notary.rs. The
+ * OpenAI key never comes here: the sidecar reads it from the Keychain itself. Rejects outside the Mac app.
+ */
+export async function notaryStart(): Promise<NotaryEndpoint> {
+  return need().core.invoke<NotaryEndpoint>("notary_start");
+}
+
 /** Called if the server stops on its own (crash). Returns an unsubscribe function. */
 export async function onHostExited(cb: (e: HostExited) => void): Promise<() => void> {
   return need().event.listen<HostExited>("lien-host-exited", (e) => cb(e.payload));

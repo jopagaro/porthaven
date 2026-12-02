@@ -132,10 +132,38 @@ does not start a second server. To change the settings, call `host_stop` first.
 - **If the server dies on its own,** the app notices, reports it in `host_status` (`running: false`, `error`, `exitCode`, `log`) and emits `lien-host-exited`.
 - **Where the binary is found.** The server is found next to the app's executable: `Contents/MacOS/lien-server` in the bundle, or `target/<profile>/lien-server` under `tauri dev`. Set `LIEN_SIDECAR=/path/to/binary` to override it.
 
+## The solo typewriter: the Notary-only sidecar
+
+A solo game has no room server (its engine runs in the page), so the deal sheet's typewriter
+asks the same `lien-server` binary run in Notary-only mode (`src-tauri/src/notary.rs`,
+`packages/server/src/notary-http.ts`):
+
+```js
+const { port, token } = await invoke("notary_start"); // lazily, on the first Draft it; reused after
+await fetch(`http://127.0.0.1:${port}/notary/draft`, {
+  method: "POST",
+  headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+  body: JSON.stringify({ requestId, text, counterparties, state: view.state, seat: view.seat }),
+});
+await invoke("notary_stop");                           // also done when the app quits
+```
+
+- It runs `lien-server --notary-only --quiet` with `LIEN_EXIT_ON_STDIN_CLOSE=1`, so it never
+  outlives the app, and `LIEN_NOTARY_TOKEN`: 32 random bytes made by the app for each start.
+  The token is passed in the environment, never printed. The service binds `127.0.0.1` only,
+  checks the Host header, and refuses any request without the token.
+- It answers `POST /notary/draft`, `POST /notary/review` and `GET /notary/status` with the
+  room's own `notary/*` messages, under the room's limits (one request in flight, 40 drafts
+  and 40 reviews per seat per game, 1,200 characters of words).
+- The OpenAI key stays in the login Keychain (service `lien-ledger-openai`). The sidecar reads
+  it there when a call is about to be made. No command reads it, returns it or logs it.
+- In a plain browser (no Tauri) a solo game has no Notary: the strip says so.
+
 ### Permissions
 
 `src-tauri/capabilities/default.json` grants the window `core:default`, which includes
-event listening. `host_*` are the app's own commands, so they need no permission entry.
+event listening. `host_*` and `notary_*` are the app's own commands, so they need no
+permission entry.
 
 There is deliberately **no shell permission**. Rust spawns the sidecar, so no script in
 the page can start processes.

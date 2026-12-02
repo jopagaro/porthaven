@@ -34,7 +34,7 @@
  * refusal comes back with the engine's code and plain words.
  */
 import type { Action, SeatId } from "@lien/engine";
-import { CHECKABLE_ACTIONS, type AiDifficulty, type ClientMsg, type ClockInfo, type LobbyInfo, type RoomClocks, type RoomSettings, type SaveFile, type ServerMsg, type SeatView } from "@lien/server/browser";
+import { CHECKABLE_ACTIONS, type AiDifficulty, type ClientMsg, type ClockInfo, type LobbyInfo, type NotaryReply, type NotaryRequest, type RoomClocks, type RoomSettings, type SaveFile, type ServerMsg, type SeatView } from "@lien/server/browser";
 import { plainReason, type Batch, type BatchCause, type GameSource, type LocalSaveFile, type ProposeResult, type SourceStatus } from "./types";
 
 // ------------------------------------------------------------------ plumbing types
@@ -522,6 +522,45 @@ export class RoomSource implements GameSource {
   /** "I'm back": take the seat back after the turn timer handed it to the AI (any proposal also does). */
   back(): void {
     if (this.online && this._seat) this.send({ t: "back" });
+  }
+
+  /**
+   * Ask the room's Notary (docs/NOTARY.md §2.3): a draft from words, a reading of a contract, or whether the desk is open.
+   * Resolves with the server's answer to this request (only this seat ever gets it), or null when there is none to
+   * have: offline, an older server that does not know `notary/*`, or no answer within `timeoutMs`. Nothing is applied:
+   * a draft reaches the game only when the player sends it from the deal sheet.
+   */
+  notary(req: NotaryRequest, timeoutMs = 150_000): Promise<NotaryReply | null> {
+    if (this.closed || !this.online) return Promise.resolve(null);
+    const id = req.requestId ?? null;
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (r: NotaryReply | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.msgWaiters.delete(w);
+        resolve(r);
+      };
+      const w = (m: ServerMsg): boolean => {
+        if (m.t === "error" && m.code === "UNKNOWN_MESSAGE" && /notary/.test(m.message)) {
+          done(null);
+          return true;
+        }
+        if (m.t.startsWith("notary/") && ((m as { requestId?: string | null }).requestId ?? null) === id) {
+          done(m as NotaryReply);
+          return true;
+        }
+        return false;
+      };
+      const timer = setTimeout(() => done(null), timeoutMs);
+      this.msgWaiters.add(w);
+      try {
+        this.send(req);
+      } catch {
+        done(null);
+      }
+    });
   }
 
   /** Ask for a fresh view (and the events since the last one seen). */

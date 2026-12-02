@@ -24,6 +24,29 @@ Every Notary call ends in one of three things:
 The model has no tool that acts. It cannot sign, pay, file or vote. It sees only
 what the seat it serves is allowed to see. Replays never call it.
 
+### 0.1 What is built (2026-12-01)
+
+This document is the full design. What runs today is the **Drafter** and **Counsel**, on the
+OpenAI Responses API (`packages/notary`, see its README), behind the typewriter on the deal sheet:
+
+| Piece | Where | What it does |
+|---|---|---|
+| The library | `packages/notary` | `draftFromWords` and `counselOpinion`: one strict call, the engine's validators, one repair (§8.1); facts only, no verdict field (§8.3). |
+| Room games | `packages/server/src/notary.ts`, `server.ts` | `notary/draft`, `notary/review` and `notary/status` from a seated player (§2.3, with `t` as the wire's type field). Answers go to that seat alone, with no token counts. Refusals come back as `notary/refused` in words. |
+| Solo games, Mac | `packages/server/src/notary-http.ts`, `packages/mac/src-tauri/src/notary.rs` | `lien-server --notary-only`: 127.0.0.1 only, a per-start random bearer token (§2.1), POST `/notary/draft` and `/notary/review`, GET `/notary/status`. The page sends the game as its seat sees it. The app starts it lazily with `invoke("notary_start")` and stops it on quit. |
+| Solo games, browser | none | No Notary (§2.1, "Hot-seat in a browser"). The strip says "The Notary is not set up on this machine." |
+| The deal sheet | `packages/client/src/screens/deals/typewriter.ts`, `composer.ts`, `draft.ts` | The typewriter strip: words in (≤ 1,200 characters, Cmd/Ctrl+Enter), a drafted contract laid out on the real sheet (`sheetFromDraft`), the notes box (each clause, Assumed, Not drafted, the numbers audit), questions back, and **Read it over** on the sheet as it stands. Only Send by tube sends. |
+
+Limits, per seat (instead of the ribbon of §12.3, not built): one request in flight, 40 drafts
+and 40 reviews per game (`NOTARY_LIMITS`), and words up to 1,200 characters. The seat-scoped
+digest (§6.1) is the library's `buildDigest`. The prompt-injection structure of §10.1 holds:
+the words are JSON-encoded data in a sealed slot, the engine validates every draft, the party
+check runs, and nothing is sent without the player.
+
+Not built yet: the Typist, the Negotiator, the Judge, `notary/cancel`, `replyTo`, the ribbon,
+the Settings line about what is sent, and `notary_set_key` / `notary_clear_key` (the key is
+set up with `security add-generic-password`, see the package README).
+
 ---
 
 ## 1. Roles at a glance

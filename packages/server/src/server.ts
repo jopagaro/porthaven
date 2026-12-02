@@ -21,8 +21,10 @@ import { engine as defaultEngine, type Engine, type SeatId } from "@lien/engine"
 import { loadAiPackage, type LoadedAi } from "./ai";
 import { serverUrls, lanAddresses } from "./lan";
 import { staticRoot, type StaticRoot } from "./static";
-import { PROTOCOL_VERSION, type ClientMsg, type SaveFile, type ServerMsg } from "./protocol";
+import { PROTOCOL_VERSION, type ClientMsg, type NotaryRequest, type SaveFile, type ServerMsg } from "./protocol";
 import { cleanName, normaliseSettings, Room, type Peer, type RoomOptions } from "./room";
+import { NotaryDesk, type NotaryLimits } from "./notary";
+import type { Notary } from "@lien/notary";
 
 export const SERVER_NAME = "Lien & Ledger room server";
 /** Room-code alphabet: no I or O (they read as 1 and 0). */
@@ -62,6 +64,14 @@ export interface ServerOptions {
    * always keep their own. For tests of an older edition's table.
    */
   rulesVersion?: number;
+  /**
+   * The Notary (packages/notary) that answers `notary/*` from seated players. Default: createNotary(), which looks for
+   * the OpenAI key (OPENAI_API_KEY, else the Mac Keychain) only when a call is about to be made. null: no Notary (every
+   * request is refused with OFF, and `notary/status` says "off").
+   */
+  notary?: Notary | null;
+  /** Override the Notary's per-seat limits (tests). Default NOTARY_LIMITS (notary.ts). */
+  notaryLimits?: Partial<NotaryLimits>;
   log?: (msg: string) => void;
 }
 
@@ -93,6 +103,8 @@ export interface LienServer {
   readonly wss: WebSocketServer;
   readonly rooms: Map<string, Room>;
   readonly ai: LoadedAi | null;
+  /** The Notary desk (its per-seat counts). */
+  readonly notary: NotaryDesk;
   /** The built client this server serves, if any. */
   readonly clientDir: string | null;
   listen(): Promise<{ port: number; host: string; urls: { http: string[]; ws: string[]; game: string[]; join: string[] } }>;
@@ -129,6 +141,7 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
   const client: StaticRoot | null = opts.clientDir ? staticRoot(opts.clientDir) : null;
   if (opts.clientDir && !client) log(`no client build at ${opts.clientDir} (no index.html): serving the status page only`);
   const joinPath = opts.joinPath ?? "/index.html?join={code}";
+  const notary = new NotaryDesk(opts.notary, opts.notaryLimits ?? {});
   const allUrls = () => {
     const u = serverUrls(host, boundPort);
     return { ...u, game: client ? u.http : [], join: client ? u.http.map((h) => `${h}join/`) : [] };
@@ -408,6 +421,10 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
         });
         return;
       }
+      case "notary/draft":
+      case "notary/review":
+      case "notary/status":
+        return notaryRequest(peer, msg);
       case "load": {
         const r = needRoom();
         if (!r) return;
@@ -424,6 +441,32 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
       default:
         return peer.send({ t: "error", code: "UNKNOWN_MESSAGE", message: `unknown message type ${String((msg as { t: unknown }).t)}` });
     }
+  }
+
+  /**
+   * A seated player's Notary request. The desk reads the room's state through that seat's eyes and never changes it; the
+   * answer (or a refusal, in words) goes to the asking socket alone. Nothing about the words or the answer is logged.
+   */
+  function notaryRequest(peer: Peer, msg: NotaryRequest): void {
+    const rid = (msg as { requestId?: unknown }).requestId;
+    const requestId = typeof rid === "string" ? rid.slice(0, 64) : "";
+    if (msg.t === "notary/status") {
+      void notary.status(requestId || null).then((m) => peer.send(m));
+      return;
+    }
+    const kind = msg.t === "notary/draft" ? "draft" : "review";
+    const room = peer.room;
+    const refuse = (code: "NOT_STARTED" | "NOT_SEATED", message: string) => peer.send({ t: "notary/refused", requestId, kind, code, message });
+    if (!room || !room.state) return refuse("NOT_STARTED", "The game has not started.");
+    if (room.over) return refuse("NOT_STARTED", "The game is over.");
+    const seat = room.playerSeat(peer);
+    if (!seat) return refuse("NOT_SEATED", "Only a player in a seat can use the Notary.");
+    const who = { game: room.code, seat, state: room.state };
+    const answer = msg.t === "notary/draft" ? notary.draft(who, msg) : notary.review(who, msg);
+    void answer.then((m) => {
+      log(`[${room.code}] notary ${kind} for ${seat}: ${m.t === "notary/refused" ? `refused (${m.code})` : m.t === "notary/drafted" ? m.outcome : m.status}`);
+      peer.send(m);
+    });
   }
 
   // Heartbeat: drop sockets that stop answering pings (a laptop lid closed on the LAN).
@@ -456,6 +499,7 @@ export async function createLienServer(opts: ServerOptions = {}): Promise<LienSe
     wss,
     rooms,
     ai,
+    notary,
     clientDir: client?.dir ?? null,
     createRoom,
     loadRoom,

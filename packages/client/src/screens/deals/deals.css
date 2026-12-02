@@ -333,3 +333,53 @@ html.ll-rm .dl-env.is-new,html.ll-rm .dl-chip.is-new{animation:none}
 .dl-ch .offer .dl-clauses > li{font-size:16px; padding:6px 0}
 .dl-ch .offer .ll-preview{font-size:15px; margin-top:8px; padding-top:6px; padding-bottom:6px}
 .dl-ch .offer .offer__acts{margin-top:10px}
+
+/* ---------- the typewriter strip (docs/ui/typewriter-mock): words in, the Notary's draft onto this sheet ---------- */
+.dl-sheet .nt-tw{flex-shrink:0; margin:0; position:relative; padding:10px 14px 12px; border:1px solid rgba(60,40,20,.28);
+  background:linear-gradient(#f7f1e1,#efe5cd); box-shadow:inset 0 1px 0 #fffaf0, 0 1px 2px rgba(40,25,10,.12)}
+.dl-sheet .nt-tw__k{display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin-bottom:8px; font:600 12px/1 "IM Fell English SC",serif; letter-spacing:.22em; text-transform:uppercase; color:#5a4530}
+.dl-sheet .nt-tw__k > span{white-space:nowrap}
+.dl-sheet .nt-tw__k small{font:italic 13px/1.15 "Libre Caslon Text",serif; letter-spacing:0; text-transform:none; color:#7a6650; text-align:right}
+.dl-sheet .nt-tw__row{display:flex; gap:12px; align-items:stretch}
+.dl-sheet .nt-tw__paper{flex:1; min-width:0; min-height:52px; margin:0; padding:9px 12px; border:1px solid rgba(60,40,20,.22); border-bottom:2px solid rgba(60,40,20,.35); border-radius:0; box-sizing:border-box;
+  background:#fffdf6 repeating-linear-gradient(transparent 0 23.5px, rgba(90,120,160,.12) 23.5px 24.5px); background-attachment:local;
+  font:17px/1.45 "Special Elite",monospace; color:#2a1d12; caret-color:#2a1d12; resize:none; outline:none}
+.dl-sheet textarea.nt-tw__paper{overflow:auto}
+.dl-sheet .nt-tw__paper::placeholder{color:#a2927e; opacity:1}
+.dl-sheet .nt-tw__paper:focus-visible{box-shadow:var(--ring-paper)}
+.dl-sheet .nt-tw__paper.is-dim{color:#6d5f50}
+.dl-sheet .nt-tw__paper:disabled{background-color:#f4eedf; color:#8a7c68}
+.dl-sheet .nt-tw__btns{display:flex; flex-direction:column; gap:6px; justify-content:center}
+.dl-sheet .nt-tw__btns .ll-btn{min-width:150px; white-space:nowrap}
+.dl-sheet .nt-tw__busy{margin:8px 0 0; font:italic 15px/1.3 "Libre Caslon Text",serif; color:#5a4530}
+/* drafted: one line of the words, the DRAFTED stamp, Read it over and Type again */
+.dl-sheet .nt-tw.is-compact{padding:8px 14px}
+.dl-sheet .nt-tw.is-compact .nt-tw__k{margin-bottom:6px}
+.dl-sheet .nt-tw.is-compact .nt-tw__row{align-items:center}
+.dl-sheet .nt-tw.is-compact .nt-tw__paper{position:relative; min-height:0; padding:6px 120px 6px 12px; background-image:none; white-space:nowrap; overflow:hidden}
+.dl-sheet .nt-tw__line{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dl-sheet .nt-tw.is-compact .nt-tw__btns{flex-direction:row}
+.dl-sheet .nt-tw.is-compact .nt-tw__btns .ll-btn{min-width:0; padding-left:16px; padding-right:16px}
+.dl-sheet .nt-stamp{position:absolute; right:8px; top:50%; margin-top:-12px; transform:rotate(-6deg); padding:4px 8px; border:2px solid #7a2a1e; color:#7a2a1e; background:rgba(255,250,240,.4);
+  font:700 13px/1 "Special Elite",monospace; letter-spacing:.18em; opacity:.85; pointer-events:none}
+/* the notes box: what was put on the sheet, a question back, a reading of the terms, or a fact */
+.dl-sheet .nt-notes{margin:10px 0 0; padding:8px 12px; max-height:240px; overflow:auto; border-left:3px solid #2f3e5c; background:rgba(47,62,92,.06); font:14.5px/1.4 "Libre Caslon Text",serif; color:#2a1d12}
+.dl-sheet .nt-notes h4{margin:0 0 4px; font:600 12px/1 "IM Fell English SC",serif; letter-spacing:.2em; text-transform:uppercase; color:#2f3e5c}
+.dl-sheet .nt-notes ul{margin:0; padding:0; list-style:none}
+.dl-sheet .nt-notes li{position:relative; margin:3px 0; padding-left:18px}
+.dl-sheet .nt-notes li::before{content:"·"; position:absolute; left:6px; font-weight:700}
+.dl-sheet .nt-notes li b{font-weight:700}
+.dl-sheet .nt-notes .nt-foot{margin-top:2px; font:italic 13px/1.3 "Libre Caslon Text",serif; color:#6d5f50}
+.dl-sheet .nt-notes.is-ask{border-left-color:#8a5a12; background:rgba(160,110,30,.08)}
+.dl-sheet .nt-notes.is-ask h4{color:#8a5a12}
+.dl-sheet .nt-notes.is-counsel{border-left-color:#3d5a3a; background:rgba(61,90,58,.07)}
+.dl-sheet .nt-notes.is-counsel h4{color:#3d5a3a}
+.dl-sheet .nt-notes.is-fact{border-left-color:#7a2a1e; background:rgba(122,42,30,.06)}
+.dl-sheet .nt-notes.is-fact h4{color:#7a2a1e}
+.dl-sheet .nt-notes.is-two ul{column-count:2; column-gap:28px; column-fill:balance}
+.dl-sheet .nt-notes.is-two li{break-inside:avoid}
+/* while a draft is shown the empty trays give way, so its clauses stay in sight at 1920×1080 */
+.dl-sheet.nt-drafted .dl-trays{min-height:0}
+.dl-sheet.nt-drafted .dl-tray{padding:8px 12px; max-height:150px}
+.dl-sheet.nt-drafted .dl-tray__k{margin-bottom:6px}
+.dl-sheet.nt-drafted .dl-tray__hint{min-height:34px; padding:4px 10px; font-size:16px}

@@ -7,6 +7,9 @@
  * It opens over whatever the player is looking at (the board, the Book, a letter), pre-filled from where it was
  * opened, and the result comes back on the sheet: SENT, or the engine's refusal in its own words.
  *
+ * The typewriter (typewriter.ts) sits at the top of the middle column: the player types the deal in plain words, the
+ * Notary drafts it onto this same sheet, and the player changes it and sends it as usual. Nothing is sent by it.
+ *
  * THE CLIENT NEVER COMPUTES A RULE: the fee, the gift tax and every objection are the engine's own functions on the
  * view's state (draft.ts); the engine judges the proposal again when it arrives.
  */
@@ -19,7 +22,9 @@ import { USURY_CAP_BP } from "@lien/engine/src/modules/banking/constants";
 import type { ScreenContext } from "../../game/screens";
 import type { SeatView } from "../../source/types";
 import { CLOSE, por, SWAP, swatch, wardAttr, XSVG } from "./art";
-import { blankSheet, isEmpty, preview, sheetFrom, type Item, type Pledge, type Sheet, type Term, type TermKind } from "./draft";
+import { blankSheet, isEmpty, preview, sheetFrom, sheetFromDraft, type Item, type Pledge, type Sheet, type Term, type TermKind } from "./draft";
+import { NOTARY_TEXT_MAX, notaryFor, type NotaryClient } from "./notary";
+import { blankTw, draftOutcome, draftWhy, opinionBox, stripHTML, type TwState } from "./typewriter";
 import { $, $$, hydrate, LL, pha, pressAll, reduced, repaintPortraits, sfx, sleep, stampOn } from "./kitx";
 import { actionText, cashBand, contractOf, esc, fl, holdingsOf, levelName, quarterName, ROMAN, sqName, stateOf, tableOf, triggerText, wardName, type Any, type Holdings, type Table } from "./model";
 
@@ -75,6 +80,10 @@ export function createComposer(ctx: ScreenContext): Composer {
   let fresh: string | null = null; // the chip that just landed (its drop animation)
   let err = "";
   let refused: { key: string; why: string } | null = null;
+  // the typewriter: its strip, the Notary it asks (chosen at each open), and a counter that drops stale answers
+  let tw: TwState = blankTw();
+  let nc: NotaryClient | null = null;
+  let twGen = 0;
   const refusalKey = (v: SeatView, draft: unknown) => `${v.version}|${JSON.stringify(draft)}`;
 
   const view = () => ctx.view();
@@ -329,19 +338,22 @@ export function createComposer(ctx: ScreenContext): Composer {
     if (!v || !sh) return;
     const t = tableOf(v);
     const fid = document.activeElement && el.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const caret = fid instanceof HTMLTextAreaElement ? [fid.selectionStart, fid.selectionEnd] : null;
     const fkey = fid ? fid.dataset.amt ?? fid.dataset.qty ?? fid.dataset.price ?? (fid.dataset.term ? `${fid.dataset.term}/${fid.dataset.f}` : fid.id) : null;
     const counter = sh.counter ? contractOf(v, sh.counter) : null;
     const others = t.others();
     const cps = others
       .map((p) => `<button class="dl-cp" type="button" role="radio" aria-checked="${p.id === sh!.other}" data-cp="${p.id}" style="--ink-c:${esc(p.ink)}">${por(p.portrait, "dl-por", 36)}<b>${esc(p.name)}</b></button>`)
       .join("");
+    // the trays give way while a draft is shown, or while the notes box sits above terms already on the sheet
+    el.classList.toggle("nt-drafted", tw.mode === "compact" || (tw.box !== null && sh.terms.length > 0));
     el.innerHTML = `<div class="dl-nt ll-paper" data-surface="paper">
       <button class="ll-ibtn ll-ibtn--s ll-ibtn--knob dl-nt__close" type="button" id="dlClose" aria-label="Put the sheet away" data-tag="Put the sheet away" data-tag-key="Esc">${CLOSE}</button>
       <header class="dl-nt__hd"><div><span class="ll-eyebrow">${counter ? `A counter-offer · to ${esc(t.name(counter.proposer))}’s “${esc(counter.draft.title || counter.id)}”` : "A deal · the Bureau of Deeds"}</span><h2 class="ll-d2" id="dlT">With ${esc(t.name(sh.other))}</h2></div>
         <div class="dl-cps" role="radiogroup" aria-label="Deal with">${cps}</div>
         <span class="ll-fileno">${esc(quarterName(stateOf(v).clock.quarter))}<br>Your cash ${fl(holds(v, sh.me).cash)}</span></header>
       <div class="dl-nt__grid">${pfHTML(v, "give")}
-        <div class="dl-mid"><div class="dl-trays">${trayHTML("give", v)}<div class="dl-mid__x">${SWAP}</div>${trayHTML("get", v)}</div>${termsHTML(v)}</div>
+        <div class="dl-mid">${stripHTML(tw)}<div class="dl-trays">${trayHTML("give", v)}<div class="dl-mid__x">${SWAP}</div>${trayHTML("get", v)}</div>${termsHTML(v)}</div>
         ${pfHTML(v, "get")}</div>
       ${footHTML(v)}</div>`;
     hydrate(el);
@@ -352,7 +364,18 @@ export function createComposer(ctx: ScreenContext): Composer {
     if (fkey) {
       const back = $$<HTMLElement>("input, select, button", el).find((x) => (x.dataset.amt ?? x.dataset.qty ?? x.dataset.price ?? (x.dataset.term ? `${x.dataset.term}/${x.dataset.f}` : x.id)) === fkey);
       back?.focus({ preventScroll: true });
+      if (caret && back instanceof HTMLTextAreaElement) back.setSelectionRange(caret[0]!, caret[1]!);
     }
+  }
+
+  /** A row of the sheet in words ("term I (a loan)", "the cash", "Wharf Row"). */
+  function rowName(row: string): string {
+    const [kind, k] = row.split(":");
+    const i = Number(k);
+    if (kind === "term") return `term ${ROMAN[i] ?? i + 1} (${(TERM_NAME[sh!.terms[i]?.k ?? "raw"] ?? "a term").toLowerCase()})`;
+    const it = (kind === "give" ? sh!.give : sh!.get)[i];
+    if (!it) return "a line";
+    return it.k === "cash" ? "the cash" : it.k === "deed" ? sqName(it.sq) : it.k === "bonds" ? `the ${it.bond} bonds` : it.k === "note" ? `note ${it.position}` : `the ${it.ticker} shares`;
   }
 
   /** The preview, the fee and the Send key, from the engine's judgement of the sheet as it stands. */
@@ -360,14 +383,6 @@ export function createComposer(ctx: ScreenContext): Composer {
     const v = view();
     if (!v || !sh) return;
     const t = tableOf(v);
-    const rowName = (row: string) => {
-      const [kind, k] = row.split(":");
-      const i = Number(k);
-      if (kind === "term") return `term ${ROMAN[i] ?? i + 1} (${(TERM_NAME[sh!.terms[i]?.k ?? "raw"] ?? "a term").toLowerCase()})`;
-      const it = (kind === "give" ? sh!.give : sh!.get)[i];
-      if (!it) return "a line";
-      return it.k === "cash" ? "the cash" : it.k === "deed" ? sqName(it.sq) : it.k === "bonds" ? `the ${it.bond} bonds` : it.k === "note" ? `note ${it.position}` : `the ${it.ticker} shares`;
-    };
     const P = preview(v, sh, rowName);
     const pv = $("#dlPv", el)!;
     const send = $<HTMLButtonElement>("#dlSend", el)!;
@@ -719,6 +734,19 @@ export function createComposer(ctx: ScreenContext): Composer {
   });
   el.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement;
+    if (t.id === "ntText") {
+      tw.text = t.value.slice(0, NOTARY_TEXT_MAX);
+      const key = $<HTMLElement>("#ntDraft", el);
+      const why = draftWhy(tw);
+      if (key && why) {
+        key.setAttribute("aria-disabled", "true");
+        key.dataset.tagWhy = why;
+      } else if (key) {
+        key.removeAttribute("aria-disabled");
+        delete key.dataset.tagWhy;
+      }
+      return;
+    }
     if (t.dataset.amt) setRow(t.dataset.amt, "amt", t.value);
     else if (t.dataset.qty) setRow(t.dataset.qty, "qty", t.value);
     else if (t.dataset.price) setRow(t.dataset.price, "price", t.value);
@@ -741,7 +769,14 @@ export function createComposer(ctx: ScreenContext): Composer {
   // typing in a blank is typing, not a game key
   el.addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement;
-    if ((t.tagName === "INPUT" || t.tagName === "SELECT") && e.key !== "Escape") e.stopPropagation();
+    if (t.id === "ntText" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      // Cmd/Ctrl+Enter drafts (a plain Enter is a new line on the paper)
+      e.preventDefault();
+      e.stopPropagation();
+      void draftIt();
+      return;
+    }
+    if ((t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") && e.key !== "Escape") e.stopPropagation();
   });
   el.addEventListener("ll-commit", (e) => {
     const t = e.target as HTMLElement;
@@ -758,10 +793,19 @@ export function createComposer(ctx: ScreenContext): Composer {
     }
     if (t.closest("#dlClose") || t.id === "dlCancel") close("x");
     else if (t.id === "dlSend") void send();
+    else if (t.id === "ntDraft") void draftIt();
+    else if (t.id === "ntRead") void readIt();
+    else if (t.id === "ntAgain") typeAgain();
+    else if (t.id === "ntClear") {
+      tw.text = "";
+      tw.box = null;
+      render();
+      $<HTMLTextAreaElement>("#ntText", el)?.focus({ preventScroll: true });
+    }
   });
   el.addEventListener("ll-refuse", (e) => {
     const t = e.target as HTMLElement;
-    if (t.id === "dlSend") {
+    if (t.id === "dlSend" || t.id === "ntDraft" || t.id === "ntRead") {
       sfx("denied");
       try {
         LL()?.tag?.show?.(t, true);
@@ -771,6 +815,69 @@ export function createComposer(ctx: ScreenContext): Composer {
     }
   });
   // kit .ll-btn keys built by hydrate commit with ll-commit; plain buttons above use click
+
+  // ------------------------------------------------------------------ the typewriter
+  /** Draft it: the words go to the Notary; a drafted contract replaces what is on the sheet. Nothing is sent. */
+  async function draftIt() {
+    if (!sh || !nc || tw.busy || draftWhy(tw)) return;
+    const text = tw.text.trim().slice(0, NOTARY_TEXT_MAX);
+    const gen = ++twGen;
+    tw.busy = "draft";
+    render();
+    const answer = await nc.draft(text, [sh.other]);
+    if (gen !== twGen || !open || !sh) return;
+    tw.busy = null;
+    const v = view();
+    if (!v) return;
+    const out = draftOutcome(answer, tableOf(v), sh.me, nc.where);
+    tw.box = out.box;
+    if (out.kind === "sheet") {
+      const next = sheetFromDraft(out.draft, sh.me);
+      // a counter-offer stays one while it is still with the same party (sending declines theirs first)
+      next.counter = next.other === sh.other ? sh.counter : null;
+      sh = next;
+      err = "";
+      tw.mode = "compact";
+      tw.drafted = text;
+      sfx("paper");
+    }
+    render();
+  }
+
+  /** Read it over: facts about the sheet's terms as they stand now, the player's changes included. */
+  async function readIt() {
+    const v = view();
+    if (!v || !sh || !nc || tw.busy) return;
+    const P = preview(v, sh, rowName);
+    if (isEmpty(sh)) {
+      tw.box = { kind: "fact", title: "Read over", items: ["The sheet has nothing on it."], foot: "" };
+      render();
+      return;
+    }
+    const gen = ++twGen;
+    tw.busy = "review";
+    render();
+    const answer = await nc.review(P.draft, tw.drafted);
+    if (gen !== twGen || !open || !sh) return;
+    tw.busy = null;
+    const T2 = tableOf(view() ?? v);
+    tw.box = opinionBox(answer, T2, (id) => (P.map[id] ? rowName(P.map[id]!).replace(/^./, (c) => c.toUpperCase()) : null), nc.where);
+    render();
+  }
+
+  /** Type again: the full paper, the words kept; the sheet keeps what is on it until the next draft. */
+  function typeAgain() {
+    twGen++;
+    tw.mode = "full";
+    tw.busy = null;
+    tw.box = null;
+    render();
+    const ta = $<HTMLTextAreaElement>("#ntText", el);
+    if (ta) {
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+  }
 
   // ------------------------------------------------------------------ sending
   async function send() {
@@ -841,6 +948,7 @@ export function createComposer(ctx: ScreenContext): Composer {
   }
   function finish() {
     open = false;
+    twGen++;
     sh = null;
     err = "";
     el.hidden = true;
@@ -852,6 +960,10 @@ export function createComposer(ctx: ScreenContext): Composer {
       if (!s) return;
       sh = s;
       err = "";
+      // a fresh typewriter on every opening (a rival's chip, the Book, a letter, a counter-offer)
+      twGen++;
+      nc = notaryFor(ctx.source, () => view());
+      tw = blankTw(nc.kind === "off" ? nc.where : null);
       render();
       if (open) return;
       open = true;
@@ -876,7 +988,7 @@ export function createComposer(ctx: ScreenContext): Composer {
     },
     debug: () => {
       const v = view();
-      return v && sh ? { sheet: JSON.parse(JSON.stringify(sh)), preview: preview(v, sh), empty: isEmpty(sh) } : null;
+      return v && sh ? { sheet: JSON.parse(JSON.stringify(sh)), preview: preview(v, sh), empty: isEmpty(sh), typewriter: { ...tw, notary: nc?.kind ?? null } } : null;
     },
   };
 }
