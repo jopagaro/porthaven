@@ -17,8 +17,8 @@
  *   - 7 votes elects, at every election (regular, snap or vacancy), however late in the game.
  *
  * Election score = disposition, with the ward term read from the quarter-start snapshot
- *   + the Gazette's endorsement (+5, at-large councillors) + the Crown Club (+5, one at-large
- *   councillor). The endorsement and the club are written by the lever actions.
+ *   + the Gazette's endorsement (+5, one at-large councillor the chair names) + the Crown Club (+7,
+ *   one at-large councillor). The endorsement and the club are written by the lever actions.
  */
 import { WARDS, square, type WardId } from "../../core/board";
 import type { ModuleContext } from "../../core/module";
@@ -212,7 +212,8 @@ export interface ElectionScoreLine {
 
 export function endorsementTerm(state: S, c: C, seat: SeatId): number {
   const e = raceR(state)?.endorse;
-  return e && e.seat === seat && e.quarter === state.clock.quarter && c.ward === null ? ENDORSEMENT_POINTS : 0;
+  // one at-large councillor of the chair's choosing (an endorsement recorded without one reaches every at-large seat)
+  return e && e.seat === seat && e.quarter === state.clock.quarter && c.ward === null && (e.councillor === undefined || e.councillor === c.id) ? ENDORSEMENT_POINTS : 0;
 }
 
 export function clubTerm(state: S, c: C, seat: SeatId): number {

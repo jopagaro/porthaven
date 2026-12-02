@@ -148,9 +148,13 @@ const act = (d: DocketItem) => d.action as unknown as A;
 export function noConfidenceLine(docket: DocketItem[]): DocketItem | null {
   return tableLines(docket, (s) => s.kind === "noConfidence")[0] ?? null;
 }
-/** The Gazette chair's endorsement line, or null. */
+/** The Gazette chair's endorsement lines: one per at-large councillor it may reach. */
+export function endorseLines(docket: DocketItem[]): DocketItem[] {
+  return docket.filter((d) => act(d).type === "politics/lever" && act(d).lever === "endorse");
+}
+/** The first endorsement line, or null (whether the Gazette may endorse at all). */
 export function endorseLine(docket: DocketItem[]): DocketItem | null {
-  return docket.find((d) => act(d).type === "politics/lever" && act(d).lever === "endorse") ?? null;
+  return endorseLines(docket)[0] ?? null;
 }
 /** Crown Heights Realty's chair: one line per at-large councillor. */
 export function clubLines(docket: DocketItem[]): DocketItem[] {

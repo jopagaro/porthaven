@@ -3,7 +3,7 @@
  * company (more than half its shares) may pull its lever once a quarter, on his own turn. Every
  * lever is public.
  *
- *   PGZ  endorse himself at this quarter's election (+5 with the at-large councillors; he must have
+ *   PGZ  endorse himself at this quarter's election (+5 with one at-large councillor he names; he must have
  *        held the chair since the quarter began), or slant a motion ±2 (not No Confidence), or print
  *        a story on a rival whose scandal is public (Reputation −5; once per rival per 4 quarters)
  *   PWW  defer upkeep in one ward: 30% chance of an outage there at the quarter-end (mood −5, that
@@ -15,7 +15,7 @@
  *        ƒ100 of company cash (it ends now; mood +3; Reputation +2; Populists +5 toward the chair)
  *   MBP  underwrite an Infrastructure Bill: +2 from Machine and Developer councillors on it; if it
  *        passes, the bank earns 2% of the spend and Machine +5 toward the chair
- *   CHR  the Crown Club: one at-large councillor +5 toward the chair at this quarter's election
+ *   CHR  the Crown Club: one at-large councillor +7 toward the chair at this quarter's election
  *
  * Every entry point is reached only under edition 3; `race.levers` never exists in editions 1–2.
  */
@@ -151,6 +151,10 @@ export function leverProblem(state: S, seat: SeatId, a: LeverArgs): Problem | nu
       if (!electionQuarter(state)) return bad("POLITICS_MOOT", "no election of a Mayor at this quarter-end");
       if (pgzChairAtQuarterStart(state) !== seat) return bad("POLITICS_LIMIT", "only a chair who held the Gazette when the quarter began may endorse");
       if (!standingSeats(state).includes(seat)) return bad("POLITICS_MOOT", "you are not standing at this election");
+      {
+        const c = p.councillors.find((x) => x.id === a.councillor);
+        if (!c || c.vacant || c.ward !== null) return bad("INVALID_ARGUMENT", "name a sitting at-large councillor");
+      }
       return null;
     case "slant": {
       const m = p.agenda.find((x) => x.id === a.motion);
@@ -209,8 +213,8 @@ export function pullLever(state: GameState, ctx: ModuleContext, seat: SeatId, a:
   let outcome: string | null = null;
   switch (a.lever) {
     case "endorse":
-      race(state).endorse = { seat, quarter: q };
-      target = seat;
+      race(state).endorse = { seat, quarter: q, councillor: a.councillor! };
+      target = a.councillor!;
       break;
     case "slant": {
       const m = p.agenda.find((x) => x.id === a.motion)!;

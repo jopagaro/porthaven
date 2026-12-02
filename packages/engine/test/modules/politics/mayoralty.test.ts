@@ -302,16 +302,17 @@ describe("edition 3: ward holdings are frozen for the vote (§2.2)", () => {
 });
 
 describe("edition 3: the endorsement and the Crown Club terms", () => {
-  it("the Gazette's endorsement is +5 with the at-large councillors only; the club +5 with one", () => {
+  it("the Gazette's endorsement is +5 with the one at-large councillor named; the club +7 with one", () => {
     const s = at(8);
     const r = s.modules.politics.race!;
-    r.endorse = { seat: "s1", quarter: 8 };
-    r.club = { councillor: "c10", seat: "s1", quarter: 8 };
+    const atLarge = s.modules.politics.councillors.filter((c) => c.ward === null).map((c) => c.id);
+    const [en, cl] = [atLarge[1]!, atLarge[0]!];
+    r.endorse = { seat: "s1", quarter: 8, councillor: en };
+    r.club = { councillor: cl, seat: "s1", quarter: 8 };
     const lines = electionScores(s, "s1");
     for (const l of lines) {
-      const c = s.modules.politics.councillors.find((x) => x.id === l.councillor)!;
-      expect(l.endorsement).toBe(c.ward === null ? 5 : 0);
-      expect(l.club).toBe(l.councillor === "c10" ? 5 : 0);
+      expect(l.endorsement).toBe(l.councillor === en ? 5 : 0);
+      expect(l.club).toBe(l.councillor === cl ? 7 : 0);
       expect(l.score).toBeCloseTo(l.frozenDisposition + l.endorsement + l.club, 9);
     }
     // Last quarter's endorsement counts for nothing.

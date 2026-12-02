@@ -57,6 +57,8 @@ import {
   leverProblem,
   PHASES,
   mayorVoteBar,
+  CLUB_POINTS,
+  ENDORSEMENT_POINTS,
   moodPull,
   moneyInfluence,
   nominateProblem,
@@ -561,25 +563,28 @@ function electionLevers(ctx: PolCtx, rv: RaceView, plan: Plan, inRace: boolean):
   const { seat } = ctx;
   const mine = rv.votes[seat] ?? 0;
   const contending = inRace || mine >= 3 || plan.safe >= 3;
-  for (const d of lines(ctx, "politics/lever")) {
-    const a = d.action as { lever: string; councillor?: string; ticker: string };
-    if (a.lever === "endorse") out.push(cand(d.action, contending ? P_WIN + 2e5 : 5e4, "the Gazette endorses me for Mayor"));
-  }
-  // The Crown Club: the at-large councillor whom +5 moves furthest toward a vote for this seat.
-  let best: { d: DocketItem; gain: number } | null = null;
-  for (const d of lines(ctx, "politics/lever")) {
-    const a = d.action as { lever: string; councillor?: string };
-    if (a.lever !== "crownClub" || !a.councillor) continue;
-    const c = rv.voters.find((x) => x.id === a.councillor);
-    if (!c) continue;
-    const m = rv.score(seat, c) + 5;
-    let rival = -Infinity;
-    for (const s of rv.standing) if (s !== seat) rival = Math.max(rival, rv.score(s, c));
-    const flips = rv.voteOf[c.id] !== seat && m >= rv.bar && m > rival + 1e-6;
-    const gain = (flips ? 100 : 0) + Math.min(0, m - Math.max(rv.bar, rival));
-    if (!best || gain > best.gain) best = { d, gain };
-  }
-  if (best) out.push(cand(best.d.action, contending ? P_WIN + 1e5 : 3e4, `host ${(best.d.action as { councillor: string }).councillor} at the Crown Club`));
+  // The Gazette's endorsement and the Crown Club each reach one at-large councillor: the one whom
+  // the lever's points move furthest toward a vote for this seat.
+  const bestOf = (lever: string, pts: number): DocketItem | null => {
+    let best: { d: DocketItem; gain: number } | null = null;
+    for (const d of lines(ctx, "politics/lever")) {
+      const a = d.action as { lever: string; councillor?: string };
+      if (a.lever !== lever || !a.councillor) continue;
+      const c = rv.voters.find((x) => x.id === a.councillor);
+      if (!c) continue;
+      const m = rv.score(seat, c) + pts;
+      let rival = -Infinity;
+      for (const s of rv.standing) if (s !== seat) rival = Math.max(rival, rv.score(s, c));
+      const flips = rv.voteOf[c.id] !== seat && m >= rv.bar && m > rival + 1e-6;
+      const gain = (flips ? 100 : 0) + Math.min(0, m - Math.max(rv.bar, rival));
+      if (!best || gain > best.gain) best = { d, gain };
+    }
+    return best ? best.d : null;
+  };
+  const en = bestOf("endorse", ENDORSEMENT_POINTS);
+  if (en) out.push(cand(en.action, contending ? P_WIN + 2e5 : 5e4, `the Gazette endorses me to ${(en.action as { councillor: string }).councillor}`));
+  const club = bestOf("crownClub", CLUB_POINTS);
+  if (club) out.push(cand(club.action, contending ? P_WIN + 1e5 : 3e4, `host ${(club.action as { councillor: string }).councillor} at the Crown Club`));
   return out;
 }
 

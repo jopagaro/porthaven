@@ -1437,8 +1437,8 @@ elected Mayor wins the game (Chapter XIII).
 
 A councillor's **election score** for you is his disposition, with your share of
 his ward counted as it stood at the start of the quarter, plus **+5** if the Gazette
-has endorsed you (at-large councillors only) and **+5** if you hosted him at the
-Crown Club this quarter.
+endorsed you to him (its chair names one at-large councillor) and **+7** if you hosted
+him at the Crown Club this quarter.
 
 <a id="council-elections"></a>
 ### Elections

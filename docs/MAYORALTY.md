@@ -142,7 +142,7 @@ Nothing else ends the game: no Bell, no Keys, no Monopolist, no richest-wins end
 | PTC, Tramways | Free fares for a quarter: the company forgoes its fares, mood +2, Populist councillors +5 toward you |
 | FSI, Foundry; HSL, Shipping | Lock out the workers (50% chance they strike; a struck company earns nothing that quarter; mood −3), **or** settle a tenants' strike in your ward for ƒ100 of the company's cash (it ends now; mood +3; your Reputation +2) |
 | MBP, the Bank | Underwrite an Infrastructure Bill: Machine and Developer councillors +2 on it; the bank earns 2% of the spend if it passes |
-| CHR, Crown Heights Realty | Host the Crown Club: one at-large councillor +5 toward you this quarter |
+| CHR, Crown Heights Realty | Host the Crown Club: one at-large councillor +7 toward you this quarter |
 
 ### 2.8 The dark tools: on the telephone, on your own turn, secret unless exposed
 
@@ -212,13 +212,13 @@ You approved building §2 and this section, and running a new simulation after. 
 
 | Lever | Change |
 |---|---|
-| Gazette endorsement | Yourself only; you must have held the chair since the quarter began. **+5 with the five at-large councillors only.** Ward councillors answer to their wards. |
+| Gazette endorsement | Yourself only; you must have held the chair since the quarter began. **+5 with one at-large councillor of the chair's choosing** (changed 1 December from all five). Ward councillors answer to their wards. |
 | Free fares (PTC) | Mood +2, and Populists +5 toward the chair |
 | Settle a strike (FSI, HSL) | Mood +3, Reputation +2, and Populists +5 toward the chair |
 | Lock out (FSI, HSL) | 50% strike, mood −3, and Developers +3 toward the chair |
 | Defer upkeep (PWW, GLC) | 30% outage in that ward, mood −5. If the outage happens, the chair's Reputation −3. This is the brake on the "mood bomb". |
 | Underwrite (MBP) | Machine and Developer +2 on the bill. If it passes, the bank earns 2% and Machine +5 toward the chair. |
-| Crown Club (CHR) | One at-large councillor +5 |
+| Crown Club (CHR) | One at-large councillor +7 (changed 1 December from +5) |
 
 **Target:** no lever decides more than half the votes that levers decide, and each lever is used in at least 5% of games where its chair is held.
 
@@ -401,6 +401,11 @@ These need fixing whatever you decide about the Mayoralty.
 - **Why:** the game is a marathon. Under the old rules 11% of 4-seat games ended by Q4.
 - **Results** [measured, 420 games on the engine as built]: games over by Q4 11.3% → 0% of 4-seat games; games finished under 120 turns 21.7% → 0%; mood below 35 in 42% (4 seats) and 69% (6 seats) of games that reach Q12; riots in 5% and 23%.
 - **The cost, accepted:** an angry city lowers the vote bar, so games are shorter. The median fell from 240 to 205 turns at 4 seats and from 419 to 306 at 6; the longest tenth still runs past 364 and 576. Decided 1 December: leave it as is.
+
+**1 December, evening: the endorsement and the Crown Club** (rules edition 3):
+- **The Gazette's endorsement reaches one at-large councillor of the chair's choosing, at +5** (it reached all five). **The Crown Club is +7** (it was +5). Both are now the same shape: one councillor each.
+- **Why:** the endorsement decided 86% of the ballots that levers decide (target about half), because it reached five councillors and the Club one. Ten options were simulated; this is the only one at parity: endorsement 102 ballots, Club 103 (50.2%) [measured, 260 paired games]. Endings and length unchanged (Mayor / last solvent 84.6% / 14.6%; median 224 turns); the Gazette holder's win index 1.40 → 1.16; snap share of Mayor wins 48% → 56%.
+- **On screen:** the endorse control lists the at-large councillors, as the Crown Club does.
 
 ## 8. Build order, once approved
 

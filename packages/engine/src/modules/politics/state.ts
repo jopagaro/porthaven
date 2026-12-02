@@ -414,8 +414,8 @@ export interface MayoraltyState {
   spend: Record<string, number>;
   /** Ward Charter nominations for the coming council elections, by councillor id. */
   nominees: Record<string, { seat: SeatId; traits: Trait[] }>;
-  /** The Gazette's endorsement at this quarter's election (+5 with the at-large councillors). */
-  endorse: { seat: SeatId; quarter: number } | null;
+  /** The Gazette's endorsement at this quarter's election: +5 with the one at-large councillor named. */
+  endorse: { seat: SeatId; quarter: number; councillor?: string } | null;
   /** The Crown Club: +5 election score from one at-large councillor this quarter. */
   club: { councillor: string; seat: SeatId; quarter: number } | null;
   /** The last Mayor elections, newest last. */

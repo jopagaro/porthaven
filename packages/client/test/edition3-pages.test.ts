@@ -118,7 +118,7 @@ describe("the Boardroom (pp. 25–26)", () => {
     const other = chapter(s, "s1")("boardroom", { page: "boardroom", ticker: "PGZ" }).R;
     expect(other).toContain("P0 chairs it");
     expect(other).not.toContain("Pull the lever");
-    expect(other).toContain("+5 with each of the five at-large councillors");
+    expect(other).toContain("+5 with one at-large councillor of the chair&#39;s choosing");
   });
 
   it("an offer brings the Tender / Hold card, with the offer's facts", () => {

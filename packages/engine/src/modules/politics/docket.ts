@@ -11,7 +11,7 @@ import { formatFlorins, type Cents } from "../../math/money";
 import type { PoliticsPlayerAction } from "./actions";
 import { councillorViews, disposition, mayorOf, pPass, stanceOf } from "./council";
 import { mayoralty } from "../../core/edition";
-import { PROJECTS } from "./constants";
+import { CLUB_POINTS, ENDORSEMENT_POINTS, PROJECTS } from "./constants";
 import { filingFee, operatorChair, specProblem } from "./motions";
 import { DEFER_OUTAGE_CHANCE, LOCKOUT_STRIKE_CHANCE, DARK_COST, DARK_EXPOSURE, DARK_SCANDAL, EMPLOYER_WARD, FILING_FEE, OPERATOR_UTILITY, PROJECTS as PROJECT_INFO, SCANDAL_VISIBLE, SETTLE_COST, UNDERWRITE_FEE_BP } from "./constants";
 import { chairedLevers } from "./levers";
@@ -249,7 +249,9 @@ function leverLines(state: S, seat: SeatId): PoliticsDocketItem[] {
   for (const t of chairedLevers(state, seat)) {
     switch (t) {
       case "PGZ":
-        L(t, "endorse", {}, "The Gazette endorses you for Mayor", "+5 with each of the five at-large councillors at this quarter-end's election; only a chair who held the Gazette when the quarter began; the Gazette's one use this quarter");
+        for (const c of p.councillors)
+          if (!c.vacant && c.ward === null)
+            L(t, "endorse", { councillor: c.id }, `The Gazette endorses you to ${c.name}`, `+${ENDORSEMENT_POINTS} with him at this quarter-end's election of a Mayor; only a chair who held the Gazette when the quarter began; the Gazette's one use this quarter`);
         for (const s of state.seats)
           if (s.id !== seat && s.status === "active" && p.seats[s.id] && p.seats[s.id]!.scandal >= SCANDAL_VISIBLE)
             L(t, "story", { target: s.id }, `The Gazette prints a story on ${s.name}`, "His Reputation −5; one story on him every 4 quarters; the Gazette's one use this quarter");
@@ -280,7 +282,7 @@ function leverLines(state: S, seat: SeatId): PoliticsDocketItem[] {
         break;
       case "CHR":
         for (const c of p.councillors)
-          if (!c.vacant && c.ward === null) L(t, "crownClub", { councillor: c.id }, `Host ${c.name} at the Crown Club`, "+5 with him at this quarter-end's election of a Mayor; Crown Heights Realty's one use this quarter");
+          if (!c.vacant && c.ward === null) L(t, "crownClub", { councillor: c.id }, `Host ${c.name} at the Crown Club`, `+${CLUB_POINTS} with him at this quarter-end's election of a Mayor; Crown Heights Realty's one use this quarter`);
         break;
     }
   }

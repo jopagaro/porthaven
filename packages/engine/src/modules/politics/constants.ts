@@ -273,10 +273,10 @@ export const MAYOR_VOTE_BAR_RIOTOUS = 0;
 export const MAYOR_MIN_REPUTATION = 20;
 /** Players first stand for Mayor at the Q8 election; the Q4 election is the council's own (§2.3). */
 export const PLAYERS_FIRST_STAND_QUARTER = 8;
-/** The Gazette's endorsement: +5 election score with each at-large councillor (§4.3). */
+/** The Gazette's endorsement: +5 election score with one at-large councillor of the chair's choosing (§4.3, 1 December). */
 export const ENDORSEMENT_POINTS = 5;
 /** The Crown Club: +5 election score with one at-large councillor this quarter. */
-export const CLUB_POINTS = 5;
+export const CLUB_POINTS = 7;
 /** Motion of No Confidence: 3 councillors at +20 table it; fee ƒ150; 2 quarters' lock after a vote. */
 export const NO_CONFIDENCE_SEATS = 3;
 /** No Motion of No Confidence before quarter 8, when players first stand (§2.4). */

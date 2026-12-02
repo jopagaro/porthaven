@@ -70,12 +70,16 @@ describe("PGZ: endorse, story", () => {
     s.modules.politics.race!.snapshot!.pgzChair = "s2";
     expect(problem(s, { type: "politics/lever", seat: "s1", ticker: "PGZ", lever: "endorse" })).toMatch(/held the Gazette when the quarter began/);
     s.modules.politics.race!.snapshot!.pgzChair = "s1";
-    s = act(s, { type: "politics/lever", seat: "s1", ticker: "PGZ", lever: "endorse" });
-    expect(s.modules.politics.race!.endorse).toEqual({ seat: "s1", quarter: 8 });
-    for (const l of electionScores(s, "s1")) {
-      const c = s.modules.politics.councillors.find((x) => x.id === l.councillor)!;
-      expect(l.endorsement).toBe(c.ward === null ? 5 : 0);
-    }
+    // The endorsement names one at-large councillor: a ward councillor, or none, is refused.
+    const ward = s.modules.politics.councillors.find((c) => c.ward !== null)!;
+    expect(problem(s, { type: "politics/lever", seat: "s1", ticker: "PGZ", lever: "endorse", councillor: ward.id })).toMatch(/at-large/);
+    expect(problem(s, { type: "politics/lever", seat: "s1", ticker: "PGZ", lever: "endorse" })).toMatch(/at-large/);
+    const lines = politicsDocket(s, "s1").filter((d) => (d.action as { lever?: string }).lever === "endorse");
+    expect(lines.length).toBe(s.modules.politics.councillors.filter((c) => !c.vacant && c.ward === null).length);
+    const pick = s.modules.politics.councillors.find((c) => c.ward === null && !c.vacant)!;
+    s = act(s, { type: "politics/lever", seat: "s1", ticker: "PGZ", lever: "endorse", councillor: pick.id });
+    expect(s.modules.politics.race!.endorse).toEqual({ seat: "s1", quarter: 8, councillor: pick.id });
+    for (const l of electionScores(s, "s1")) expect(l.endorsement).toBe(l.councillor === pick.id ? 5 : 0);
   });
 
   it("prints a story on a rival whose scandal is public: Reputation −5, once per rival per 4 quarters", () => {
@@ -237,13 +241,13 @@ describe("MBP: underwriting", () => {
 });
 
 describe("CHR: the Crown Club", () => {
-  it("one at-large councillor +5 toward the chair at this quarter's election", () => {
+  it("one at-large councillor +7 toward the chair at this quarter's election", () => {
     let s = makeChair(toDesk(game3({ seed: 3 }), "s1"), "s1", "CHR");
     const ward = s.modules.politics.councillors.find((c) => c.ward !== null)!;
     expect(problem(s, { type: "politics/lever", seat: "s1", ticker: "CHR", lever: "crownClub", councillor: ward.id })).toMatch(/at-large/);
     const atLarge = s.modules.politics.councillors.find((c) => c.ward === null)!;
     s = act(s, { type: "politics/lever", seat: "s1", ticker: "CHR", lever: "crownClub", councillor: atLarge.id });
-    for (const l of electionScores(s, "s1")) expect(l.club).toBe(l.councillor === atLarge.id ? 5 : 0);
+    for (const l of electionScores(s, "s1")) expect(l.club).toBe(l.councillor === atLarge.id ? 7 : 0);
   });
 
   it("the Docket lists a chair's levers with their terms, and nobody else's", () => {

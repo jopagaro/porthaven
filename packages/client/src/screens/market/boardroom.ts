@@ -21,7 +21,7 @@ type Any = Record<string, unknown>;
 
 /** The printed terms of each lever (docs/MAYORALTY.md §2.7 as changed by §4.3): what the chair's Docket line says. */
 export const LEVER_TERMS: Readonly<Record<LeverKind, { name: string; terms: string }>> = {
-  endorse: { name: "Endorse its chair", terms: "+5 with each of the five at-large councillors at this quarter-end's election of a Mayor; only a chair who held the Gazette when the quarter began, and only for himself." },
+  endorse: { name: "Endorse its chair", terms: "+5 with one at-large councillor of the chair's choosing at this quarter-end's election of a Mayor; only a chair who held the Gazette when the quarter began, and only for himself." },
   slant: { name: "Slant a motion", terms: "The Gazette's editorial: ±2 with every councillor on one motion this sitting; never on a Motion of No Confidence." },
   story: { name: "Print a story", terms: "A rival whose scandal is public: his Reputation −5; one story on a man every 4 quarters." },
   deferUpkeep: { name: "Defer upkeep in a ward", terms: "Chance of an outage there at the quarter-end: 30%. If it comes: mood −5, that ward's rents −30% for a round, its strike chance +25 points, the chair's Reputation −3." },
@@ -29,7 +29,7 @@ export const LEVER_TERMS: Readonly<Record<LeverKind, { name: string; terms: stri
   lockOut: { name: "Lock out the men", terms: "Chance they strike: 50%; a struck company earns nothing that quarter; mood −3; Developer councillors +3 toward the chair." },
   settleStrike: { name: "Settle the tenants' strike", terms: "ƒ100 of the company's cash; the strike in its ward ends now; mood +3; the chair's Reputation +2; Populist councillors +5 toward him." },
   underwrite: { name: "Underwrite an Infrastructure Bill", terms: "+2 with every Machine and Developer councillor on the bill. If it carries: the bank earns 2% of the spend next quarter, and Machine councillors +5 toward the chair." },
-  crownClub: { name: "Host the Crown Club", terms: "One at-large councillor +5 toward the chair at this quarter-end's election of a Mayor." },
+  crownClub: { name: "Host the Crown Club", terms: "One at-large councillor +7 toward the chair at this quarter-end's election of a Mayor." },
 };
 
 export interface OfferFact {

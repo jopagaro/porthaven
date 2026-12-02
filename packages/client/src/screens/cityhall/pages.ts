@@ -28,7 +28,7 @@ import {
   type UtilityFact,
 } from "./facts";
 import type { Stance, Trait } from "@lien/engine/src/modules/politics/state";
-import { clubLines, endorseLine, noConfidenceLine, shortCllr, type MayorFacts } from "./mayoralty";
+import { clubLines, endorseLines, noConfidenceLine, shortCllr, type MayorFacts } from "./mayoralty";
 
 export type HallPage = "hall" | "hall-council" | "hall-utils" | "hall-scandal" | "hall-rivals" | "hall-gazette" | "hall-mayor";
 /** The Mayoralty spread (pp. 53–54) is offered only in an edition-3 game (HallCtx.m); older games never reach it. */
@@ -540,7 +540,6 @@ type FigureFactLike = { endorsement: number; club: number };
 function mayorR(P: HallCtx, m: MayorFacts): string {
   const f = P.f;
   const mc = m.mayor;
-  const en = endorseLine(P.docket);
   const sur = (n: string) => n.split(" ").slice(-1)[0] ?? n;
   const line = (left: string, right: string, key = "", cls = "") => `<li class="mb-row${cls}"><span class="mb-who">${left}</span><span class="ll-dots"></span><span class="mb-v">${right}</span>${key}</li>`;
   const ballot = [
@@ -549,7 +548,7 @@ function mayorR(P: HallCtx, m: MayorFacts): string {
       line(
         who(f, b.seat.id),
         b.standing ? `Reputation ${b.reputation}${b.endorsed ? " · endorsed by the Gazette" : ""}` : `not on the ballot: ${esc(b.reasons.join("; "))}`,
-        b.seat.me && en ? lineBtn(P, en, "Endorse", "ll-btn ll-btn--sm ll-btn--secondary", "actEndorse") : "",
+        "",
         b.standing ? "" : " is-off",
       ),
     ),
@@ -572,6 +571,17 @@ function mayorR(P: HallCtx, m: MayorFacts): string {
       `<button class="ll-btn ll-btn--sm ll-btn--secondary" type="button" id="actNominate${c.ward}" data-h-act="nominate" data-h-ward="${c.ward}" data-sound="none" data-tip="${esc(label)}"${c.problem ? ` aria-disabled="true" data-tag-why="${esc(c.problem)}"` : ` data-tip-d="${esc(`${c.name}${c.challenger ? ` · ${c.challenger.name}` : ""}`)}"`}>${esc(label)}</button>`,
     );
   }
+  // the Gazette's endorsement and the Crown Club each reach one at-large councillor of the chair's choosing
+  const pickKeys = (ls: DocketItem[], label: string, id: string) =>
+    ls.length
+      ? `<div class="mb-club" id="${id}"><span class="lbl">${esc(label)}</span><div class="mb-club__keys">${ls
+          .map((d) => {
+            const c = f.councillors.find((x) => x.id === (d.action as unknown as { councillor: string }).councillor);
+            return lineBtn(P, d, c ? shortCllr(c) : d.label, "ll-btn ll-btn--sm ll-btn--secondary");
+          })
+          .join("")}</div></div>`
+      : "";
+  const endorseKeys = pickKeys(endorseLines(P.docket), "The Gazette endorses you to", "actEndorse");
   const cl = clubLines(P.docket);
   const clubKeys = cl.length
     ? `<div class="mb-club"><span class="lbl">Host the Crown Club</span><div class="mb-club__keys">${cl
@@ -585,6 +595,7 @@ function mayorR(P: HallCtx, m: MayorFacts): string {
     <ul class="ll-leaders mb-list">${ballot}</ul>
     <ul class="ll-leaders uf-lead mb-terms">${terms.map(([k, v]) => `<li><span>${esc(k)}</span><span class="ll-dots"></span><span>${v}</span></li>`).join("")}</ul>
     ${keys.length ? `<div class="cf-more hc-mt mb-keys">${keys.join("")}</div>` : ""}
+    ${endorseKeys}
     ${clubKeys}
     <div class="ll-preview" id="pvMayor" aria-live="polite"></div>
     ${folio(HALL_FOLIO["hall-mayor"][1])}`;
