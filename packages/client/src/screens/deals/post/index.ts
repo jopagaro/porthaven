@@ -51,6 +51,7 @@ import { boardCards, postCards, type CrisisView } from "../../board/crises";
 import { letterLine, letterRowsHTML } from "../../board/crisis-card";
 import { mayoralty } from "@lien/engine/src/core/edition";
 import { wholeDealTax } from "@lien/engine/src/modules/contracts/edition3";
+import { SUM_FIELD as AMOUNT, caseLineWithSum, rescueLetterLines, sumKey } from "../suits";
 
 interface Env {
   id: string;
@@ -86,6 +87,10 @@ export function createPost(ctx: ScreenContext) {
   let busy = false;
   let lines = new Lines(tableOf({ state: { seats: [], config: { seats: [] } } } as unknown as SeatView));
   let note = "";
+  /** Sums the player wrote beside a case's keys ("<action type>:<case>" → cents), kept across redraws. */
+  const amounts = new Map<string, number>();
+  /** The engine's dry run of a written sum ("<key>:<cents>" → its refusal, "" when it would be taken). */
+  const verdicts = new Map<string, string>();
   /** Crisis cards the player let run (edition 3): out of "Needs your answer", kept in the file while they last. */
   const letRun = new Set<string>();
   /** Crisis cards opened in the Post (no longer marked new). */
@@ -122,6 +127,12 @@ export function createPost(ctx: ScreenContext) {
         const w = myDue.what;
         need.push(env(c, "due", c.draft.title || c.id, w.kind === "pay" ? fl(w.cents) : w.kind === "deed" ? "a deed" : `${w.qty} ${w.ticker}`, "due from you"));
       } else force.push(env(c, "contract", c.draft.title || c.id, c.draft.registered ? "Registered" : "Handshake", ""));
+    }
+    // an ended contract the player can still act on (a suit or the papers for a breach): it waits on the player
+    for (const c of files.ended) {
+      if (!linesFor(docket, c.id).some((d) => d.available !== false)) continue;
+      const b = c.breaches.find((x) => x.victim === T.me && !x.published);
+      need.push(env(c, "ended", `${c.draft.title || c.id}${b ? ` · broken by ${T.name(b.party)}` : ""}`, STATUS_WORD[c.status] ?? c.status, ""));
     }
     const court: Env[] = [];
     for (const k of liveCases(v)) {
@@ -257,7 +268,7 @@ export function createPost(ctx: ScreenContext) {
       acts = `${otherLinesHTML(cl, L)}<p class="dl-err" role="alert">${esc(note)}</p>`;
     } else if (role === "active") {
       acts = `<div class="ll-eyebrow" style="margin-top:18px">Next obligations</div>${obligationsHTML(v, c, docket, L, T)}${otherLinesHTML(cl, L, ["contracts/perform"])}<p class="dl-err" role="alert">${esc(note)}</p>`;
-    } else acts = `<p class="dl-err" role="alert">${esc(note)}</p>`;
+    } else acts = `${otherLinesHTML(cl, L)}<p class="dl-err" role="alert">${esc(note)}</p>`;
     const foot = role === "incoming" ? `<span>${c.draft.registered ? "Registration fee paid by the proposer" : "A handshake: no fee"}</span><span>Lapses at the close of ${esc(quarterName(lapseQuarter(c)))}</span>` : `<span>${esc(c.id)}</span><span>${esc(quarterName(stateOf(v).clock.quarter))}</span>`;
     return `<article class="ll-paper dl-letter${role === "active" ? " is-cert" : ""}" data-surface="paper" aria-labelledby="dlRdT">${closeKnob}
       ${head(kind, title, eyebrow, fileno, p0?.kind === "ai" ? p0.portrait : "")}
@@ -283,8 +294,70 @@ export function createPost(ctx: ScreenContext) {
     return `<article class="ll-paper dl-letter" data-surface="paper" aria-labelledby="dlRdT">${closeKnob}
       ${head("court", mine ? "Your suit" : "Summons", `Court of Chancery · case ${esc(k.id)}`, `Case ${esc(k.id)}<br>${esc(quarterName(k.filedQuarter))}`)}
       <div class="dl-body ll-scroll"><ul class="ll-leaders">${rows.map(([a, b]) => `<li><span>${esc(a)}</span><i class="ll-dots"></i><span>${esc(b)}</span></li>`).join("")}${offers}</ul>
-        ${cl.length ? `<div class="dl-lines">${cl.map((d) => L.btn(d, verbOf(d), d.action.type === "contracts/answerSettlement" && (d.action as Any).accept ? "" : " ll-btn--secondary")).join("")}</div>` : ""}
+        ${cl.length ? `<div class="dl-lines">${cl.map((d0) => withAmount(d0, T)).map((d) => amountHTML(d) + L.btn(d, verbOf(d), d.action.type === "contracts/answerSettlement" && (d.action as Any).accept ? "" : " ll-btn--secondary")).join("")}</div>` : ""}
         <p class="dl-err" role="alert">${esc(note)}</p><div class="dl-foot"><span>Filed ${esc(quarterName(k.filedQuarter))}</span><span>${esc(quarterName(stateOf(v).clock.quarter))}</span></div></div></article>`;
+  }
+
+  /**
+   * A settlement offer and a counter-suit name a sum: the Docket's line brings the engine's figure (half the claim; the
+   * plaintiff's claim), and the player may write another beside the key. The engine judges the sum when it is sent.
+   */
+  function amountHTML(d: DocketItem): string {
+    const field = AMOUNT[d.action.type];
+    if (!field) return "";
+    const key = sumKey(d);
+    const cents = amounts.get(key) ?? Number((d.action as Any)[field]);
+    const label = d.action.type === "contracts/offerSettlement" ? "Settlement offered, in florins" : d.action.type === "banking/offerRescue" ? "The rescue's sum, in florins" : "Counter-claim, in florins";
+    return `<span class="dl-amt dl-amt--case"><span>ƒ</span><input class="dl-in" inputmode="numeric" data-dl-amt="${esc(key)}" id="dlAmt-${esc(d.action.type.split("/")[1]!)}" value="${Math.round(cents / 100)}" aria-label="${esc(label)}"></span>`;
+  }
+
+  /** A Docket line with the sum the player wrote beside it (greyed with the engine's reason once it has judged it). */
+  function withAmount(d: DocketItem, T: Table): DocketItem {
+    if (!AMOUNT[d.action.type]) return d;
+    const key = sumKey(d);
+    const cents = amounts.get(key);
+    const why = cents === undefined ? undefined : verdicts.get(`${key}:${cents}`);
+    return caseLineWithSum(d, cents, why ? T.words(why) : why);
+  }
+
+  /** The player wrote a sum: the key beside it takes it, and the engine's dry run greys it (with its reason) or not. */
+  function amountTyped(inp: HTMLInputElement): void {
+    const key = inp.dataset.dlAmt!;
+    const t = inp.value.trim();
+    const n = Math.round(Number(t));
+    if (t === "" || !Number.isFinite(n) || n < 0) amounts.delete(key);
+    else amounts.set(key, n * 100);
+    rekey(inp, key);
+  }
+  function rekey(inp: HTMLInputElement, key: string): void {
+    const v = view();
+    const btn = inp.closest(".dl-amt")?.nextElementSibling as HTMLElement | null;
+    if (!v || !btn || btn.dataset.dlLine === undefined) return;
+    const type = key.slice(0, key.lastIndexOf(":"));
+    const base = v.docket.find((d) => AMOUNT[d.action.type] && sumKey(d) === key);
+    if (!base) return;
+    const T = tableOf(v);
+    const d = withAmount(base, T);
+    lines.list[Number(btn.dataset.dlLine)] = d;
+    if (d.available === false) {
+      btn.setAttribute("aria-disabled", "true");
+      btn.setAttribute("data-tag-why", T.words(d.reason ?? "Not available now"));
+    } else {
+      btn.removeAttribute("aria-disabled");
+      btn.removeAttribute("data-tag-why");
+    }
+    btn.setAttribute("data-tip", T.words(d.label));
+    const field = AMOUNT[type]!;
+    const cents = (d.action as Any)[field] as number;
+    const vk = `${key}:${cents}`;
+    if (d === base || verdicts.has(vk)) return;
+    void ctx
+      .check(d.action)
+      .then((r) => {
+        verdicts.set(vk, r && !r.ok ? r.message : "");
+        if (amounts.get(key) === cents && inp.isConnected) rekey(inp, key);
+      })
+      .catch(() => undefined);
   }
 
   /** The Docket lines a letter is about, with the word for each key: a tender offer, a franchise tender, a strike. */
@@ -307,6 +380,7 @@ export function createPost(ctx: ScreenContext) {
       return dk
         .filter((d) => (d.action.type === "banking/offerRescue" && A(d).target === e.seat) || (d.action.type === "banking/withdrawRescue" && d.label.endsWith(" " + e.seat)))
         .map((d) => [d, d.action.type === "banking/offerRescue" ? "Offer a rescue" : "Withdraw your rescue"] as [DocketItem, string]);
+    if (e?.type === "banking/rescueOffered") return rescueLetterLines(dk, String(e.offer));
     if (e?.type === "events/infirmaryAdmitted" && e.seat !== v.seat)
       return dk.filter((d) => d.action.type === "events/sendFlowers" && A(d).to === e.seat).map((d) => [d, "Send flowers"] as [DocketItem, string]);
     // rules edition 3: a Motion of No Confidence, answered on the letter (the stance in force has no key)
@@ -325,14 +399,19 @@ export function createPost(ctx: ScreenContext) {
     const e = i.event as Any;
     const facts = eventFacts(e, T);
     const contract = typeof e?.contract === "string" && contractOf(v, e.contract) ? e.contract : null;
+    const kase = typeof e?.case === "string" && casesFor(v).some((k) => k.id === e.case) ? (e.case as string) : null;
     const kind = (ENVELOPE[i.kind] ? i.kind : "notice") as Env["kind"];
     return `<article class="ll-paper dl-letter" data-surface="paper" aria-labelledby="dlRdT">${closeKnob}
       ${head(kind, esc(T.words(i.title)), esc(ENVELOPE[kind]!.k), `No. ${i.n}<br>${esc(quarterName(i.quarter))} · turn ${i.turn}`)}
       <div class="dl-body ll-scroll">${facts.length ? `<ul class="ll-leaders">${facts.map(([a, b]) => `<li><span>${esc(a)}</span><i class="ll-dots"></i><span>${esc(b)}</span></li>`).join("")}</ul>` : `<p class="dl-lead">${esc(T.words(i.title))}.</p>`}
-        ${contract ? `<div class="dl-lines"><button class="ll-btn ll-btn--sm ll-btn--secondary" type="button" data-dl-goto="c:${esc(contract)}">The contract, ${esc(contract)}</button></div>` : ""}
+        ${contract || kase ? `<div class="dl-lines">${kase ? `<button class="ll-btn ll-btn--sm" type="button" data-dl-goto="k:${esc(kase)}">The case, ${esc(kase)}</button>` : ""}${contract ? `<button class="ll-btn ll-btn--sm ll-btn--secondary" type="button" data-dl-goto="c:${esc(contract)}">The contract, ${esc(contract)}</button>` : ""}</div>` : ""}
         ${(() => {
           const ls = letterLines(v, e);
-          return ls.length ? `<div class="dl-lines">${ls.map(([d, verb]) => lines.btn(d, verb, " ll-btn--secondary")).join("")}</div>` : "";
+          const T = tableOf(v);
+          // a rescue offered to you: its terms, as the Docket states them, above the key
+          const acc = ls.find(([d]) => d.action.type === "banking/acceptRescue")?.[0];
+          const pv = acc ? `<div class="ll-preview${acc.available === false ? " is-refused" : ""}">${esc(T.words(acc.label))}: ${esc(T.words(acc.available === false ? acc.reason ?? "" : acc.hint ?? ""))}.</div>` : "";
+          return ls.length ? `${pv}<div class="dl-lines">${ls.map(([d0, verb]) => { const d = withAmount(d0, T); return amountHTML(d) + lines.btn(d, verb, " ll-btn--secondary"); }).join("")}</div>` : "";
         })()}
         <div class="dl-foot"><span>Filed ${esc(quarterName(i.quarter))}, turn ${i.turn}</span><span>${i.read ? "Read" : "New"}</span></div></div></article>`;
   }
@@ -447,6 +526,7 @@ export function createPost(ctx: ScreenContext) {
       renderReader();
       return;
     }
+    if (AMOUNT[d.action.type]) amounts.delete(sumKey(d));
     const s = stamp ?? STAMP[d.action.type];
     const pos = btn && reader.contains(btn) ? { x: Math.min(820, btn.offsetLeft + 60), y: Math.max(140, btn.offsetTop - 30) } : { x: 640, y: 200 };
     await ctx.queue.idle();
@@ -489,6 +569,15 @@ export function createPost(ctx: ScreenContext) {
       const d = lines.at(Number(ln.dataset.dlLine));
       if (d) void act(d, ln);
     }
+  });
+  reader.addEventListener("input", (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t?.dataset?.dlAmt) amountTyped(t);
+  });
+  // digits typed into a sum stay in it (the board's keys are not pressed by them)
+  reader.addEventListener("keydown", (e) => {
+    const t = e.target as HTMLElement;
+    if (t?.dataset?.dlAmt !== undefined && e.key !== "Escape") e.stopPropagation();
   });
   reader.addEventListener("ll-refuse", (e) => {
     sfx("denied");

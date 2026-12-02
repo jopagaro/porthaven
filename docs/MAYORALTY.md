@@ -406,6 +406,7 @@ These need fixing whatever you decide about the Mayoralty.
 - **The Gazette's endorsement reaches one at-large councillor of the chair's choosing, at +5** (it reached all five). **The Crown Club is +7** (it was +5). Both are now the same shape: one councillor each.
 - **Why:** the endorsement decided 86% of the ballots that levers decide (target about half), because it reached five councillors and the Club one. Ten options were simulated; this is the only one at parity: endorsement 102 ballots, Club 103 (50.2%) [measured, 260 paired games]. Endings and length unchanged (Mayor / last solvent 84.6% / 14.6%; median 224 turns); the Gazette holder's win index 1.40 → 1.16; snap share of Mayor wins 48% → 56%.
 - **On screen:** the endorse control lists the at-large councillors, as the Crown Club does.
+- **Confirmed on the engine as built, with the improved rivals** (260 games): endorsement 92 ballots, Club 101 (top lever 52.3%, parity within sampling noise); no game over before turn 120; Mayor / last solvent 83% / 15%; median 208 turns at 4 seats, 360 at 6 [measured].
 
 ## 8. Build order, once approved
 

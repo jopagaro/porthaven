@@ -164,6 +164,7 @@
 #llBook .ladder b{font-family:var(--f-display); font-weight:400; font-size:26px; line-height:1; font-variant-numeric:lining-nums tabular-nums}
 #llBook .ladder em{position:absolute; bottom:-27px; font-style:normal; font-family:var(--f-pencil); font-size:24px; line-height:1; color:#4a4a48; white-space:nowrap}
 #llBook .ladder li:last-child em{right:0}
+#llBook .ladder em.is-end{right:0}
 #llBook .ladder li.is-now{background:rgba(163,39,31,.07)}
 #llBook .ladder li.is-now b,#llBook .ladder li.is-now span{color:var(--red)}
 #llBook .ladder li.is-now::before{content:""; position:absolute; left:8px; right:8px; top:-1px; height:3px; background:var(--red)}
@@ -297,3 +298,12 @@
 /* edition 3: the deed's rent line (the rent held at the deed's value, and the ward levy in it) */
 #llBook .dd-rentline{margin:6px 0 0; font-family:var(--f-type); font-size:16px; color:var(--ink)}
 #llBook .dd-rentline small{display:block; font-size:14px; color:var(--ink-soft)}
+
+/* the rent policy keys stay inside their shelf: in the two-column summary a shelf is no wider than its column (its
+   minis shrink), and the policy in force has a line of its own above the keys */
+#llBook .bk-shelves.is-dense > .shelf{min-width:0}
+#llBook .shelf__pol > .shelf__polnow{flex:1 0 100%; margin-right:0}
+#llBook .bk-shelves.is-dense .shelf__pol{gap:4px}
+#llBook .bk-shelves.is-dense .shelf__pol .ll-btn{padding:2px 6px; font-size:13px}
+#llBook .bk-shelves.is-dense .shelf__hd{min-width:0}
+#llBook .bk-shelves.is-dense .shelf__st{min-width:0; overflow:hidden; text-overflow:ellipsis}

@@ -369,8 +369,14 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
         "property/payArrears": { kind: "paid", verb: "PAY" },
         "events/setAssessorPreference": { kind: "filed", verb: "FILE" },
         "banking/withdrawRequest": { kind: "filed", verb: "WITHDRAW" },
+        "contracts/repayLoan": { kind: "paid", verb: "REPAY" },
       };
-      const EYE: Record<string, string> = { "property/payArrears": "The Treasury · land tax", "events/setAssessorPreference": "The Assessor’s Office · Square 4", "banking/withdrawRequest": "The table · your request" };
+      const EYE: Record<string, string> = {
+        "property/payArrears": "The Treasury · land tax",
+        "events/setAssessorPreference": "The Assessor’s Office · Square 4",
+        "banking/withdrawRequest": "The table · your request",
+        "contracts/repayLoan": "A loan between players · its contract",
+      };
       return {
         id: kind + ":" + t,
         eyebrow: kind === "one" ? EYE[t] ?? "The Treasury" : "The Harbourmaster",
@@ -387,7 +393,7 @@ export function createMoneyChapter(host: MoneyHost): MoneyChapter {
         },
         start: line,
         stamp: (d) => ({ ...(ST[t] ?? { kind: "approved", verb: "STAMP" }), amount: d.cost && d.available !== false ? F(d.cost) : "" }),
-        caption: t === "banking/hmReport" ? "The desk sergeant" : t === "property/payArrears" ? "The Treasury's stamp" : t === "banking/withdrawRequest" ? "The notice comes down" : "The stamp lands here",
+        caption: t === "banking/hmReport" ? "The desk sergeant" : t === "property/payArrears" ? "The Treasury's stamp" : t === "banking/withdrawRequest" ? "The notice comes down" : t === "contracts/repayLoan" ? "The lender's receipt" : "The stamp lands here",
         doneText: (d) => d.label,
       };
     }

@@ -8,24 +8,18 @@ import type { DocketItem } from "@lien/engine";
 import type { MotionSpec } from "@lien/engine/src/modules/politics/state";
 import { florins } from "../../game/money";
 import type { PanelDesk } from "../../game/kit";
-import { factHint, GROUP_ORDER, MOTION_GROUP, tableLines } from "./facts";
+import { factHint, GROUP_ORDER, matchFilter, MOTION_GROUP, tableLines, type TableFilter } from "./facts";
 import { esc } from "./pages";
 
-/** "all", a utility id ("gasLight"), "ward:3", or "kind:zoningVariance". */
-export type TableFilter = string;
-
-export function matchFilter(spec: MotionSpec, filter: TableFilter): boolean {
-  if (!filter || filter === "all") return true;
-  if (filter.startsWith("ward:")) return (spec as { ward?: number | null }).ward === Number(filter.slice(5));
-  if (filter.startsWith("kind:")) return spec.kind === filter.slice(5);
-  return (spec as { utility?: string }).utility === filter;
-}
+export { matchFilter, rivalFilter, type TableFilter } from "./facts";
 
 const FILTER_NAME = (f: TableFilter, lines: DocketItem[]): string => {
   if (!f || f === "all") return "Every motion the Docket offers you";
   if (f.startsWith("kind:zoningVariance")) return "Zoning variances";
   const one = lines[0] ? (lines[0].action as unknown as { motion: MotionSpec }).motion : null;
   if (f.startsWith("ward:")) return `Motions for this ward`;
+  if (f.startsWith("target:") || f.startsWith("square:")) return "Motions naming this rival";
+  if (f.startsWith("councillor:")) return "Motions on this councillor";
   if (one && "utility" in one) return "Motions on this franchise";
   return "Motions";
 };

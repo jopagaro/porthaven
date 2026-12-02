@@ -10,7 +10,9 @@
  *
  * ACT IN PLACE: stances are registry keys on the motion card; lobbying, donations, campaigns, the Mayor's backing and
  * the telephone are brass buttons on the councillor's file; upkeep and tender bids on the franchise file; tabling a
- * motion opens a sheet over the Book, pre-filtered from where it was opened. Every control is a Docket line; a greyed
+ * motion opens a sheet over the Book, pre-filtered from where it was opened (a franchise's motions on its file, a
+ * rival's Investigation and the Compulsory Purchase of his streets on his dossier, a Censure on the councillor's
+ * file). Every control is a Docket line; a greyed
  * line refuses with the engine's reason; the result comes back on the same page with a stamp.
  */
 import type { DocketItem, SeatId } from "@lien/engine";

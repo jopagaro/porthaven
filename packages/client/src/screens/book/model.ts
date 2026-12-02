@@ -11,6 +11,7 @@ import { midPriceCents } from "@lien/engine/src/modules/bourse/market";
 import { casesOf, contractsOf, offersFor } from "@lien/engine/src/modules/contracts/queries";
 import { describeMotion } from "@lien/engine/src/modules/politics/docket";
 import type { SeatView } from "../../source/types";
+import { matchFilter, tableLines } from "../cityhall/facts";
 
 export const stateOf = (v: SeatView): GameState => v.state as unknown as GameState;
 export const LEVELS = DEV_LEVELS.map((l) => l.name);
@@ -297,6 +298,8 @@ export function deedLines(docket: DocketItem[], sq: number, policies: Array<{ id
     .sort((x, y) => order.indexOf(String(A(x).type)) - order.indexOf(String(A(y).type)));
 }
 
+/** The Docket's motions for one ward (City Hall's "ward:<n>" filter): what the deed page's key opens the sheet on. */
+export const wardMotionLines = (docket: DocketItem[], ward: number) => tableLines(docket, (s) => matchFilter(s, `ward:${ward}`));
 export const buildLines = (docket: DocketItem[]) => docket.filter((d) => A(d).type === "property/build");
 export const insuranceLines = (docket: DocketItem[]) => docket.filter((d) => /^events\/(buyInsurance|cancelInsurance)$/.test(String(A(d).type)));
 export const actionSquare = (d: DocketItem): number | null => (typeof A(d).square === "number" ? (A(d).square as number) : null);

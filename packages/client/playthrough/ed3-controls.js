@@ -209,14 +209,14 @@
       const row = A.first("#cr-" + c1.id);
       if (row) { A.click(row, "councillor"); await sleep(900); }
       const spent = () => { const r = V().modules.politics.race; return r.spendQuarter === V().clock.quarter ? r.spend[`${c1.id}|${me}`] || 0 : 0; };
-      for (let i = 1; i <= 4; i++) await clickCheck(A.first("#actLobby"), `Lobby ƒ50 (${i} of 4)`, "politics/lobby", () => spent() === i * 5000, `spent ${i * 50} with ${c1.name}`);
+      for (let i = 1; i <= 4; i++) await clickCheck(A.$("#llBook #actLobby"), `Lobby ƒ50 (${i} of 4)`, "politics/lobby", () => spent() === i * 5000, `spent ${i * 50} with ${c1.name}`);
       A.shot("q7_lobby_cap");
-      await refusedCheck(A.first("#actLobby"), "Lobby at the ƒ200 cap", "politics/lobby", /ƒ200 a quarter to each councillor/);
-      await refusedCheck(A.first("#actDonate"), "Donate at the ƒ200 cap", "politics/donate", /ƒ200 a quarter to each councillor/);
+      await refusedCheck(A.$("#llBook #actLobby"), "Lobby at the ƒ200 cap", "politics/lobby", /ƒ200 a quarter to each councillor/);
+      await refusedCheck(A.$("#llBook #actDonate"), "Donate at the ƒ200 cap", "politics/donate", /ƒ200 a quarter to each councillor/);
       const row2 = A.first("#cr-" + c2.id);
       if (row2) { A.click(row2, "councillor 2"); await sleep(900); }
-      await clickCheck(A.first("#actDonate"), "Donate ƒ50", "politics/donate", (s) => (s.modules.politics.councillors.find((c) => c.id === c2.id).donations[me] || 0) > 0);
-      const camp = (side) => A.vis("#llBook .cf-more button, #llBook .cf-acts button").find((b) => (side === "incumbent" ? /^Campaign for the seat/ : /^Campaign for (?!the seat)/).test(txt(b)));
+      await clickCheck(A.$("#llBook #actDonate"), "Donate ƒ50", "politics/donate", (s) => (s.modules.politics.councillors.find((c) => c.id === c2.id).donations[me] || 0) > 0);
+      const camp = (side) => A.$$("#llBook .cf-more button, #llBook .cf-acts button").find((b) => (side === "incumbent" ? /^Campaign for the seat/ : /^Campaign for (?!the seat)/).test(txt(b)));
       const inc = camp("incumbent");
       await clickCheck(inc, "Campaign for the seat ƒ100", "politics/campaign", (s) => ((s.modules.politics.campaign[c2.id] || {}).incumbent || {})[me] === 10000, `${c2.name}`);
       const ch = camp("challenger");
@@ -543,15 +543,18 @@
       const ballot = txt(A.first(".mb-list"));
       rec("The ballot lists you standing (Q8)", "-", /You[^]*Reputation \d+/.test(ballot) && !/You[^·]*not on the ballot/.test(ballot), ballot.slice(0, 200));
       await refusedCheck(A.first("#actNoConf"), "No Confidence key (Q8)", "politics/table noConfidence", /fourth quarter/);
-      await clickCheck(A.first("#actEndorse"), "Endorse (the Gazette)", "politics/lever endorse", (s) => { const e = s.modules.politics.race.endorse; return e && e.seat === me && e.quarter === s.clock.quarter; });
-      const club = A.vis(".mb-club__keys button")[0];
+      // the Gazette endorses the player to one at-large councillor: a key per councillor in the picker (the ballot
+      // page scrolls; a key below its fold is scrolled to by the click, as a player would)
+      const ek = A.$$("#llBook #actEndorse .mb-club__keys button")[0];
+      await clickCheck(ek, "Endorse (the Gazette)", "politics/lever endorse", (s) => { const e = s.modules.politics.race.endorse; return e && e.seat === me && e.quarter === s.clock.quarter && !!e.councillor; }, txt(ek));
+      const club = A.$$("#llBook .mb-club__keys button").filter((b) => !b.closest("#actEndorse"))[0];
       await clickCheck(club, "Host the Crown Club", "politics/lever crownClub", (s) => { const c = s.modules.politics.race.club; return c && c.seat === me && c.quarter === s.clock.quarter; }, txt(club));
       A.shot("q8_mayor_after");
     }
     const c3 = P().councillors.filter((c) => !c.vacant)[4];
     if (await hall("hall-council")) {
       const row = A.first("#cr-" + c3.id); if (row) { A.click(row, "councillor"); await sleep(900); }
-      const backKey = () => A.vis("#llBook .cf-more button").find((b) => /^Back for Mayor/.test(txt(b)));
+      const backKey = () => A.$$("#llBook .cf-more button").find((b) => /^Back for Mayor/.test(txt(b)));
       await clickCheck(backKey(), "Back for Mayor ƒ100 (1 of 2)", "politics/backMayor", (s) => (s.modules.politics.race.spend[`${c3.id}|${me}`] || 0) === 10000);
       await clickCheck(backKey(), "Back for Mayor ƒ100 (2 of 2)", "politics/backMayor", (s) => (s.modules.politics.race.spend[`${c3.id}|${me}`] || 0) === 20000);
       await refusedCheck(backKey(), "Back for Mayor at the ƒ200 cap", "politics/backMayor", /ƒ200 a quarter/);

@@ -481,3 +481,10 @@ html.ll-rm #mkTerm #mkTkSend.is-ready{animation:none}
 #llBook .mk-pg .mk-pick{max-width:340px; font-family:var(--f-type); font-size:15px; color:var(--ink); background:transparent; border:0; border-bottom:2px solid var(--ink); padding:2px 0}
 #llBook .mk-pg .mk-pick1{font-family:var(--f-type); font-size:15px; color:var(--ink)}
 #llBook .mk-pg .mk-scroll{flex:0 1 auto; min-height:0; overflow:auto; padding-right:6px}
+/* the player's figures on a line: a float, a term (register keys); the defences on a Tender / Hold card */
+#llBook .mk-pg .mk-setkeys{display:flex; max-width:380px; margin:4px 0 6px}
+#llBook .mk-pg .mk-setkeys .ll-regkey{flex:1; min-width:0}
+#llBook .mk-pg .mk-ipo, #llBook .mk-pg .mk-issue{display:flex; flex-direction:column; gap:4px}
+#llBook .mk-pg .mk-defend{margin-top:12px; padding-top:10px; border-top:1px dashed rgba(43,42,38,.35)}
+#llBook .mk-pg .mk-defend .mk-lines{margin-top:8px}
+#llBook .mk-pg .mk-line:has(.bm-step) + .mk-hint{margin-top:6px}

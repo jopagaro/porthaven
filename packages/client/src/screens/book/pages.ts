@@ -7,7 +7,8 @@
 import { BOARD, WARDS, type DocketItem } from "@lien/engine";
 import { florins } from "../../game/money";
 import { back, esc } from "./binding.js";
-import { actionSquare, buildLines, deedLines, insuranceLines, levelName, verb, type BookFacts, type Deed } from "./model";
+import { actionSquare, wardMotionLines, buildLines, deedLines, insuranceLines, levelName, verb, type BookFacts, type Deed } from "./model";
+import { effectiveRentPolicy } from "@lien/engine/src/modules/events/queries";
 import { MONEY_PAGES, type MoneyPageId } from "../book-money/pages";
 import { MARKET_PAGES, type MarketPage } from "../market/chapter";
 import { DEALS_PAGES, type DealsPage } from "../deals/chapter";
@@ -82,7 +83,8 @@ function lineBtn(P: PageCtx, d: DocketItem, label: string, cls = ""): string {
   const off = d.available === false;
   const tip = off ? `data-tip="${esc(d.label)}" data-tag-why="${esc(d.reason ?? "Not available now")}" aria-disabled="true"` : `data-tip="${esc(d.label)}" data-tip-d="${esc(d.hint ?? "")}"`;
   const a = d.action as unknown as Record<string, unknown>;
-  const id = ("ln-" + [a.type, a.square ?? a.target ?? a.policyId ?? a.policy ?? ""].join("-") + (a.ward !== undefined ? `-w${a.ward}` : "")).replace(/[^a-zA-Z0-9-]/g, "_");
+  // a policy's kind is in the id: a ward's Rent Guarantee and a street's fire cover can share a number
+  const id = ("ln-" + [a.type, ...(a.type === "events/buyInsurance" && a.policy !== undefined && a.target != null ? [a.policy] : []), a.square ?? a.target ?? a.policyId ?? a.policy ?? ""].join("-") + (a.ward !== undefined ? `-w${a.ward}` : "")).replace(/[^a-zA-Z0-9-]/g, "_");
   return `<button class="ll-btn ll-btn--sm${cls}" type="button" id="${id}" data-line="${k}" data-sound="none" ${tip}>${esc(label)}</button>`;
 }
 /** The preview line for a Docket line: its label and the engine's terms (or, greyed, its reason). */
@@ -147,15 +149,24 @@ function miniBtn(P: PageCtx, sq: number, s: number): string {
 }
 
 const POLICY_X: Record<string, string> = { benevolent: "×0.80", fair: "×1.00", firm: "×1.20", gouging: "×1.50" };
-/** A chartered ward's rent policy: the one in force (or set for next quarter) and the others as keys. */
-function rentPolicyRow(P: PageCtx, ward: number): string {
+const capWord = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** A chartered ward's rent policy: the one in force (the engine's reader), the one set for next quarter, and the
+ *  Docket's other policies as keys. */
+export function rentPolicyRow(P: Pick<PageCtx, "f" | "docket" | "lines">, ward: number): string {
   const lines = P.docket.filter((d) => d.action.type === "property/setRentPolicy" && (d.action as unknown as { ward: number }).ward === ward);
   if (!lines.length) return "";
   const pol = (d: DocketItem) => String((d.action as unknown as { policy: string }).policy);
-  const offered = new Set(lines.map(pol));
-  const cur = Object.keys(POLICY_X).find((k) => !offered.has(k));
-  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  return `<div class="shelf__pol"><span>Rent policy${cur ? `: <b>${esc(cap(cur))}</b> ${POLICY_X[cur]}` : ""}</span>${lines.map((d) => lineBtn(P, d, `${cap(pol(d))} ${POLICY_X[pol(d)] ?? ""}`)).join("")}</div>`;
+  let now: string | null = null;
+  let next: string | null = null;
+  try {
+    now = effectiveRentPolicy(P.f.st, ward);
+    const ws = (P.f.st.modules.property as unknown as { wards?: Record<string, { nextPolicy?: { policy: string } | null }> }).wards?.[String(ward)];
+    next = ws?.nextPolicy?.policy ?? null;
+  } catch {
+    now = null;
+  }
+  const fact = now ? `Rent policy: <b>${esc(capWord(now))}</b> ${POLICY_X[now] ?? ""}${next && next !== now ? ` · <b>${esc(capWord(next))}</b> from next quarter` : ""}` : "Rent policy";
+  return `<div class="shelf__pol"><span class="shelf__polnow">${fact}</span>${lines.map((d) => lineBtn(P as PageCtx, d, `${capWord(pol(d))} ${POLICY_X[pol(d)] ?? ""}`)).join("")}</div>`;
 }
 
 function summaryR(P: PageCtx): string {
@@ -207,6 +218,18 @@ function deedsL(P: PageCtx): string {
 /** The deal sheet for this deed, opened over the Book (Chapter IV's composer; its Send is the engine's to judge). */
 const offerBtn = (d: Deed) =>
   `<button class="ll-btn ll-btn--secondary" type="button" id="ln-offer-${d.sq}" data-act="offer" data-sq="${d.sq}" data-tip="Make an offer" data-tip-d="Opens the deal sheet with ${esc(d.name)} on your side of the table.">Make an offer…</button>`;
+/** The council's motions for the deed's ward (a zoning variance, a liquor licence, tram infrastructure…): a key that
+ *  opens the tabling sheet over this page, filtered to them; offered only when the Docket offers at least one, greyed
+ *  with the engine's reason when none can be tabled now. */
+export function wardMotionKey(docket: DocketItem[], ward: number): string {
+  const lines = wardMotionLines(docket, ward);
+  if (!lines.length) return "";
+  const open = lines.some((d) => d.available !== false);
+  const why = open ? "" : lines[0]!.reason ?? "Not available now";
+  const label = "Table a motion on this ward";
+  const short = "Ward motions…";
+  return `<button class="ll-btn ll-btn--secondary" type="button" id="ln-table-ward-${ward}" data-act="table" data-ward="${ward}" data-sound="none" data-tip="${esc(label)}"${open ? ` data-tip-d="${esc(`${lines.length} motion${lines.length === 1 ? "" : "s"} for ${WARDS[ward - 1]?.name ?? "this ward"} on the Docket`)}"` : ` aria-disabled="true" data-tag-why="${esc(why)}"`} aria-label="${esc(label)}">${esc(short)}</button>`;
+}
 function deedsR(P: PageCtx): string {
   const f = P.f;
   const d = f.deeds.find((x) => x.sq === P.sel) ?? f.deeds[0];
@@ -217,7 +240,11 @@ function deedsR(P: PageCtx): string {
     ? `<ol class="ladder${d.mortgaged ? " is-mort" : ""}${d.ladder.length === 4 ? " is-four" : ""}" aria-label="Printed rent, a landing">${d.ladder
         .map((r, k) => {
           const firstOver = r.overCap && !d.ladder[k - 1]?.overCap;
-          return `<li class="${[r.now ? "is-now" : "", d.build && r.key === "l" + d.build.target ? "is-next" : "", r.overCap ? "is-cap" : ""].join(" ").trim()}"><span>${esc(r.label)}</span><b>${esc(F(r.capped ?? r.cents))}</b>${r.capped !== undefined ? `<em>capped at the deed's value</em>` : firstOver ? "<em>needs variance</em>" : ""}</li>`;
+          // the pencilled note is written once, under the first rung it applies to (it runs wider than a rung)
+          const firstCapped = r.capped !== undefined && d.ladder[k - 1]?.capped === undefined;
+          const note = firstCapped ? "capped at the deed's value" : r.capped === undefined && firstOver ? "needs variance" : "";
+          const endCls = k >= d.ladder.length - 2 ? ' class="is-end"' : "";
+          return `<li class="${[r.now ? "is-now" : "", d.build && r.key === "l" + d.build.target ? "is-next" : "", r.overCap ? "is-cap" : ""].join(" ").trim()}"><span>${esc(r.label)}</span><b>${esc(F(r.capped ?? r.cents))}</b>${note ? `<em${endCls}>${note}</em>` : ""}</li>`;
         })
         .join("")}</ol>`
     : "";
@@ -240,7 +267,7 @@ function deedsR(P: PageCtx): string {
     </div>
     ${ladder}
     ${d.rentLine && !d.mortgaged ? `<p class="dd-rentline" id="ddRentLine">${esc(d.rentLine.text)}${d.rentLine.levyTicker ? `<small>A fifth of every rent here goes to ${esc(d.rentLine.levyTicker)}, the company that serves the ward.</small>` : ""}</p>` : ""}
-    <div class="dd-acts${lines.length > 2 ? " is-wrap" : ""}" role="group" aria-label="Actions on ${esc(d.name)}">${acts}${offerBtn(d)}</div>
+    <div class="dd-acts${lines.length > 2 ? " is-wrap" : ""}" role="group" aria-label="Actions on ${esc(d.name)}">${acts}${offerBtn(d)}${d.kind === "street" && d.ward ? wardMotionKey(P.docket, d.ward) : ""}</div>
     ${lines.length ? `<div class="dd-pv"><div class="ll-preview${pv.refused ? " is-refused" : ""}" id="pvDeed" aria-live="polite">${pv.html}</div></div>` : ""}
     ${folio(FOLIO.deeds[1])}`;
 }

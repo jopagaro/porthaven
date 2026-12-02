@@ -447,6 +447,30 @@ export function councillorLines(docket: DocketItem[], councillor: string): Docke
   });
 }
 
+/**
+ * "all", a utility id ("gasLight"), "ward:3", "kind:zoningVariance", "target:s1" (an Investigation of that seat),
+ * "square:6" (a Compulsory Purchase of that lot) or "councillor:c4" (a Censure of him). Alternatives join with "|":
+ * a rival's dossier opens "target:s1|square:6|square:8".
+ */
+export type TableFilter = string;
+
+export function matchFilter(spec: MotionSpec, filter: TableFilter): boolean {
+  if (!filter || filter === "all") return true;
+  if (filter.includes("|")) return filter.split("|").some((f) => matchFilter(spec, f));
+  const s = spec as { ward?: number | null; utility?: string; target?: string; square?: number; councillor?: string };
+  if (filter.startsWith("ward:")) return s.ward === Number(filter.slice(5));
+  if (filter.startsWith("kind:")) return spec.kind === filter.slice(5);
+  if (filter.startsWith("target:")) return spec.kind === "investigation" && s.target === filter.slice(7);
+  if (filter.startsWith("square:")) return spec.kind === "compulsoryPurchase" && s.square === Number(filter.slice(7));
+  if (filter.startsWith("councillor:")) return spec.kind === "censure" && s.councillor === filter.slice(11);
+  return s.utility === filter;
+}
+
+/** The filter for the motions that name one rival: his Investigation and the Compulsory Purchase of each of his streets. */
+export function rivalFilter(rival: string, streets: readonly number[]): TableFilter {
+  return [`target:${rival}`, ...streets.map((sq) => `square:${sq}`)].join("|");
+}
+
 /** The table lines (one per motion the Docket offers the player). */
 export function tableLines(docket: DocketItem[], filter?: (spec: MotionSpec) => boolean): DocketItem[] {
   return docket.filter((d) => {

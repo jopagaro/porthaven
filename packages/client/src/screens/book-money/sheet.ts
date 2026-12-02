@@ -3,12 +3,13 @@
  * looking at, pre-filled from where it was opened. It lists the Docket lines that answer the action (amounts and terms
  * as register keys, when the Docket offers several), shows the selected line's engine preview (or its reason, greyed),
  * and commits with the hold-to-stamp (stamps = decisions). The result comes back in place: the sheet's facts re-read
- * the new view, the impression stays on it, and the page beneath re-renders. Nothing is computed here: every choice is
- * a Docket line, every figure is the engine's.
+ * the new view, the impression lands on it, the page beneath re-renders, and the sheet puts itself away a moment
+ * later (as the deal sheet and City Hall's do), leaving the page's keys free. Nothing is computed here: every choice
+ * is a Docket line, every figure is the engine's.
  */
 import type { DocketItem } from "@lien/engine";
 import type { ProposeResult } from "../../source/types";
-import { esc, hydrate, Kit, sfx, Stamps, stamper } from "./kitx";
+import { calm, esc, hydrate, Kit, sfx, Stamps, stamper } from "./kitx";
 import { lineKey } from "./lines";
 import { previewHTML } from "./pages";
 
@@ -64,6 +65,8 @@ export interface SheetHost {
   /** Resolves when the animation queue has played the batch (the view is the new one). */
   idle(): Promise<void>;
   cash(): number;
+  /** The sheet element's id (default "bkmSheet"; a second sheet, such as Chapter IV's, takes its own). */
+  id?: string;
 }
 
 type State = "choose" | "busy" | "done";
@@ -87,7 +90,7 @@ export class ActionSheet {
     this.host = host;
     const el = document.createElement("section");
     el.className = "bkm-sheet ll-paper";
-    el.id = "bkmSheet";
+    el.id = host.id ?? "bkmSheet";
     el.setAttribute("data-ll-panel", "");
     el.setAttribute("data-surface", "paper");
     el.setAttribute("role", "dialog");
@@ -134,6 +137,7 @@ export class ActionSheet {
   }
 
   open(spec: SheetSpec): void {
+    clearTimeout(this.away);
     this.spec = spec;
     this.state = "choose";
     this.doneLine = null;
@@ -363,5 +367,13 @@ export class ActionSheet {
       }
     }
     this.el.querySelector<HTMLElement>("[data-msh=close]")?.focus({ preventScroll: true });
+    // like the deal sheet and City Hall's sheets, a sheet whose stamp the engine took puts itself away once the
+    // impression has landed: the page beneath shows the result, and its keys are free again (Done or Esc does it sooner)
+    const spec = this.spec;
+    clearTimeout(this.away);
+    this.away = setTimeout(() => {
+      if (this.spec === spec && this.state === "done" && this.isOpen) this.close("commit");
+    }, calm() ? 250 : 1100);
   }
+  private away: ReturnType<typeof setTimeout> | undefined;
 }

@@ -383,3 +383,7 @@ html.ll-rm .dl-env.is-new,html.ll-rm .dl-chip.is-new{animation:none}
 .dl-sheet.nt-drafted .dl-tray{padding:8px 12px; max-height:150px}
 .dl-sheet.nt-drafted .dl-tray__k{margin-bottom:6px}
 .dl-sheet.nt-drafted .dl-tray__hint{min-height:34px; padding:4px 10px; font-size:16px}
+
+/* a sum written beside a case's key (a settlement offered, a counter-claim) */
+.dl-amt--case{font-size:19px}
+.dl-amt--case .dl-in{width:96px}

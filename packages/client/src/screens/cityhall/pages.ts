@@ -13,6 +13,8 @@ import {
   FEMALE,
   councillorLines,
   factHint,
+  matchFilter,
+  rivalFilter,
   qLabel,
   roman,
   rollCall,
@@ -147,7 +149,7 @@ function editorialSeg(P: HallCtx, m: MotionFact, id: string): string {
 
 /** The "Table a motion" key: opens the tabling sheet (pre-filtered by `filter`), present only when the Docket offers a table line. */
 function tableKey(P: HallCtx, filter: string, label = "Table a motion", id = "actTable"): string {
-  const lines = tableLines(P.docket, filter === "all" ? undefined : (s) => (s as { utility?: string }).utility === filter);
+  const lines = tableLines(P.docket, filter === "all" ? undefined : (s) => matchFilter(s, filter));
   if (!lines.length) return "";
   const open = lines.some((d) => d.available !== false);
   const why = open ? "" : lines[0]!.reason ?? "Not available now";
@@ -299,6 +301,8 @@ function councilR(P: HallCtx): string {
     ...camp.map((d) => lineBtn(P, d, (d.action as { side?: string }).side === "challenger" ? `Campaign for ${c.challenger?.name ?? "the challenger"}` : "Campaign for the seat", "ll-btn ll-btn--sm ll-btn--secondary")),
     ...mayor.map((d) => lineBtn(P, d, "Back for Mayor", "ll-btn ll-btn--sm ll-btn--secondary")),
     ...bribe.map((d) => lineBtn(P, d, `Telephone (${(d.action as { side: number }).side > 0 ? "for" : "against"}: ${motionTitle((d.action as { motion: string }).motion)})`, "ll-btn ll-btn--sm ll-btn--danger")),
+    // a Censure of him, when the Docket offers one: the tabling sheet opens on it
+    tableKey(P, `councillor:${c.id}`, "Table a Censure", "actTableC"),
   ].join("");
   const rec = c.record.length
     ? `<div class="cv" id="cvList">${c.record.map((r) => `<div class="cvr"><b>${esc(r.title)}<small>${qLabel(r.quarter)}</small></b><span class="${r.vote === "yes" ? "pos" : r.vote === "no" ? "neg" : "nil"}">${VOTE_WORD[r.vote] ?? r.vote}</span><span class="${r.passed ? "pos" : "neg"}">${r.passed ? "Carried" : "Lost"}</span></div>`).join("")}</div>`
@@ -308,10 +312,12 @@ function councilR(P: HallCtx): string {
       <div><ul class="traits">${c.traits.map((t) => `<li><b>${traitTerm(t)}</b></li>`).join("")}${c.censures ? `<li>Censured ${c.censures === 1 ? "once" : `${c.censures} times`}</li>` : ""}${c.challenger ? `<li>Challenged by ${esc(c.challenger.name)} (${esc(c.challenger.traits.map((t) => TRAIT_NAME[t]).join(", "))})</li>` : ""}</ul></div></div>
     <div class="cf-disp"><div><span class="k">${term("Disposition", "council-disposition", "Chapter X: Disposition")} toward you</span><span class="big ${dCls(c.disposition)}" id="cfDisp" tabindex="0" data-tip="${esc(shortName(c))}'s disposition toward you" data-tip-v="${sg(c.disposition)}">${c.vacant ? "—" : sg(c.disposition)}</span></div>
       <div>${dbar(c.disposition, true)}<div class="word"><span>−50</span><span>0</span><span>+50</span></div></div></div>
+    <div class="hc-scroll cf-scroll" id="cfScroll">
     <div class="lbl mt">Recorded votes</div>
     ${rec}
     ${acts ? `<div class="cf-acts">${acts}</div>` : ""}
     ${more ? `<div class="cf-more">${more}</div>` : ""}
+    </div>
     <div class="ll-preview" id="pvCf" aria-live="polite"></div>
     ${folio(HALL_FOLIO["hall-council"][1])}`;
 }
@@ -454,9 +460,17 @@ function rivalsR(P: HallCtx, offer: boolean): string {
     <div class="lbl mt">On the order paper</div>
     ${paper.length ? `<ul class="ll-leaders hold">${paper.map((t) => `<li><span>${t}</span></li>`).join("")}</ul>` : `<p class="note">Nothing tabled, no stance declared.</p>`}
     ${r.standing.flags.length ? `<div class="lbl mt">On file</div><ul class="ll-leaders hold">${r.standing.flags.map((x) => `<li><span>${esc(x.k)}</span><span class="ll-dots"></span><span>${esc(x.v)}</span></li>`).join("")}</ul>` : ""}
-    ${offer && !r.out ? `<div class="rd-acts"><button class="ll-btn ll-btn--secondary" type="button" id="actOffer" data-h-act="offer" data-h-r="${esc(r.id)}" data-tip="Make an offer" data-tip-d="The deal sheet opens here.">Make an offer</button>${rivalLines(P, r.id)
-      .map((d) => lineBtn(P, d, RIVAL_KEY[d.action.type] ?? d.label, "ll-btn ll-btn--secondary", `act-${d.action.type.replace(/\W/g, "_")}`))
-      .join("")}</div>` : ""}
+    ${(() => {
+      if (r.out) return "";
+      const offerKeys = offer
+        ? `<button class="ll-btn ll-btn--secondary" type="button" id="actOffer" data-h-act="offer" data-h-r="${esc(r.id)}" data-tip="Make an offer" data-tip-d="The deal sheet opens here.">Make an offer</button>${rivalLines(P, r.id)
+            .map((d) => lineBtn(P, d, RIVAL_KEY[d.action.type] ?? d.label, "ll-btn ll-btn--secondary", `act-${d.action.type.replace(/\W/g, "_")}`))
+            .join("")}`
+        : "";
+      // the motions that name him (his Investigation, the Compulsory Purchase of his streets): the sheet opens on them
+      const table = tableKey(P, rivalFilter(r.id, r.deeds.filter((d) => d.kind === "street").map((d) => d.sq)), `Table a motion on ${r.name}`, "actTableR");
+      return offerKeys || table ? `<div class="rd-acts">${offerKeys}${table}</div>` : "";
+    })()}
     ${folio(HALL_FOLIO["hall-rivals"][1])}`;
 }
 
@@ -592,11 +606,13 @@ function mayorR(P: HallCtx, m: MayorFacts): string {
         .join("")}</div></div>`
     : "";
   return `<div class="ll-book__head"><div class="ll-eyebrow">Election of a Mayor · ${esc(m.next.label)}</div><h2 class="sm">The ballot</h2>${backBtn("backMayor")}</div>
+    <div class="hc-scroll mb-scroll" id="mbScroll">
     <ul class="ll-leaders mb-list">${ballot}</ul>
     <ul class="ll-leaders uf-lead mb-terms">${terms.map(([k, v]) => `<li><span>${esc(k)}</span><span class="ll-dots"></span><span>${v}</span></li>`).join("")}</ul>
     ${keys.length ? `<div class="cf-more hc-mt mb-keys">${keys.join("")}</div>` : ""}
     ${endorseKeys}
     ${clubKeys}
+    </div>
     <div class="ll-preview" id="pvMayor" aria-live="polite"></div>
     ${folio(HALL_FOLIO["hall-mayor"][1])}`;
 }

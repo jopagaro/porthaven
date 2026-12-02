@@ -23,6 +23,7 @@ import { por } from "./art";
 import { LL, repaintPortraits, sfx, sleep, stampOn, reduced } from "./kitx";
 import { CASE_WORD, contractOf, dealFiles, esc, fl, lapseQuarter, linesForCase, liveCases, lineOf, linesFor, nextObligations, quarterName, STATUS_WORD, tableOf, type Table } from "./model";
 import { factHTML, Lines, obligationsHTML, otherLinesHTML, termsHTML } from "./render";
+import { createSuitSheet, type SuitSheet } from "./court";
 import "./deals.css";
 
 export const DEALS_PAGES = ["deals", "dealsFile"] as const;
@@ -69,6 +70,8 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
   let spreadEl: HTMLElement | null = null;
   let busy = false;
   let note = "";
+  /** "File a suit": a sheet over the Book (court.ts), made once the Book's panel is known. */
+  let suit: SuitSheet | null = null;
 
   const v = () => ctx.view();
 
@@ -117,7 +120,7 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
     const first = f.incoming[0];
     return `<div class="dl-ch"><div class="ll-book__head"><div class="ll-eyebrow">Chapter IV · Summary</div><h2 id="dlChT">Deals</h2></div>
       <div class="ll-figures sum-fig">${fig("Awaiting you", f.incoming.length, f.incoming.length === 1 ? "offer" : "offers", "dlFigIn")}${fig("In force", f.active.length, f.active.length === 1 ? "contract" : "contracts", "dlFigForce")}${fig("Your offers out", f.outgoing.length, "awaiting signature", "dlFigOut")}</div>
-      <ul class="ll-index"><li><button type="button" data-dl-act="compose" id="dlIxCompose"><b>Propose a deal</b><i></i><small>the deal sheet</small></button></li><li><button type="button" data-go="dealsFile" id="dlIxFile"><b>The register</b><i></i><small>p. 33</small></button></li></ul>
+      <ul class="ll-index"><li><button type="button" data-dl-act="compose" id="dlIxCompose"><b>Propose a deal</b><i></i><small>the deal sheet</small></button></li><li><button type="button" data-go="dealsFile" id="dlIxFile"><b>The register</b><i></i><small>p. 33</small></button></li>${T.others().length ? `<li><button type="button" data-dl-act="sue" id="dlIxSue"><b>File a suit</b><i></i><small>the Court of Chancery</small></button></li>` : ""}</ul>
       ${first ? offerCard(V, first, T, L) : `<p class="ll-sentence">${sentence}</p>`}
       ${folio(31)}</div>`;
   }
@@ -133,6 +136,13 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
     const waiting: string[] = [];
     for (const c of f.incoming)
       waiting.push(row(`dlRw-${c.id}`, T.of(c.proposer)?.ink ?? "", esc(c.draft.title || c.id), `from ${esc(T.name(c.proposer))} · lapses at the close of ${esc(quarterName(lapseQuarter(c)))}`, "your answer", "red", `data-dl-open="${esc(c.id)}"`));
+    // an ended contract the player can still act on (a suit or the papers for a breach)
+    for (const c of f.ended) {
+      if (!linesFor(V.docket, c.id).some((d) => d.available !== false)) continue;
+      const b = c.breaches.find((x) => x.victim === T.me && !x.published);
+      const other = b?.party ?? c.draft.parties.find((p) => p !== T.me);
+      waiting.push(row(`dlRw-${c.id}`, T.of(other)?.ink ?? "", esc(c.draft.title || c.id), `${b ? `broken by ${esc(T.name(b.party))} · ` : ""}${esc(STATUS_WORD[c.status]?.toLowerCase() ?? c.status)}`, "your move", "red", `data-dl-open="${esc(c.id)}"`));
+    }
     const dueRows: string[] = [];
     for (const c of f.active) {
       for (const o of nextObligations(V, c, V.docket)) {
@@ -272,6 +282,7 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
     if (a) {
       if (a.dataset.dlAct === "compose") ctx.open("deals", { opener: a, parent: host?.bookEl ?? null });
       else if (a.dataset.dlAct === "counter") ctx.open("deals", { counter: a.dataset.dlC, opener: a, parent: host?.bookEl ?? null });
+      else if (a.dataset.dlAct === "sue") openSuit(null, a);
       return;
     }
     const kc = t.closest<HTMLElement>("[data-dl-case]");
@@ -299,8 +310,24 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
     const ln = t.closest<HTMLElement>("[data-dl-line]");
     if (ln && lines) {
       const d = lines.at(Number(ln.dataset.dlLine));
+      // a suit opens its sheet pre-filled from the line (the breach, the claim, a clerk): counsel and claim can change
+      if (d && d.action.type === "contracts/fileSuit" && d.available !== false && openSuit(d, ln)) return;
       if (d) void act(d, ln);
     }
+  }
+
+  function openSuit(line: DocketItem | null, opener: HTMLElement): boolean {
+    if (!suit && host?.bookEl && ctx.desk) suit = createSuitSheet(ctx, host.bookEl);
+    if (!suit) return false;
+    try {
+      LL()?.tag?.hide?.();
+    } catch {
+      /* no tag */
+    }
+    sfx("paper");
+    const ok = suit.open(line);
+    if (ok) suit.sheet.onClosed = () => (host?.rerender(), opener.isConnected && opener.focus({ preventScroll: true }));
+    return ok;
   }
 
   return {
@@ -308,6 +335,8 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
     html(page, side) {
       const V = v();
       if (!V) return "";
+      // an open suit sheet re-reads the new view with the page (the Book re-renders on every view)
+      if (side === "L" && suit?.isOpen) suit.refresh();
       try {
         if (page === "deals") return side === "L" ? summaryL(V) : summaryR(V);
         return side === "L" ? fileL(V) : fileR(V);
@@ -364,7 +393,7 @@ export function createDealsChapter(ctx: ScreenContext): DealsChapter {
       const f = dealFiles(V);
       return f.incoming.length ? `${f.incoming.length} for you` : f.active.length ? `${f.active.length} in force` : "none open";
     },
-    debug: () => ({ sel, filter, lines: lines?.list.map((d) => ({ type: d.action.type, label: d.label, available: d.available !== false, reason: d.reason ?? null })) ?? [] }),
+    debug: () => ({ sel, filter, suit: suit ? { open: suit.isOpen, draft: { ...suit.draft } } : null, lines: lines?.list.map((d) => ({ type: d.action.type, label: d.label, available: d.available !== false, reason: d.reason ?? null })) ?? [] }),
   };
 }
 

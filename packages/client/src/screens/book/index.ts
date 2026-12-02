@@ -37,6 +37,7 @@ import { createMarketChapter, MARKET_PAGES, type MarketArg, type MarketPage } fr
 import { createDealsChapter, DEALS_PAGES, type DealsPage } from "../deals/chapter";
 import { portraits as dealsPortraits } from "../deals/kitx";
 import { createHallChapter, type HallArg } from "../cityhall/chapter";
+import { TableSheet } from "../cityhall/sheet";
 
 type BookArg = string | { page?: string; chapter?: string; square?: number; contract?: string; opener?: HTMLElement | null; [k: string]: unknown } | undefined;
 const isMarket = (p: string): p is MarketPage => (MARKET_PAGES as string[]).includes(p);
@@ -120,6 +121,34 @@ registerScreen({
     const deals = createDealsChapter(ctx);
     deals.attach(book.spread, { turnTo: (p) => void ((PAGES as string[]).includes(p) && turnTo(p as PageId)), rerender: () => render(), bookEl: el });
     const hall = createHallChapter(ctx, { turnTo: (p, o) => turnTo(p, o ?? {}), panel: () => el, isOpen: () => book.isOpen() });
+    // City Hall's tabling sheet, laid over this chapter's deed page (act in place): a ward's motions from its deed
+    const motionHost = {
+      desk: ctx.desk,
+      get mount() {
+        return el.parentElement ?? ctx.stage;
+      },
+      parent: el as HTMLElement | null,
+      opener: null as HTMLElement | null,
+      docket: () => ctx.docket(),
+      act: async (line: DocketItem) => {
+        const r = await ctx.propose(line.action);
+        if (!r.ok) return r.message;
+        await ctx.queue.idle();
+        if (book.isOpen()) {
+          render();
+          const target = el.querySelector<HTMLElement>(cur === "deeds" ? ".dd-mid" : ".pg--l .ll-book__head");
+          try {
+            if (target && typeof Kit?.stamp === "function") Kit.stamp(target, { text: "FILED", color: "blue", size: "sm", at: { x: 120, y: 60 } });
+          } catch {
+            /* the stamp is a nicety */
+          }
+        }
+        return null;
+      },
+      hydrate: (root: HTMLElement) => hydrate(root),
+      sfx,
+    };
+    const motionSheet = new TableSheet(motionHost);
 
     /** Where Esc / right-click / ⌫ go from a page: its chapter's summary from a detail page; null on a summary. */
     function backOf(p: PageId): PageId | null {
@@ -325,6 +354,12 @@ registerScreen({
       if (!a || !spread.contains(a)) return;
       const kind = a.dataset.act;
       const sq = Number(a.dataset.sq);
+      if (kind === "table") {
+        if (a.getAttribute("aria-disabled") === "true") return;
+        motionHost.opener = a;
+        motionSheet.open(`ward:${Number(a.dataset.ward)}`);
+        return;
+      }
       if (kind === "offer") {
         // the deal sheet, over the Book, with this deed on the table (Chapter IV's composer)
         ctx.open("deals", { square: sq, opener: a, parent: el });

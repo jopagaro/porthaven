@@ -137,6 +137,9 @@
 .hc .tri .y{background:var(--gain)}
 .hc .tri .a{background:repeating-linear-gradient(135deg, rgba(107,74,43,.4) 0 1.5px, rgba(107,74,43,.08) 1.5px 4px)}
 .hc .tri .n{background:var(--owe)}
+/* the councillor's file scrolls under its head when its keys outgrow the page (a key a motion); the keys keep to the foot */
+.hc .cf-scroll{display:flex; flex-direction:column}
+.hc .cf-scroll > *{flex:none}
 .hc .cf-acts{display:flex; gap:16px; margin-top:auto; padding-top:12px}
 .hc .cf-acts .ll-btn{flex:1}
 .hc .cf-acts .ll-btn.is-armed{animation:hc-armed 1s ease-in-out 9 alternate forwards}   /* box-shadow repaints: nine swings, then held armed */

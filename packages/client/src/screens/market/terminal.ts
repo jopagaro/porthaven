@@ -695,7 +695,7 @@ export function createTerminal(ctx: ScreenContext): TerminalApi {
         ["MARGIN", (d) => lineKind(d) === "margin" || lineKind(d) === "repay"],
         ["SHORTS", (d) => lineKind(d) === "short" || lineKind(d) === "cover"],
         ["BONDS", (d) => /Bond$/.test(lineKind(d))],
-        ["CORPORATE", (d) => ["takeover", "payout", "ipo", "rumour", "other"].includes(lineKind(d))],
+        ["CORPORATE", (d) => ["takeover", "payout", "chairLoan", "ipo", "rumour", "other"].includes(lineKind(d))],
       ];
       const sel = S.t;
       const body = groups

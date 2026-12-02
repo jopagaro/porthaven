@@ -148,9 +148,21 @@ function summaryR(P: MoneyPageCtx): string {
 
 // ------------------------------------------------------------------ p. 13–14 · Loans
 
+/** A loan between players (Chapter IV's contract): the Docket's line that repays it in full, found by its position. */
+export function contractRepayLine(P: Pick<MoneyPageCtx, "docket" | "f">, position: string): DocketItem | null {
+  const cs = (P.f.st.modules as { contracts?: { contracts?: Record<string, { clauseState?: Record<string, { position?: string | null }> }> } }).contracts?.contracts ?? {};
+  return (
+    P.docket.find((d) => {
+      const a = d.action as { type: string; contract?: string; clause?: string };
+      return a.type === "contracts/repayLoan" && !!a.contract && !!a.clause && cs[a.contract]?.clauseState?.[a.clause]?.position === position;
+    }) ?? null
+  );
+}
+
 function loanCard(P: MoneyPageCtx, l: Loan, selected: boolean, selectable: boolean): string {
   const rep = repayLines(P.docket, l.id);
   const full = rep.find((d) => (d.action as { cents?: number }).cents === l.owed) ?? rep[0] ?? null;
+  const viaContract = full || l.module !== "contracts" ? null : contractRepayLine(P, l.id);
   const terms: string[] = [];
   terms.push(`<dt>Signed</dt><dd>${esc(quarterLabel(l.originQuarter))} · ${esc(F(l.originalPrincipal))}</dd>`);
   if (l.rateBp) terms.push(`<dt>Rate</dt><dd>${esc(pct(l.rateBp))} a year${l.floating ? ", floating" : ", fixed"}</dd>`);
@@ -166,7 +178,11 @@ function loanCard(P: MoneyPageCtx, l: Loan, selected: boolean, selectable: boole
         <div class="bkm-fig"><span class="ll-figure__k">Still owed</span><span class="ll-num ll-num--sm">${NUM(l.principal, { pence: "always" })}</span></div>
         <div class="bkm-fig"><span class="ll-figure__k">Owed now</span><span class="ll-num ll-num--sm ll-num--owe" data-tip="Owed now" data-tip-d="Principal, interest to date, arrears and fees.">${NUM(l.owed, { pence: "always" })}</span></div>
       </div>`;
-  const btn = full ? lineBtn(P, full, full.available === false ? "Repay" : `Repay · ${F(full.cost ?? l.owed)}`, "repay", "", `data-pos="${esc(l.id)}"`) : "";
+  const btn = full
+    ? lineBtn(P, full, full.available === false ? "Repay" : `Repay · ${F(full.cost ?? l.owed)}`, "repay", "", `data-pos="${esc(l.id)}"`)
+    : viaContract
+      ? lineBtn(P, viaContract, viaContract.available === false || !viaContract.cost ? "Repay" : `Repay · ${F(viaContract.cost)}`, "one", "", `data-pos="${esc(l.id)}"`)
+      : "";
   if (!selectable)
     return `<div class="bkm-doc ll-card">${inner}${btn ? `<div class="bkm-docact">${btn}</div>` : ""}</div>`;
   return `<div class="bkm-doc ll-card bkm-doc--sel${selected ? " is-sel" : ""}"><button type="button" class="bkm-docsel" data-msel-loan="${esc(l.id)}" aria-pressed="${selected}" aria-label="${esc(l.title)}: show its schedule"></button>${inner}${btn ? `<div class="bkm-docact">${btn}</div>` : ""}</div>`;
