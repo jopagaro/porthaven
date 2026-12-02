@@ -38,6 +38,11 @@ import {
   wholeDealTax,
   bidCeilingBp,
   bidFloorBp,
+  bondFair,
+  defaultedUnitValue,
+  noteValue,
+  normCdf,
+  detLn,
   type Action,
   type ContractDraft,
   type DocketItem,
@@ -795,28 +800,74 @@ export function cultivateTarget(vstate: Readonly<GameState>, seat: SeatId, lobby
 
 // ------------------------------------------------------------------ Contracts and court
 
-/** Net value of a draft to `seat` (cents); -Infinity when it is out of character. */
+/** Net value of a draft to `seat` (cents); -Infinity when it is out of character or its risk is unbounded. */
 export function draftValue(ctx: Ctx, draft: ContractDraft, proposer: SeatId): number {
-  const { seat, view: v, p, state } = ctx;
+  return draftTerms(ctx, draft, proposer).val;
+}
+
+/** The chance a note or a loan is repaid in full, by the debtor's public rating (the rest is lost). */
+const RATING_REPAY: Record<string, number> = { AAA: 0.995, AA: 0.99, A: 0.98, BBB: 0.96, BB: 0.92, B: 0.85, CCC: 0.7, D: 0.4 };
+/** Expected yearly loss on lending, bp, by rating (the Ask-the-table premium, which is its price). */
+const lossBpOf = (rating: string) => RATING_PREMIUM_BP[rating] ?? 500;
+const ratingOf = (state: Readonly<GameState>, s: SeatId): string => (state.modules.banking?.credit?.[s]?.rating ?? "BBB") as string;
+
+/**
+ * The draft clause by clause, as this seat sees it (its own view only: public deeds, ratings, prices,
+ * positions it may see). `val` is the net worth to it in cents (−Infinity: it will not sign at any
+ * price, for a risk it cannot bound); `gross` is the size of the deal (the sum of the clauses'
+ * values either way), which says how near a miss a negative offer is.
+ */
+export function draftTerms(ctx: Ctx, draft: ContractDraft, proposer: SeatId): { val: number; gross: number } {
+  const { seat, view: v, p, state, vstate, w } = ctx;
   let val = 0;
+  let gross = 0;
+  const no = { val: -Infinity, gross: 0 };
+  // How long a standing clause binds: to the contract's expiry, else (open-ended) half again the horizon.
+  const quarters = draft.expiryQuarter !== null ? Math.max(1, draft.expiryQuarter - v.quarter + 1) : Math.ceil(v.horizon * 1.5);
+  const span = Math.min(1, quarters / Math.max(1, v.horizon));
+  const oneRival = v.landingRate > 0 ? 1 / Math.max(1, v.n - 1) : 0;
   for (const cl of draft.clauses) {
     const a = cl.action;
+    let c = 0;
     switch (a.kind) {
       case "pay":
-        if (a.to === seat) val += a.cents;
-        if (a.from === seat) val -= a.cents;
+        if (a.to === seat) c += a.cents;
+        if (a.from === seat) c -= a.cents;
         break;
       case "transfer_deed":
         if (a.from === seat) {
-          if (!p.sellsDeeds) return -Infinity;
-          val -= deedLoss(ctx, a.square, a.to, cashOf(ctx.vstate, a.to) + cashTo(draft, a.to));
+          if (!p.sellsDeeds) return no;
+          c -= deedLoss(ctx, a.square, a.to, cashOf(vstate, a.to) + cashTo(draft, a.to));
         }
-        if (a.to === seat) val += deedGain(ctx, a.square, v.cash + cashTo(draft, seat));
+        if (a.to === seat) c += deedGain(ctx, a.square, v.cash + cashTo(draft, seat));
         break;
       case "transfer_shares": {
         const px = refPriceCents(state, a.ticker);
-        if (a.from === seat) val += (a.priceCents - px) * a.qty;
-        if (a.to === seat) val += (px - a.priceCents) * a.qty;
+        if (a.from === seat) c += (a.priceCents - px) * a.qty;
+        if (a.to === seat) c += (px - a.priceCents) * a.qty;
+        break;
+      }
+      case "transfer_bonds": {
+        // Bonds at their value: the issuer's curve price (a defaulted issue at its recovery).
+        const unit = bondUnitValue(vstate, a.bond);
+        if (unit === null) {
+          if (a.to === seat) return no;
+          break;
+        }
+        if (a.to === seat) c += (unit - a.priceCents) * a.units;
+        if (a.from === seat) c += (a.priceCents - unit) * a.units;
+        break;
+      }
+      case "transfer_note": {
+        // A note at its expected recovery: what the debtor owes now, times the chance he pays it.
+        const pos = vstate.positions[a.position];
+        if (!pos) {
+          if (a.to === seat) return no; // a note it cannot see is a note it cannot price
+          break;
+        }
+        const rec = (pos.collateral ? 0.97 : RATING_REPAY[ratingOf(vstate, pos.debtor as SeatId)] ?? 0.9) * noteValue(vstate, a.position);
+        if (a.to === seat) c += rec - a.priceCents;
+        if (a.from === seat) c += a.priceCents - rec;
         break;
       }
       case "loan": {
@@ -824,28 +875,175 @@ export function draftValue(ctx: Ctx, draft: ContractDraft, proposer: SeatId): nu
           // A loan to me: worth it if I have a use for the money and the rate beats my bank.
           const myRate = mbpRateBp(ctx);
           const room = borrowRoom(p, v);
-          if (room < a.principalCents && v.cash >= 0) return -Infinity;
+          if (room < a.principalCents && v.cash >= 0) return no;
           const spread = (myRate + 200 - a.rateBp) / 10000;
-          val += a.principalCents * spread * Math.min(a.termQuarters, v.horizon) / 4 + (v.cash < v.buffer ? 3000 : 0);
-          if (draft.collateral.some((c) => c.party === seat && c.asset.kind === "deed") && (!p.sellsDeeds || v.cash >= 0)) return -Infinity;
-        } else if (a.lender === seat) return -Infinity;
+          c += a.principalCents * spread * Math.min(a.termQuarters, v.horizon) / 4 + (v.cash < v.buffer ? 3000 : 0);
+          if (draft.collateral.some((x) => x.party === seat && x.asset.kind === "deed") && (!p.sellsDeeds || v.cash >= 0)) return no;
+        } else if (a.lender === seat) {
+          const lv = loanToMake(ctx, draft, a);
+          if (lv === null) return no;
+          c += lv;
+        }
         break;
       }
       case "rent_share":
-        if (a.owner === seat) val -= incomePerQuarter(state, v, a.square, seat) * (a.bp / 10000) * v.horizon * 1.2;
-        if (a.beneficiary === seat) val += incomePerQuarter(state, v, a.square, a.owner) * (a.bp / 10000) * v.horizon * 0.8;
+        if (a.owner === seat) c -= incomePerQuarter(state, v, a.square, seat) * (a.bp / 10000) * Math.min(quarters, v.horizon) * 1.2;
+        if (a.beneficiary === seat) c += incomePerQuarter(state, v, a.square, a.owner) * (a.bp / 10000) * Math.min(quarters, v.horizon) * 0.8;
         break;
-      default:
-        // Options, restrictions, vote pledges and gentleman's clauses: too clever by half.
-        return -Infinity;
+      case "rent_waiver":
+        // The rent the beneficiary alone would pay on the square while the waiver stands.
+        if (a.owner === seat) c -= incomePerQuarter(state, v, a.square, seat) * oneRival * Math.min(quarters, v.horizon) * 1.2;
+        if (a.beneficiary === seat) c += incomePerQuarter(state, v, a.square, a.owner) * oneRival * Math.min(quarters, v.horizon) * 0.8;
+        break;
+      case "restrict":
+        if (a.party === seat) c -= restrictCost(ctx, seat, a.what, a.target) * span * 1.2;
+        if (a.beneficiary === seat) c += restrictCost(ctx, a.party, a.what, a.target) * span * 0.3;
+        break;
+      case "vote_with":
+        if (a.party === seat) {
+          // Its stances follow another seat's: each motion it would have voted its own way, and the
+          // favour a stance it did not choose may cost. More when the other is the leader.
+          const per = Math.max(10000, voteStake(ctx) * 0.5) + 5 * pointValueCents(temperOf(p), false);
+          const items = Array.isArray(a.items) ? Math.min(a.items.length, quarters) : quarters;
+          c -= per * items * (a.other === v.leader ? 1 + w.blockLeader : 1);
+        }
+        if (a.other === seat) c += 2 * pointValueCents(temperOf(p), false) * (Array.isArray(a.items) ? Math.min(a.items.length, quarters) : Math.min(quarters, v.horizon));
+        break;
+      case "option": {
+        const ov = optionValue(ctx, a);
+        if (a.holder === seat) c += 0.9 * ov - a.premiumCents;
+        if (a.writer === seat) {
+          // A call it cannot cover from its own shares has no ceiling; a put is bounded by the strike.
+          const held = state.shares.holdings[seat]?.[a.ticker] ?? 0;
+          if (a.right === "call" && held < a.qty) return no;
+          if (a.right === "put" && a.strikeCents * a.qty > Math.max(0, v.netWorth) * 0.5) return no;
+          c += a.premiumCents - 1.1 * ov;
+        }
+        break;
+      }
+      case "gentleman":
+        // Free text, ambiguous, settled only in court: an obligation it cannot price.
+        if (a.party === seat) return no;
+        break;
     }
+    val += c;
+    gross += Math.abs(c);
   }
   // Edition 3: the whole deal is valued on both sides; a party favoured by more than 25% pays half the gap.
   if (mayoralty(state.config)) val -= wholeDealTax(state, draft)[seat] ?? 0;
   // An AI will not sign an unsecured contract with a seat rated below BB (GAME_DESIGN §6.3).
   const r = state.modules.banking?.credit?.[proposer]?.rating;
-  if (r && ratingRank(r as never) > ratingRank("BB") && draft.collateral.length === 0) return -Infinity;
-  return val;
+  if (r && ratingRank(r as never) > ratingRank("BB") && draft.collateral.length === 0) return no;
+  return { val, gross };
+}
+
+/** A bond unit's value to a buyer: the curve price, or the recovery of a defaulted issue; null if it cannot be read. */
+function bondUnitValue(state: Readonly<GameState>, bond: string): number | null {
+  try {
+    const b = state.bonds?.issues?.[bond];
+    if (!b) return null;
+    if (b.status === "active") return bondFair(state, bond).dirty;
+    if (b.status === "defaulted") return defaultedUnitValue(state, bond).recovery;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** What an asset pledged to the draft is worth (cents), on the seat's view. */
+function pledgeValue(ctx: Ctx, asset: ContractDraft["collateral"][number]["asset"]): number {
+  const { vstate } = ctx;
+  switch (asset.kind) {
+    case "cash":
+      return asset.cents;
+    case "deed":
+      return assessedValue(vstate, asset.square);
+    case "shares":
+      return refPriceCents(vstate, asset.ticker) * asset.qty * 0.8;
+    case "bonds":
+      return (bondUnitValue(vstate, asset.bond) ?? 0) * asset.units * 0.9;
+  }
+}
+
+/**
+ * A loan this seat would make: the interest above its hurdle (Bank Rate + the borrower's rating
+ * premium + its own lending premium, less for good security), less the expected loss. Null when it
+ * cannot spare the money, or the risk is unbounded (an unsecured handshake to a seat rated B or worse).
+ */
+function loanToMake(ctx: Ctx, draft: ContractDraft, a: Extract<ContractDraft["clauses"][number]["action"], { kind: "loan" }>): number | null {
+  const { view: v, p, w, vstate } = ctx;
+  if (a.principalCents > v.cash - v.buffer) return null;
+  const rating = ratingOf(vstate, a.borrower);
+  let pledged = 0;
+  for (const i of a.collateral) {
+    const x = draft.collateral[i];
+    if (x && x.party === a.borrower) pledged += pledgeValue(ctx, x.asset);
+  }
+  const cover = a.principalCents > 0 ? pledged / a.principalCents : 0;
+  if (!draft.registered && ratingRank(rating as never) >= ratingRank("B")) return null;
+  const secured = cover >= 1.2 ? -150 : cover >= 0.8 ? -75 : 0;
+  const hurdle = v.baseBp + lossBpOf(rating) + secured + p.lenderPremiumBp + Math.round(200 * w.risk);
+  const lossBp = lossBpOf(rating) * (cover >= 1 ? 0.2 : cover >= 0.6 ? 0.6 : 1) * (draft.registered ? 1 : 2);
+  const outstanding = a.schedule === "annuity" ? 0.55 : 1;
+  const years = a.termQuarters / 4;
+  return a.principalCents * outstanding * years * ((a.rateBp - hurdle) / 10000) - a.principalCents * outstanding * years * (lossBp / 10000) * 0.5;
+}
+
+/**
+ * What a restriction costs `party` over the seat's horizon (cents), from the public board: no_build
+ * forgoes the development of the wards it covers where `party` holds streets; no_sell ties up a
+ * tenth of what it covers; no_bid gives up the chance at the unowned deeds (or shares) it covers.
+ */
+function restrictCost(ctx: Ctx, party: SeatId, what: "no_build" | "no_sell" | "no_bid", target: { kind: string; square?: number; ward?: number; ticker?: string }): number {
+  const { state, view: v } = ctx;
+  const inTarget = (sq: number): boolean => {
+    const s = BOARD[sq]!;
+    if (target.kind === "any") return true;
+    if (target.kind === "square") return target.square === sq;
+    if (target.kind === "ward") return s.kind === "street" && s.ward === target.ward;
+    return false;
+  };
+  let cost = 0;
+  if (target.kind === "ticker" && target.ticker) {
+    const t = target.ticker;
+    const px = refPriceCents(state, t);
+    if (what === "no_sell") cost += 0.1 * px * (state.shares.holdings[party]?.[t] ?? 0);
+    if (what === "no_bid") cost += 0.05 * px * (state.shares.outstanding[t] ?? 0);
+    return Math.max(cost, 1000);
+  }
+  for (const wd of WARDS) {
+    const streets = wd.streets.filter(inTarget);
+    if (!streets.length) continue;
+    const mine = streets.filter((sq) => state.lots[sq]!.owner === party).length;
+    if (what === "no_build") cost += buildOptionValue(wd.id, v.horizon) * (mine / wd.streets.length);
+    if (what === "no_sell") for (const sq of streets) if (state.lots[sq]!.owner === party) cost += 0.1 * assessedValue(state, sq);
+    if (what === "no_bid") for (const sq of streets) if (state.lots[sq]!.owner === null) cost += 0.15 * assessedValue(state, sq);
+  }
+  return Math.max(cost, 1000);
+}
+
+/** What the motions before the council are worth to this seat, either way (cents). */
+function voteStake(ctx: Ctx): number {
+  const { vstate, view: v, w } = ctx;
+  const agenda = (vstate.modules.politics as { agenda?: Motion[] } | undefined)?.agenda ?? [];
+  let s = 0;
+  for (const m of agenda) s += Math.abs(motionValue(vstate, v, m.spec, w.blockLeader / Math.max(0.1, w.netWorth)));
+  return s;
+}
+
+/** An option's value to its holder (cents, all of `qty`): Black–Scholes at no interest, the seat's equity σ a quarter. */
+function optionValue(ctx: Ctx, a: Extract<ContractDraft["clauses"][number]["action"], { kind: "option" }>): number {
+  const S = refPriceCents(ctx.vstate, a.ticker);
+  const K = a.strikeCents;
+  const T = Math.max(0, a.expiryQuarter - ctx.view.quarter);
+  const intrinsic = a.right === "call" ? Math.max(0, S - K) : Math.max(0, K - S);
+  if (T <= 0 || S <= 0 || K <= 0) return intrinsic * a.qty;
+  const sd = Math.max(0.02, equitySigma(ctx.view)) * Math.sqrt(T);
+  const d1 = (detLn(S / K) + (sd * sd) / 2) / sd;
+  const d2 = d1 - sd;
+  const call = S * normCdf(d1) - K * normCdf(d2);
+  const put = call - S + K;
+  return Math.max(intrinsic, a.right === "call" ? call : put) * a.qty;
 }
 
 const cashOf = (state: Readonly<GameState>, seat: SeatId): number => state.ledger.cash[seat] ?? 0;
@@ -994,11 +1192,15 @@ function contracts(ctx: Ctx): Candidate[] {
     const c = st.contracts[(d.action as { contract: string }).contract];
     if (!c) continue;
     if (c.proposer === seat) continue;
-    const val = draftValue(ctx, c.draft, c.proposer);
+    const { val, gross } = draftTerms(ctx, c.draft, c.proposer);
     if (val > 0) out.push(cand(d.action, val + 500, "contracts", `sign "${c.draft.title}"`));
     else {
       const rej = items(ctx, "contracts/reject").find((x) => (x.action as { contract: string }).contract === c.id);
       if (rej) out.push(cand(rej.action, 300, "contracts", `decline "${c.draft.title}"`));
+      // A near miss: counter with the same terms and the cash that makes them worth signing
+      // (a counter-offer is a decline plus a new proposal; it goes first, then the decline).
+      const counter = Number.isFinite(val) ? counterOffer(ctx, c.draft, c.proposer, val, gross) : null;
+      if (counter && rej) out.push(cand(counter.action, 400, "contracts", `counter "${c.draft.title}" asking ${fl(counter.cents)} more`));
     }
   }
   for (const d of items(ctx, "contracts/perform")) if ((d.cost ?? 0) <= Math.max(0, v.cash)) out.push(cand(d.action, 5000, "contracts", "honour a handshake"));
@@ -1056,6 +1258,32 @@ function contracts(ctx: Ctx): Candidate[] {
     }
   }
   return out;
+}
+
+/** Title prefix of a counter-offer; a counter is never countered again (no haggling loops). */
+export const COUNTER_PREFIX = "Counter-offer: ";
+
+/**
+ * Counter a two-party offer that misses by a little (at most ƒ200, or 30% of the deal's size): the
+ * same clauses with a payment from the proposer for the gap and a margin, in ƒ5 steps, checked to
+ * be worth signing to this seat and within the proposer's means (its public cash band).
+ */
+function counterOffer(ctx: Ctx, draft: ContractDraft, proposer: SeatId, val: number, gross: number): { action: Action; cents: number } | null {
+  const { seat, vstate } = ctx;
+  if (draft.title.startsWith(COUNTER_PREFIX) || draft.parties.length !== 2 || !draft.parties.includes(proposer)) return null;
+  if (ctx.memo.done.includes("propose") || !ctx.active) return null;
+  const gap = -val;
+  if (gap > Math.max(20000, 0.3 * gross)) return null;
+  const means = Math.max(0, vstate.ledger.cash[proposer] ?? 0);
+  let cents = roundUp(gap * 1.1 + 1000, 500);
+  for (let i = 0; i < 4 && cents <= means; i++, cents = roundUp(cents * 1.25, 500)) {
+    const pay: ContractDraft["clauses"][number] = { id: "counter-pay", trigger: { kind: "immediately" }, action: { kind: "pay", from: proposer, to: seat, cents }, penalty: null, repeat: false, governing: null };
+    const next: ContractDraft = { ...draft, title: `${COUNTER_PREFIX}${draft.title}`.slice(0, 120), clauses: [...draft.clauses.filter((x) => x.id !== "counter-pay"), pay] };
+    if (draftTerms(ctx, next, seat).val <= 0) continue;
+    const action = { type: "contracts/propose", seat, draft: next } as Action;
+    return usable(ctx, action) ? { action, cents } : null;
+  }
+  return null;
 }
 
 /**

@@ -34,7 +34,15 @@ import {
   BOARD,
   COUNCILLOR_SPEND_CAP,
   ELECTION_NOISE_SD,
+  EMPLOYER_WARD,
+  MAYOR_MIN_REPUTATION,
   MAYOR_SEATS_TO_WIN,
+  PLAYERS_FIRST_STAND_QUARTER,
+  SETTLE_COST,
+  SETTLE_MOOD,
+  SETTLE_POPULIST,
+  SETTLE_REPUTATION,
+  STORY_REPUTATION,
   TOP_DONOR_MIN,
   WARDS,
   campaignShift,
@@ -46,6 +54,7 @@ import {
   exposuresOf,
   hardTimesTerm,
   incumbentShare,
+  leverProblem,
   PHASES,
   mayorVoteBar,
   moodPull,
@@ -68,7 +77,7 @@ import {
 } from "./engine";
 import { temperOf } from "./personalities";
 import type { Candidate, Temper } from "./types";
-import { motionSelfImpact, motionValue } from "./valuation";
+import { incomePerQuarter, lotsInWard, motionSelfImpact, motionValue } from "./valuation";
 import type { SeatView } from "./view";
 
 /** What the core needs of the planner's context (kept structural to avoid an import cycle). */
@@ -512,14 +521,15 @@ export function politics3(ctx: PolCtx): Candidate[] {
   if (qoy >= 3 && canPay) out.push(...councilRaces(ctx, rv, plan, T, inRace, spare));
 
   // 6. The long campaign is the plan above (paid from quarter 1 when it is in reach); the machine
-  //    keeps its friends warm even when the office is out of reach this year.
-  if (canPay && !inRace && T.machine && spare > 30000) out.push(...machine(ctx, rv, spare));
+  //    keeps its friends warm even when the office is out of reach this year, from the year before
+  //    players first stand (favour bought earlier has mostly decayed by then: 10% a quarter).
+  if (canPay && !inRace && T.machine && spare > 30000 && vs.clock.quarter >= PLAYERS_FIRST_STAND_QUARTER - 3) out.push(...machine(ctx, rv, spare));
 
   // 7. The council's automatic motions.
   out.push(...adopt(ctx, pointCents));
 
   // 8. Levers by temper (the election levers are above).
-  out.push(...levers(ctx, rv, T, front.seat, pointCents, electionNow));
+  out.push(...levers(ctx, rv, T, front, pointCents, electionNow));
 
   // 9. The telephone.
   out.push(...telephone(ctx, rv, T, front, spare));
@@ -540,7 +550,7 @@ export function politics3(ctx: PolCtx): Candidate[] {
   }
 
   // 10. Chairs for their levers.
-  out.push(...chairs(ctx, T, spare, inRace || T.ambition >= 0.6));
+  out.push(...chairs(ctx, T, spare, inRace || vs.clock.quarter >= T.chairsFrom));
   return out;
 }
 
@@ -664,7 +674,7 @@ function crises(ctx: PolCtx, T: Temper, pointCents: number): Candidate[] {
         }
       } else if (card.kind === "strike") {
         if ((a.type === "events/concedeStrike" || a.type === "events/hireStrikebreakers") && (d.cost ?? 0) <= v.freeCash * 0.6) out.push(cand(d.action, 4e4 - (d.cost ?? 0), "answer the tenants' strike"));
-        if (a.type === "politics/lever") out.push(cand(d.action, 5e4, "settle the strike at the company's cost"));
+        // The settlement lever is priced with the other levers (levers below).
       } else if (card.kind === "outage") {
         if ((a.type === "politics/setUpkeep" || a.type === "property/setUpkeep") && a.skip === false) out.push(cand(d.action, 2e4, "resume the upkeep after the outage"));
       }
@@ -769,25 +779,20 @@ function earningsAtRisk(vs: Readonly<GameState>, seat: SeatId, t: string): numbe
   return (refPriceCents(vs, t) * held) / 60;
 }
 
-function levers(ctx: PolCtx, rv: RaceView, T: Temper, rival: SeatId | null, pointCents: number, electionNow: boolean): Candidate[] {
+function levers(ctx: PolCtx, rv: RaceView, T: Temper, front: { seat: SeatId | null; votes: number }, pointCents: number, electionNow: boolean): Candidate[] {
   const out: Candidate[] = [];
-  const { vstate: vs, seat } = ctx;
+  const { vstate: vs, seat, view: v } = ctx;
   const p = polR(vs);
+  const rival = front.seat;
   const count = (trait: string) => p.councillors.filter((c) => !c.vacant && c.traits.includes(trait as never)).length;
   const soon = electionNow || vs.clock.quarterOfYear === 3;
   for (const d of lines(ctx, "politics/lever")) {
     const a = d.action as { lever: string; ticker: string; target?: SeatId; ward?: number; motion?: string; slant?: number };
     switch (a.lever) {
       case "story": {
-        const front = rv.votes[a.target!] ?? 0;
-        if (a.target && (a.target === rival || front >= 3)) out.push(cand(d.action, 4e4 + 2e4 * front * T.block, `the Gazette's story on ${a.target}`));
-        break;
-      }
-      case "slant": {
-        const m = p.agenda.find((x) => x.id === a.motion);
-        if (!m || m.spec.kind === "noConfidence") break;
-        const val = motionValue(vs, ctx.view, m.spec as MotionSpec, ctx.p.weights.blockLeader / Math.max(0.1, ctx.p.weights.netWorth));
-        if (Math.sign(val) === a.slant && Math.abs(val) > 20000 && !electionNow) out.push(cand(d.action, Math.abs(val) * 0.1, `the Gazette's editorial ${a.slant! > 0 ? "for" : "against"} ${m.spec.kind}`));
+        if (!a.target) break;
+        const worth = storyWorth(vs, rv, v, a.target, T, pointCents, front, electionNow);
+        if (worth > 0) out.push(cand(d.action, worth, `the Gazette's story on ${a.target} (his scandal is public)`));
         break;
       }
       case "freeFares": {
@@ -795,9 +800,11 @@ function levers(ctx: PolCtx, rv: RaceView, T: Temper, rival: SeatId | null, poin
         if (soon && worth > 0) out.push(cand(d.action, worth, "free fares on the trams: the Populists remember"));
         break;
       }
-      case "settleStrike":
-        out.push(cand(d.action, 3e4 + count("populist") * 5 * pointCents, "settle the strike at the company's cost"));
+      case "settleStrike": {
+        const worth = settleWorth(vs, v, seat, a.ticker, T, pointCents, rv, front);
+        if (worth > 0) out.push(cand(d.action, worth, `settle the ${WARDS[(EMPLOYER_WARD[a.ticker] ?? 1) - 1]!.name} strike at ${a.ticker}'s cost`));
         break;
+      }
       case "lockOut": {
         const worth = count("developer") * 3 * pointCents + (T.stirsUnrest && p.mood >= 35 ? 3 * pointCents * 4 : 0) - 0.5 * earningsAtRisk(vs, seat, a.ticker) * 2;
         if (soon && worth > 0) out.push(cand(d.action, worth, "lock out the men: the Developers remember"));
@@ -819,7 +826,135 @@ function levers(ctx: PolCtx, rv: RaceView, T: Temper, rival: SeatId | null, poin
       }
     }
   }
+  // The Gazette's editorial (the slant lever): the Docket does not list it as a lever line, so the
+  // core writes it for each pending motion and keeps those the engine would take.
+  if (chairOf(vs, "PGZ") === seat) {
+    const blockW = ctx.p.weights.blockLeader / Math.max(0.1, ctx.p.weights.netWorth);
+    for (const o of slantOptions(vs, v, seat, blockW, pointCents, T, front)) {
+      const args = { ticker: "PGZ", lever: "slant" as const, motion: o.motion.id, slant: o.slant };
+      if (leverProblem(vs, seat, args as never) !== null) continue;
+      const act = { type: "politics/lever", seat, ...args } as unknown as Action;
+      if (!usable(ctx, act) || o.gain <= 500) continue;
+      out.push(cand(act, o.gain, `the Gazette's editorial ${o.slant > 0 ? "for" : "against"} ${o.motion.spec.kind} (the odds ${o.slant > 0 ? "up" : "down"} ${Math.round(Math.abs(o.dp) * 100)} points)`));
+    }
+  }
   return out;
+}
+
+// ------------------------------------------------------------------ The Gazette and the strike settlement, priced
+
+/** A point of Reputation (a tenth of a point with every councillor) lasts about this many times a point of favour. */
+const REPUTATION_PERSIST = 3;
+
+/** Traits that credit the sponsor of a council motion it adopted, if it carries (§4.2). */
+function creditTraits(kind: string): string[] {
+  return kind === "rentControl" ? ["populist"] : kind === "reliefBill" ? ["populist", "machine"] : kind === "policeBudget" ? ["machine", "corrupt"] : [];
+}
+
+/** Councillors who would credit this seat +5 if the motion carries (it adopted the council's motion). */
+function sponsorCredit(vs: Readonly<GameState>, m: Motion, seat: SeatId): number {
+  if (m.sponsor !== seat || !m.auto) return 0;
+  const traits = creditTraits(m.spec.kind);
+  let n = 0;
+  for (const c of polR(vs).councillors) if (!c.vacant && traits.some((t) => c.traits.includes(t as never))) n += 1;
+  return n * 5;
+}
+
+/** How much a rival matters to this seat: the front-runner (or 3+ votes) 1, the richest above it 0.6, any other 0.25. */
+function threatOf(rv: RaceView, v: SeatView, front: { seat: SeatId | null; votes: number }, s: SeatId): number {
+  if (s === front.seat || (rv.votes[s] ?? 0) >= 3) return 1;
+  return s === v.leader ? 0.6 : 0.25;
+}
+
+export interface SlantOption {
+  motion: Motion;
+  slant: 1 | -1;
+  /** The change in the pass odds. */
+  dp: number;
+  /** Cents: the change in the odds times what the motion is worth to the seat. */
+  gain: number;
+}
+
+/**
+ * The Gazette's editorial (±2 on the motion's mood term with every councillor, §2.7) on each
+ * pending motion, priced as the planner prices a stance: the change in the odds times what the
+ * motion is worth to the seat (motionValue, plus the credit of a council motion it adopted, plus
+ * the block of an Investigation into the rival nearest the office). The better side of each motion.
+ */
+export function slantOptions(vs: Readonly<GameState>, v: SeatView, seat: SeatId, blockW: number, pointCents: number, T: Temper, front: { seat: SeatId | null; votes: number }): SlantOption[] {
+  const out: SlantOption[] = [];
+  for (const m of polR(vs).agenda as Motion[]) {
+    if (m.spec.kind === "noConfidence") continue;
+    let val = motionValue(vs, v, m.spec as MotionSpec, blockW) + sponsorCredit(vs, m, seat) * pointCents;
+    if (m.spec.kind === "investigation" && m.spec.target !== seat && m.spec.target === front.seat && front.votes >= 4) val += (front.votes >= 6 ? P_BLOCK : 2e5) * T.block;
+    if (Math.abs(val) < 100) continue;
+    const slant: 1 | -1 = val > 0 ? 1 : -1;
+    if (m.editorial === slant) continue;
+    const p0 = pPass(vs, m as never);
+    const p1 = pPass(vs, { ...m, editorial: slant } as never);
+    const dp = p1 - p0;
+    const gain = dp * val;
+    if (gain > 0) out.push({ motion: m, slant, dp, gain });
+  }
+  return out;
+}
+
+/**
+ * The Gazette's story on a rival whose scandal is public (his Reputation −5, so −0.5 with every
+ * councillor; below 20 at a quarter's start he cannot stand), priced on the same basis as the
+ * other levers: the favour he loses at this seat's price of a point, weighted by how much he
+ * matters to it, plus the votes for Mayor it takes from him and the standing it costs him.
+ */
+export function storyWorth(vs: Readonly<GameState>, rv: RaceView, v: SeatView, target: SeatId, T: Temper, pointCents: number, front: { seat: SeatId | null; votes: number }, electionNow: boolean): number {
+  const p = polR(vs);
+  const rep = p.seats[target]?.reputation ?? 50;
+  const drop = Math.min(rep, -STORY_REPUTATION) / 10;
+  if (drop <= 0) return 0;
+  const n = p.councillors.filter((c) => !c.vacant).length;
+  const w = threatOf(rv, v, front, target);
+  // Reputation does not decay as favour does (10% a quarter): it stays until he earns it back, a
+  // point a clean quarter, so it counts at REPUTATION_PERSIST quarters of favour.
+  let worth = n * drop * pointCents * Math.max(0.5, T.block) * w * REPUTATION_PERSIST;
+  const votes = rv.votes[target] ?? 0;
+  if (votes >= 4) {
+    let flips = 0;
+    for (const c of rv.voters) {
+      if (rv.voteOf[c.id] !== target) continue;
+      const his = rv.score(target, c) - drop;
+      let other = -Infinity;
+      for (const s of rv.standing) if (s !== target) other = Math.max(other, rv.score(s, c));
+      if (his < rv.bar || his - other <= 1e-9) flips += 1;
+    }
+    worth += flips * (electionNow ? (votes >= MAYOR_SEATS_TO_WIN - 1 ? P_BLOCK / 3 : 1e5) : 3e4) * T.block;
+  }
+  if (w >= 0.6 && rep >= MAYOR_MIN_REPUTATION && rep + STORY_REPUTATION < MAYOR_MIN_REPUTATION) worth += 2e5 * Math.max(0.5, T.block) * w;
+  return worth;
+}
+
+/**
+ * Settling the tenants' strike in the company's ward (ƒ100 of its cash; the strike ends now;
+ * mood +3; Reputation +2; Populists +5), priced: the Populists' favour and the Reputation at the
+ * seat's price of a point, its own rents in the ward resumed, the Populists' blame (−3 each) it
+ * spares itself as the ward's charter holder (or spares a rival, which counts against), its share
+ * of the company's ƒ100, and for a temper souring the city for its own snap election, the mood.
+ */
+export function settleWorth(vs: Readonly<GameState>, v: SeatView, seat: SeatId, ticker: string, T: Temper, pointCents: number, rv: RaceView, front: { seat: SeatId | null; votes: number }): number {
+  const ward = EMPLOYER_WARD[ticker];
+  if (!ward) return 0;
+  const p = polR(vs);
+  const sitting = p.councillors.filter((c) => !c.vacant);
+  const populists = sitting.filter((c) => c.traits.includes("populist" as never)).length;
+  let worth = populists * SETTLE_POPULIST * pointCents + (sitting.length * SETTLE_REPUTATION * pointCents * REPUTATION_PERSIST) / 10;
+  // Half a quarter's rent on its own lots in the ward (a strike runs to the next quarter-end).
+  for (const sq of lotsInWard(vs, seat, ward)) worth += 0.5 * incomePerQuarter(vs, v, sq, seat);
+  const holder = charterHolder(vs, ward as never);
+  if (holder === seat) worth += populists * 3 * pointCents;
+  else if (holder) worth -= populists * 3 * pointCents * T.block * threatOf(rv, v, front, holder as SeatId) * 0.5;
+  const out = vs.shares.outstanding[ticker] ?? 0;
+  if (out > 0) worth -= (SETTLE_COST * (vs.shares.holdings[seat]?.[ticker] ?? 0)) / out;
+  // A temper that sours the city for a snap election of its own gives the mood back.
+  if (T.stirsUnrest && T.noConfidence && p.mood >= 35 && (rv.votes[seat] ?? 0) >= 3) worth -= SETTLE_MOOD * pointCents * 4;
+  return worth;
 }
 
 // ------------------------------------------------------------------ The telephone

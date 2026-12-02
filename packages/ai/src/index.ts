@@ -10,9 +10,9 @@
  */
 export * from "./types";
 export { RIVALS, RIVAL_IDS, DIFFICULTIES, CYCLE_READER_BP, LEVERAGE_POLICY_IDS, TEMPERS, leveragePolicy, makeBrain, rivalBrain, standardPersonality, temperOf, type LeveragePolicyId } from "./personalities";
-export { decide, newMemo, targetLeverage, borrowRoom, actionKey, draftValue, cultivateTarget, MAX_DESK_ACTIONS } from "./planner";
+export { decide, newMemo, targetLeverage, borrowRoom, actionKey, draftValue, draftTerms, COUNTER_PREFIX, cultivateTarget, MAX_DESK_ACTIONS } from "./planner";
 export { seatState, bandMidCents } from "./mask";
-export { politics3, raceView, planOffice, frontRunner, spendFor, allocate, pointsFor, stanceCost, passWith, moodForecast, spentThisQuarter, P_WIN, P_BLOCK, P_SNAP, P_CRISIS, type RaceView, type Plan } from "./politics3";
+export { politics3, raceView, planOffice, frontRunner, spendFor, allocate, pointsFor, stanceCost, passWith, moodForecast, spentThisQuarter, slantOptions, storyWorth, settleWorth, P_WIN, P_BLOCK, P_SNAP, P_CRISIS, type RaceView, type Plan, type SlantOption } from "./politics3";
 export { createAiDriver, fallbackAction, playOut, type AiDriver, type StepResult } from "./controller";
 export { buildView, seatDebts, type SeatView, type Debt } from "./view";
 export { publicPhaseBelief, seatPhaseBelief } from "./belief";

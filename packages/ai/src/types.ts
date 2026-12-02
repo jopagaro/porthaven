@@ -34,6 +34,12 @@ export interface Temper {
   chairs: readonly string[];
   /** The most chairs it holds for politics. */
   maxChairs: number;
+  /**
+   * The first quarter it buys chairs for their levers outside a race of its own (Infinity: only
+   * when it is in a race). Players first stand at Q8, so a chair bought for its endorsement in Q2
+   * is cash out of land for six quarters.
+   */
+  chairsFrom: number;
   /** The telephone: which calls it will make at all. */
   dark: { strike: boolean; arson: boolean; police: boolean };
   /** Tables a Motion of No Confidence when it would win the snap election. */

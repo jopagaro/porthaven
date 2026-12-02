@@ -193,7 +193,7 @@ export function equitySigma(v: SeatView): number {
 
 // ------------------------------------------------------------------ Council motions
 
-function lotsInWard(state: Readonly<GameState>, seat: SeatId, ward: number): number[] {
+export function lotsInWard(state: Readonly<GameState>, seat: SeatId, ward: number): number[] {
   return WARDS[ward - 1]!.streets.filter((sq) => state.lots[sq]!.owner === seat);
 }
 
