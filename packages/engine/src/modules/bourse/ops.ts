@@ -6,6 +6,7 @@
 import { roundHalfEven, type Cents } from "../../math/money";
 import { nextFloat } from "../../math/rng";
 import { SQUARE_BOURSE } from "../../core/board";
+import { EDITION_FLOOR_STAYS, edition } from "../../core/edition";
 import type { ModuleContext } from "../../core/module";
 import { fundMBP as bankingFundMBP } from "../banking/loans";
 import { fineMultiplierBp as eventsFineMultiplierBp } from "../events/queries";
@@ -67,6 +68,8 @@ export function ownDesk(state: Readonly<GameState>, seat: SeatId): boolean {
 /** The floor privilege: the active seat has landed on the Bourse square this turn (no spread, no commission). */
 export function onFloor(state: Readonly<GameState>, seat: SeatId): boolean {
   const s = state.seats.find((x) => x.id === seat);
+  // edition 4: for as long as the token stays on the square (until it moves off), not only the landing turn
+  if (edition(state.config) >= EDITION_FLOOR_STAYS) return !!s && s.status === "active" && s.position === SQUARE_BOURSE;
   return (
     !!s &&
     state.turn.active === seat &&

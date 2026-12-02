@@ -77,9 +77,9 @@ describe("rules editions", () => {
     expect(back.config.rulesVersion).toBe(1);
   });
 
-  it("the current edition is 3, the Mayoralty", () => {
-    expect(CURRENT_EDITION).toBe(3);
-    expect(CURRENT_RULES_VERSION).toBe(3);
+  it("the current edition is 4 (the Mayoralty is edition 3; edition 4 keeps the floor privilege until you move off)", () => {
+    expect(CURRENT_EDITION).toBe(4);
+    expect(CURRENT_RULES_VERSION).toBe(4);
   });
 
   it("a save that names edition 2 replays under it, and a room keeps it", () => {
@@ -109,7 +109,7 @@ describe("rules editions", () => {
   });
 
   it("an edition-3 save replays under edition 3", () => {
-    const { save, state } = saveOf(stampRules(humans3(43)), 150);
+    const { save, state } = saveOf(stampRules({ ...humans3(43), rulesVersion: 3 }), 150);
     expect(save.config.rulesVersion).toBe(3);
     const back = replaySave(engine, JSON.parse(JSON.stringify(save)) as SaveFile);
     expect(back.config.rulesVersion).toBe(3);

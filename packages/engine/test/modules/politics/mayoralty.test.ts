@@ -106,8 +106,8 @@ describe("edition 3: a scripted election with no AI", () => {
     expect(s.modules.politics.mayor).toBe(el.election.councilCandidate);
   });
 
-  it("a game started with no rulesVersion field is the current edition, 3 (CURRENT_EDITION); edition 2 has no race", () => {
-    expect(CURRENT_EDITION).toBe(3);
+  it("a game started with no rulesVersion field is the current edition (4, with the Mayoralty of edition 3); edition 2 has no race", () => {
+    expect(CURRENT_EDITION).toBe(4);
     expect(pEngine.newGame(makeConfig({ seatCount: 4, seed: 7 })).modules.politics.race).toBeDefined();
     expect(pEngine.newGame(makeConfig({ seatCount: 4, seed: 7, rulesVersion: 2 })).modules.politics.race).toBeUndefined();
     expect(game3().modules.politics.race).toBeDefined();

@@ -342,8 +342,8 @@ A deed's mortgage value is always **half its list price**.
 - **Customs House (0).** Collect the stipend each time you pass or land.
 - **Debtors' Gaol (10).** Landing here is "just visiting". Being *sent* here is
   another matter (Chapter XII).
-- **The Bourse (20).** The **floor privilege**: trade this turn with no commission
-  and no spread, and draw a private **Market Tip** (Chapter VII).
+- **The Bourse (20).** The **floor privilege**: trade with no commission and no
+  spread until you move off, and draw a private **Market Tip** (Chapter VII).
 - **Court of Chancery (30).** Roll one die for the court's business: an audit, a
   summons, jury duty or a clerk's favour (Chapter IX).
 
@@ -951,8 +951,8 @@ Rolled over four times, the same ƒ1,000 costs ƒ312.50 + ƒ375.00 + ƒ437.50 + 
 
 Eight companies are listed on the Porthaven Bourse, each with **500 shares**. You may
 trade from your desk at any time, on your turn or anyone else's. Landing on **the
-Bourse square** gives you the floor privilege for that turn: no commission, no
-spread, and a private Market Tip.
+Bourse square** gives you the floor privilege for as long as your token stays there:
+no commission, no spread, and a private Market Tip when you land.
 
 <a id="bourse-companies"></a>
 ### The listed companies
@@ -985,10 +985,14 @@ at once against the **jobber**, the market-maker who stands for the public.
 <a id="bourse-floor"></a>
 ### The floor privilege
 
-Land on **the Bourse (square 20)** and, for that turn:
+Land on **the Bourse (square 20)** and:
 
-- **no commission and no spread** on any trade, and
-- you draw a **Market Tip**.
+- **no commission and no spread** on any trade, for as long as your token stays on the
+  square (until you move off it), and
+- you draw a **Market Tip** when you land.
+
+(Games begun before 1 December, night, keep the older rule: the privilege lasts only the
+turn you land.)
 
 A large trade planned around a visit to the floor is noticeably cheaper.
 
@@ -1895,7 +1899,7 @@ ends there.
 | **Escrow** | Collateral held by the Bureau of Deeds until a contract is done. |
 | **Exchequer** | The central bank and city treasury. Sets the base rate, pays stipends, collects taxes. |
 | **Face value** | What a bond repays at maturity: ƒ100. |
-| **Floor privilege** | On the Bourse square: no commission, no spread, and a Market Tip. |
+| **Floor privilege** | While your token is on the Bourse square: no commission, no spread; a Market Tip when you land. |
 | **Florin (ƒ)** | Porthaven's currency. |
 | **Foreclosure** | The lender taking the collateral after two missed secured payments. |
 | **Franchise** | The right to a utility's royalty and landing fees, held by the square's owner. |
